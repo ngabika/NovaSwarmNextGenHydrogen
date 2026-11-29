@@ -392,10 +392,35 @@ function parseHostHeader(hostHeader?: string): { hostLower: string; hostnameLowe
   }
 }
 
+function getAllowedAppUrlEntries(): Array<{ hostLower: string; hostnameLower: string }> {
+  const entries: Array<{ hostLower: string; hostnameLower: string }> = [];
+  if (!process.env.APP_URL) return entries;
+  try {
+    const appUrl = new URL(process.env.APP_URL);
+    const hostLower = appUrl.host.toLowerCase();
+    const hostnameLower = appUrl.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (hostnameLower) {
+      entries.push({ hostLower, hostnameLower });
+      if (hostnameLower.startsWith('ais-dev-')) {
+        const siblingHost = hostLower.replace(/^ais-dev-/, 'ais-pre-');
+        const siblingHostname = hostnameLower.replace(/^ais-dev-/, 'ais-pre-');
+        entries.push({ hostLower: siblingHost, hostnameLower: siblingHostname });
+      } else if (hostnameLower.startsWith('ais-pre-')) {
+        const siblingHost = hostLower.replace(/^ais-pre-/, 'ais-dev-');
+        const siblingHostname = hostnameLower.replace(/^ais-pre-/, 'ais-dev-');
+        entries.push({ hostLower: siblingHost, hostnameLower: siblingHostname });
+      }
+    }
+  } catch {
+    // ignore invalid APP_URL
+  }
+  return entries;
+}
+
 /**
  * DNS-Rebinding Host Allowlist:
  * Allows localhost, 127.0.0.1, ::1, private LAN IPs (10/8, 172.16/12, 192.168/16),
- * local NIC IPs, *.local mDNS names, APP_URL host, and NOVASWARM_ALLOWED_HOSTS.
+ * local NIC IPs, *.local mDNS names, APP_URL host (and AI Studio dev/pre sibling), and NOVASWARM_ALLOWED_HOSTS.
  */
 export function isAllowedHostHeader(hostHeader?: string): boolean {
   const parsed = parseHostHeader(hostHeader);
@@ -412,13 +437,15 @@ export function isAllowedHostHeader(hostHeader?: string): boolean {
     return true;
   }
 
-  if (process.env.APP_URL) {
-    try {
-      const appHostname = new URL(process.env.APP_URL).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-      if (appHostname && hostnameLower === appHostname) return true;
-    } catch {
-      // ignore invalid APP_URL
-    }
+  for (const appEntry of getAllowedAppUrlEntries()) {
+    if (hostnameLower === appEntry.hostnameLower) return true;
+  }
+
+  if (
+    (process.env.K_SERVICE || process.env.CLOUD_RUN_JOB) &&
+    /^ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/.test(hostnameLower)
+  ) {
+    return true;
   }
 
   if (process.env.NOVASWARM_ALLOWED_HOSTS) {
@@ -485,13 +512,9 @@ export function verifySameOriginRequest(headers: {
     if (parsedOrigin.host.toLowerCase() === parsedReqUrl.host.toLowerCase()) {
       return isAllowedHostHeader(parsedReqUrl.host);
     }
-    if (process.env.APP_URL) {
-      try {
-        const appUrl = new URL(process.env.APP_URL);
-        if (parsedOrigin.host.toLowerCase() === appUrl.host.toLowerCase()) return true;
-      } catch {
-        // ignore invalid APP_URL
-      }
+    const originHostLower = parsedOrigin.host.toLowerCase();
+    for (const appEntry of getAllowedAppUrlEntries()) {
+      if (originHostLower === appEntry.hostLower) return true;
     }
     return false;
   } catch {

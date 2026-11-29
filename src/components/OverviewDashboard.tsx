@@ -21,7 +21,7 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import type { DashboardWidgetConfig, HardwareMetrics, NovaSwarmState } from '../../shared/types';
+import type { DashboardWidgetConfig, HardwareMetrics, NightShiftMorningReport, NovaSwarmState } from '../../shared/types';
 import { useLocale, type PhraseKey } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 
@@ -59,6 +59,9 @@ export const OverviewDashboard: React.FC<Props> = ({
   const [omniBusy, setOmniBusy] = useState(false);
   const [omniRan, setOmniRan] = useState(false);
   const [widgetsBusy, setWidgetsBusy] = useState(false);
+  const [morningReport, setMorningReport] = useState<NightShiftMorningReport | null>(null);
+  const [rollbackBusyId, setRollbackBusyId] = useState<string | null>(null);
+  const [nightMsg, setNightMsg] = useState<string | null>(null);
 
   useEffect(() => {
     void fetch('/api/gateway/projection')
@@ -82,7 +85,35 @@ export const OverviewDashboard: React.FC<Props> = ({
         if (d && typeof d.score === 'number') setHardening(d);
       })
       .catch(() => {});
-  }, []);
+    void fetch('/api/nightshift/morning-report')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { report?: NightShiftMorningReport | null } | null) => {
+        if (d && 'report' in d) setMorningReport(d.report ?? null);
+      })
+      .catch(() => {});
+  }, [state.nightShiftRuns?.length]);
+
+  const handleNightShiftRollback = async (runId: string, changeId: string) => {
+    setRollbackBusyId(changeId);
+    setNightMsg(null);
+    try {
+      const r = await fetch(`/api/nightshift/rollback/${encodeURIComponent(changeId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runId }),
+      });
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      setNightMsg(d.message || d.error || tx('Visszavonás lefutott.'));
+      const repRes = await fetch('/api/nightshift/morning-report');
+      if (repRes.ok) {
+        const repJson = (await repRes.json()) as { report?: NightShiftMorningReport | null };
+        setMorningReport(repJson.report ?? null);
+      }
+      await onRefreshState();
+    } finally {
+      setRollbackBusyId(null);
+    }
+  };
 
   const handleRunDoctor = async () => {
     setDoctorBusy(true);
@@ -677,6 +708,85 @@ export const OverviewDashboard: React.FC<Props> = ({
           {state.nightShiftRuns?.[0] && (
             <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
               {tx('Utolsó műszak:')} {state.nightShiftRuns[0].reportSummary}
+            </div>
+          )}
+        </div>
+
+        {/* B5: Mit csinált az éjjel (Reggeli jelentés & 1-kattintásos visszavonás) */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Moon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+              {tx('Mit csinált az éjjel')}
+            </h2>
+            {morningReport && (
+              <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                {new Date(morningReport.completedAt).toLocaleString(intlLocale)}
+              </span>
+            )}
+          </div>
+          {nightMsg && (
+            <div className="p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[11px] font-mono">
+              {nightMsg}
+            </div>
+          )}
+          {state.settings.morningNightReportEnabled === false ? (
+            <p className="text-xs text-slate-500">{tx('A reggeli éjszakai jelentés ki van kapcsolva a Beállításokban.')}</p>
+          ) : !morningReport ? (
+            <p className="text-xs text-slate-500">{tx('Még nem futott éjszakai műszak jelentéssel.')}</p>
+          ) : (
+            <div className="space-y-2 text-xs">
+              <div className="font-medium text-slate-800 dark:text-slate-200">{morningReport.headline}</div>
+              <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  {tx('Kész:')} {morningReport.completedCount}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-red-50 text-red-800 border border-red-200">
+                  {tx('Sikertelen:')} {morningReport.failedCount}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  {tx('Ellenőrzendő:')} {morningReport.needsReviewCount}
+                </span>
+              </div>
+              {morningReport.changes.length > 0 && (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pt-1">
+                  {morningReport.changes.map((chg) => (
+                    <div
+                      key={chg.id}
+                      className="p-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{chg.summary}</div>
+                        <div className="font-mono text-slate-500">{chg.targetType}</div>
+                      </div>
+                      {chg.rolledBack ? (
+                        <span className="font-mono text-amber-700 shrink-0">{tx('Visszavonva')}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={rollbackBusyId === chg.id}
+                          onClick={() => void handleNightShiftRollback(morningReport.runId, chg.id)}
+                          className="px-2 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 text-[11px] font-medium whitespace-nowrap shrink-0"
+                        >
+                          {tx('Visszavonás')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {morningReport.failedItems.length > 0 && (
+                <div className="text-[11px] text-red-700">
+                  <span className="font-semibold">{tx('Sikertelen elemek:')} </span>
+                  {morningReport.failedItems.join(' · ')}
+                </div>
+              )}
+              {morningReport.needsReview.length > 0 && (
+                <div className="text-[11px] text-amber-700">
+                  <span className="font-semibold">{tx('Ellenőrzendő tételek:')} </span>
+                  {morningReport.needsReview.join(' · ')}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -24,11 +24,13 @@ import type {
 import {
   auditRecentCycle,
   breakdownKanbanCardWithAi,
+  buildNightShiftMorningReport,
   createAgent,
   forkThreadFromMessage,
   handleCouncilTurn,
   handleUserTurn,
   regenerateLastTurn,
+  rollbackNightShiftChange,
   runAutonomousKanbanWorkerTick,
   SELF_DOCUMENTATION_TEXT,
 } from '../agents/engine';
@@ -53,6 +55,12 @@ import {
   updateChannelPollingConfig,
 } from '../channels/connectors';
 import {
+  dispatchWebPushNotification,
+  ensureVapidKeys,
+  removeWebPushSubscription,
+  saveWebPushSubscription,
+} from '../channels/webPush';
+import {
   applyReflexionSuggestion,
   promoteDreamSkillDraft,
   runDreamingCycle,
@@ -70,6 +78,7 @@ import {
   verifyFederationInboundAuth,
 } from '../federation/bridge';
 import { createVirtualKey, revokeVirtualKey } from '../gateway/openaiProxy';
+import { runExternalEncryptedBackup, saveExternalBackupPassword } from '../infra/externalBackup';
 import {
   addSshProfile,
   checkAllSslTargets,
@@ -111,13 +120,16 @@ import {
 import {
   callHomeAssistantService,
   categorizeMerchant,
+  createCalendarEventGuarded,
+  deleteCalendarEventGuarded,
+  fetchEmailBodyByUid,
   generateDailyBriefingText,
+  getScheduleAwareness,
   importExpensesFromCsv,
   parseIcsCalendarText,
   publishMqttMessage,
   queryHomeAssistantStates,
   refreshAllRssFeeds,
-  fetchEmailBodyByUid,
   sendEmailViaSmtp,
   syncRecentEmailsViaImap,
   syncWatchedGithubRepo,
@@ -129,8 +141,11 @@ import {
   type CatalogTemplate,
   fetchExternalCatalog,
   listMcpTools,
+  loadLocalMcpCatalog,
   registerMcpServer,
+  resolvePendingMcpInstall,
   testMcpConnection,
+  uninstallMcpServer,
   updateMcpCredentials,
 } from '../mcp/manager';
 import {
@@ -261,14 +276,19 @@ import {
   UntrustedInjectionBlockedError,
 } from '../security/totalAutonomy';
 import {
+  assignDeviceToRoom,
+  detectHabitPatternsAndProposeAutomations,
   discoverLanDevicesSafe,
   executeDeviceControl,
+  resolveHabitProposal,
   saveDeviceCredentialsSafe,
+  suggestRoomsForDevices,
   undoDeviceAction,
 } from '../network/deviceDiscoveryAndAdapters';
 import {
   buildOrRefreshWorldModel,
   evaluateMcpRoiAndDiscover,
+  resolveWeeklyRoutingRecommendation,
   runGoalLoopCycle,
   runWeeklySelfEvaluationBenchmark,
 } from '../agents/autonomyOrchestrator';
@@ -280,7 +300,18 @@ import {
   rollbackSelfModToCommit,
   SecretLeakDetectedError,
 } from '../selfmod/gitGuard';
-import { addSkillPitfall, createAndValidateSkill, runSkillSelfTest } from '../skills/loader';
+import {
+  addSkillPitfall,
+  createAndValidateSkill,
+  deleteSkill,
+  executeSkillInSandbox,
+  exportSkillsBundle,
+  importSkillsBundle,
+  runSkillSelfTest,
+  searchRelevantSkills,
+  updateSkill,
+} from '../skills/loader';
+import { computeCostAndEnergyReport } from '../system/costEnergyMonitor';
 import {
   appendAuditLog,
   getState,
@@ -445,17 +476,24 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       });
     }
     clearLoginFailures(clientIp);
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.cookie(WEB_SESSION_COOKIE_NAME, token, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: isHttps ? 'none' : 'lax',
+      secure: isHttps,
       path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     res.json({ ok: true, authenticated: true });
   });
 
-  router.post('/auth/logout', (_req, res) => {
-    res.clearCookie(WEB_SESSION_COOKIE_NAME, { path: '/' });
+  router.post('/auth/logout', (req, res) => {
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    res.clearCookie(WEB_SESSION_COOKIE_NAME, {
+      path: '/',
+      sameSite: isHttps ? 'none' : 'lax',
+      secure: isHttps,
+    });
     res.json({ ok: true });
   });
 
@@ -801,6 +839,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         telegramToken?: string;
         braveSearchKey?: string;
         homeAssistantToken?: string;
+        externalBackupPassword?: string;
+        externalBackupS3Token?: string;
       };
       const currentSettings = getState().settings;
       const changedSecurityKeys = getChangedSecuritySettingsKeys(
@@ -1167,7 +1207,56 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.exceptionTelegramSummaryHour === 'number') {
           s.settings.exceptionTelegramSummaryHour = Math.min(23, Math.max(0, Math.round(patch.exceptionTelegramSummaryHour)));
         }
+        // Smart features v10 toggles & parameters (A2-A4, B5-B11)
+        if (typeof patch.skillAutoImproveEnabled === 'boolean') s.settings.skillAutoImproveEnabled = patch.skillAutoImproveEnabled;
+        if (typeof patch.weeklyBenchmarkEnabled === 'boolean') s.settings.weeklyBenchmarkEnabled = patch.weeklyBenchmarkEnabled;
+        if (typeof patch.mcpAutoDiscoverEnabled === 'boolean') s.settings.mcpAutoDiscoverEnabled = patch.mcpAutoDiscoverEnabled;
+        if (typeof patch.mcpCatalogPath === 'string') s.settings.mcpCatalogPath = patch.mcpCatalogPath.trim();
+        if (typeof patch.mcpCatalogUrl === 'string') s.settings.mcpCatalogUrl = patch.mcpCatalogUrl.trim();
+        if (Array.isArray(patch.mcpWhitelistedCatalogSources)) {
+          s.settings.mcpWhitelistedCatalogSources = patch.mcpWhitelistedCatalogSources.map((x) => String(x).trim()).filter(Boolean);
+        }
+        if (typeof patch.morningNightReportEnabled === 'boolean') s.settings.morningNightReportEnabled = patch.morningNightReportEnabled;
+        if (typeof patch.ruleAutomationsEnabled === 'boolean') s.settings.ruleAutomationsEnabled = patch.ruleAutomationsEnabled;
+        if (typeof patch.externalEncryptedBackupEnabled === 'boolean') s.settings.externalEncryptedBackupEnabled = patch.externalEncryptedBackupEnabled;
+        if (
+          patch.externalBackupType === 'none' ||
+          patch.externalBackupType === 'usb_mount' ||
+          patch.externalBackupType === 'ssh_rsync' ||
+          patch.externalBackupType === 's3_compatible'
+        ) {
+          s.settings.externalBackupType = patch.externalBackupType;
+        }
+        if (typeof patch.externalBackupTarget === 'string') s.settings.externalBackupTarget = patch.externalBackupTarget.trim();
+        if (typeof patch.externalBackupS3Bucket === 'string') s.settings.externalBackupS3Bucket = patch.externalBackupS3Bucket.trim();
+        if (typeof patch.externalBackupS3Region === 'string') s.settings.externalBackupS3Region = patch.externalBackupS3Region.trim();
+        if (typeof patch.externalBackupS3Endpoint === 'string') s.settings.externalBackupS3Endpoint = patch.externalBackupS3Endpoint.trim();
+        if (typeof patch.costEnergyMonitorEnabled === 'boolean') s.settings.costEnergyMonitorEnabled = patch.costEnergyMonitorEnabled;
+        if (typeof patch.hostTdpWatts === 'number' && patch.hostTdpWatts >= 1) s.settings.hostTdpWatts = Math.min(2000, patch.hostTdpWatts);
+        if (typeof patch.electricityPricePerKwh === 'number' && patch.electricityPricePerKwh >= 0) {
+          s.settings.electricityPricePerKwh = patch.electricityPricePerKwh;
+        }
+        if (typeof patch.electricityCurrency === 'string' && patch.electricityCurrency.trim()) {
+          s.settings.electricityCurrency = patch.electricityCurrency.trim().toUpperCase();
+        }
+        if (typeof patch.calendarEmailIntegrationEnabled === 'boolean') {
+          s.settings.calendarEmailIntegrationEnabled = patch.calendarEmailIntegrationEnabled;
+        }
+        if (typeof patch.emailCalendarWriteEnabled === 'boolean') {
+          s.settings.emailCalendarWriteEnabled = patch.emailCalendarWriteEnabled;
+        }
+        if (typeof patch.smartHomeHabitLearningEnabled === 'boolean') {
+          s.settings.smartHomeHabitLearningEnabled = patch.smartHomeHabitLearningEnabled;
+        }
+        if (typeof patch.webPushEnabled === 'boolean') s.settings.webPushEnabled = patch.webPushEnabled;
+        if (typeof patch.voiceControlEnabled === 'boolean') s.settings.voiceControlEnabled = patch.voiceControlEnabled;
       });
+      if (typeof patch.externalBackupPassword === 'string' && patch.externalBackupPassword.trim()) {
+        saveExternalBackupPassword(patch.externalBackupPassword.trim());
+      }
+      if (typeof patch.externalBackupS3Token === 'string' && patch.externalBackupS3Token.trim()) {
+        setNamedSecret('external_backup_s3_token', patch.externalBackupS3Token.trim());
+      }
 
       appendAuditLog({
         type: 'system',
@@ -2312,6 +2401,56 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     }
   });
 
+  router.get('/skills/search', (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 10;
+    res.json({ skills: searchRelevantSkills(q, Number.isFinite(limit) ? limit : 10) });
+  });
+
+  router.get('/skills/export', (_req, res) => {
+    res.json(exportSkillsBundle());
+  });
+
+  router.post('/skills/import', (req, res) => {
+    try {
+      const items = Array.isArray(req.body?.skills) ? req.body.skills : Array.isArray(req.body) ? req.body : [];
+      const result = importSkillsBundle(items);
+      broadcastEvent('state:updated');
+      res.json(result);
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.patch('/skills/:id', (req, res) => {
+    try {
+      const updated = updateSkill(req.params.id, req.body || {});
+      if (!updated) return res.status(404).json({ error: 'Skill nem található.' });
+      broadcastEvent('state:updated');
+      res.json({ skill: updated });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.delete('/skills/:id', (req, res) => {
+    const ok = deleteSkill(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Skill nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true });
+  });
+
+  router.post('/skills/:id/run', (req, res) => {
+    try {
+      const { input } = (req.body || {}) as { input?: unknown };
+      const result = executeSkillInSandbox(req.params.id, input);
+      broadcastEvent('state:updated');
+      res.json(result);
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
   router.post('/skills/:id/pitfalls', (req, res) => {
     const { pitfall } = req.body as { pitfall: string };
     if (!pitfall?.trim()) return res.status(400).json({ error: 'Buktató leírás kötelező.' });
@@ -2351,6 +2490,36 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     });
     broadcastEvent('state:updated');
     res.json({ server });
+  });
+
+  router.delete('/mcp/:id', (req, res) => {
+    const ok = uninstallMcpServer(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'MCP szerver nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true });
+  });
+
+  router.get('/mcp/catalog', (_req, res) => {
+    res.json({ items: loadLocalMcpCatalog() });
+  });
+
+  router.get('/mcp/pending', (_req, res) => {
+    res.json({ pending: getState().mcpPendingInstalls || [] });
+  });
+
+  router.post('/mcp/pending/:id/resolve', async (req, res) => {
+    try {
+      const { decision, autoTest } = (req.body || {}) as { decision?: 'approved' | 'rejected'; autoTest?: boolean };
+      if (decision !== 'approved' && decision !== 'rejected') {
+        return res.status(400).json({ error: 'Érvényes decision szükséges: approved | rejected.' });
+      }
+      const out = await resolvePendingMcpInstall(req.params.id, decision, Boolean(autoTest));
+      if (!out.pending) return res.status(404).json({ error: 'Függő MCP telepítés nem található.' });
+      broadcastEvent('state:updated');
+      res.json(out);
+    } catch (err) {
+      handleErr(res, err);
+    }
   });
 
   router.patch('/mcp/:id/credentials', (req, res) => {
@@ -2408,10 +2577,12 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/autonomous-discover', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogItems, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, sourceOrigin, autoTest } = (req.body || {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
+        catalogPath?: string;
         catalogItems?: CatalogTemplate[];
+        sourceOrigin?: string;
         autoTest?: boolean;
       };
       if (!capabilityQuery?.trim()) {
@@ -2420,7 +2591,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       const result = await autonomousDiscoverAndInstallMcp({
         capabilityQuery: capabilityQuery.trim(),
         catalogUrl,
+        catalogPath,
         catalogItems,
+        sourceOrigin,
         autoTest,
       });
       broadcastEvent('state:updated');
@@ -2432,16 +2605,20 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/evaluate-roi', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogItems, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, sourceOrigin, autoTest } = (req.body || {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
+        catalogPath?: string;
         catalogItems?: CatalogTemplate[];
+        sourceOrigin?: string;
         autoTest?: boolean;
       };
       const result = await evaluateMcpRoiAndDiscover({
         capabilityQuery,
         catalogUrl,
+        catalogPath,
         catalogItems,
+        sourceOrigin,
         autoTest,
       });
       broadcastEvent('state:updated');
@@ -3385,13 +3562,17 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (reqObj) void notifyApprovalToTelegram(reqObj);
       }
       broadcastEvent('state:updated');
-      res.json(outcome);
+      res.status(outcome.blockedReadOnly ? 403 : 200).json(outcome);
     } catch (err) {
       handleErr(res, err);
     }
   });
 
-  // Ú8: Calendar & Reminders
+  // Ú8 + B9: Calendar, Schedule Awareness & Guarded Writes
+  router.get('/calendar/awareness', (_req, res) => {
+    res.json(getScheduleAwareness());
+  });
+
   router.post('/calendar/events', (req, res) => {
     const { title, startAt, endAt, location, notes, reminderMinutes } = req.body as {
       title: string;
@@ -3402,22 +3583,19 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       reminderMinutes?: number;
     };
     if (!title?.trim() || !startAt?.trim()) return res.status(400).json({ error: 'Cím és kezdési idő kötelező.' });
-    const ev = {
-      id: `cal-${crypto.randomUUID().slice(0, 6)}`,
+    const out = createCalendarEventGuarded({
       title: title.trim(),
       startAt: startAt.trim(),
       endAt: endAt?.trim() || undefined,
       location: location?.trim() || undefined,
       notes: notes?.trim() || undefined,
       reminderMinutes: Number(reminderMinutes ?? 15),
-      triggered: false,
-      createdAt: new Date().toISOString(),
-    };
-    updateState((s) => {
-      s.calendarEvents.push(ev);
     });
+    if (!out.ok) {
+      return res.status(out.blockedReadOnly ? 403 : 400).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+    }
     broadcastEvent('state:updated');
-    res.json({ event: ev });
+    res.json({ event: out.event });
   });
 
   router.post('/calendar/import-ics', (req, res) => {
@@ -3432,9 +3610,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.delete('/calendar/events/:id', (req, res) => {
-    updateState((s) => {
-      s.calendarEvents = s.calendarEvents.filter((e) => e.id !== req.params.id);
-    });
+    const out = deleteCalendarEventGuarded(req.params.id);
+    if (!out.ok) {
+      return res.status(out.blockedReadOnly ? 403 : 404).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+    }
     broadcastEvent('state:updated');
     res.json({ ok: true });
   });
@@ -4278,14 +4457,75 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     res.json(wm);
   });
 
-  router.post('/total-autonomy/benchmark/run', async (_req, res) => {
+  router.post('/total-autonomy/benchmark/run', async (req, res) => {
     try {
-      const report = await runWeeklySelfEvaluationBenchmark();
+      const force = req.body?.force !== false;
+      const report = await runWeeklySelfEvaluationBenchmark({ force });
       broadcastEvent('state:updated');
       res.json({ report });
     } catch (err) {
       handleErr(res, err);
     }
+  });
+
+  router.post('/total-autonomy/benchmark/recommendations', (req, res) => {
+    const { reportId, recommendationId, decision } = (req.body || {}) as {
+      reportId?: string;
+      recommendationId?: string;
+      decision?: 'accepted' | 'dismissed';
+    };
+    if (!reportId || !recommendationId || (decision !== 'accepted' && decision !== 'dismissed')) {
+      return res.status(400).json({ error: 'reportId, recommendationId és érvényes decision kötelező.' });
+    }
+    const out = resolveWeeklyRoutingRecommendation(reportId, recommendationId, decision);
+    if (!out.recommendation) return res.status(404).json({ error: 'Javaslat nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true, ...out });
+  });
+
+  // B5: Morning Night-Shift Report & 1-Click Per-Change Rollback
+  router.get('/nightshift/morning-report', (req, res) => {
+    const runId = typeof req.query.runId === 'string' ? req.query.runId : undefined;
+    res.json({ report: buildNightShiftMorningReport(runId) });
+  });
+
+  router.post('/nightshift/rollback/:changeId', (req, res) => {
+    try {
+      const { runId } = (req.body || {}) as { runId?: string };
+      const out = rollbackNightShiftChange(runId || '', req.params.changeId);
+      if (!out.ok) return res.status(400).json(out);
+      broadcastEvent('state:updated');
+      res.json(out);
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  // B7: External Encrypted Backups
+  router.get('/system/external-backups', (_req, res) => {
+    res.json({ backups: getState().externalBackups || [] });
+  });
+
+  router.post('/system/external-backup/run', async (req, res) => {
+    try {
+      const { password, targetType, destination } = (req.body || {}) as {
+        password?: string;
+        targetType?: 'usb_mount' | 'ssh_rsync' | 's3_compatible';
+        destination?: string;
+      };
+      const record = await runExternalEncryptedBackup({ password, targetType, destination });
+      broadcastEvent('state:updated');
+      res.status(record.ok ? 200 : 400).json({ ok: record.ok, record });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  // B8: Cost & Energy Monitor
+  router.get('/analytics/cost-energy', (req, res) => {
+    const days = typeof req.query.days === 'string' ? Number(req.query.days) : 30;
+    const report = computeCostAndEnergyReport(Number.isFinite(days) && days > 0 ? days : 30);
+    res.json({ report });
   });
 
   router.post('/total-autonomy/goal-cycle', async (req, res) => {
@@ -4300,7 +4540,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     }
   });
 
-  // ===== LAN Discovery & Extensible 12-Adapter Device Control =====
+  // ===== LAN Discovery & Extensible 12-Adapter Device Control + B10 Smart Home Rooms & Habits =====
   router.get('/network/devices', (_req, res) => {
     const s = getState();
     res.json({
@@ -4308,6 +4548,47 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       pendingPrompts: (s.pendingDevicePrompts || []).filter((p) => p.status === 'pending'),
       actionHistory: (s.deviceActionHistory || []).slice(0, 60),
     });
+  });
+
+  router.patch('/network/devices/:id/room', (req, res) => {
+    const { room } = (req.body || {}) as { room?: string };
+    if (!room?.trim()) return res.status(400).json({ error: 'room megadása kötelező.' });
+    const device = assignDeviceToRoom(req.params.id, room.trim());
+    if (!device) return res.status(404).json({ error: 'Eszköz nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true, device });
+  });
+
+  router.post('/network/devices/suggest-rooms', (_req, res) => {
+    const out = suggestRoomsForDevices();
+    broadcastEvent('state:updated');
+    res.json({ ok: true, ...out });
+  });
+
+  router.get('/network/habits', (_req, res) => {
+    const s = getState();
+    res.json({
+      history: (s.deviceHabitEvents || []).slice(0, 80),
+      proposals: s.smartHomeHabitProposals || [],
+    });
+  });
+
+  router.post('/network/habits/detect', (req, res) => {
+    const minOccurrences = typeof req.body?.minOccurrences === 'number' ? req.body.minOccurrences : 3;
+    const proposals = detectHabitPatternsAndProposeAutomations(Math.max(2, minOccurrences));
+    broadcastEvent('state:updated');
+    res.json({ ok: true, createdCount: proposals.length, proposals });
+  });
+
+  router.post('/network/habits/:id/resolve', (req, res) => {
+    const { decision } = (req.body || {}) as { decision?: 'accepted' | 'dismissed' };
+    if (decision !== 'accepted' && decision !== 'dismissed') {
+      return res.status(400).json({ error: 'Érvényes decision szükséges: accepted | dismissed.' });
+    }
+    const out = resolveHabitProposal(req.params.id, decision);
+    if (!out.proposal) return res.status(404).json({ error: 'Szokás-javaslat nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true, ...out });
   });
 
   router.post('/network/devices/discover', async (req, res) => {
@@ -4378,6 +4659,53 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     });
     broadcastEvent('state:updated');
     res.json({ ok: true });
+  });
+
+  // B11: Mobile Web Push Subscriptions & Test Dispatch
+  router.get('/push/vapid-public-key', (_req, res) => {
+    const keys = ensureVapidKeys();
+    res.json({ publicKey: keys.publicKey, subscriptionsCount: (getState().webPushSubscriptions || []).length });
+  });
+
+  router.post('/push/subscribe', (req, res) => {
+    try {
+      const { endpoint, keys, userAgent } = (req.body || {}) as {
+        endpoint?: string;
+        keys?: { p256dh: string; auth: string };
+        userAgent?: string;
+      };
+      if (!endpoint || !keys) return res.status(400).json({ error: 'Érvénytelen Web Push feliratkozási adat.' });
+      const subscription = saveWebPushSubscription({ endpoint, keys, userAgent });
+      broadcastEvent('state:updated');
+      res.json({ ok: true, subscription });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.post('/push/unsubscribe', (req, res) => {
+    const { endpointOrId } = (req.body || {}) as { endpointOrId?: string };
+    if (!endpointOrId) return res.status(400).json({ error: 'endpointOrId kötelező.' });
+    const removed = removeWebPushSubscription(endpointOrId);
+    broadcastEvent('state:updated');
+    res.json({ ok: true, removed });
+  });
+
+  router.post('/push/test', async (req, res) => {
+    try {
+      const { title, body } = (req.body || {}) as { title?: string; body?: string };
+      const out = await dispatchWebPushNotification(
+        {
+          title: title?.trim() || 'NovaSwarm Teszt Értesítés',
+          body: body?.trim() || 'A Web Push csatorna aktív és működik.',
+          tag: 'novaswarm-test',
+        },
+        { broadcastEvent }
+      );
+      res.json({ ok: true, ...out });
+    } catch (err) {
+      handleErr(res, err);
+    }
   });
 
   router.use('/v3', createUniversalV3Router(broadcastEvent));

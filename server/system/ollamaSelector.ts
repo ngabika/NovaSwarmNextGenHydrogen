@@ -451,7 +451,11 @@ export async function selectOptimalOllamaSuite(
     allowRelaxedSpeed = false
   ): Promise<OllamaCatalogModel | null> => {
     const candidates = catalog.models
-      .filter((m) => m.capabilities.includes(cap) && !excludeNames.has(m.name))
+      .filter((m) => {
+        if (!m.capabilities.includes(cap) || excludeNames.has(m.name)) return false;
+        if (cap !== 'vision' && m.capabilities.includes('vision')) return false;
+        return true;
+      })
       .sort(sortBestFirst);
     for (const cand of candidates) {
       const fit = fitsCandidate(cand, allowRelaxedSpeed);
@@ -468,9 +472,9 @@ export async function selectOptimalOllamaSuite(
 
   let mainPick = await pickBestForCapability('general');
   if (!mainPick) {
-    // Fallback to relaxed speed / smallest general model in catalog that fits disk
+    // Fallback to relaxed speed / smallest non-vision general model in catalog that fits disk
     const smallest = catalog.models
-      .filter((m) => m.capabilities.includes('general'))
+      .filter((m) => m.capabilities.includes('general') && !m.capabilities.includes('vision'))
       .sort((a, b) => a.memoryMb - b.memoryMb);
     for (const cand of smallest) {
       if (hw.diskFreeMb >= cand.diskMb + 256 && (await verifiedCheck(cand.name))) {
@@ -483,7 +487,7 @@ export async function selectOptimalOllamaSuite(
     }
   }
 
-  const mainModel = mainPick?.name || catalog.models[0]?.name || 'qwen2.5:1.5b';
+  const mainModel = mainPick?.name || catalog.models.find((m) => !m.capabilities.includes('vision'))?.name || 'qwen2.5:1.5b';
   const mainParamsB = mainPick?.paramsB ?? 1.5;
   const singleModelMutex = hw.ramTotalMb <= 2500 && !hasDedicatedGpu;
 
@@ -491,7 +495,13 @@ export async function selectOptimalOllamaSuite(
   let fastModel = mainModel;
   if (!singleModelMutex && mainPick && mainPick.paramsB >= 7) {
     const smallCandidates = catalog.models
-      .filter((m) => m.capabilities.includes('general') && m.paramsB <= 3.5 && m.name !== mainModel)
+      .filter(
+        (m) =>
+          m.capabilities.includes('general') &&
+          !m.capabilities.includes('vision') &&
+          m.paramsB <= 3.5 &&
+          m.name !== mainModel
+      )
       .sort(sortBestFirst);
     for (const sc of smallCandidates) {
       if (hw.diskFreeMb >= (mainPick.diskMb + sc.diskMb + 512) && (await verifiedCheck(sc.name))) {
@@ -517,7 +527,7 @@ export async function selectOptimalOllamaSuite(
   let embeddingModel = 'all-minilm';
   if (tier === 'ultra_light_pi') {
     const lightEmbeds = catalog.models
-      .filter((m) => m.capabilities.includes('embedding'))
+      .filter((m) => m.capabilities.includes('embedding') && !m.capabilities.includes('vision'))
       .sort((a, b) => a.diskMb - b.diskMb);
     for (const cand of lightEmbeds) {
       const fit = fitsCandidate(cand, true);

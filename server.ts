@@ -13,6 +13,9 @@ import {
 import { pollExternalChannels } from './server/channels/connectors';
 import { runDreamingCycle } from './server/dreaming/engine';
 import { createOpenAiProxyRouter } from './server/gateway/openaiProxy';
+import { dispatchWebPushNotification } from './server/channels/webPush';
+import { runExternalEncryptedBackup } from './server/infra/externalBackup';
+import { detectHabitPatternsAndProposeAutomations } from './server/network/deviceDiscoveryAndAdapters';
 import { resolveSharedPortalResource } from './server/power/lifeAndFinanceStudio';
 import {
   consumeEphemeralNote,
@@ -202,7 +205,7 @@ async function bootstrap() {
       wssTerminal.handleUpgrade(request, socket, head, (ws) => {
         wssTerminal.emit('connection', ws, request);
       });
-    } else {
+    } else if (isProduction || process.env.DISABLE_HMR === 'true') {
       socket.destroy();
     }
   });
@@ -301,7 +304,10 @@ async function bootstrap() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -483,9 +489,11 @@ async function bootstrap() {
       if (watchdogCounter % Math.max(10, s.settings.speedtestIntervalMinutes || 60) === 0) {
         void runLanSentinelAndSpeedtest({ runSpeedtest: true }).then(() => broadcastEvent('state:updated'));
       }
-      void evaluateAutonomyRules().then((ev) => {
-        if (ev.triggered.length > 0) broadcastEvent('state:updated');
-      });
+      if (s.settings.ruleAutomationsEnabled !== false) {
+        void evaluateAutonomyRules().then((ev) => {
+          if (ev.triggered.length > 0) broadcastEvent('state:updated');
+        });
+      }
     }
 
     // RAM/OOM Watchdog runs regardless of kill switch to protect host stability
@@ -494,6 +502,7 @@ async function bootstrap() {
         broadcastEvent('state:updated');
         if (wd.ramPercent >= 93) {
           void sendTelegramMessage(`RAM Őrszem riasztás (${wd.ramPercent}%): ${wd.actionsTaken.join(', ')}`);
+          void dispatchWebPushNotification({ title: 'NovaSwarm RAM Őrszem', body: `${wd.ramPercent}% — ${wd.actionsTaken.join(', ')}` }, { broadcastEvent });
         }
       }
     });
@@ -511,6 +520,7 @@ async function bootstrap() {
       ) {
         void buildProactiveBrief('morning').then((b) => {
           void sendTelegramMessage(b.text);
+          void dispatchWebPushNotification({ title: b.title, body: b.text.slice(0, 220) }, { broadcastEvent });
           if (s.settings.inboxTriageEnabled !== false) runEmailInboxTriage();
           broadcastEvent('state:updated');
         });
@@ -522,6 +532,7 @@ async function bootstrap() {
       ) {
         void buildProactiveBrief('evening').then((b) => {
           void sendTelegramMessage(b.text);
+          void dispatchWebPushNotification({ title: b.title, body: b.text.slice(0, 220) }, { broadcastEvent });
           broadcastEvent('state:updated');
         });
       }
@@ -619,10 +630,27 @@ async function bootstrap() {
         void flushDailyExceptionDigest().catch(() => {});
       }
       buildOrRefreshWorldModel();
-      const latestEval = (s.weeklyEvaluations || [])[0];
-      const weekMs = 7 * 24 * 60 * 60 * 1000;
-      if (!latestEval || Date.now() - Date.parse(latestEval.createdAt) >= weekMs) {
-        void runWeeklySelfEvaluationBenchmark().catch(() => {});
+      if (s.settings.weeklyBenchmarkEnabled !== false) {
+        const latestEval = (s.weeklyEvaluations || [])[0];
+        const weekMs = 7 * 24 * 60 * 60 * 1000;
+        if (!latestEval || Date.now() - Date.parse(latestEval.createdAt) >= weekMs) {
+          void runWeeklySelfEvaluationBenchmark({ force: false }).catch(() => {});
+        }
+      }
+    }
+    if (s.settings.smartHomeHabitLearningEnabled !== false) {
+      try {
+        const proposed = detectHabitPatternsAndProposeAutomations(3);
+        if (proposed.length > 0) broadcastEvent('state:updated');
+      } catch {
+        // non-fatal
+      }
+    }
+    if (s.settings.externalEncryptedBackupEnabled && (s.settings.hasExternalBackupPassword || process.env.NOVASWARM_BACKUP_PASSWORD)) {
+      const lastExt = s.settings.lastExternalBackupAt ? Date.parse(s.settings.lastExternalBackupAt) : 0;
+      const dayMs = 24 * 60 * 60 * 1000;
+      if (Date.now() - lastExt >= dayMs) {
+        void runExternalEncryptedBackup().then(() => broadcastEvent('state:updated')).catch(() => {});
       }
     }
     try {

@@ -29,7 +29,7 @@ import {
 import { novaBus } from './eventBus';
 import { syncAuditEntryToWal, syncMessageToWal } from './sqliteWal';
 
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 
 function getDataDir(): string {
   return process.env.NOVASWARM_DATA_DIR?.trim() || process.cwd();
@@ -253,6 +253,43 @@ export function getMcpCredentialSecret(mcpId: string): Record<string, string> | 
     return JSON.parse(decryptSecret(enc)) as Record<string, string>;
   } catch {
     return null;
+  }
+}
+
+export function deleteMcpCredentialSecret(mcpId: string): void {
+  const vault = loadSecretVault();
+  if (!vault.mcpCredentials || !(mcpId in vault.mcpCredentials)) return;
+  delete vault.mcpCredentials[mcpId];
+  saveSecretVault(vault);
+}
+
+/** B7: Export raw vault JSON + master key material strictly inside encrypted archive (caller encrypts with owner password) */
+export function exportVaultBundleForEncryptedBackup(): {
+  vault: SecretVault;
+  masterKeyHex: string;
+} {
+  return {
+    vault: loadSecretVault(),
+    masterKeyHex: getMasterKeyMaterial(),
+  };
+}
+
+export function restoreVaultBundleFromEncryptedBackup(bundle: {
+  vault?: SecretVault | Record<string, unknown>;
+  masterKeyHex?: string;
+}): void {
+  if (bundle.masterKeyHex && !process.env.NOVASWARM_MASTER_KEY?.trim()) {
+    atomicWriteFileSync(getSecretsKeyPath(), `${bundle.masterKeyHex.trim()}\n`);
+    cachedMasterKeyHex = bundle.masterKeyHex.trim();
+    cachedMasterKeyFilePath = getSecretsKeyPath();
+  }
+  if (bundle.vault && typeof bundle.vault === 'object') {
+    const v = bundle.vault as Partial<SecretVault>;
+    saveSecretVault({
+      providerKeys: v.providerKeys || {},
+      mcpCredentials: v.mcpCredentials || {},
+      ...v,
+    });
   }
 }
 
@@ -762,6 +799,32 @@ export function createDefaultSettings(): Settings {
     ollamaBenchmark: null,
     ollamaPendingPullModels: [],
     ollamaCleanupSuggestions: [],
+    skillAutoImproveEnabled: true,
+    weeklyBenchmarkEnabled: true,
+    mcpAutoDiscoverEnabled: false,
+    mcpCatalogPath: 'config/mcp-catalog.json',
+    mcpCatalogUrl: '',
+    mcpWhitelistedCatalogSources: ['config/mcp-catalog.json'],
+    morningNightReportEnabled: true,
+    ruleAutomationsEnabled: true,
+    externalEncryptedBackupEnabled: false,
+    externalBackupType: 'none',
+    externalBackupTarget: '',
+    externalBackupS3Bucket: '',
+    externalBackupS3Region: 'eu-central-1',
+    externalBackupS3Endpoint: '',
+    hasExternalBackupPassword: hasNamedSecret('external_backup_password'),
+    lastExternalBackupAt: null,
+    lastExternalBackupStatus: '',
+    costEnergyMonitorEnabled: true,
+    hostTdpWatts: ramMb <= 2200 ? 6 : ramMb <= 6144 ? 12 : 45,
+    electricityPricePerKwh: 0.11,
+    electricityCurrency: 'USD',
+    calendarEmailIntegrationEnabled: true,
+    emailCalendarWriteEnabled: false,
+    smartHomeHabitLearningEnabled: true,
+    webPushEnabled: false,
+    voiceControlEnabled: false,
   };
 }
 
@@ -1026,6 +1089,11 @@ export function createInitialState(): NovaSwarmState {
     worldModelEdges: [],
     weeklyEvaluations: [],
     goalCycles: [],
+    mcpPendingInstalls: [],
+    externalBackups: [],
+    deviceHabitEvents: [],
+    smartHomeHabitProposals: [],
+    webPushSubscriptions: [],
     lastActivityAt: now,
     activeExplicitTaskAgentId: null,
   };
@@ -1079,6 +1147,11 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     ollamaCleanupSuggestions: Array.isArray(source.settings?.ollamaCleanupSuggestions)
       ? source.settings.ollamaCleanupSuggestions
       : [],
+    mcpWhitelistedCatalogSources:
+      Array.isArray(source.settings?.mcpWhitelistedCatalogSources) && source.settings.mcpWhitelistedCatalogSources.length > 0
+        ? source.settings.mcpWhitelistedCatalogSources
+        : base.settings.mcpWhitelistedCatalogSources,
+    emailCalendarWriteEnabled: Boolean(source.settings?.emailCalendarWriteEnabled),
   };
 
   if (mergedSettings.dailySpendDate !== todayIsoDate()) {
@@ -1359,6 +1432,11 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     keyModelMatrix: Array.isArray(source.keyModelMatrix) ? source.keyModelMatrix : [],
     routedCallLogs: Array.isArray(source.routedCallLogs) ? source.routedCallLogs : [],
     queuedLlmRequests: Array.isArray(source.queuedLlmRequests) ? source.queuedLlmRequests : [],
+    mcpPendingInstalls: Array.isArray(source.mcpPendingInstalls) ? source.mcpPendingInstalls : [],
+    externalBackups: Array.isArray(source.externalBackups) ? source.externalBackups : [],
+    deviceHabitEvents: Array.isArray(source.deviceHabitEvents) ? source.deviceHabitEvents : [],
+    smartHomeHabitProposals: Array.isArray(source.smartHomeHabitProposals) ? source.smartHomeHabitProposals : [],
+    webPushSubscriptions: Array.isArray(source.webPushSubscriptions) ? source.webPushSubscriptions : [],
     auditChainAnchor: source.auditChainAnchor,
   };
 

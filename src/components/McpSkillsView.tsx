@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -22,9 +23,11 @@ import type {
   ChannelConnectorType,
   LanguageCode,
   McpAuthType,
+  McpPendingInstall,
   McpServer,
   McpTransport,
   PairingRequest,
+  Settings,
   Skill,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
@@ -32,15 +35,18 @@ import { useLocale } from '../locales/translations';
 interface Props {
   language?: LanguageCode;
   mcpServers: McpServer[];
+  mcpPendingInstalls?: McpPendingInstall[];
   skills: Skill[];
   channelConnectors: ChannelConnector[];
   pairingRequests: PairingRequest[];
   agents: Agent[];
+  settings?: Settings;
   onRefreshState: () => Promise<void>;
 }
 
 export const McpSkillsView: React.FC<Props> = ({
   mcpServers,
+  mcpPendingInstalls = [],
   skills,
   channelConnectors,
   pairingRequests,
@@ -72,16 +78,33 @@ export const McpSkillsView: React.FC<Props> = ({
   // Google OAuth info
   const [oauthMessage, setOauthMessage] = useState<string | null>(null);
 
-  // Dynamic Skill creation & pitfalls + GitHub import (Ú60)
+  // Dynamic Skill creation & A2 Self-Improving Store + GitHub import (Ú60)
   const [skillName, setSkillName] = useState('');
   const [skillDesc, setSkillDesc] = useState('');
+  const [skillWhenToUse, setSkillWhenToUse] = useState('');
+  const [skillTags, setSkillTags] = useState('');
   const [skillCode, setSkillCode] = useState('console.log("Skill sandbox verification OK");');
   const [skillTestCode, setSkillTestCode] = useState('');
   const [pitfallDrafts, setPitfallDrafts] = useState<Record<string, string>>({});
+  const [skillQuery, setSkillQuery] = useState('');
+  const [skillSearchHits, setSkillSearchHits] = useState<Skill[] | null>(null);
+  const [skillActionMsg, setSkillActionMsg] = useState<string | null>(null);
+  const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
+  const [editSkillForm, setEditSkillForm] = useState<{
+    description: string;
+    whenToUse: string;
+    tags: string;
+    code: string;
+  }>({ description: '', whenToUse: '', tags: '', code: '' });
+  const [showImportJson, setShowImportJson] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
   const [ghSkillUrl, setGhSkillUrl] = useState('');
   const [ghSkillMsg, setGhSkillMsg] = useState<string | null>(null);
   const [mcpDiscoveryQuery, setMcpDiscoveryQuery] = useState('');
   const [mcpRoiMsg, setMcpRoiMsg] = useState<string | null>(null);
+  const [localCatalogPreview, setLocalCatalogPreview] = useState<
+    Array<{ name: string; description: string; endpointUrl: string; authType: McpAuthType; transport?: McpTransport; requestedPermissions?: string[]; riskLevel?: string }>
+  >([]);
 
   // Multi-Channel Connectors & Bidirectional Polling (M18)
   const [chType, setChType] = useState<ChannelConnectorType>('discord');
@@ -203,12 +226,19 @@ export const McpSkillsView: React.FC<Props> = ({
       body: JSON.stringify({
         name: skillName,
         description: skillDesc,
+        whenToUse: skillWhenToUse.trim() || undefined,
+        tags: skillTags
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
         code: skillCode,
         testCode: skillTestCode.trim() || undefined,
       }),
     });
     setSkillName('');
     setSkillDesc('');
+    setSkillWhenToUse('');
+    setSkillTags('');
     setSkillTestCode('');
     await onRefreshState();
   };
@@ -216,6 +246,111 @@ export const McpSkillsView: React.FC<Props> = ({
   const handleRunSkillSelfTest = async (skillId: string) => {
     await fetch(`/api/skills/${skillId}/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
     await onRefreshState();
+  };
+
+  const handleSearchSkills = async (q: string) => {
+    setSkillQuery(q);
+    if (!q.trim()) {
+      setSkillSearchHits(null);
+      return;
+    }
+    const r = await fetch(`/api/skills/search?q=${encodeURIComponent(q.trim())}`);
+    if (r.ok) {
+      const d = (await r.json()) as { skills?: Skill[] };
+      setSkillSearchHits(d.skills || []);
+    }
+  };
+
+  const handleSandboxRunSkill = async (skill: Skill) => {
+    setSkillActionMsg(null);
+    const r = await fetch(`/api/skills/${encodeURIComponent(skill.id)}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: skill.exampleInput || '' }),
+    });
+    const d = (await r.json().catch(() => ({}))) as { ok?: boolean; output?: string; error?: string };
+    setSkillActionMsg(tx('Skill futtatva: {0}', d.ok ? d.output || 'OK' : d.error || 'ERR'));
+    await onRefreshState();
+  };
+
+  const handleSaveSkillEdit = async (skillId: string) => {
+    await fetch(`/api/skills/${encodeURIComponent(skillId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        description: editSkillForm.description,
+        whenToUse: editSkillForm.whenToUse,
+        tags: editSkillForm.tags
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+        code: editSkillForm.code,
+      }),
+    });
+    setEditingSkillId(null);
+    await onRefreshState();
+  };
+
+  const handleDeleteSkill = async (skillId: string) => {
+    await fetch(`/api/skills/${encodeURIComponent(skillId)}`, { method: 'DELETE' });
+    await onRefreshState();
+  };
+
+  const handleExportSkills = async () => {
+    const r = await fetch('/api/skills/export');
+    if (!r.ok) return;
+    const jsonText = await r.text();
+    const blob = new Blob([jsonText], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'novaswarm-skills.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportSkills = async () => {
+    try {
+      const parsed = JSON.parse(importJsonText);
+      const r = await fetch('/api/skills/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Array.isArray(parsed) ? { skills: parsed } : parsed),
+      });
+      const d = (await r.json()) as { importedCount?: number; error?: string };
+      if (r.ok) {
+        setSkillActionMsg(tx('Import kész: {0} új skill.', d.importedCount ?? 0));
+        setImportJsonText('');
+        setShowImportJson(false);
+        await onRefreshState();
+      } else {
+        setSkillActionMsg(d.error || tx('Import sikertelen'));
+      }
+    } catch {
+      setSkillActionMsg(tx('Érvénytelen JSON'));
+    }
+  };
+
+  const handleUninstallMcp = async (id: string) => {
+    await fetch(`/api/mcp/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await onRefreshState();
+  };
+
+  const handleResolvePendingMcp = async (id: string, decision: 'approved' | 'rejected') => {
+    await fetch(`/api/mcp/pending/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, autoTest: decision === 'approved' }),
+    });
+    await onRefreshState();
+  };
+
+  const handleLoadLocalCatalog = async () => {
+    const r = await fetch('/api/mcp/catalog');
+    if (r.ok) {
+      const d = (await r.json()) as { items?: typeof localCatalogPreview };
+      setLocalCatalogPreview(d.items || []);
+    }
   };
 
   const handleEvaluateMcpRoi = async () => {
@@ -399,6 +534,15 @@ export const McpSkillsView: React.FC<Props> = ({
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 mt-1">{srv.lastCheckMessage}</div>
+                      {(srv.sourceType || srv.riskLevel || srv.requestedPermissions?.length) && (
+                        <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-500">
+                          {srv.sourceType && <span>{tx('Forrás:')} {srv.sourceType}</span>}
+                          {srv.riskLevel && <span>· {tx('Kockázat:')} {srv.riskLevel}</span>}
+                          {srv.requestedPermissions && srv.requestedPermissions.length > 0 && (
+                            <span>· {tx('Engedélyek:')} {srv.requestedPermissions.join(', ')}</span>
+                          )}
+                        </div>
+                      )}
                       {(srv.metrics || srv.roiNote) && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                           {srv.roiVerdict && (
@@ -456,6 +600,14 @@ export const McpSkillsView: React.FC<Props> = ({
                         className="p-1.5 border border-slate-200 rounded-md hover:bg-slate-50"
                       >
                         {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={tx('MCP eltávolítása: {0}', srv.name)}
+                        onClick={() => void handleUninstallMcp(srv.id)}
+                        className="p-1.5 border border-slate-200 rounded-md text-slate-400 hover:text-red-600 hover:border-red-200"
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
@@ -608,7 +760,6 @@ export const McpSkillsView: React.FC<Props> = ({
               type="submit"
               className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
             >
-              <Plus className="h-3.5 w-3.5" />
               {t('mcpAddBtn')}
             </button>
           </form>
@@ -658,7 +809,16 @@ export const McpSkillsView: React.FC<Props> = ({
               </div>
             ))}
             <div className="pt-2 border-t border-slate-200 space-y-2">
-              <div className="text-xs font-semibold text-slate-700">{t('mcpAutonomousDiscoveryTitle')}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-slate-700">{t('mcpAutonomousDiscoveryTitle')}</div>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadLocalCatalog()}
+                  className="px-2 py-1 text-[11px] border border-slate-300 rounded hover:bg-slate-50"
+                >
+                  {tx('Helyi MCP Katalógus')}
+                </button>
+              </div>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -677,13 +837,115 @@ export const McpSkillsView: React.FC<Props> = ({
                 </button>
               </div>
               {mcpRoiMsg && <div className="text-[11px] font-mono text-slate-700">{mcpRoiMsg}</div>}
+              {localCatalogPreview.length > 0 && (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pt-1">
+                  {localCatalogPreview.map((item, idx) => (
+                    <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2 text-[11px]">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-800">{item.name}</div>
+                        <div className="text-slate-500 truncate">{item.description}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch('/api/mcp', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(item),
+                          });
+                          await onRefreshState();
+                        }}
+                        className="px-2 py-1 bg-slate-900 text-white rounded shrink-0"
+                      >
+                        {tx('Telepítés')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {mcpPendingInstalls.filter((p) => p.status === 'pending').length > 0 && (
+                <div className="pt-2 border-t border-amber-200 space-y-2">
+                  <div className="text-xs font-semibold text-amber-900">
+                    {tx('Telepítés jóváhagyásra vár (Külső MCP):')}
+                  </div>
+                  {mcpPendingInstalls
+                    .filter((p) => p.status === 'pending')
+                    .map((pending) => (
+                      <div key={pending.id} className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1.5">
+                        <div className="font-semibold text-amber-950">{pending.name}</div>
+                        <div className="text-[11px] font-mono text-amber-900">
+                          {tx('Forrás:')} {pending.sourceOrigin} · {tx('Kockázat:')} {pending.riskLevel}
+                          {pending.requestedPermissions.length > 0 &&
+                            ` · ${tx('Engedélyek:')} ${pending.requestedPermissions.join(', ')}`}
+                        </div>
+                        <div className="text-[11px] text-amber-900">{pending.rationale}</div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleResolvePendingMcp(pending.id, 'approved')}
+                            className="px-2.5 py-1 bg-emerald-700 text-white rounded text-[11px] font-medium"
+                          >
+                            {tx('Jóváhagyás és Telepítés')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleResolvePendingMcp(pending.id, 'rejected')}
+                            className="px-2.5 py-1 bg-white border border-amber-300 text-amber-900 rounded text-[11px]"
+                          >
+                            {tx('Elutasítás')}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-            <h3 className="text-base font-semibold text-slate-900">
-              {t('skillFactoryTitle')}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-slate-900">
+                {t('skillFactoryTitle')}
+              </h3>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleExportSkills()}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] border border-slate-300 rounded hover:bg-slate-50"
+                >
+                  <Download className="h-3 w-3" />
+                  {tx('Export JSON')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowImportJson((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] border border-slate-300 rounded hover:bg-slate-50"
+                >
+                  <Upload className="h-3 w-3" />
+                  {tx('Import JSON')}
+                </button>
+              </div>
+            </div>
+
+            {showImportJson && (
+              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-2 text-xs">
+                <textarea
+                  rows={3}
+                  value={importJsonText}
+                  onChange={(e) => setImportJsonText(e.target.value)}
+                  placeholder={tx('Illeszd be a Skill JSON csomagot...')}
+                  className="w-full px-2.5 py-1.5 font-mono text-xs border border-slate-300 rounded bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleImportSkills()}
+                  className="px-3 py-1 bg-slate-900 text-white rounded text-xs font-medium"
+                >
+                  {tx('Importálás')}
+                </button>
+              </div>
+            )}
+
             <form onSubmit={handleCreateSkill} className="space-y-2">
               <input
                 type="text"
@@ -699,6 +961,22 @@ export const McpSkillsView: React.FC<Props> = ({
                 placeholder={tx('Rövid leírás')}
                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded"
               />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={skillWhenToUse}
+                  onChange={(e) => setSkillWhenToUse(e.target.value)}
+                  placeholder={tx('Mikor használd (whenToUse, opc.)')}
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded"
+                />
+                <input
+                  type="text"
+                  value={skillTags}
+                  onChange={(e) => setSkillTags(e.target.value)}
+                  placeholder={tx('Címkék vesszővel (opc.)')}
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded"
+                />
+              </div>
               <textarea
                 rows={3}
                 value={skillCode}
@@ -763,21 +1041,48 @@ export const McpSkillsView: React.FC<Props> = ({
               {ghSkillMsg && <div className="text-[11px] font-mono text-slate-700">{ghSkillMsg}</div>}
             </div>
 
-            <div className="space-y-2.5 pt-2 max-h-[280px] overflow-y-auto">
-              {skills.map((sk) => (
+            <div className="pt-2 border-t border-slate-200 space-y-2">
+              <input
+                type="text"
+                value={skillQuery}
+                onChange={(e) => void handleSearchSkills(e.target.value)}
+                placeholder={tx('Skill keresése név, címke vagy leírás alapján...')}
+                className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+              />
+              {skillActionMsg && (
+                <div className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono text-slate-800">
+                  {skillActionMsg}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5 pt-1 max-h-[340px] overflow-y-auto">
+              {(skillSearchHits ?? skills).map((sk) => (
                 <div key={sk.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2">
                   <div className="flex flex-wrap justify-between items-center gap-2 font-semibold">
-                    <span>{sk.name}</span>
-                    <span className="font-mono tabular-nums flex items-center gap-2">
-                      <span className="text-slate-500">{tx('használat:')} {sk.usageCount ?? 0}</span>
-                      {sk.testPassed !== undefined && (
-                        <span className={sk.testPassed ? 'text-emerald-700' : 'text-red-700'}>
-                          {t('skillSelfTestBtn')}: {sk.testPassed ? 'OK' : tx('hiba').toUpperCase()}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{sk.name}</span>
+                      <span className="font-mono text-[10px] text-slate-500">v{sk.version ?? 1}</span>
+                      {sk.deprecated && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-red-100 text-red-800 rounded">
+                          {tx('ELAVULT')}
                         </span>
                       )}
+                    </div>
+                    <span className="font-mono tabular-nums flex flex-wrap items-center gap-1.5">
+                      <span className="text-slate-500">
+                        ✓{sk.successCount ?? 0} / ✕{sk.failureCount ?? 0} ({sk.usageCount ?? 0}x)
+                      </span>
                       <span className={sk.status === 'verified' ? 'text-emerald-700' : 'text-red-700'}>
                         {sk.status}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSandboxRunSkill(sk)}
+                        className="px-2 py-0.5 text-[10px] font-medium bg-slate-900 text-white rounded hover:bg-slate-800"
+                      >
+                        {tx('Sandbox Futtatás')}
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleRunSkillSelfTest(sk.id)}
@@ -785,8 +1090,89 @@ export const McpSkillsView: React.FC<Props> = ({
                       >
                         {t('skillSelfTestBtn')}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingSkillId === sk.id) {
+                            setEditingSkillId(null);
+                          } else {
+                            setEditingSkillId(sk.id);
+                            setEditSkillForm({
+                              description: sk.description || '',
+                              whenToUse: sk.whenToUse || '',
+                              tags: (sk.tags || []).join(', '),
+                              code: sk.code || '',
+                            });
+                          }
+                        }}
+                        className="px-2 py-0.5 text-[10px] font-medium border border-slate-300 bg-white rounded hover:bg-slate-100"
+                      >
+                        {tx('Szerkesztés')}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={tx('Skill törlése: {0}', sk.name)}
+                        onClick={() => void handleDeleteSkill(sk.id)}
+                        className="p-1 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </span>
                   </div>
+                  {sk.whenToUse && (
+                    <div className="text-[11px] text-slate-600">{sk.whenToUse}</div>
+                  )}
+                  {sk.tags && sk.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 text-[10px] font-mono text-slate-600">
+                      {sk.tags.map((tg, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 bg-white border border-slate-200 rounded">
+                          #{tg}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {sk.deprecatedReason && (
+                    <div className="text-[11px] text-red-700 font-mono">{sk.deprecatedReason}</div>
+                  )}
+                  {editingSkillId === sk.id && (
+                    <div className="p-2.5 bg-white border border-slate-300 rounded space-y-2">
+                      <div className="text-[11px] font-semibold text-slate-800">{tx('Skill szerkesztése')}</div>
+                      <input
+                        type="text"
+                        value={editSkillForm.description}
+                        onChange={(e) => setEditSkillForm({ ...editSkillForm, description: e.target.value })}
+                        placeholder={tx('Rövid leírás')}
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                      />
+                      <input
+                        type="text"
+                        value={editSkillForm.whenToUse}
+                        onChange={(e) => setEditSkillForm({ ...editSkillForm, whenToUse: e.target.value })}
+                        placeholder={tx('Mikor használd (whenToUse, opc.)')}
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                      />
+                      <input
+                        type="text"
+                        value={editSkillForm.tags}
+                        onChange={(e) => setEditSkillForm({ ...editSkillForm, tags: e.target.value })}
+                        placeholder={tx('Címkék vesszővel (opc.)')}
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                      />
+                      <textarea
+                        rows={3}
+                        value={editSkillForm.code}
+                        onChange={(e) => setEditSkillForm({ ...editSkillForm, code: e.target.value })}
+                        className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveSkillEdit(sk.id)}
+                        className="px-3 py-1 bg-slate-900 text-white rounded text-[11px] font-medium"
+                      >
+                        {tx('Mentés')}
+                      </button>
+                    </div>
+                  )}
                   <div className="font-mono text-[11px] text-slate-600 whitespace-pre-wrap">{sk.sandboxReport}</div>
                   {sk.testReport && (
                     <div className="font-mono text-[11px] text-slate-700 bg-white border border-slate-200 rounded p-1.5 whitespace-pre-wrap">

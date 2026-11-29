@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -25,7 +25,7 @@ import {
   Workflow,
   Youtube,
 } from 'lucide-react';
-import type { NovaSwarmState, WorkflowStep } from '../../shared/types';
+import type { NovaSwarmState, ScheduleAwareness, WorkflowStep } from '../../shared/types';
 import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 
@@ -100,11 +100,22 @@ export const EcosystemView: React.FC<Props> = ({ state, onRefreshState }) => {
   const [selectedEmail, setSelectedEmail] = useState<{ uid: number; subject: string; from: string; date: string; body: string } | null>(null);
   const [loadingEmailUid, setLoadingEmailUid] = useState<number | null>(null);
 
-  // Calendar (Ú8)
+  // Calendar (Ú8 + B9)
   const [calTitle, setCalTitle] = useState('');
   const [calStart, setCalStart] = useState('');
   const [calRem, setCalRem] = useState(15);
   const [icsText, setIcsText] = useState('');
+  const [scheduleAwareness, setScheduleAwareness] = useState<ScheduleAwareness | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'calendar') return;
+    void fetch('/api/calendar/awareness')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: ScheduleAwareness | null) => {
+        if (d) setScheduleAwareness(d);
+      })
+      .catch(() => {});
+  }, [tab, state.calendarEvents.length]);
 
   // Smart Home (Ú13)
   const [shName, setShName] = useState('');
@@ -594,7 +605,22 @@ export const EcosystemView: React.FC<Props> = ({ state, onRefreshState }) => {
       )}
 
       {tab === 'email' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-white text-xs">
+            <span className="font-semibold text-slate-800">{tx('E-mail biztonsági védelem')}</span>
+            <span
+              className={`px-2.5 py-0.5 rounded font-mono font-semibold border ${
+                state.settings.emailCalendarWriteEnabled
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              }`}
+            >
+              {state.settings.emailCalendarWriteEnabled
+                ? tx('Írási mód engedélyezve')
+                : tx('Csak olvasható mód (írás letiltva)')}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
             <h2 className="text-base font-semibold text-slate-900">{tx('IMAP Beállítás & Beérkező E-mailek')}</h2>
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -736,11 +762,50 @@ export const EcosystemView: React.FC<Props> = ({ state, onRefreshState }) => {
             </button>
           </div>
         </div>
+        </div>
       )}
 
       {tab === 'calendar' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900">{tx('Naptár Események, Emlékeztetők & ICS Import')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">{tx('Naptár Események, Emlékeztetők & ICS Import')}</h2>
+            <span
+              className={`px-2.5 py-0.5 rounded text-xs font-mono font-semibold border ${
+                state.settings.emailCalendarWriteEnabled
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              }`}
+            >
+              {state.settings.emailCalendarWriteEnabled
+                ? tx('Írási mód engedélyezve')
+                : tx('Csak olvasható mód (írás letiltva)')}
+            </span>
+          </div>
+          {scheduleAwareness && (
+            <div
+              className={`p-3 rounded-lg border text-xs space-y-1 ${
+                scheduleAwareness.inMeeting
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                <span>{tx('Naptár tudatosság (Schedule Awareness)')}</span>
+                <span className="font-mono text-[11px]">
+                  {scheduleAwareness.inMeeting
+                    ? tx('Jelenleg megbeszélésen vagy — csendes mód javasolt')
+                    : tx('Szabad időablak')}
+                </span>
+              </div>
+              <div className="text-slate-600">{scheduleAwareness.morningAgendaSummary}</div>
+              {scheduleAwareness.upcomingEvent && (
+                <div className="font-mono text-[11px] text-slate-700">
+                  {tx('Közelgő:')} {scheduleAwareness.upcomingEvent.title} ·{' '}
+                  {new Date(scheduleAwareness.upcomingEvent.startAt).toLocaleString(intlLocale)}
+                </div>
+              )}
+            </div>
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -807,6 +872,9 @@ export const EcosystemView: React.FC<Props> = ({ state, onRefreshState }) => {
 
       {tab === 'smarthome' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            {tx('Szobákba rendezés és szokástanulás az Autonómia Központban érhető el.')}
+          </div>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">{tx('Okosotthon (Home Assistant REST & MQTT)')}</h2>
             <button

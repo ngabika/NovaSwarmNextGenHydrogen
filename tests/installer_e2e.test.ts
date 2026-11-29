@@ -193,3 +193,38 @@ test('2: half-installed state (webAuthEnabled=true without password hash) surfac
     env.restore();
   }
 });
+
+test('A1: installer / Ollama selector chooses qwen2.5:1.5b on 3GB 1-core host and never assigns moondream to non-vision roles', async () => {
+  const env = createTempEnv();
+  try {
+    const { selectOptimalOllamaSuite } = await import('../server/system/ollamaSelector');
+    const selection = await selectOptimalOllamaSuite({
+      arch: 'x64',
+      platform: 'linux',
+      isArm: false,
+      isRaspberryPi: false,
+      boardModel: '3GB 1-Core VM',
+      cpuCores: 1,
+      cpuFlags: ['avx2'],
+      hasAvx2: true,
+      hasNeon: false,
+      ramTotalMb: 3072,
+      ramFreeMb: 2100,
+      swapTotalMb: 1024,
+      zramPresent: false,
+      diskFreeMb: 40000,
+      storageKind: 'ssd_or_nvme',
+      gpuVendor: 'none',
+      gpuName: 'none',
+      gpuVramMb: 0,
+    });
+    assert.equal(selection.mainModel, 'qwen2.5:1.5b');
+    assert.notEqual(selection.mainModel, 'moondream');
+    assert.notEqual(selection.fastModel, 'moondream');
+    assert.notEqual(selection.codeModel, 'moondream');
+    assert.notEqual(selection.embeddingModel, 'moondream');
+  } finally {
+    env.restore();
+  }
+});
+

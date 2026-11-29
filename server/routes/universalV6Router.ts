@@ -5,14 +5,18 @@ import {
   createAutonomyRule,
   createQuickMacro,
   createSmartReminder,
+  deleteAutonomyRule,
   dispatchSwarmMeshTask,
+  dryRunAutonomyRule,
   evaluateAutonomyRules,
   executeQuickMacro,
+  parseNaturalLanguageRule,
   processDueSmartReminders,
   runDockerWatchtowerHeal,
   runForensicSystemSnapshot,
   runLanSentinelAndSpeedtest,
   trustLanMacAddress,
+  updateAutonomyRule,
 } from '../power/batch6ApexEngine';
 
 export function createUniversalV6Router(broadcastEvent: (type: string, payload?: unknown) => void): express.Router {
@@ -32,6 +36,8 @@ export function createUniversalV6Router(broadcastEvent: (type: string, payload?:
         actionKind: AutonomyRule['actionKind'];
         actionTarget: string;
         cooldownMinutes?: number;
+        naturalLanguageSource?: string;
+        maxRunsPerHour?: number;
       };
       const rule = createAutonomyRule(body);
       broadcastEvent('state:updated');
@@ -41,23 +47,45 @@ export function createUniversalV6Router(broadcastEvent: (type: string, payload?:
     }
   });
 
+  router.post('/rules/parse-nl', async (req, res) => {
+    try {
+      const { text, save } = (req.body || {}) as { text?: string; save?: boolean };
+      if (!text?.trim()) {
+        return res.status(400).json({ ok: false, error: 'A természetes nyelvű szabály szövege kötelező.' });
+      }
+      const parsedOut = await parseNaturalLanguageRule(text.trim());
+      let createdRule: AutonomyRule | undefined;
+      if (save) {
+        createdRule = createAutonomyRule(parsedOut.parsed);
+        broadcastEvent('state:updated');
+      }
+      res.json({ ok: true, ...parsedOut, rule: createdRule });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   router.patch('/rules/:id', (req, res) => {
-    const { enabled } = req.body as { enabled?: boolean };
-    updateState((s) => {
-      s.autonomyRules = (s.autonomyRules || []).map((r) =>
-        r.id === req.params.id && typeof enabled === 'boolean' ? { ...r, enabled } : r
-      );
-    });
+    const updated = updateAutonomyRule(req.params.id, req.body || {});
+    if (!updated) return res.status(404).json({ ok: false, error: 'Szabály nem található.' });
+    broadcastEvent('state:updated');
+    res.json({ ok: true, rule: updated });
+  });
+
+  router.delete('/rules/:id', (req, res) => {
+    deleteAutonomyRule(req.params.id);
     broadcastEvent('state:updated');
     res.json({ ok: true });
   });
 
-  router.delete('/rules/:id', (req, res) => {
-    updateState((s) => {
-      s.autonomyRules = (s.autonomyRules || []).filter((r) => r.id !== req.params.id);
-    });
-    broadcastEvent('state:updated');
-    res.json({ ok: true });
+  router.post('/rules/:id/dry-run', (req, res) => {
+    try {
+      const result = dryRunAutonomyRule(req.params.id, req.body || undefined);
+      broadcastEvent('state:updated');
+      res.json(result);
+    } catch (err) {
+      res.status(404).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   router.post('/rules/evaluate', async (req, res) => {

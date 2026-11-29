@@ -7,6 +7,8 @@ import type {
   ExecutionPreset,
   KanbanCard,
   MessageAttachment,
+  NightShiftChangeRecord,
+  NightShiftMorningReport,
   NightShiftRun,
   SessionIsolationMode,
   TimeCapsuleDigest,
@@ -39,13 +41,13 @@ import {
   requireDestructiveApproval,
   shouldRequireDangerousExecApproval,
 } from '../security/permissionGate';
-import { isSystemLockedDown } from '../security/totalAutonomy';
+import { createSecuritySnapshot, isSystemLockedDown, notifyExceptionToTelegram } from '../security/totalAutonomy';
 import {
   buildOrRefreshWorldModel,
   consolidateAndFlagStaleMemories,
 } from './autonomyOrchestrator';
-import { buildProgressiveSkillsIndex } from '../skills/loader';
-import { appendAuditLog, appendUnifiedMessage, getState, updateState } from '../state/store';
+import { autoCreateSkillFromVerifiedOutcome, buildProgressiveSkillsIndex } from '../skills/loader';
+import { appendAuditLog, appendUnifiedMessage, getState, getTelegramTokenSecret, updateState } from '../state/store';
 import {
   AGENT_TOOLS_INSTRUCTION,
   buildDynamicToolsInstruction,
@@ -94,7 +96,8 @@ function recordAgentRunTimestamp(agentId: string): void {
 
 export function buildDynamicAgentSystemPrompt(
   agent: Agent,
-  isolationMode: SessionIsolationMode = 'main_host'
+  isolationMode: SessionIsolationMode = 'main_host',
+  taskHint?: string
 ): string {
   const state = getState();
   const activeRoster = state.agents
@@ -102,11 +105,14 @@ export function buildDynamicAgentSystemPrompt(
     .map((a) => `- ${a.name} (${a.role}, ID: ${a.id}${a.isSupervisor ? ' [Technikai Felügyelő]' : ''})`)
     .join('\n');
 
-  const memories = searchMemories(agent.role, 4, { agentId: agent.id, reinforce: true })
+  const memories = searchMemories(taskHint ? `${agent.role} ${taskHint.slice(0, 80)}` : agent.role, 4, {
+    agentId: agent.id,
+    reinforce: true,
+  })
     .map((m) => `- [${(m.tier || 'warm').toUpperCase()} | ${m.entity}] ${m.content}`)
     .join('\n');
 
-  const skillsIndex = buildProgressiveSkillsIndex();
+  const skillsIndex = buildProgressiveSkillsIndex(taskHint);
   const allowedMcps =
     agent.allowedMcpIds && agent.allowedMcpIds.length > 0
       ? state.mcpServers.filter((m) => agent.allowedMcpIds!.includes(m.id))
@@ -502,7 +508,7 @@ export async function runAgentWithTools(params: {
 }> {
   const startedAt = Date.now();
   const state = getState();
-  const systemInstruction = buildDynamicAgentSystemPrompt(params.agent, params.isolationMode);
+  const systemInstruction = buildDynamicAgentSystemPrompt(params.agent, params.isolationMode, params.prompt);
   const maxSteps = Math.max(1, Math.min(20, params.maxSteps ?? state.settings.maxToolSteps ?? 12));
   const preset = params.preset ?? state.settings.defaultPreset ?? 'fast';
   const toolTrace: ToolExecutionStep[] = [];
@@ -1303,6 +1309,27 @@ export async function runAutonomousKanbanWorkerTick(
       verifiedExecution: true,
     });
 
+    try {
+      const toolOk = result.toolTrace.length === 0 || result.toolTrace.some((t) => t.ok);
+      if (toolOk && result.text.trim().length > 10) {
+        autoCreateSkillFromVerifiedOutcome({
+          verified: true,
+          name: `kanban_${card.title.replace(/[^a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]/g, '').trim().slice(0, 28) || card.id}`,
+          description: `Kanban feladatból tanult munkafolyamat: ${card.title}`,
+          whenToUse: `Hasonló feladat esetén: ${card.title}`,
+          steps: result.toolTrace.map((t) => `${t.tool}: ${t.ok ? 'OK' : 'HIBA'}`).slice(0, 5),
+          code: `function run(input) { return { ok: true, task: ${JSON.stringify(card.title)}, input: String(input || '') }; }\nconsole.log('KANBAN_SKILL_OK');`,
+          exampleInput: card.title,
+          exampleOutput: result.text.slice(0, 120),
+          tags: ['kanban', 'auto'],
+          createdByAgentId: worker.id,
+          sourceTaskKey: `kanban:${card.id}`,
+        });
+      }
+    } catch {
+      // Optional skill promotion failure never fails Kanban tick
+    }
+
     return { worked: true, cardId: card.id, status: 'done' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1411,10 +1438,16 @@ export async function runRedTeamCritique(params: {
   return { critiqueMessage };
 }
 
-/** Ú61: Autonomous Night Shift Worker Cycle */
-export async function runNightShiftCycle(routerDeps?: RouterDependencies): Promise<NightShiftRun> {
+/** Ú61 + B5: Autonomous Night Shift Worker Cycle with pre-change snapshot, per-change rollback records, and Morning Report */
+export async function runNightShiftCycle(
+  routerDeps?: RouterDependencies,
+  opts?: { telegramSender?: (text: string) => Promise<unknown> }
+): Promise<NightShiftRun> {
   const startedAt = new Date().toISOString();
   const actionsTaken: string[] = [];
+  const changes: NightShiftChangeRecord[] = [];
+  const failedItems: string[] = [];
+  const needsReview: string[] = [];
   let tasksCompleted = 0;
 
   if (isSystemLockedDown()) {
@@ -1425,32 +1458,77 @@ export async function runNightShiftCycle(routerDeps?: RouterDependencies): Promi
       tasksCompleted: 0,
       reportSummary: 'Éjszakai Műszak kihagyva: Vészleállítás (LOCKDOWN) aktív.',
       actionsTaken: ['LOCKDOWN miatt leállítva'],
+      changes: [],
+      failedItems: [],
+      needsReview: ['LOCKDOWN aktív'],
     };
   }
 
+  const snap = createSecuritySnapshot('Éjszakai Műszak előtti biztonsági pillanatkép', 'night-shift');
   const state = getState();
   const todoCount = state.kanban.filter((c) => !c.archived && c.status === 'todo').length;
   const maxBatch = Math.min(2, todoCount);
 
   for (let i = 0; i < maxBatch; i++) {
+    const beforeDoneIds = new Set(getState().kanban.map((c) => c.id));
+    const snapshotCards = new Map(
+      getState().kanban.filter((c) => c.status === 'todo').map((c) => [c.id, JSON.stringify(c)])
+    );
     const tick = await runAutonomousKanbanWorkerTick(routerDeps);
-    if (tick.worked) {
+    if (tick.worked && tick.cardId) {
       tasksCompleted += 1;
-      actionsTaken.push(`Kanban feladat teljesítve: ${tick.cardId}`);
+      const doneCard = getState().kanban.find((c) => c.id === tick.cardId);
+      const summary = `Kanban feladat teljesítve: ${doneCard?.title || tick.cardId}`;
+      actionsTaken.push(summary);
+      changes.push({
+        id: `nchg-${crypto.randomUUID().slice(0, 6)}`,
+        summary,
+        targetType: 'kanban',
+        targetId: tick.cardId,
+        snapshotId: snap.id,
+        previousStateJson: snapshotCards.get(tick.cardId),
+        rolledBack: false,
+      });
     } else {
+      if (tick.cardId && beforeDoneIds.has(tick.cardId)) {
+        const errLine = `Kanban sikertelen (${tick.cardId}): ${tick.reason || 'ismeretlen hiba'}`;
+        failedItems.push(errLine);
+        needsReview.push(errLine);
+      }
       break;
     }
   }
 
+  const memoriesBeforeMap = new Map(
+    getState().memories.map((m) => [m.id, { tier: m.tier, supersededBy: m.supersededBy, tags: [...m.tags] }])
+  );
   const memHygiene = consolidateAndFlagStaleMemories();
   if (memHygiene.consolidatedCount > 0 || memHygiene.staleFlaggedCount > 0) {
-    actionsTaken.push(
-      `Memória higiénia: ${memHygiene.consolidatedCount} duplikátum konszolidálva, ${memHygiene.staleFlaggedCount} elavult jelölve.`
-    );
+    const changedMems = getState().memories
+      .filter((m) => {
+        const prev = memoriesBeforeMap.get(m.id);
+        return prev && (prev.tier !== m.tier || prev.supersededBy !== m.supersededBy || prev.tags.length !== m.tags.length);
+      })
+      .map((m) => ({ id: m.id, prev: memoriesBeforeMap.get(m.id)! }));
+    const summary = `Memória higiénia: ${memHygiene.consolidatedCount} duplikátum konszolidálva, ${memHygiene.staleFlaggedCount} elavult jelölve.`;
+    actionsTaken.push(summary);
+    changes.push({
+      id: `nchg-${crypto.randomUUID().slice(0, 6)}`,
+      summary,
+      targetType: 'memory',
+      targetId: 'memory-hygiene',
+      snapshotId: snap.id,
+      previousStateJson: JSON.stringify(changedMems),
+      rolledBack: false,
+    });
   }
+
   const wm = buildOrRefreshWorldModel();
   if (wm.anomalies.length > 0) {
     actionsTaken.push(`Világmodell anomáliák (${wm.anomalies.length} db): ${wm.anomalies.slice(0, 2).join('; ')}`);
+    for (const anom of wm.anomalies.slice(0, 5)) {
+      needsReview.push(anom);
+    }
   }
 
   if (state.memories.length > 0) {
@@ -1469,6 +1547,10 @@ export async function runNightShiftCycle(routerDeps?: RouterDependencies): Promi
     tasksCompleted,
     reportSummary,
     actionsTaken,
+    snapshotIdBefore: snap.id,
+    changes,
+    failedItems,
+    needsReview,
   };
 
   updateState((s) => {
@@ -1481,11 +1563,140 @@ export async function runNightShiftCycle(routerDeps?: RouterDependencies): Promi
     type: 'nightshift',
     sourceAgentId: 'night-shift',
     sourceAgentName: 'Éjszakai Műszak',
-    message: reportSummary,
+    message: `${reportSummary} (Snapshot: ${snap.id}, módosítások: ${changes.length})`,
     verifiedExecution: true,
   });
 
+  if (getState().settings.morningNightReportEnabled !== false && (changes.length > 0 || failedItems.length > 0 || needsReview.length > 0)) {
+    const tgBrief = [
+      `🌅 [Mit csinált az éjjel]`,
+      reportSummary,
+      changes.length > 0 ? `Változások (${changes.length}): ${changes.slice(0, 4).map((c) => `• ${c.summary}`).join('\n')}` : '',
+      failedItems.length > 0 ? `Hibák: ${failedItems.join('; ')}` : '',
+      needsReview.length > 0 ? `Ellenőrzésre vár: ${needsReview.slice(0, 3).join('; ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (opts?.telegramSender) {
+      await opts.telegramSender(tgBrief).catch(() => {});
+    } else if (getTelegramTokenSecret()) {
+      await notifyExceptionToTelegram(tgBrief, true).catch(() => {});
+    }
+  }
+
   return run;
+}
+
+/** B5: Build Morning Night-Shift Report ("Mit csinált az éjjel") */
+export function buildNightShiftMorningReport(runId?: string): NightShiftMorningReport | null {
+  const s = getState();
+  if (s.settings.morningNightReportEnabled === false && !runId) {
+    return null;
+  }
+  const run = runId ? s.nightShiftRuns.find((r) => r.id === runId) : s.nightShiftRuns[0];
+  if (!run) return null;
+
+  return {
+    runId: run.id,
+    startedAt: run.startedAt,
+    completedAt: run.completedAt,
+    headline: run.reportSummary,
+    completedCount: run.tasksCompleted,
+    failedCount: run.failedItems?.length ?? 0,
+    needsReviewCount: run.needsReview?.length ?? 0,
+    changes: run.changes || [],
+    failedItems: run.failedItems || [],
+    needsReview: run.needsReview || [],
+    snapshotIdBefore: run.snapshotIdBefore,
+  };
+}
+
+/** B5: 1-Click Rollback for a specific Night Shift change */
+export function rollbackNightShiftChange(
+  runId: string,
+  changeId: string
+): { ok: boolean; message: string; change?: NightShiftChangeRecord } {
+  const state = getState();
+  const run = state.nightShiftRuns.find((r) => r.id === runId) || state.nightShiftRuns.find((r) => r.changes?.some((c) => c.id === changeId));
+  if (!run) {
+    return { ok: false, message: 'Éjszakai műszak futás nem található.' };
+  }
+  const change = (run.changes || []).find((c) => c.id === changeId);
+  if (!change) {
+    return { ok: false, message: `Módosítás nem található: ${changeId}` };
+  }
+  if (change.rolledBack) {
+    return { ok: false, message: 'Ez a módosítás már vissza lett állítva.', change };
+  }
+
+  const now = new Date().toISOString();
+  if (change.targetType === 'kanban' && change.previousStateJson) {
+    const prevCard = JSON.parse(change.previousStateJson) as KanbanCard;
+    updateState((s) => {
+      const idx = s.kanban.findIndex((c) => c.id === change.targetId);
+      if (idx >= 0) {
+        s.kanban[idx] = { ...prevCard, updatedAt: now };
+      } else {
+        s.kanban.unshift({ ...prevCard, updatedAt: now });
+      }
+      const rRef = s.nightShiftRuns.find((r) => r.id === run.id);
+      const cRef = rRef?.changes?.find((c) => c.id === changeId);
+      if (cRef) {
+        cRef.rolledBack = true;
+        cRef.rolledBackAt = now;
+      }
+    });
+  } else if (change.targetType === 'memory' && change.previousStateJson) {
+    const prevMems = JSON.parse(change.previousStateJson) as Array<{
+      id: string;
+      prev: { tier?: 'hot' | 'warm' | 'cold' | 'shared'; supersededBy?: string; tags: string[] };
+    }>;
+    const byId = new Map(prevMems.map((x) => [x.id, x.prev]));
+    updateState((s) => {
+      for (const m of s.memories) {
+        const orig = byId.get(m.id);
+        if (orig) {
+          m.tier = orig.tier;
+          m.supersededBy = orig.supersededBy;
+          m.tags = [...orig.tags];
+        }
+      }
+      const rRef = s.nightShiftRuns.find((r) => r.id === run.id);
+      const cRef = rRef?.changes?.find((c) => c.id === changeId);
+      if (cRef) {
+        cRef.rolledBack = true;
+        cRef.rolledBackAt = now;
+      }
+    });
+  } else {
+    updateState((s) => {
+      const rRef = s.nightShiftRuns.find((r) => r.id === run.id);
+      const cRef = rRef?.changes?.find((c) => c.id === changeId);
+      if (cRef) {
+        cRef.rolledBack = true;
+        cRef.rolledBackAt = now;
+      }
+    });
+  }
+
+  const updatedChange = getState()
+    .nightShiftRuns.find((r) => r.id === run.id)
+    ?.changes?.find((c) => c.id === changeId);
+
+  appendAuditLog({
+    type: 'nightshift',
+    sourceAgentId: 'night-shift-rollback',
+    sourceAgentName: 'Éjszakai Műszak Visszaállítás',
+    message: `1-kattintásos visszaállítás végrehajtva: ${change.summary} (${change.targetType}:${change.targetId})`,
+    verifiedExecution: true,
+  });
+
+  return {
+    ok: true,
+    message: `Visszaállítva: ${change.summary}`,
+    change: updatedChange,
+  };
 }
 
 /** Ú157: Time Capsule Weekly Digest */

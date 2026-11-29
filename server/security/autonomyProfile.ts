@@ -422,6 +422,8 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'lanSubnetAllowlist',
   'autoPhoenixSnapshotInFullAutonomy',
   'killSwitchActive',
+  'emailCalendarWriteEnabled',
+  'mcpWhitelistedCatalogSources',
 ] as const;
 
 export function getChangedSecuritySettingsKeys(

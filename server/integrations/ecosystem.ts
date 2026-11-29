@@ -7,10 +7,13 @@ import type {
   EmailSummaryItem,
   ExpenseRecord,
   RssFeedItem,
+  ScheduleAwareness,
 } from '../../shared/types';
+export type { ScheduleAwareness };
 import { invokeWithFailover } from '../providers/router';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { requireDestructiveApproval } from '../security/permissionGate';
+import { evaluateUntrustedActionGuard, tagUntrustedContent } from '../security/totalAutonomy';
 import { appendAuditLog, getNamedSecret, getState, setNamedSecret, updateState } from '../state/store';
 
 function decodeXml(s: string): string {
@@ -250,7 +253,8 @@ export async function syncRecentEmailsViaImap(): Promise<{
       const from = (hdr.match(/^From:\s*(.+)$/im)?.[1] || '').trim();
       const subject = (hdr.match(/^Subject:\s*(.+)$/im)?.[1] || '(Nincs tárgy)').trim();
       const date = (hdr.match(/^Date:\s*(.+)$/im)?.[1] || '').trim();
-      items.unshift({ uid, from, subject, date, snippet: '' });
+      const snippet = tagUntrustedContent('imap-email', `${from} | ${subject}`);
+      items.unshift({ uid, from, subject, date, snippet });
     }
     updateState((s) => {
       s.emailConfig.recentEmails = items.slice(0, 15);
@@ -314,7 +318,8 @@ export async function fetchEmailBodyByUid(uid: number): Promise<{ ok: boolean; b
     });
     const bodyMatch = raw.match(/BODY\[TEXT\][^\r\n]*\r\n([\s\S]*?)\r\n\)\r\nB3 OK/i);
     const cleaned = (bodyMatch?.[1] || raw).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
-    return { ok: true, body: cleaned || '(üres levéltörzs)' };
+    const tagged = cleaned ? tagUntrustedContent('imap-email-body', cleaned) : '(üres levéltörzs)';
+    return { ok: true, body: tagged };
   } catch (err) {
     return { ok: false, body: '', error: err instanceof Error ? err.message : String(err) };
   }
@@ -326,7 +331,35 @@ export async function sendEmailViaSmtp(params: {
   text: string;
   inReplyTo?: string;
   requireApproval?: boolean;
-}): Promise<{ sent: boolean; pendingApproval?: boolean; approvalId?: string; message: string }> {
+  hasUntrustedContext?: boolean;
+}): Promise<{ sent: boolean; blockedReadOnly?: boolean; pendingApproval?: boolean; approvalId?: string; message: string }> {
+  const settings = getState().settings;
+  if (settings.calendarEmailIntegrationEnabled === false) {
+    return { sent: false, message: 'A naptár és e-mail integráció ki van kapcsolva a Beállításokban.' };
+  }
+  if (settings.emailCalendarWriteEnabled !== true) {
+    const msg =
+      'Írásvédett (read-only) alapértelmezés aktív: az e-mail küldés blokkolva van, amíg a Beállításokban engedélyezed az Írás/Küldés kapcsolót.';
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'email-smtp',
+      sourceAgentName: 'Email Biztonsági Kapu',
+      message: `E-mail küldés megtagadva read-only módban (${params.to})`,
+      verifiedExecution: true,
+    });
+    return { sent: false, blockedReadOnly: true, message: msg };
+  }
+
+  const guard = evaluateUntrustedActionGuard({
+    hasUntrustedContext: Boolean(params.hasUntrustedContext),
+    actionName: 'settings_admin',
+    actionArgsText: `${params.to} ${params.subject} ${params.text}`,
+    sourcePromptOrContext: params.text,
+  });
+  if (!guard.allowed) {
+    return { sent: false, message: guard.reason || 'Kritikus Felülvizsgáló blokkolta az e-mail küldést.' };
+  }
+
   const { shouldRequireApproval } = await import('../security/permissionGate');
   if (params.requireApproval && shouldRequireApproval()) {
     const req = requireDestructiveApproval(
@@ -400,12 +433,145 @@ export function parseIcsCalendarText(icsText: string): CalendarEvent[] {
       title: summary,
       startAt: startIso,
       location: location || undefined,
-      notes: description || undefined,
+      notes: tagUntrustedContent('ics-calendar', [summary, location, description].filter(Boolean).join(' — ')),
       reminderMinutes: 15,
       createdAt: new Date().toISOString(),
     });
   }
   return events;
+}
+
+export function createCalendarEventGuarded(input: {
+  title: string;
+  startAt: string;
+  endAt?: string;
+  location?: string;
+  notes?: string;
+  reminderMinutes?: number;
+  hasUntrustedContext?: boolean;
+}): { ok: boolean; blockedReadOnly?: boolean; event?: CalendarEvent; message: string } {
+  const settings = getState().settings;
+  if (settings.calendarEmailIntegrationEnabled === false) {
+    return { ok: false, message: 'A naptár és e-mail integráció ki van kapcsolva.' };
+  }
+  if (settings.emailCalendarWriteEnabled !== true) {
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'calendar-guard',
+      sourceAgentName: 'Naptár Biztonsági Kapu',
+      message: `Naptáresemény létrehozás blokkolva read-only módban (${input.title})`,
+      verifiedExecution: true,
+    });
+    return {
+      ok: false,
+      blockedReadOnly: true,
+      message: 'Írásvédett (read-only) mód aktív: naptár írásához engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
+    };
+  }
+  const guard = evaluateUntrustedActionGuard({
+    hasUntrustedContext: Boolean(input.hasUntrustedContext),
+    actionName: 'settings_admin',
+    actionArgsText: `${input.title} ${input.notes || ''}`,
+  });
+  if (!guard.allowed) {
+    return { ok: false, message: guard.reason || 'Kritikus Felülvizsgáló blokkolta a naptáresemény létrehozását.' };
+  }
+
+  const event: CalendarEvent = {
+    id: `cal-${crypto.randomUUID().slice(0, 8)}`,
+    title: input.title.trim(),
+    startAt: input.startAt,
+    endAt: input.endAt,
+    location: input.location,
+    notes: input.notes,
+    reminderMinutes: input.reminderMinutes ?? 15,
+    createdAt: new Date().toISOString(),
+  };
+  updateState((s) => {
+    s.calendarEvents.unshift(event);
+  });
+  return { ok: true, event, message: 'Naptáresemény létrehozva.' };
+}
+
+export function deleteCalendarEventGuarded(eventId: string): {
+  ok: boolean;
+  blockedReadOnly?: boolean;
+  message: string;
+} {
+  const settings = getState().settings;
+  if (settings.calendarEmailIntegrationEnabled === false) {
+    return { ok: false, message: 'A naptár és e-mail integráció ki van kapcsolva.' };
+  }
+  if (settings.emailCalendarWriteEnabled !== true) {
+    return {
+      ok: false,
+      blockedReadOnly: true,
+      message: 'Írásvédett (read-only) mód aktív: naptáresemény törlése blokkolva.',
+    };
+  }
+  const before = getState().calendarEvents.length;
+  updateState((s) => {
+    s.calendarEvents = s.calendarEvents.filter((e) => e.id !== eventId);
+  });
+  return {
+    ok: getState().calendarEvents.length < before,
+    message: getState().calendarEvents.length < before ? 'Esemény törölve.' : 'Esemény nem található.',
+  };
+}
+
+
+export function getScheduleAwareness(now = new Date()): ScheduleAwareness {
+  const s = getState();
+  if (s.settings.calendarEmailIntegrationEnabled === false) {
+    return {
+      inMeeting: false,
+      quietModeRecommended: false,
+      currentEvent: null,
+      upcomingEvent: null,
+      todaysEvents: [],
+      morningAgendaSummary: 'Naptár integráció kikapcsolva.',
+    };
+  }
+
+  const nowMs = now.getTime();
+  const todayStr = now.toISOString().slice(0, 10);
+  const events = [...(s.calendarEvents || [])].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+
+  let currentEvent: CalendarEvent | null = null;
+  let upcomingEvent: CalendarEvent | null = null;
+  const todaysEvents: CalendarEvent[] = [];
+
+  for (const ev of events) {
+    const startMs = Date.parse(ev.startAt);
+    if (!Number.isFinite(startMs)) continue;
+    const endMs = ev.endAt && Number.isFinite(Date.parse(ev.endAt)) ? Date.parse(ev.endAt) : startMs + 60 * 60_000;
+    if (ev.startAt.slice(0, 10) === todayStr || (startMs <= nowMs && endMs >= nowMs)) {
+      todaysEvents.push(ev);
+    }
+    if (!currentEvent && startMs <= nowMs && nowMs <= endMs) {
+      currentEvent = ev;
+    } else if (!upcomingEvent && startMs > nowMs && startMs - nowMs <= 2 * 3_600_000) {
+      upcomingEvent = ev;
+    }
+  }
+
+  const inMeeting = Boolean(currentEvent);
+  const morningAgendaSummary =
+    todaysEvents.length > 0
+      ? `Mai naptár (${todaysEvents.length} esemény): ${todaysEvents
+          .slice(0, 5)
+          .map((e) => `${e.title} (${e.startAt.slice(11, 16) || e.startAt})`)
+          .join(', ')}`
+      : 'Ma nincs rögzített naptáresemény.';
+
+  return {
+    inMeeting,
+    quietModeRecommended: inMeeting,
+    currentEvent,
+    upcomingEvent,
+    todaysEvents,
+    morningAgendaSummary,
+  };
 }
 
 /** Ú13: Home Assistant REST + Pure-Node TCP MQTT Publish */

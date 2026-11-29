@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { DynamicToolDef, ProactiveRuleEvent, VisualWatchItem } from '../../shared/types';
 import { sendWakeOnLanPacket } from '../infra/networkAndCluster';
+import { getScheduleAwareness } from '../integrations/ecosystem';
 import { addPersistentMemory } from '../memory/vectorStore';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
 import { invokeWithFailover } from '../providers/router';
@@ -540,12 +541,25 @@ export async function buildProactiveBrief(period: 'morning' | 'evening'): Promis
     upDown.length > 0 ? `• FIGYELEM leállt szolgáltatások: ${upDown.map((u) => u.name).join(', ')}` : '• Uptime célok: rendben',
   ];
 
+  const schedule = getScheduleAwareness();
+  const latestNight = s.nightShiftRuns[0];
+  const nightSummaryLine =
+    period === 'morning' && s.settings.morningNightReportEnabled !== false && latestNight
+      ? `• Éjszakai műszak ("Mit csinált az éjjel"): ${latestNight.reportSummary}`
+      : '';
+
+  const textLines = [
+    ...lines,
+    period === 'morning' ? `• Napi időbeosztás: ${schedule.morningAgendaSummary}` : '',
+    nightSummaryLine,
+  ].filter(Boolean);
+
   if (period === 'evening') {
     const doneToday = s.kanban.filter((c) => c.status === 'done' && c.updatedAt.startsWith(todayStr)).length;
-    lines.push(`• Ma lezárt feladatok: ${doneToday} db · XP Szint: ${s.userXp.level}`);
+    textLines.push(`• Ma lezárt feladatok: ${doneToday} db · XP Szint: ${s.userXp.level}`);
   }
 
-  const text = lines.join('\n');
+  const text = textLines.join('\n');
   const event: ProactiveRuleEvent = {
     id: `pe-${crypto.randomUUID().slice(0, 8)}`,
     kind: period === 'morning' ? 'morning_brief' : 'evening_brief',

@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
-import type { McpAuthType, McpServer, McpTransport } from '../../shared/types';
-import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { McpAuthType, McpPendingInstall, McpServer, McpTransport } from '../../shared/types';
+import { redactLeakedSecrets, validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { assertHostPermission } from '../security/permissionGate';
 import {
   appendAuditLog,
+  createApprovalRequest,
+  deleteMcpCredentialSecret,
   getMcpCredentialSecret,
   getState,
   setMcpCredentialSecret,
@@ -22,6 +26,103 @@ export interface CatalogTemplate {
   kind: 'mcp' | 'skill';
   code?: string;
   capabilities?: string[];
+  requestedPermissions?: string[];
+  riskLevel?: 'low' | 'medium' | 'high';
+  estimatedCostNote?: string;
+}
+
+export interface McpCandidateEvaluation {
+  trustedSource: boolean;
+  riskLevel: 'low' | 'medium' | 'high';
+  requestedPermissions: string[];
+  estimatedCostNote: string;
+  worthIt: boolean;
+  rationale: string;
+}
+
+export function loadLocalMcpCatalog(catalogPath?: string): CatalogTemplate[] {
+  const configured = catalogPath?.trim() || getState().settings.mcpCatalogPath?.trim() || 'config/mcp-catalog.json';
+  const resolved = path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
+  if (!fs.existsSync(resolved)) {
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(resolved, 'utf8');
+    const parsed = JSON.parse(raw) as { items?: CatalogTemplate[] } | CatalogTemplate[];
+    const items = Array.isArray(parsed) ? parsed : parsed.items ?? [];
+    return items.filter(
+      (item) => item && typeof item.name === 'string' && (typeof item.endpointUrl === 'string' || typeof item.command === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function isCatalogSourceWhitelisted(sourceOrigin: string): boolean {
+  const clean = sourceOrigin.trim();
+  if (!clean || clean === 'local_catalog' || clean.startsWith('local:')) {
+    return true;
+  }
+  const whitelist = getState().settings.mcpWhitelistedCatalogSources || [];
+  for (const entry of whitelist) {
+    const w = entry.trim();
+    if (!w) continue;
+    if (w === clean || w === 'local_catalog' && clean === 'local_catalog') return true;
+    if (clean.startsWith(w)) return true;
+    try {
+      const cleanUrl = new URL(clean);
+      const wlUrl = new URL(w);
+      if (cleanUrl.origin === wlUrl.origin) return true;
+    } catch {
+      // non-URL literal comparison handled above
+    }
+  }
+  return false;
+}
+
+export function evaluateMcpCandidate(
+  item: CatalogTemplate,
+  sourceOrigin: string,
+  capabilityQuery?: string
+): McpCandidateEvaluation {
+  const trustedSource = isCatalogSourceWhitelisted(sourceOrigin);
+  const perms =
+    Array.isArray(item.requestedPermissions) && item.requestedPermissions.length > 0
+      ? item.requestedPermissions
+      : item.transport === 'stdio'
+      ? ['process:stdio']
+      : ['net:outbound'];
+
+  const hasDangerousPerm = perms.some((p) => /write|exec|shell|admin|sudo|root|\*/i.test(p));
+  const riskLevel: 'low' | 'medium' | 'high' =
+    item.riskLevel || (hasDangerousPerm ? 'high' : item.transport === 'stdio' ? 'medium' : 'low');
+  const estimatedCostNote = item.estimatedCostNote?.trim() || 'Ingyenes / konfigurációtól függő';
+
+  let matchesQuery = true;
+  if (capabilityQuery?.trim()) {
+    const terms = capabilityQuery
+      .toLowerCase()
+      .split(/[^a-z0-9áéíóöőúüű_-]+/i)
+      .filter((t) => t.length >= 2);
+    const hay = `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
+    matchesQuery = terms.length === 0 || terms.some((t) => hay.includes(t));
+  }
+
+  const worthIt = matchesQuery && !(riskLevel === 'high' && !trustedSource);
+  const rationaleParts = [
+    trustedSource ? `Megbízható forrás (${sourceOrigin})` : `Nem ellenőrzött külső forrás (${sourceOrigin})`,
+    `Kockázat: ${riskLevel}`,
+    `Engedélyek: ${perms.join(', ')}`,
+    `Költség: ${estimatedCostNote}`,
+  ];
+  return {
+    trustedSource,
+    riskLevel,
+    requestedPermissions: perms,
+    estimatedCostNote,
+    worthIt,
+    rationale: rationaleParts.join(' · '),
+  };
 }
 
 export function registerMcpServer(input: {
@@ -35,6 +136,12 @@ export function registerMcpServer(input: {
   capabilities?: string[];
   autoDiscovered?: boolean;
   enabled?: boolean;
+  sourceType?: McpServer['sourceType'];
+  sourceOrigin?: string;
+  requestedPermissions?: string[];
+  riskLevel?: McpServer['riskLevel'];
+  estimatedCostNote?: string;
+  trustedSource?: boolean;
 }): McpServer {
   const transport: McpTransport = input.transport || 'http';
   const server: McpServer = {
@@ -54,6 +161,12 @@ export function registerMcpServer(input: {
     metrics: { totalCalls: 0, successCalls: 0, avgLatencyMs: 0, lastCalledAt: null },
     roiVerdict: 'untested',
     autoDiscovered: Boolean(input.autoDiscovered),
+    sourceType: input.sourceType || 'manual',
+    sourceOrigin: input.sourceOrigin,
+    requestedPermissions: input.requestedPermissions,
+    riskLevel: input.riskLevel,
+    estimatedCostNote: input.estimatedCostNote,
+    trustedSource: input.trustedSource,
     lastCheckedAt: null,
     lastCheckMessage:
       input.authType === 'oauth2'
@@ -73,6 +186,31 @@ export function registerMcpServer(input: {
   });
 
   return server;
+}
+
+export function uninstallMcpServer(mcpId: string): boolean {
+  const existing = getState().mcpServers.find((m) => m.id === mcpId);
+  if (!existing) return false;
+
+  deleteMcpCredentialSecret(mcpId);
+  updateState((s) => {
+    s.mcpServers = s.mcpServers.filter((m) => m.id !== mcpId);
+    for (const ag of s.agents) {
+      if (Array.isArray(ag.allowedMcpIds) && ag.allowedMcpIds.includes(mcpId)) {
+        ag.allowedMcpIds = ag.allowedMcpIds.filter((id) => id !== mcpId);
+      }
+    }
+  });
+
+  appendAuditLog({
+    type: 'action',
+    sourceAgentId: 'mcp-manager',
+    sourceAgentName: 'MCP Kezelő',
+    message: `MCP szerver eltávolítva és hitelesítő adatai törölve: ${existing.name} (${mcpId})`,
+    verifiedExecution: true,
+  });
+
+  return true;
 }
 
 export function recordMcpCallOutcome(mcpId: string, ok: boolean, latencyMs: number): void {
@@ -99,10 +237,13 @@ export function recordMcpCallOutcome(mcpId: string, ok: boolean, latencyMs: numb
 export async function autonomousDiscoverAndInstallMcp(opts: {
   capabilityQuery: string;
   catalogUrl?: string;
+  catalogPath?: string;
   catalogItems?: CatalogTemplate[];
+  sourceOrigin?: string;
   autoTest?: boolean;
 }): Promise<{
   installed: McpServer[];
+  pendingApprovals: McpPendingInstall[];
   skipped: string[];
   candidateCount: number;
 }> {
@@ -111,26 +252,100 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
     .split(/[^a-z0-9áéíóöőúüű_-]+/i)
     .filter((t) => t.length >= 2);
   if (queryTerms.length === 0) {
-    return { installed: [], skipped: ['Üres képesség-lekérdezés.'], candidateCount: 0 };
+    return { installed: [], pendingApprovals: [], skipped: ['Üres képesség-lekérdezés.'], candidateCount: 0 };
   }
 
-  let catalog: CatalogTemplate[] = opts.catalogItems ? [...opts.catalogItems] : [];
-  if (opts.catalogUrl?.trim()) {
-    const fetched = await fetchExternalCatalog(opts.catalogUrl.trim());
-    catalog = [...catalog, ...fetched];
+  const state = getState();
+  const effectiveCatalogUrl = opts.catalogUrl?.trim() || (!opts.catalogItems ? state.settings.mcpCatalogUrl?.trim() : '');
+  let catalog: Array<{ item: CatalogTemplate; origin: string }> = [];
+
+  if (opts.catalogItems && opts.catalogItems.length > 0) {
+    const origin = opts.sourceOrigin?.trim() || 'local_catalog';
+    catalog.push(...opts.catalogItems.map((item) => ({ item, origin })));
+  }
+
+  if (effectiveCatalogUrl) {
+    const fetched = await fetchExternalCatalog(effectiveCatalogUrl);
+    catalog.push(...fetched.map((item) => ({ item, origin: effectiveCatalogUrl })));
+  }
+
+  if (!opts.catalogItems && !effectiveCatalogUrl) {
+    const localItems = loadLocalMcpCatalog(opts.catalogPath);
+    catalog.push(...localItems.map((item) => ({ item, origin: 'local_catalog' })));
   }
 
   const existingNames = new Set(getState().mcpServers.map((m) => m.name.toLowerCase()));
+  const existingPendingNames = new Set(
+    (getState().mcpPendingInstalls || []).filter((p) => p.status === 'pending').map((p) => p.name.toLowerCase())
+  );
   const installed: McpServer[] = [];
+  const pendingApprovals: McpPendingInstall[] = [];
   const skipped: string[] = [];
 
-  for (const item of catalog) {
+  for (const { item, origin } of catalog) {
     if (item.kind !== 'mcp' && item.kind !== undefined) continue;
     const hay = `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
     const matches = queryTerms.some((term) => hay.includes(term));
     if (!matches) continue;
-    if (existingNames.has(item.name.trim().toLowerCase())) {
+    const lowerName = item.name.trim().toLowerCase();
+    if (existingNames.has(lowerName)) {
       skipped.push(`${item.name} (már telepítve)`);
+      continue;
+    }
+
+    const evaluation = evaluateMcpCandidate(item, origin, opts.capabilityQuery);
+    const autoDiscoverAllowed = state.settings.mcpAutoDiscoverEnabled !== false;
+    const canAutoInstall = autoDiscoverAllowed && evaluation.trustedSource && evaluation.riskLevel !== 'high';
+
+    if (!canAutoInstall) {
+      if (existingPendingNames.has(lowerName)) {
+        skipped.push(`${item.name} (jóváhagyásra vár)`);
+        continue;
+      }
+      const approval = createApprovalRequest({
+        type: 'sensitive_selfmod',
+        title: `MCP telepítés jóváhagyás: ${item.name}`,
+        commandOrTarget: `${item.name} (${origin})`,
+        requestedBy: 'mcp-autodiscover',
+        impactSummary: evaluation.trustedSource
+          ? `Kézi jóváhagyás szükséges az MCP telepítéséhez (${evaluation.rationale})`
+          : `NEM WHITELISTELT KÜLSŐ MCP FORRÁS — Tulajdonosi jóváhagyás kötelező még Totális Autonómia módban is (${evaluation.rationale})`,
+      });
+
+      const pending: McpPendingInstall = {
+        id: `mcppend-${crypto.randomUUID().slice(0, 8)}`,
+        approvalId: approval.id,
+        name: item.name.trim(),
+        description: item.description.trim(),
+        endpointUrl: item.endpointUrl,
+        transport: item.transport || 'http',
+        command: item.command,
+        args: item.args,
+        authType: item.authType || 'none',
+        sourceOrigin: origin,
+        requestedPermissions: evaluation.requestedPermissions,
+        riskLevel: evaluation.riskLevel,
+        estimatedCostNote: evaluation.estimatedCostNote,
+        capabilities: item.capabilities,
+        worthIt: evaluation.worthIt,
+        rationale: evaluation.rationale,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+
+      updateState((s) => {
+        s.mcpPendingInstalls = [pending, ...(s.mcpPendingInstalls || [])].slice(0, 50);
+      });
+      existingPendingNames.add(lowerName);
+      pendingApprovals.push(pending);
+
+      appendAuditLog({
+        type: 'security',
+        sourceAgentId: 'mcp-autodiscover',
+        sourceAgentName: 'MCP Felderítő',
+        message: `MCP telepítés jóváhagyási sorba téve (${item.name}, forrás: ${origin}): ${evaluation.rationale}`,
+        verifiedExecution: true,
+      });
       continue;
     }
 
@@ -145,6 +360,12 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
       capabilities: item.capabilities,
       autoDiscovered: true,
       enabled: true,
+      sourceType: origin === 'local_catalog' ? 'local_catalog' : 'whitelisted_url',
+      sourceOrigin: origin,
+      requestedPermissions: evaluation.requestedPermissions,
+      riskLevel: evaluation.riskLevel,
+      estimatedCostNote: evaluation.estimatedCostNote,
+      trustedSource: true,
     });
     existingNames.add(created.name.toLowerCase());
 
@@ -165,13 +386,76 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
     });
   }
 
-  return { installed, skipped, candidateCount: catalog.length };
+  return { installed, pendingApprovals, skipped, candidateCount: catalog.length };
 }
 
-export function updateMcpCredentials(
-  mcpId: string,
-  creds: Record<string, string>
-): McpServer | null {
+export async function resolvePendingMcpInstall(
+  pendingId: string,
+  decision: 'approved' | 'rejected',
+  autoTest = false
+): Promise<{ pending: McpPendingInstall | null; installed?: McpServer }> {
+  const pending = (getState().mcpPendingInstalls || []).find((p) => p.id === pendingId);
+  if (!pending) return { pending: null };
+  if (pending.status !== 'pending') {
+    return { pending };
+  }
+
+  const now = new Date().toISOString();
+  let installed: McpServer | undefined;
+
+  if (decision === 'approved') {
+    installed = registerMcpServer({
+      name: pending.name,
+      description: pending.description,
+      endpointUrl: pending.endpointUrl,
+      transport: pending.transport,
+      command: pending.command,
+      args: pending.args,
+      authType: pending.authType,
+      capabilities: pending.capabilities,
+      autoDiscovered: true,
+      enabled: true,
+      sourceType: isCatalogSourceWhitelisted(pending.sourceOrigin) ? 'whitelisted_url' : 'external_url',
+      sourceOrigin: pending.sourceOrigin,
+      requestedPermissions: pending.requestedPermissions,
+      riskLevel: pending.riskLevel,
+      estimatedCostNote: pending.estimatedCostNote,
+      trustedSource: isCatalogSourceWhitelisted(pending.sourceOrigin),
+    });
+    if (autoTest && installed.authType === 'none') {
+      await testMcpConnection(installed.id).catch(() => {});
+    }
+  }
+
+  let updatedPending: McpPendingInstall | null = null;
+  updateState((s) => {
+    const ref = (s.mcpPendingInstalls || []).find((p) => p.id === pendingId);
+    if (ref) {
+      ref.status = decision;
+      ref.resolvedAt = now;
+      updatedPending = { ...ref };
+    }
+    if (pending.approvalId) {
+      const appr = s.approvals.find((a) => a.id === pending.approvalId);
+      if (appr && appr.status === 'pending') {
+        appr.status = decision;
+        appr.resolvedAt = now;
+      }
+    }
+  });
+
+  appendAuditLog({
+    type: 'security',
+    sourceAgentId: 'mcp-manager',
+    sourceAgentName: 'MCP Jóváhagyási Kapu',
+    message: `MCP függő telepítés ${decision === 'approved' ? 'jóváhagyva és telepítve' : 'elutasítva'}: ${pending.name} (${pending.sourceOrigin})`,
+    verifiedExecution: true,
+  });
+
+  return { pending: updatedPending, installed };
+}
+
+export function updateMcpCredentials(mcpId: string, creds: Record<string, string>): McpServer | null {
   setMcpCredentialSecret(mcpId, creds);
   let updated: McpServer | null = null;
   updateState((s) => {
@@ -190,9 +474,6 @@ export function updateMcpCredentials(
   return updated;
 }
 
-/**
- * M20: Execute a short-lived stdio JSON-RPC 2.0 session (initialize -> request) with 6s timeout.
- */
 async function invokeStdioJsonRpc(
   command: string,
   args: string[],
@@ -275,7 +556,7 @@ async function invokeStdioJsonRpc(
       if (!finished) {
         finished = true;
         clearTimeout(timer);
-        reject(new Error(`stdio MCP folyamat kilépett (code=${code}): ${stderrBuf.slice(0, 200)}`));
+        reject(new Error(`stdio MCP folyamat kilépett (code=${code}): ${redactLeakedSecrets(stderrBuf).redacted.slice(0, 200)}`));
       }
     });
 
@@ -292,9 +573,6 @@ async function invokeStdioJsonRpc(
   });
 }
 
-/**
- * REAL network / stdio connection probe.
- */
 export async function testMcpConnection(mcpId: string): Promise<McpServer> {
   const state = getState();
   const srv = state.mcpServers.find((m) => m.id === mcpId);
@@ -340,11 +618,11 @@ export async function testMcpConnection(mcpId: string): Promise<McpServer> {
           target.lastCheckedAt = now;
           target.lastCheckMessage = ok
             ? `Valós stdio JSON-RPC kapcsolat rendben (${srv.command})`
-            : `stdio hiba: ${resp.error?.message}`;
+            : redactLeakedSecrets(`stdio hiba: ${resp.error?.message}`).redacted;
         }
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = redactLeakedSecrets(err instanceof Error ? err.message : String(err)).redacted;
       updateState((s) => {
         const target = s.mcpServers.find((m) => m.id === mcpId);
         if (target) {
@@ -393,7 +671,7 @@ export async function testMcpConnection(mcpId: string): Promise<McpServer> {
       });
     } catch (err) {
       clearTimeout(timer);
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = redactLeakedSecrets(err instanceof Error ? err.message : String(err)).redacted;
       updateState((s) => {
         const target = s.mcpServers.find((m) => m.id === mcpId);
         if (target) {
@@ -410,7 +688,9 @@ export async function testMcpConnection(mcpId: string): Promise<McpServer> {
     type: 'system',
     sourceAgentId: 'mcp-manager',
     sourceAgentName: 'MCP Kezelő',
-    message: `MCP kapcsolat teszt (${finalSrv.name}): ${finalSrv.status} — ${finalSrv.lastCheckMessage}`,
+    message: redactLeakedSecrets(
+      `MCP kapcsolat teszt (${finalSrv.name}): ${finalSrv.status} — ${finalSrv.lastCheckMessage}`
+    ).redacted,
     verifiedExecution: true,
   });
 
@@ -484,9 +764,6 @@ function buildMcpAuthHeaders(srv: McpServer, creds: Record<string, string> | nul
   return headers;
 }
 
-/**
- * Queries a registered MCP HTTP or stdio JSON-RPC 2.0 server for available tools (`tools/list`).
- */
 export async function listMcpTools(
   mcpId: string,
   fetchImpl: typeof fetch = fetch
@@ -539,9 +816,6 @@ export async function listMcpTools(
   };
 }
 
-/**
- * Invokes an MCP tool (`tools/call`) via HTTP JSON-RPC 2.0 or stdio child process.
- */
 export async function callMcpTool(
   mcpId: string,
   toolName: string,
@@ -602,7 +876,7 @@ export async function callMcpTool(
 
   if (data.error?.message) {
     recordMcpCallOutcome(mcpId, false, latencyMs);
-    return { ok: false, output: `MCP hiba: ${data.error.message}`, raw: data };
+    return { ok: false, output: redactLeakedSecrets(`MCP hiba: ${data.error.message}`).redacted, raw: data };
   }
 
   const resObj = data.result as { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | undefined;
@@ -614,6 +888,7 @@ export async function callMcpTool(
   } else {
     output = JSON.stringify(data.result ?? data);
   }
+  const safeOutput = redactLeakedSecrets(output).redacted;
 
   const ok = !resObj?.isError;
   recordMcpCallOutcome(mcpId, ok, latencyMs);
@@ -621,10 +896,9 @@ export async function callMcpTool(
     type: 'action',
     sourceAgentId: 'mcp-manager',
     sourceAgentName: 'MCP Eszköz Hívás',
-    message: `MCP [${srv.name}] -> ${toolName}: ${ok ? 'OK' : 'ERR'} (${latencyMs}ms, ${output.slice(0, 100)})`,
+    message: `MCP [${srv.name}] -> ${toolName}: ${ok ? 'OK' : 'ERR'} (${latencyMs}ms, ${safeOutput.slice(0, 100)})`,
     verifiedExecution: true,
   });
 
-  return { ok, output, raw: data };
+  return { ok, output: safeOutput, raw: data };
 }
-

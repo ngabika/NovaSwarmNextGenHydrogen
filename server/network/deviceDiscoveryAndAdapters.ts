@@ -4,10 +4,13 @@ import dgram from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
 import type {
+  AutonomyRule,
   DeviceAdapterActionRecord,
   DeviceAdapterType,
+  DeviceHabitEvent,
   LanDeviceInventoryItem,
   PendingDeviceCredentialPrompt,
+  SmartHomeHabitProposal,
 } from '../../shared/types';
 import { scanLanArpTable, sendWakeOnLanPacket } from '../infra/networkAndCluster';
 import { redactLeakedSecrets } from '../security/egressAndCrypto';
@@ -1127,6 +1130,9 @@ export async function executeDeviceControl(params: {
       message: `[${device.ip}] ${params.action || 'act'} -> ${actRes.ok ? 'OK' : 'HIBA'}: ${safeResultSummary.slice(0, 180)}`,
       verifiedExecution: actRes.ok,
     });
+    if (actRes.ok && getState().settings.smartHomeHabitLearningEnabled !== false) {
+      recordHabitAction(device.id, params.action || 'act');
+    }
   }
 
   return {
@@ -1191,4 +1197,200 @@ export async function undoDeviceAction(
     });
   }
   return { ok: undoRes.ok, message: cleanMsg };
+}
+
+// ============================================================================
+// B10: Smart Home Room Map & Habit Pattern Learning
+// ============================================================================
+
+export function inferRoomForDevice(dev: LanDeviceInventoryItem): string {
+  const hay = `${dev.hostname || ''} ${dev.vendor || ''} ${dev.adapterType} ${dev.bannerExcerpt || ''}`.toLowerCase();
+  if (/tv|hue|living|nappali|chromecast|sonos|bravia|speaker/.test(hay)) return 'Nappali';
+  if (/nas|synology|proxmox|unifi|openwrt|router|printer|ipp|server|pi|switch|ssh/.test(hay)) return 'Dolgozószoba / Szerver';
+  if (/shelly|tasmota|konyha|kitchen|plug|coffee/.test(hay)) return 'Konyha';
+  if (/bedroom|halo|háló|night/.test(hay)) return 'Hálószoba';
+  return 'Általános';
+}
+
+export function assignDeviceToRoom(deviceId: string, room: string): LanDeviceInventoryItem | null {
+  const cleanRoom = room.trim() || 'Általános';
+  let updated: LanDeviceInventoryItem | null = null;
+  updateState((s) => {
+    const dev = (s.lanDeviceInventory || []).find((d) => d.id === deviceId);
+    if (!dev) return;
+    dev.room = cleanRoom;
+    updated = { ...dev };
+  });
+  if (updated) {
+    appendAuditLog({
+      type: 'action',
+      sourceAgentId: 'smart-home-map',
+      sourceAgentName: 'Okosotthon Térkép',
+      message: `Eszköz szobához rendelve (${(updated as LanDeviceInventoryItem).ip} -> ${cleanRoom})`,
+      verifiedExecution: true,
+    });
+  }
+  return updated;
+}
+
+export function suggestRoomsForDevices(): { updatedCount: number; devices: LanDeviceInventoryItem[] } {
+  let updatedCount = 0;
+  updateState((s) => {
+    for (const dev of s.lanDeviceInventory || []) {
+      if (!dev.room?.trim()) {
+        dev.room = inferRoomForDevice(dev);
+        updatedCount += 1;
+      }
+    }
+  });
+  return { updatedCount, devices: getState().lanDeviceInventory || [] };
+}
+
+export function recordHabitAction(
+  deviceId: string,
+  action: string,
+  timestampIso?: string
+): DeviceHabitEvent | null {
+  const state = getState();
+  if (state.settings.smartHomeHabitLearningEnabled === false) return null;
+  const dev = (state.lanDeviceInventory || []).find((d) => d.id === deviceId);
+  if (!dev) return null;
+
+  const tsDate = timestampIso ? new Date(timestampIso) : new Date();
+  const validTs = Number.isFinite(tsDate.getTime()) ? tsDate : new Date();
+  const evt: DeviceHabitEvent = {
+    id: `habevt-${crypto.randomUUID().slice(0, 8)}`,
+    deviceId: dev.id,
+    deviceName: dev.hostname || dev.ip,
+    room: dev.room || inferRoomForDevice(dev),
+    action: action.trim() || 'toggle',
+    hourOfDay: validTs.getHours(),
+    dayOfWeek: validTs.getDay(),
+    timestamp: validTs.toISOString(),
+  };
+
+  updateState((s) => {
+    s.deviceHabitEvents = [evt, ...(s.deviceHabitEvents || [])].slice(0, 500);
+  });
+  return evt;
+}
+
+export function detectHabitPatternsAndProposeAutomations(minOccurrences = 3): SmartHomeHabitProposal[] {
+  const s = getState();
+  if (s.settings.smartHomeHabitLearningEnabled === false) return [];
+
+  const history = s.deviceHabitEvents || [];
+  const buckets = new Map<string, DeviceHabitEvent[]>();
+  for (const ev of history) {
+    const key = `${ev.deviceId}|${ev.action.toLowerCase()}|${ev.hourOfDay}`;
+    const list = buckets.get(key) || [];
+    list.push(ev);
+    buckets.set(key, list);
+  }
+
+  const existingKeys = new Set(
+    (s.smartHomeHabitProposals || []).map((p) => `${p.deviceId}|${p.action.toLowerCase()}|${p.hourOfDay}`)
+  );
+
+  const created: SmartHomeHabitProposal[] = [];
+  for (const [key, list] of buckets.entries()) {
+    if (list.length < minOccurrences || existingKeys.has(key)) continue;
+    const sample = list[0];
+    const hourStr = `${String(sample.hourOfDay).padStart(2, '0')}:00`;
+    const roomLabel = sample.room || 'Okosotthon';
+    const proposal: SmartHomeHabitProposal = {
+      id: `habprop-${crypto.randomUUID().slice(0, 8)}`,
+      deviceId: sample.deviceId,
+      deviceName: sample.deviceName,
+      room: roomLabel,
+      action: sample.action,
+      hourOfDay: sample.hourOfDay,
+      occurrenceCount: list.length,
+      confidencePct: Math.min(98, 60 + list.length * 8),
+      title: `Szokás-javaslat: ${sample.deviceName} (${sample.action}) ~${hourStr} körül`,
+      description: `Az elmúlt időszakban ${list.length} alkalommal hajtottad végre a(z) "${sample.action}" műveletet a(z) ${roomLabel} helyiségben ${hourStr} környékén.`,
+      suggestedRule: {
+        name: `Szokás (${roomLabel}): ${sample.deviceName} ${hourStr}`,
+        triggerKind: 'manual_event',
+        thresholdValue: 1,
+        actionKind: 'run_agent_prompt',
+        actionTarget: `Hajtsd végre a(z) ${sample.deviceName} (${sample.deviceId}) eszközön a(z) ${sample.action} műveletet (${hourStr} rutin).`,
+        naturalLanguageSource: `Minden nap ${hourStr} körül futtasd: ${sample.deviceName} ${sample.action}`,
+      },
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    created.push(proposal);
+    existingKeys.add(key);
+  }
+
+  if (created.length > 0) {
+    updateState((draft) => {
+      draft.smartHomeHabitProposals = [...created, ...(draft.smartHomeHabitProposals || [])].slice(0, 40);
+    });
+    appendAuditLog({
+      type: 'workflow',
+      sourceAgentId: 'habit-learner',
+      sourceAgentName: 'Okosotthon Szokástanuló',
+      message: `${created.length} új automatizálási javaslat született felismert használati szokások alapján.`,
+      verifiedExecution: true,
+    });
+  }
+
+  return created;
+}
+
+export function resolveHabitProposal(
+  proposalId: string,
+  decision: 'accepted' | 'dismissed'
+): { proposal: SmartHomeHabitProposal | null; createdRule?: AutonomyRule } {
+  const existing = (getState().smartHomeHabitProposals || []).find((p) => p.id === proposalId);
+  if (!existing) return { proposal: null };
+
+  const now = new Date().toISOString();
+  let createdRule: AutonomyRule | undefined;
+
+  if (decision === 'accepted' && existing.status === 'pending') {
+    createdRule = {
+      id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+      name: existing.suggestedRule.name,
+      enabled: true,
+      triggerKind: existing.suggestedRule.triggerKind,
+      thresholdValue: existing.suggestedRule.thresholdValue,
+      actionKind: existing.suggestedRule.actionKind,
+      actionTarget: existing.suggestedRule.actionTarget,
+      cooldownMinutes: 60,
+      maxRunsPerHour: 2,
+      recentRunTimestamps: [],
+      naturalLanguageSource: existing.suggestedRule.naturalLanguageSource,
+      triggerCount: 0,
+      createdAt: now,
+    };
+  }
+
+  let updated: SmartHomeHabitProposal | null = null;
+  updateState((s) => {
+    if (createdRule) {
+      s.autonomyRules = [createdRule, ...(s.autonomyRules || [])];
+    }
+    const target = (s.smartHomeHabitProposals || []).find((p) => p.id === proposalId);
+    if (target) {
+      target.status = decision;
+      target.resolvedAt = now;
+      if (createdRule) target.createdRuleId = createdRule.id;
+      updated = { ...target };
+    }
+  });
+
+  if (updated) {
+    appendAuditLog({
+      type: 'workflow',
+      sourceAgentId: 'habit-learner',
+      sourceAgentName: 'Okosotthon Szokástanuló',
+      message: `Szokás-javaslat ${decision === 'accepted' ? 'elfogadva (szabály létrehozva)' : 'elutasítva'}: ${existing.title}`,
+      verifiedExecution: true,
+    });
+  }
+
+  return { proposal: updated, createdRule };
 }

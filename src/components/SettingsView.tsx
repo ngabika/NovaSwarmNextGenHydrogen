@@ -40,6 +40,10 @@ export const SettingsView: React.FC<Props> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [extBackupPassword, setExtBackupPassword] = useState('');
+  const [extBackupS3Token, setExtBackupS3Token] = useState('');
+  const [extBackupBusy, setExtBackupBusy] = useState(false);
+  const [extBackupMsg, setExtBackupMsg] = useState<string | null>(null);
 
   // Full Autonomy profile activation modal state
   const [autonomyModalOpen, setAutonomyModalOpen] = useState(false);
@@ -82,12 +86,16 @@ export const SettingsView: React.FC<Props> = ({
           telegramToken: telegramToken.trim() || undefined,
           braveSearchKey: braveSearchKey.trim() || undefined,
           homeAssistantToken: homeAssistantToken.trim() || undefined,
+          externalBackupPassword: extBackupPassword.trim() || undefined,
+          externalBackupS3Token: extBackupS3Token.trim() || undefined,
         }),
       });
       if (res.ok) {
         setTelegramToken('');
         setBraveSearchKey('');
         setHomeAssistantToken('');
+        setExtBackupPassword('');
+        setExtBackupS3Token('');
         setLang(restForm.language);
         setSavedMsg(tx('Beállítások mentve és azonnal érvényesítve.'));
         await onRefreshState();
@@ -1679,6 +1687,321 @@ export const SettingsView: React.FC<Props> = ({
                 />
                 <span>{tx('Akciópontok automatikus felismerése megbeszélés- és chat-jegyzetekből')}</span>
               </label>
+            </div>
+          </div>
+
+          {/* A2-B11 Okos Funkciók, Külső Titkosított Mentés & Energia */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {tx('Okos Funkciók, Biztonsági Mentés & Szenzorok (A2–B11)')}
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.skillAutoImproveEnabled !== false}
+                  onChange={(e) => setForm({ ...form, skillAutoImproveEnabled: e.target.checked })}
+                />
+                <span>{tx('Önfejlesztő Skill Store (vázlatok + hibakövetés + keresés)')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.weeklyBenchmarkEnabled !== false}
+                  onChange={(e) => setForm({ ...form, weeklyBenchmarkEnabled: e.target.checked })}
+                />
+                <span>{tx('Heti Önértékelő Benchmark & routing javaslatok')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.mcpAutoDiscoverEnabled !== false}
+                  onChange={(e) => setForm({ ...form, mcpAutoDiscoverEnabled: e.target.checked })}
+                />
+                <span>{tx('Autonóm MCP képesség-felderítés és ROI értékelés')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.morningNightReportEnabled !== false}
+                  onChange={(e) => setForm({ ...form, morningNightReportEnabled: e.target.checked })}
+                />
+                <span>{tx('Reggeli „Mit csinált az éjjel” jelentés és Telegram brief')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.ruleAutomationsEnabled !== false}
+                  onChange={(e) => setForm({ ...form, ruleAutomationsEnabled: e.target.checked })}
+                />
+                <span>{tx('Természetes nyelvű „ha ... akkor” szabálymotor')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.externalEncryptedBackupEnabled)}
+                  onChange={(e) => setForm({ ...form, externalEncryptedBackupEnabled: e.target.checked })}
+                />
+                <span>{tx('Külső titkosított biztonsági mentés (AES-256-GCM)')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.costEnergyMonitorEnabled !== false}
+                  onChange={(e) => setForm({ ...form, costEnergyMonitorEnabled: e.target.checked })}
+                />
+                <span>{tx('Költség & Energia Monitor (CPU TDP / okoskonnektor)')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.calendarEmailIntegrationEnabled !== false}
+                  onChange={(e) => setForm({ ...form, calendarEmailIntegrationEnabled: e.target.checked })}
+                />
+                <span>{tx('Naptár & E-mail tudatosság integráció')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.emailCalendarWriteEnabled)}
+                  onChange={(e) => setForm({ ...form, emailCalendarWriteEnabled: e.target.checked })}
+                />
+                <span className="text-amber-800 dark:text-amber-300 font-medium">
+                  {tx('Naptár/E-mail írás engedélyezése (alapból csak olvasható!)')}
+                </span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.smartHomeHabitLearningEnabled !== false}
+                  onChange={(e) => setForm({ ...form, smartHomeHabitLearningEnabled: e.target.checked })}
+                />
+                <span>{tx('Okosotthon szobatérkép & szokástanulás')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.webPushEnabled !== false}
+                  onChange={(e) => setForm({ ...form, webPushEnabled: e.target.checked })}
+                />
+                <span>{tx('Mobil Web Push értesítések (VAPID)')}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.voiceControlEnabled !== false}
+                  onChange={(e) => setForm({ ...form, voiceControlEnabled: e.target.checked })}
+                />
+                <span>{tx('Hangvezérlés (mikrofon diktálás és TTS)')}</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Helyi MCP katalógus fájl útvonala')}
+                </label>
+                <input
+                  type="text"
+                  value={form.mcpCatalogPath || ''}
+                  onChange={(e) => setForm({ ...form, mcpCatalogPath: e.target.value })}
+                  placeholder="config/mcp-catalog.json"
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Külső MCP katalógus URL (opc.)')}
+                </label>
+                <input
+                  type="url"
+                  value={form.mcpCatalogUrl || ''}
+                  onChange={(e) => setForm({ ...form, mcpCatalogUrl: e.target.value })}
+                  placeholder="https://.../mcp-catalog.json"
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Engedélyezett (whitelist) katalógus források (vesszővel)')}
+                </label>
+                <input
+                  type="text"
+                  value={(form.mcpWhitelistedCatalogSources || []).join(', ')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      mcpWhitelistedCatalogSources: e.target.value
+                        .split(',')
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Gép névleges TDP (Watt)')}
+                </label>
+                <input
+                  type="number"
+                  min="5"
+                  value={form.hostTdpWatts ?? 15}
+                  onChange={(e) => setForm({ ...form, hostTdpWatts: Number(e.target.value) })}
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Áramár (kWh)')}
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={form.electricityPricePerKwh ?? 70}
+                  onChange={(e) => setForm({ ...form, electricityPricePerKwh: Number(e.target.value) })}
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tx('Áram pénzneme')}
+                </label>
+                <input
+                  type="text"
+                  value={form.electricityCurrency || 'HUF'}
+                  onChange={(e) => setForm({ ...form, electricityCurrency: e.target.value })}
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Külső mentés cél típusa')}
+                  </label>
+                  <select
+                    value={form.externalBackupType || 'none'}
+                    onChange={(e) =>
+                      setForm({ ...form, externalBackupType: e.target.value as Settings['externalBackupType'] })
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                  >
+                    <option value="none">{tx('Nincs (kikapcsolva)')}</option>
+                    <option value="usb_mount">{tx('USB / Helyi mappa')}</option>
+                    <option value="ssh_rsync">{tx('Távoli SSH / Rsync')}</option>
+                    <option value="s3_compatible">{tx('S3-kompatibilis tároló')}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Mentési cél útvonal / SSH cél')}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.externalBackupTarget || ''}
+                    onChange={(e) => setForm({ ...form, externalBackupTarget: e.target.value })}
+                    placeholder="/mnt/usb/novaswarm vagy user@nas:/backups"
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('S3 Endpoint URL (opc.)')}
+                  </label>
+                  <input
+                    type="url"
+                    value={form.externalBackupS3Endpoint || ''}
+                    onChange={(e) => setForm({ ...form, externalBackupS3Endpoint: e.target.value })}
+                    placeholder="https://s3.example.com/bucket"
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Titkosítási jelszó (Vaultban tárolva)')}
+                  </label>
+                  <input
+                    type="password"
+                    value={extBackupPassword}
+                    onChange={(e) => setExtBackupPassword(e.target.value)}
+                    placeholder={form.hasExternalBackupPassword ? tx('(mentve)') : 'AES-256-GCM...'}
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('S3 hozzáférési token (opc.)')}
+                  </label>
+                  <input
+                    type="password"
+                    value={extBackupS3Token}
+                    onChange={(e) => setExtBackupS3Token(e.target.value)}
+                    placeholder="Bearer..."
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    disabled={extBackupBusy}
+                    onClick={async () => {
+                      setExtBackupBusy(true);
+                      setExtBackupMsg(null);
+                      try {
+                        const r = await fetch('/api/system/external-backup/run', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            password: extBackupPassword.trim() || undefined,
+                            targetType:
+                              form.externalBackupType && form.externalBackupType !== 'none'
+                                ? form.externalBackupType
+                                : 'usb_mount',
+                            destination: form.externalBackupTarget || undefined,
+                          }),
+                        });
+                        const d = (await r.json().catch(() => ({}))) as {
+                          ok?: boolean;
+                          record?: { fileName?: string; error?: string };
+                          error?: string;
+                        };
+                        if (r.ok && d.ok) {
+                          setExtBackupMsg(tx('Titkosított mentés elkészült: {0}', d.record?.fileName || 'OK'));
+                          await onRefreshState();
+                        } else {
+                          setExtBackupMsg(tx('Mentési hiba: {0}', d.record?.error || d.error || 'HTTP ' + r.status));
+                        }
+                      } finally {
+                        setExtBackupBusy(false);
+                      }
+                    }}
+                    className="w-full px-3 py-1.5 bg-slate-900 text-white rounded font-medium hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {extBackupBusy ? tx('Mentés fut...') : tx('Azonnali titkosított mentés')}
+                  </button>
+                </div>
+              </div>
+              {form.lastExternalBackupStatus && (
+                <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                  {tx('Utolsó:')} {form.lastExternalBackupStatus}{' '}
+                  {form.lastExternalBackupAt ? `(${form.lastExternalBackupAt})` : ''}
+                </div>
+              )}
+              {extBackupMsg && <div className="font-mono text-[11px] text-slate-800">{extBackupMsg}</div>}
+            </div>
+
+            <div className="p-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-[11px]">
+              {tx(
+                'Sima HTTP LAN megjegyzés: A böngészők biztonsági okból a Web Push és a mikrofon engedélyt csak HTTPS vagy localhost alatt adják meg. A rendszer teljes mértékben használható sima HTTP LAN-on is (a Telegram értesítések és hangfájl feltöltés működnek); távoli mobil Push/mikrofonhoz Tailscale HTTPS vagy SSH port-forward ajánlott.'
+              )}
             </div>
           </div>
 

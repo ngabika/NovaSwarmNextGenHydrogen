@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  DollarSign,
+  Home,
   KeyRound,
   Lock,
   Network,
@@ -14,18 +16,25 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Target,
+  Trash2,
   Undo2,
   Unlock,
+  Zap,
 } from 'lucide-react';
 import type {
   AutonomousGoalCycle,
   AutonomyDecisionRecord,
+  AutonomyRule,
   CircuitBreakerTaskRecord,
+  CostAndEnergyReport,
   DeviceAdapterActionRecord,
   LanDeviceInventoryItem,
   PendingDeviceCredentialPrompt,
   SecuritySnapshot,
+  Settings,
+  SmartHomeHabitProposal,
   WeeklySelfEvaluationReport,
   WorldModelEdge,
   WorldModelNode,
@@ -83,6 +92,7 @@ interface NetworkDevicesResponse {
 }
 
 interface Props {
+  settings?: Settings;
   onRefreshState: () => Promise<void>;
 }
 
@@ -105,7 +115,7 @@ function isSecretFieldName(field: string): boolean {
   return /(pass|secret|token|key|community|pin)/i.test(field);
 }
 
-export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
+export const AutonomyCenterView: React.FC<Props> = ({ settings, onRefreshState }) => {
   const { t, tx, intlLocale } = useLocale();
   const [statusData, setStatusData] = useState<TotalAutonomyStatusResponse | null>(null);
   const [networkData, setNetworkData] = useState<NetworkDevicesResponse>({
@@ -124,12 +134,29 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
   // Goal Cycle & Benchmark
   const [goalInput, setGoalInput] = useState('');
 
-  // LAN Discovery & Device Control
+  // LAN Discovery & Device Control + B10 Room Map & Habits
   const [scanTargetsInput, setScanTargetsInput] = useState('');
   const [promptCredInputs, setPromptCredInputs] = useState<Record<string, Record<string, string>>>({});
   const [deviceActionName, setDeviceActionName] = useState<Record<string, string>>({});
   const [deviceActionParams, setDeviceActionParams] = useState<Record<string, string>>({});
   const [deviceControlLog, setDeviceControlLog] = useState<string | null>(null);
+  const [roomDrafts, setRoomDrafts] = useState<Record<string, string>>({});
+  const [habitProposals, setHabitProposals] = useState<SmartHomeHabitProposal[]>([]);
+
+  // B6 Rule Automations
+  const [rulesList, setRulesList] = useState<AutonomyRule[]>([]);
+  const [nlRuleText, setNlRuleText] = useState('');
+  const [nlPreviewText, setNlPreviewText] = useState<string | null>(null);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [editRuleForm, setEditRuleForm] = useState<{
+    name: string;
+    thresholdValue: number;
+    actionTarget: string;
+    maxRunsPerHour: number;
+  }>({ name: '', thresholdValue: 80, actionTarget: '', maxRunsPerHour: 6 });
+
+  // B8 Cost & Energy Monitor
+  const [costEnergy, setCostEnergy] = useState<CostAndEnergyReport | null>(null);
 
   // Decision Log filter
   const [decQuery, setDecQuery] = useState('');
@@ -139,9 +166,12 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
 
   const loadAll = useCallback(async () => {
     try {
-      const [stRes, netRes] = await Promise.all([
+      const [stRes, netRes, rulesRes, energyRes, habitsRes] = await Promise.all([
         fetch('/api/total-autonomy/status', { cache: 'no-store' }),
         fetch('/api/network/devices', { cache: 'no-store' }),
+        fetch('/api/v6/rules', { cache: 'no-store' }),
+        fetch('/api/analytics/cost-energy', { cache: 'no-store' }),
+        fetch('/api/network/habits', { cache: 'no-store' }),
       ]);
       if (stRes.ok) {
         const stJson = (await stRes.json()) as TotalAutonomyStatusResponse;
@@ -150,6 +180,18 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
       if (netRes.ok) {
         const netJson = (await netRes.json()) as NetworkDevicesResponse;
         setNetworkData(netJson);
+      }
+      if (rulesRes.ok) {
+        const rJson = (await rulesRes.json()) as { rules?: AutonomyRule[] };
+        setRulesList(rJson.rules || []);
+      }
+      if (energyRes.ok) {
+        const eJson = (await energyRes.json()) as { report?: CostAndEnergyReport };
+        setCostEnergy(eJson.report || null);
+      }
+      if (habitsRes.ok) {
+        const hJson = (await habitsRes.json()) as { proposals?: SmartHomeHabitProposal[] };
+        setHabitProposals(hJson.proposals || []);
       }
     } finally {
       setLoading(false);
@@ -771,6 +813,89 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
                   {latestBench.failedItems.slice(0, 3).join(' | ')}
                 </div>
               )}
+              <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                {typeof latestBench.avgDurationMs === 'number' && (
+                  <span>{tx('Átlag idő:')} {latestBench.avgDurationMs}ms</span>
+                )}
+                {typeof latestBench.rollbackCount === 'number' && (
+                  <span>{tx('Rollback:')} {latestBench.rollbackCount}</span>
+                )}
+                {latestBench.topModel && <span>{tx('Top modell:')} {latestBench.topModel}</span>}
+                {latestBench.trendSummary && <span>{tx('Trend:')} {latestBench.trendSummary}</span>}
+              </div>
+              {latestBench.errorBreakdown && Object.keys(latestBench.errorBreakdown).length > 0 && (
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                  {Object.entries(latestBench.errorBreakdown).map(([k, v]) => (
+                    <span key={k} className="px-1.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded">
+                      {k}: {v}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {latestBench.routingRecommendations && latestBench.routingRecommendations.length > 0 && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                    {tx('Routing javaslatok (jóváhagyásra vár):')}
+                  </div>
+                  {latestBench.routingRecommendations.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {rec.taskType}: {rec.suggestedModels.join(' → ')}
+                        </div>
+                        <div className="text-slate-600 dark:text-slate-400">{rec.reason}</div>
+                      </div>
+                      {rec.status === 'pending' ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch('/api/total-autonomy/benchmark/recommendations', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  reportId: latestBench.id,
+                                  recommendationId: rec.id,
+                                  decision: 'accepted',
+                                }),
+                              });
+                              await Promise.all([loadAll(), onRefreshState()]);
+                            }}
+                            className="px-2 py-1 bg-emerald-700 text-white rounded font-medium"
+                          >
+                            {tx('Elfogadás és Alkalmazás')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch('/api/total-autonomy/benchmark/recommendations', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  reportId: latestBench.id,
+                                  recommendationId: rec.id,
+                                  decision: 'dismissed',
+                                }),
+                              });
+                              await Promise.all([loadAll(), onRefreshState()]);
+                            }}
+                            className="px-2 py-1 border border-slate-300 dark:border-slate-600 rounded"
+                          >
+                            {tx('Elutasítás')}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="font-mono font-semibold text-slate-500">
+                          {rec.status === 'accepted' ? tx('Elfogadva') : tx('Elutasítva')}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -819,6 +944,17 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
               placeholder={tx('Opc. cél IP-k (pl. 192.168.1.1, 192.168.1.50)')}
               className="w-full sm:w-80 px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             />
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch('/api/network/devices/suggest-rooms', { method: 'POST' });
+                await Promise.all([loadAll(), onRefreshState()]);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <Home className="h-3.5 w-3.5" />
+              {tx('Szobák javaslása')}
+            </button>
             <button
               type="button"
               disabled={busyAction === 'discover' || statusData.lockdownActive}
@@ -900,83 +1036,126 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
             {tx('Még nincs felderített helyi eszköz. Indíts LAN felderítést, vagy adj meg belső IP-címet.')}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {networkData.devices.map((dev) => (
-              <div
-                key={dev.id}
-                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5 text-xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {dev.hostname || dev.ip} · <span className="font-mono">{dev.ip}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
-                      {dev.vendor} ({dev.mac}) · {ADAPTER_LABELS[dev.adapterType] || dev.adapterType}
-                    </div>
-                  </div>
-                  <span
-                    className={`font-mono text-[11px] font-semibold shrink-0 ${
-                      dev.status === 'online'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : dev.status === 'needs_credentials'
-                        ? 'text-amber-700 dark:text-amber-400'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    {dev.status === 'online'
-                      ? 'ONLINE'
-                      : dev.status === 'needs_credentials'
-                      ? tx('HITELESÍTÉS KELL')
-                      : dev.status.toUpperCase()}
-                  </span>
+          <div className="space-y-4">
+            {Object.entries(
+              networkData.devices.reduce<Record<string, LanDeviceInventoryItem[]>>((acc, dev) => {
+                const roomKey = dev.room || dev.suggestedRoom || '__unassigned__';
+                if (!acc[roomKey]) acc[roomKey] = [];
+                acc[roomKey].push(dev);
+                return acc;
+              }, {})
+            ).map(([roomKey, roomDevs]) => (
+              <div key={roomKey} className="space-y-2">
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Home className="h-3.5 w-3.5" />
+                  <span>{roomKey === '__unassigned__' ? tx('Nincs szobához rendelve') : roomKey}</span>
+                  <span className="font-mono text-[11px] text-slate-500">({roomDevs.length})</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <input
-                    type="text"
-                    value={deviceActionName[dev.id] || ''}
-                    onChange={(e) => setDeviceActionName((p) => ({ ...p, [dev.id]: e.target.value }))}
-                    placeholder={tx('Művelet (pl. toggle, status)')}
-                    className="w-32 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    type="text"
-                    value={deviceActionParams[dev.id] || ''}
-                    onChange={(e) => setDeviceActionParams((p) => ({ ...p, [dev.id]: e.target.value }))}
-                    placeholder={tx('Params JSON (opc.)')}
-                    className="flex-1 min-w-28 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleDeviceControl(dev, 'status')}
-                    className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-                  >
-                    {tx('Állapot')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeviceControl(dev, 'read')}
-                    className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-                  >
-                    {tx('Olvasás')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeviceControl(dev, 'act', true)}
-                    className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-                  >
-                    Dry-Run
-                  </button>
-                  <button
-                    type="button"
-                    disabled={statusData.lockdownActive}
-                    onClick={() => void handleDeviceControl(dev, 'act', false)}
-                    className="px-2.5 py-1 text-[11px] font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    {tx('Végrehajtás')}
-                  </button>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {roomDevs.map((dev) => (
+                    <div
+                      key={dev.id}
+                      className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {dev.hostname || dev.ip} · <span className="font-mono">{dev.ip}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+                            {dev.vendor} ({dev.mac}) · {ADAPTER_LABELS[dev.adapterType] || dev.adapterType}
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-[11px] font-semibold shrink-0 ${
+                            dev.status === 'online'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : dev.status === 'needs_credentials'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {dev.status === 'online'
+                            ? 'ONLINE'
+                            : dev.status === 'needs_credentials'
+                            ? tx('HITELESÍTÉS KELL')
+                            : dev.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={roomDrafts[dev.id] ?? dev.room ?? dev.suggestedRoom ?? ''}
+                          onChange={(e) => setRoomDrafts((p) => ({ ...p, [dev.id]: e.target.value }))}
+                          placeholder={tx('Szoba (pl. Nappali)')}
+                          className="flex-1 px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const rName = (roomDrafts[dev.id] ?? dev.room ?? dev.suggestedRoom ?? '').trim();
+                            if (!rName) return;
+                            await fetch(`/api/network/devices/${encodeURIComponent(dev.id)}/room`, {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ room: rName }),
+                            });
+                            await Promise.all([loadAll(), onRefreshState()]);
+                          }}
+                          className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100"
+                        >
+                          {tx('Mentés')}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <input
+                          type="text"
+                          value={deviceActionName[dev.id] || ''}
+                          onChange={(e) => setDeviceActionName((p) => ({ ...p, [dev.id]: e.target.value }))}
+                          placeholder={tx('Művelet (pl. toggle, status)')}
+                          className="w-32 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                        <input
+                          type="text"
+                          value={deviceActionParams[dev.id] || ''}
+                          onChange={(e) => setDeviceActionParams((p) => ({ ...p, [dev.id]: e.target.value }))}
+                          placeholder={tx('Params JSON (opc.)')}
+                          className="flex-1 min-w-28 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeviceControl(dev, 'status')}
+                          className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                        >
+                          {tx('Állapot')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeviceControl(dev, 'read')}
+                          className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                        >
+                          {tx('Olvasás')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeviceControl(dev, 'act', true)}
+                          className="px-2 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                        >
+                          Dry-Run
+                        </button>
+                        <button
+                          type="button"
+                          disabled={statusData.lockdownActive}
+                          onClick={() => void handleDeviceControl(dev, 'act', false)}
+                          className="px-2.5 py-1 text-[11px] font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded disabled:opacity-50 whitespace-nowrap shrink-0"
+                        >
+                          {tx('Végrehajtás')}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}
@@ -1017,6 +1196,86 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
             </div>
           </div>
         )}
+        {/* B10: Smart Home Habit Learning Proposals */}
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-slate-600" />
+              {tx('Okosotthon Szokástanulás')}
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch('/api/network/habits/detect', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({}),
+                });
+                await Promise.all([loadAll(), onRefreshState()]);
+              }}
+              className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {tx('Szokások elemzése')}
+            </button>
+          </div>
+          {habitProposals.length === 0 ? (
+            <div className="text-xs text-slate-500">
+              {tx('Még nincs automatizmus-javaslat. Gyakori eszközműveletek után futtasd az elemzést.')}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {habitProposals.map((hp) => (
+                <div
+                  key={hp.id}
+                  className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">
+                      {hp.title} <span className="font-mono text-[11px] text-slate-500">({hp.confidencePct}% · {hp.occurrenceCount}x)</span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">{hp.description}</div>
+                  </div>
+                  {hp.status === 'pending' ? (
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/network/habits/${encodeURIComponent(hp.id)}/resolve`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ decision: 'accepted' }),
+                          });
+                          await Promise.all([loadAll(), onRefreshState()]);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-medium bg-emerald-700 text-white rounded"
+                      >
+                        {tx('Automatizmus létrehozása')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/network/habits/${encodeURIComponent(hp.id)}/resolve`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ decision: 'dismissed' }),
+                          });
+                          await Promise.all([loadAll(), onRefreshState()]);
+                        }}
+                        className="px-2.5 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded"
+                      >
+                        {tx('Elvetés')}
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="font-mono text-[11px] text-slate-500">
+                      {hp.status === 'accepted' ? tx('Létrehozva') : tx('Elutasítva')}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Security Snapshots & World Model */}
@@ -1167,6 +1426,291 @@ export const AutonomyCenterView: React.FC<Props> = ({ onRefreshState }) => {
             ))
           )}
         </div>
+      </div>
+
+      {/* B6: Rule-Based Automations ("Ha ... akkor") + NL Parser & Dry-Run */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <Zap className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+            {tx('Autonóm Szabálymotor („ha ... akkor”)')} ({rulesList.length})
+          </h3>
+          <button
+            type="button"
+            disabled={statusData.lockdownActive}
+            onClick={async () => {
+              await fetch('/api/v6/rules/evaluate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ manualTrigger: false }),
+              });
+              await Promise.all([loadAll(), onRefreshState()]);
+            }}
+            className="px-2.5 py-1 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            {tx('Kiértékelés Most')}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={nlRuleText}
+            onChange={(e) => setNlRuleText(e.target.value)}
+            placeholder={tx('Írd le magyarul (pl. Ha a RAM 85% fölé megy akkor takarítás)...')}
+            className="flex-1 min-w-[220px] px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+          />
+          <button
+            type="button"
+            disabled={!nlRuleText.trim()}
+            onClick={async () => {
+              const r = await fetch('/api/v6/rules/parse-nl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: nlRuleText.trim(), save: false }),
+              });
+              const d = (await r.json()) as { parsed?: { name: string; triggerKind: string; thresholdValue: number; actionKind: string } };
+              if (d.parsed) {
+                setNlPreviewText(`${d.parsed.name} (${d.parsed.triggerKind} >= ${d.parsed.thresholdValue} → ${d.parsed.actionKind})`);
+              }
+            }}
+            className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+          >
+            {tx('Csak Értelmezés')}
+          </button>
+          <button
+            type="button"
+            disabled={!nlRuleText.trim()}
+            onClick={async () => {
+              const r = await fetch('/api/v6/rules/parse-nl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: nlRuleText.trim(), save: true }),
+              });
+              if (r.ok) {
+                setNlRuleText('');
+                setNlPreviewText(null);
+                await Promise.all([loadAll(), onRefreshState()]);
+              }
+            }}
+            className="px-3 py-1.5 text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg disabled:opacity-50"
+          >
+            {tx('Szabály Értelmezése és Mentése')}
+          </button>
+        </div>
+
+        {nlPreviewText && (
+          <div className="p-2 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono">
+            {nlPreviewText}
+          </div>
+        )}
+
+        <div className="space-y-2 max-h-64 overflow-y-auto">
+          {rulesList.map((r) => (
+            <div key={r.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">{r.name}</div>
+                  <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                    {r.triggerKind} ({r.thresholdValue}) → {r.actionKind} [{r.actionTarget || '-'}] · {tx('Max/óra:')} {r.maxRunsPerHour ?? 6}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`/api/v6/rules/${encodeURIComponent(r.id)}/dry-run`, { method: 'POST' });
+                      await Promise.all([loadAll(), onRefreshState()]);
+                    }}
+                    className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  >
+                    Dry-Run
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingRuleId === r.id) {
+                        setEditingRuleId(null);
+                      } else {
+                        setEditingRuleId(r.id);
+                        setEditRuleForm({
+                          name: r.name,
+                          thresholdValue: r.thresholdValue,
+                          actionTarget: r.actionTarget,
+                          maxRunsPerHour: r.maxRunsPerHour ?? 6,
+                        });
+                      }
+                    }}
+                    className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                  >
+                    {tx('Szerkesztés')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`/api/v6/rules/${encodeURIComponent(r.id)}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enabled: !r.enabled }),
+                      });
+                      await Promise.all([loadAll(), onRefreshState()]);
+                    }}
+                    className={`px-2 py-1 text-[11px] rounded border font-semibold ${
+                      r.enabled ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-300'
+                    }`}
+                  >
+                    {r.enabled ? tx('Aktív') : tx('Szünet')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={tx('Szabály törlése: {0}', r.name)}
+                    onClick={async () => {
+                      await fetch(`/api/v6/rules/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+                      await Promise.all([loadAll(), onRefreshState()]);
+                    }}
+                    className="p-1 text-slate-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {r.lastDryRunResult && (
+                <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2 py-1">
+                  {tx('Utolsó Dry-Run:')} {r.lastDryRunResult.summary}
+                </div>
+              )}
+              {editingRuleId === r.id && (
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={editRuleForm.name}
+                    onChange={(e) => setEditRuleForm({ ...editRuleForm, name: e.target.value })}
+                    className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded"
+                  />
+                  <input
+                    type="number"
+                    value={editRuleForm.thresholdValue}
+                    onChange={(e) => setEditRuleForm({ ...editRuleForm, thresholdValue: Number(e.target.value) })}
+                    className="px-2 py-1 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded"
+                  />
+                  <input
+                    type="text"
+                    value={editRuleForm.actionTarget}
+                    onChange={(e) => setEditRuleForm({ ...editRuleForm, actionTarget: e.target.value })}
+                    className="px-2 py-1 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`/api/v6/rules/${encodeURIComponent(r.id)}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(editRuleForm),
+                      });
+                      setEditingRuleId(null);
+                      await Promise.all([loadAll(), onRefreshState()]);
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold bg-slate-900 text-white rounded"
+                  >
+                    {tx('Szabály mentése')}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* B8: Cost & Energy Monitor */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+          <DollarSign className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+          {tx('Költség & Energia Monitor')}
+        </h3>
+        {settings?.costEnergyMonitorEnabled === false ? (
+          <div className="text-xs text-slate-500">
+            {tx('A Költség & Energia Monitor ki van kapcsolva a Beállításokban.')}
+          </div>
+        ) : costEnergy ? (
+          <div className="space-y-4 text-xs">
+            {costEnergy.budgetWarningActive && costEnergy.budgetWarningMessage && (
+              <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 font-medium">
+                {costEnergy.budgetWarningMessage}
+              </div>
+            )}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+                <div className="text-slate-500">{tx('Napi AI költés')}</div>
+                <div className="text-base font-mono font-bold tabular-nums">${costEnergy.dailySpendUsd.toFixed(4)}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+                <div className="text-slate-500">{tx('Heti AI költés')}</div>
+                <div className="text-base font-mono font-bold tabular-nums">${costEnergy.weeklySpendUsd.toFixed(4)}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+                <div className="text-slate-500">{tx('Havi becsült költés')}</div>
+                <div className="text-base font-mono font-bold tabular-nums">${costEnergy.monthlyProjectedSpendUsd.toFixed(2)}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+                <div className="text-slate-500">{tx('Becsült teljesítmény')}</div>
+                <div className="text-base font-mono font-bold tabular-nums">
+                  {costEnergy.energy.estimatedWatts.toFixed(1)} W
+                </div>
+                <div className="text-[11px] font-mono text-slate-500">
+                  {costEnergy.energy.dailyKwh.toFixed(2)} kWh · {costEnergy.energy.monthlyEnergyCost.toFixed(0)} {costEnergy.energy.currency}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <div className="font-semibold text-slate-700 dark:text-slate-300">{tx('Modell szerinti költség')}</div>
+                {costEnergy.spendByModel.slice(0, 6).map((m) => {
+                  const maxSpend = Math.max(0.0001, ...costEnergy.spendByModel.map((x) => x.spendUsd));
+                  const pct = Math.max(4, Math.min(100, Math.round((m.spendUsd / maxSpend) * 100)));
+                  return (
+                    <div key={m.modelId} className="space-y-0.5 font-mono text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="truncate">{m.modelId}</span>
+                        <span>${m.spendUsd.toFixed(4)} ({m.calls}x)</span>
+                      </div>
+                      <svg viewBox="0 0 100 4" className="w-full h-1.5 rounded bg-slate-200 dark:bg-slate-700">
+                        <rect x="0" y="0" width={pct} height="4" rx="2" className="fill-slate-900 dark:fill-slate-200" />
+                      </svg>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-semibold text-slate-700 dark:text-slate-300">{tx('Kulcs szerinti költség')}</div>
+                {costEnergy.spendByKey.slice(0, 6).map((k) => {
+                  const maxSpend = Math.max(0.0001, ...costEnergy.spendByKey.map((x) => x.spendUsd));
+                  const pct = Math.max(4, Math.min(100, Math.round((k.spendUsd / maxSpend) * 100)));
+                  return (
+                    <div key={k.keyId} className="space-y-0.5 font-mono text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="truncate">{k.keyLabel}</span>
+                        <span>${k.spendUsd.toFixed(4)} ({k.calls}x)</span>
+                      </div>
+                      <svg viewBox="0 0 100 4" className="w-full h-1.5 rounded bg-slate-200 dark:bg-slate-700">
+                        <rect x="0" y="0" width={pct} height="4" rx="2" className="fill-emerald-700 dark:fill-emerald-400" />
+                      </svg>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {costEnergy.optimizations.length > 0 && (
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="font-semibold text-slate-800 dark:text-slate-200">{tx('Optimalizálási javaslatok:')}</div>
+                {costEnergy.optimizations.map((opt, idx) => (
+                  <div key={idx} className="text-[11px] text-slate-600 dark:text-slate-300">• {opt}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -48,14 +48,16 @@ A NovaSwarm funkcionalitása két rétegre oszlik:
 
 1. **Mag (Core):**
    - **Központi, feladat-alapú AI Router (`server/providers/router.ts`):** Egyetlen belépési pont minden felhő és helyi hívásra; többkulcsos széf tömeges bevitellel és Google Cloud `projectId` tudatosítással, kulcsonkénti 24 órás modellfelderítéssel (`keyModelMatrix`), terheléselosztással (80% RPM/TPM előreváltás + párhuzamossági szemafór), `Modell -> Kulcs1..N -> Modell2 -> Helyi Ollama (degradált mód + szigorú verifikáció) -> Várólista` lánccal és Telegram `/kulcsok` paranccsal.
-   - **Hardver-érzékeny Helyi Ollama Csomag (`config/ollama-models.json` + `ollamaSelector.ts`):** Automatikusan felméri a CPU (AVX2/NEON), RAM, swap/zram, GPU VRAM és szabad lemez/SD állapotot; külön optimalizál Raspberry Pi (2 GB, SD-kímélő, szekvenciális mutex), asztali CPU és GPU munkaállomás profilokra, offline módban késlelteti a letöltést, és méri a valós `tok/s` sebességet.
-   - Raj Chat (SSE streaming, elágaztatás, visszatekerés, Red-Team elemző) + OpenAI-kompatibilis `/v1/*` proxy
+   - **Hardver-érzékeny Helyi Ollama Csomag (`config/ollama-models.json` + `ollamaSelector.ts`):** Automatikusan felméri a CPU (AVX2/NEON), RAM, swap/zram, GPU VRAM és szabad lemez/SD állapotot; kizárja a látás-modelleket (`moondream`, `llama3.2-vision:11b`) a fő/gyors/kód/beágyazó szerepekből (`visionModel` külön mezőbe kerül), külön optimalizál Raspberry Pi (2–3 GB -> `qwen2.5:1.5b`), asztali CPU és GPU profilokra, offline módban késlelteti a letöltést, és méri a valós `tok/s` sebességet.
+   - **Önfejlesztő Skill Store & Heti Önértékelő Benchmark (`skills/loader.ts`, `autonomyOrchestrator.ts`):** Sandboxolt skill-futtatás, `whenToUse`/`tags`/verziózás, automatikus leminősítés ismételt hibánál, JSON export/import, valamint heti benchmark hiba-/modell-/kulcs-bontással és jóváhagyáshoz kötött routing-ajánlásokkal.
+   - **MCP Tool Discovery & Jóváhagyási Kapu (`mcp/manager.ts`):** Helyi katalógus-betöltés, ismeretlen külső forrásnál kötelező operátori jóváhagyás (`McpPendingInstall`) Totális autonómiában is, megbízhatósági jelvények és 1-kattintásos eltávolítás.
+   - Raj Chat (SSE streaming, elágaztatás, visszatekerés, Red-Team elemző, **mikrofon diktálás `/api/media/transcribe` fallbackkal**) + OpenAI-kompatibilis `/v1/*` proxy
    - Memória & Tudástár (`novaswarm.sqlite` WAL + FTS5, Obsidian Vault, rétegzett hot/warm/cold memória)
-   - Hitelesítés, `.secrets.vault.json` (`.secrets.key` + scrypt + AES-256-GCM), HMAC-SHA256 audit-lánc, Telegram csatorna-engedélylista
+   - Hitelesítés, `.secrets.vault.json` (`.secrets.key` + scrypt + AES-256-GCM), HMAC-SHA256 audit-lánc, Telegram csatorna-engedélylista, **külső AES-256-GCM titkosított mentés (USB/SSH/S3)** és **VAPID Mobil Web Push**
 2. **Opcionális Modulok (Beállításokban vagy menüből kapcsolhatók):**
    - **Munkapad & Fejlesztés:** Mélykutatás, Prompt Aréna, SQL böngésző, Diff, DevOps CVE/Regex/Docker/OpenAPI, Data Wrangler & QR/SVG eszközök
-   - **Életvitel & Automatizálás:** Munkafolyamatok, Webhookok, Naptár/Email/RSS, Okosotthon (Home Assistant/MQTT), Költségvetés, Csomagkövető, Kamra & Okmányszéf
-   - **Rendszer & Költöztetés (Opt-in):** PTY terminál, kernel/bwrap homokozó, Docker/systemd kezelő, Pi GPIO/I2C/kamera/CUPS, LAN szkenner, SSH 1-kattintásos költöztető, Multi-Node Fürt
+   - **Életvitel & Automatizálás:** Munkafolyamatok, **Természetes nyelvű „ha ... akkor” szabálymotor (`dryRun` + óránkénti futási korlát)**, Webhookok, Naptár/Email tudatosság (alapértelmezés szerint **csak olvasható**, `emailCalendarWriteEnabled: false`), RSS hírek, Okosotthon (**szobatérkép + szokástanulás**), Költségvetés, Csomagkövető, Kamra & Okmányszéf
+   - **Rendszer & Költöztetés (Opt-in):** PTY terminál, kernel/bwrap homokozó, Docker/systemd kezelő, Pi GPIO/I2C/kamera/CUPS, LAN szkenner, SSH 1-kattintásos költöztető, Multi-Node Fürt, **Költség & CPU Energia (Watt/kWh) Monitor**, és **Reggeli Éjszakai Műszak jelentés („Mit csinált az éjjel”) 1-kattintásos visszavonással**
 
 *(Megjegyzés: a B3–B8 laborok egyes speciálisabb eszközei sablon-/számológép alapú vagy helyi parancssori segédeszközök — lásd részletesen az `AUDIT.md` funkció-mátrixát.)*
 
@@ -64,8 +66,8 @@ A NovaSwarm funkcionalitása két rétegre oszlik:
 ## Főbb Nézetek
 
 ### 1. Napi munka
-- **Áttekintő**: Rendszerállapot, időjárás, költség-becslés, közelgő teendők és gyorsindítók.
-- **Csapat Chat**: Valós idejű AI beszélgetés több ágenssel, megállítással, válasz-ellenőrzéssel (Red-Team) és előzmény-visszatekeréssel.
+- **Áttekintő**: Rendszerállapot, időjárás, költség-becslés, **„Mit csinált az éjjel” reggeli jelentés (1-kattintásos rollbackkel)**, közelgő teendők és gyorsindítók.
+- **Csapat Chat**: Valós idejű AI beszélgetés több ágenssel, megállítással, válasz-ellenőrzéssel (Red-Team), előzmény-visszatekeréssel és **hangdiktálással**.
 - **Munkapad**: Kutatás, kód-összehasonlítás, API tesztelő, adatszerkesztő, dokumentum-közjegyző és QR/diagram generátor.
 - **Terminál**: Böngészőből elérhető valódi Linux parancssor (csak gazdagép-engedéllyel).
 
@@ -73,15 +75,15 @@ A NovaSwarm funkcionalitása két rétegre oszlik:
 - **Ágensek & Csapat**: AI szerepek, hierarchia, automatikus küldetések, Éjszakai Műszak és Kanban tábla.
 - **Memória & Tudástár**: Tartós jegyzetek, SQLite FTS5 kereső, éjszakai memória-rendszerezés és Obsidian integráció.
 - **AI Modellek & Költség**: Modellválasztó, költségkeret és havi előrejelzés.
-- **Képességek & Eszközök**: MCP szerverek, skillek, mini-app építő, API mock és tudásstúdió.
+- **Képességek & Eszközök**: MCP szerverek (helyi/külső katalógus jóváhagyási sorral, megbízhatósági jelvényekkel), önfejlesztő sandboxolt skillek (keresés, statisztika, JSON export/import), mini-app építő és tudásstúdió.
 
 ### 3. Mindennapok & Otthon
-- **Életvitel & Automatizálás**: Szabályok, naptár, emailek, RSS hírek, okosotthon, kamra, kiadások, utazási csomaglista és okmányszéf.
+- **Életvitel & Automatizálás**: Szabályok, naptár/email **csak olvasható alapvédelemmel és ütközés-tudatossággal**, RSS hírek, okosotthon, kamra, kiadások, utazási csomaglista és okmányszéf.
 
 ### 4. Rendszer
 - **Rendszer & Költöztetés**: Hardver-adaptív optimalizálás, 1-kattintásos SSH költöztető új gépre, Phoenix biztonsági mentés, LAN eszközök és fürt.
-- **Autonómia központ**: A 3 sérthetetlen garancia élő állapota, LOCKDOWN vészleállítás/feloldás, Watchdog próba, felhő keret + Circuit Breaker, célciklus, RFC1918 LAN felderítés & 12-adapteres eszközvezérlő, biztonsági visszaállítási pontok, világmodell és kereshető döntési napló.
-- **Beállítások**: Belépési jelszó, Telegram csatorna, API kulcsok széfje, „Totális autonómia” piros kártya, vészleállító és modulok engedélyezése.
+- **Autonómia központ**: A 3 sérthetetlen garancia élő állapota, LOCKDOWN vészleállítás/feloldás, Watchdog próba, felhő keret + Circuit Breaker, célciklus, **heti önértékelő benchmark + routing ajánlások**, **természetes nyelvű szabálymotor (`dryRun`)**, **Költség & Energia Monitor (SVG grafikonokkal)**, RFC1918 LAN felderítés, **Okosotthon szobatérkép & szokástanulás**, 12-adapteres eszközvezérlő, biztonsági visszaállítási pontok, világmodell és kereshető döntési napló.
+- **Beállítások**: Belépési jelszó, Telegram csatorna, API kulcsok széfje, „Totális autonómia” piros kártya, külső titkosított mentés (USB/SSH/S3), **`emailCalendarWriteEnabled` / `webPushEnabled` / `voiceControlEnabled` / MCP whitelist kapcsolók**, vészleállító és modulok engedélyezése.
 
 ---
 
@@ -162,6 +164,7 @@ novaswarm reset-login-lock
 
 - **Hiányzik a `tsx` (`HIBA: hiányzik a tsx — futtasd: cd ... && npm ci`):** Valószínűleg törlődött a `node_modules/` (pl. `uninstall.sh` futtatásakor). Lépj be a könyvtárba és futtasd: `npm ci && npm run build && sudo systemctl restart novaswarm`.
 - **„Félbehagyott telepítés / `NO_PASSWORD_CONFIGURED`” üzenet belépéskor:** A `webAuthEnabled: true`, de nincs mentett jelszó-hash (pl. félbeszakadt telepítés miatt). Helyreállítás terminálból: futtasd a `novaswarm set-password --generate` parancsot (vagy `novaswarm remove-password`-ot jelszó nélküli LAN módhoz).
+- **Web Push vagy Mikrofon nem működik sima HTTP LAN címen (`http://192.168.x.x:3000`):** A böngészők biztonsági házirendje (`Secure Context`) a **Web Push API-t** és a **mikrofon/hangdiktálást** távoli IP-címen csak **HTTPS** vagy **`localhost`** alatt engedélyezi (sima HTTP LAN-on a böngésző blokkolja őket). A NovaSwarm **szándékosan megőrzi a sima HTTP LAN működést** (nem erőltet HTTPS-t); távoli Web Pushhoz vagy mikrofonhoz használj **Tailscale HTTPS**-t (`tailscale serve https / http://127.0.0.1:3000`) vagy **SSH port-továbbítást** (`ssh -L 3000:127.0.0.1:3000 user@szerver` -> böngészőben `http://localhost:3000`), illetve értesítésekhez a beépített Telegram csatornát.
 - **Web UI nem nyílik meg frissítés után:** Ellenőrizd a naplót (`journalctl -u novaswarm -n 80 --no-pager`) és győződj meg róla, hogy nincs aktív `/etc/novaswarm/LOCKDOWN` vészleállási zárfájl.
 - **`audit-chain.jsonl` `chattr +a` figyelmeztetés:** Ha a fájlrendszer (pl. `vfat`/egyes overlay FS) nem támogatja az append-only kernel attribútumot, a kulcsolt HMAC-SHA256 hash-lánc (`GET /api/audit/chain-verify`) és az ágenses módosítási tiltás attól függetlenül teljes értékűen véd. Ha `chattr +a` aktív és jogosulatlanul szeretnél karbantartást/rotálást végezni: `sudo chattr -a audit-chain.jsonl`.
 - **Eltávolítás adatok/node_modules megtartásával:** `./uninstall.sh --service-only` csak a systemd szolgáltatást és a globális parancsot szedi le, a `node_modules` és `dist` mappák megmaradnak.
@@ -195,5 +198,6 @@ npm run cli -- autonomy-status
 npm run cli -- lockdown "Kézi vészleállítás"
 npm run cli -- unlock
 npm run cli -- restore-security 1
+npm run cli -- restore-backup ./backups/novaswarm-backup.enc --password "<széf-jelszó>"
 ```
 

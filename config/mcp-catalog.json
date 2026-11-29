@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "description": "NovaSwarm helyi ellenőrzött MCP katalógus",
+  "items": [
+    {
+      "name": "Local Filesystem Inspect MCP",
+      "description": "Írásvédett fájlszerkezet és napló-olvasó helyi MCP szolgáltatás",
+      "endpointUrl": "stdio://npx",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+      "authType": "none",
+      "kind": "mcp",
+      "capabilities": ["filesystem", "files", "read", "logs", "workspace"],
+      "requestedPermissions": ["fs:read"],
+      "riskLevel": "low",
+      "estimatedCostNote": "Ingyenes (lokális stdio folyamat)"
+    },
+    {
+      "name": "Local Git Repo MCP",
+      "description": "Git állapot, diff és commit történet lekérdezése",
+      "endpointUrl": "stdio://npx",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-git", "--repository", "."],
+      "authType": "none",
+      "kind": "mcp",
+      "capabilities": ["git", "diff", "commit", "repository", "code"],
+      "requestedPermissions": ["git:read"],
+      "riskLevel": "low",
+      "estimatedCostNote": "Ingyenes (lokális stdio folyamat)"
+    },
+    {
+      "name": "System Fetch Web MCP",
+      "description": "Ellenőrzött HTTP dokumentáció és API lekérdezés",
+      "endpointUrl": "stdio://npx",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-fetch"],
+      "authType": "none",
+      "kind": "mcp",
+      "capabilities": ["web", "fetch", "http", "docs", "search"],
+      "requestedPermissions": ["net:outbound"],
+      "riskLevel": "medium",
+      "estimatedCostNote": "Ingyenes (kimenő hálózati kérések)"
+    },
+    {
+      "name": "Home Assistant Bridge MCP",
+      "description": "Okosotthon entitások és szenzorok lekérdezése MCP-n keresztül",
+      "endpointUrl": "http://localhost:8123/api/mcp",
+      "transport": "http",
+      "authType": "apikey",
+      "kind": "mcp",
+      "capabilities": ["smarthome", "homeassistant", "sensors", "iot", "lights"],
+      "requestedPermissions": ["lan:homeassistant"],
+      "riskLevel": "medium",
+      "estimatedCostNote": "Ingyenes (helyi LAN Home Assistant)"
+    },
+    {
+      "name": "SQLite Read-Only Analytics MCP",
+      "description": "Helyi SQLite adatbázis lekérdezések és séma elemzés",
+      "endpointUrl": "stdio://npx",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-sqlite", "--db-path", ".novaswarm.db"],
+      "authType": "none",
+      "kind": "mcp",
+      "capabilities": ["sqlite", "sql", "database", "analytics"],
+      "requestedPermissions": ["db:read"],
+      "riskLevel": "low",
+      "estimatedCostNote": "Ingyenes (lokális SQLite)"
+    }
+  ]
+}

@@ -130,6 +130,7 @@ export interface RoutedCallLogEntry {
   costUsd: number;
   ok: boolean;
   error?: string;
+  agentId?: string;
 }
 
 export interface QueuedRequestSummary {
@@ -324,8 +325,36 @@ export interface McpServer {
   roiVerdict?: 'worth_it' | 'low_value' | 'untested';
   roiNote?: string;
   autoDiscovered?: boolean;
+  sourceType?: 'manual' | 'local_catalog' | 'whitelisted_url' | 'external_url';
+  sourceOrigin?: string;
+  requestedPermissions?: string[];
+  riskLevel?: 'low' | 'medium' | 'high';
+  estimatedCostNote?: string;
+  trustedSource?: boolean;
   lastCheckedAt: string | null;
   lastCheckMessage: string;
+}
+
+export interface McpPendingInstall {
+  id: string;
+  approvalId?: string;
+  name: string;
+  description: string;
+  endpointUrl: string;
+  transport: McpTransport;
+  command?: string;
+  args?: string[];
+  authType: McpAuthType;
+  sourceOrigin: string;
+  requestedPermissions: string[];
+  riskLevel: 'low' | 'medium' | 'high';
+  estimatedCostNote?: string;
+  capabilities?: string[];
+  worthIt: boolean;
+  rationale: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  resolvedAt?: string;
 }
 
 export type SkillStatus = 'pending_sandbox' | 'verified' | 'rejected';
@@ -347,6 +376,20 @@ export interface Skill {
   usageCount?: number;
   lastUsedAt?: string;
   createdAt: string;
+  /** A2 Self-Improving Skill Store extensions */
+  whenToUse?: string;
+  steps?: string[];
+  inputSchema?: Record<string, string>;
+  exampleInput?: string;
+  exampleOutput?: string;
+  version?: number;
+  successCount?: number;
+  failureCount?: number;
+  deprecated?: boolean;
+  deprecatedReason?: string;
+  tags?: string[];
+  sourceTaskHash?: string;
+  updatedAt?: string;
 }
 
 export type MemoryTier = 'hot' | 'warm' | 'cold' | 'shared';
@@ -1051,6 +1094,33 @@ export interface Settings {
   ollamaBenchmark?: OllamaBenchmarkTelemetry | null;
   ollamaPendingPullModels?: string[];
   ollamaCleanupSuggestions?: string[];
+  /** A2–A4 & B5–B11 Smart Feature Toggles & Configuration */
+  skillAutoImproveEnabled?: boolean;
+  weeklyBenchmarkEnabled?: boolean;
+  mcpAutoDiscoverEnabled?: boolean;
+  mcpCatalogPath?: string;
+  mcpCatalogUrl?: string;
+  mcpWhitelistedCatalogSources?: string[];
+  morningNightReportEnabled?: boolean;
+  ruleAutomationsEnabled?: boolean;
+  externalEncryptedBackupEnabled?: boolean;
+  externalBackupType?: 'none' | 'usb_mount' | 'ssh_rsync' | 's3_compatible';
+  externalBackupTarget?: string;
+  externalBackupS3Bucket?: string;
+  externalBackupS3Region?: string;
+  externalBackupS3Endpoint?: string;
+  hasExternalBackupPassword?: boolean;
+  lastExternalBackupAt?: string | null;
+  lastExternalBackupStatus?: string;
+  costEnergyMonitorEnabled?: boolean;
+  hostTdpWatts?: number;
+  electricityPricePerKwh?: number;
+  electricityCurrency?: string;
+  calendarEmailIntegrationEnabled?: boolean;
+  emailCalendarWriteEnabled?: boolean;
+  smartHomeHabitLearningEnabled?: boolean;
+  webPushEnabled?: boolean;
+  voiceControlEnabled?: boolean;
 }
 
 export interface SudoCheckStatus {
@@ -1386,8 +1456,25 @@ export interface NovaSwarmState {
   smartChecklists?: SmartChecklistTemplate[];
   timeBlocks?: TimeBlockSlot[];
   auditChainAnchor?: { prevHash: string; prunedCount: number };
+  /** A4 & B5–B11 domain collections */
+  mcpPendingInstalls?: McpPendingInstall[];
+  externalBackups?: ExternalBackupRecord[];
+  deviceHabitEvents?: DeviceHabitEvent[];
+  smartHomeHabitProposals?: SmartHomeHabitProposal[];
+  webPushSubscriptions?: WebPushSubscriptionRecord[];
   lastActivityAt: string;
   activeExplicitTaskAgentId: string | null;
+}
+
+export interface NightShiftChangeRecord {
+  id: string;
+  summary: string;
+  targetType: 'kanban' | 'memory' | 'world_model' | 'skill' | 'config';
+  targetId: string;
+  snapshotId?: string;
+  previousStateJson?: string;
+  rolledBack?: boolean;
+  rolledBackAt?: string;
 }
 
 /** Ú61: Night Shift Autonomous Backlog Coder Run */
@@ -1398,6 +1485,24 @@ export interface NightShiftRun {
   tasksCompleted: number;
   reportSummary: string;
   actionsTaken: string[];
+  snapshotIdBefore?: string;
+  changes?: NightShiftChangeRecord[];
+  failedItems?: string[];
+  needsReview?: string[];
+}
+
+export interface NightShiftMorningReport {
+  runId: string;
+  startedAt: string;
+  completedAt: string;
+  headline: string;
+  completedCount: number;
+  failedCount: number;
+  needsReviewCount: number;
+  changes: NightShiftChangeRecord[];
+  failedItems: string[];
+  needsReview: string[];
+  snapshotIdBefore?: string;
 }
 
 /** Ú91: Personal CRM */
@@ -1814,6 +1919,16 @@ export interface AutonomyRule {
   triggerCount: number;
   lastTriggeredAt?: string;
   createdAt: string;
+  naturalLanguageSource?: string;
+  conditionExpr?: string;
+  maxRunsPerHour?: number;
+  recentRunTimestamps?: string[];
+  lastDryRunResult?: {
+    ok: boolean;
+    matched: boolean;
+    summary: string;
+    testedAt: string;
+  };
 }
 
 /** Batch 6: Persistent Smart Reminder ("/emlekezteto 15m ...") */
@@ -2330,6 +2445,8 @@ export interface LanDeviceInventoryItem {
   hasCredentials: boolean;
   credentialFieldsMask?: string[];
   status: 'online' | 'offline' | 'unknown' | 'needs_credentials';
+  room?: string;
+  suggestedRoom?: string;
   lastSeenAt: string;
   discoveredAt: string;
   lastError?: string;
@@ -2377,6 +2494,15 @@ export interface WorldModelEdge {
   relation: string;
 }
 
+export interface WeeklyRoutingRecommendation {
+  id: string;
+  taskType: TaskType;
+  suggestedModels: string[];
+  reason: string;
+  status: 'pending' | 'accepted' | 'dismissed';
+  decidedAt?: string;
+}
+
 export interface WeeklySelfEvaluationReport {
   id: string;
   createdAt: string;
@@ -2391,6 +2517,17 @@ export interface WeeklySelfEvaluationReport {
   securityAuditValid: boolean;
   recommendations: string[];
   summaryMarkdown: string;
+  /** A3 Extended analytics & owner-approved routing suggestions */
+  errorBreakdown?: Record<string, number>;
+  modelBreakdown?: Record<string, { calls: number; okCalls: number; avgLatencyMs: number; spendUsd: number }>;
+  keyBreakdown?: Record<string, { label: string; calls: number; okCalls: number; spendUsd: number }>;
+  avgDurationMs?: number;
+  rollbackCount?: number;
+  topModel?: string;
+  topKey?: string;
+  trendDeltaPct?: number | null;
+  trendSummary?: string;
+  routingRecommendations?: WeeklyRoutingRecommendation[];
 }
 
 export interface AutonomousGoalCycle {
@@ -2404,4 +2541,100 @@ export interface AutonomousGoalCycle {
   createdAt: string;
   completedAt?: string;
 }
+
+export interface ExternalBackupRecord {
+  id: string;
+  createdAt: string;
+  targetType: 'usb_mount' | 'ssh_rsync' | 's3_compatible';
+  destination: string;
+  fileName: string;
+  sizeBytes: number;
+  sha256: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface DeviceHabitEvent {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  room?: string;
+  action: string;
+  hourOfDay: number;
+  dayOfWeek: number;
+  timestamp: string;
+}
+
+export interface SmartHomeHabitProposal {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  room?: string;
+  action: string;
+  hourOfDay: number;
+  occurrenceCount: number;
+  confidencePct: number;
+  title: string;
+  description: string;
+  suggestedRule: {
+    name: string;
+    triggerKind: AutonomyRuleTriggerKind;
+    thresholdValue: number;
+    actionKind: AutonomyRuleActionKind;
+    actionTarget: string;
+    naturalLanguageSource: string;
+  };
+  status: 'pending' | 'accepted' | 'dismissed';
+  createdAt: string;
+  resolvedAt?: string;
+  createdRuleId?: string;
+}
+
+export interface WebPushSubscriptionRecord {
+  id: string;
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+  createdAt: string;
+  lastTestedAt?: string;
+}
+
+export interface CostAndEnergyReport {
+  generatedAt: string;
+  periodDays: number;
+  totalSpendUsd: number;
+  dailySpendUsd: number;
+  weeklySpendUsd: number;
+  monthlyProjectedSpendUsd: number;
+  dailyBudgetLimitUsd: number;
+  budgetWarningActive: boolean;
+  budgetWarningMessage?: string;
+  spendByKey: Array<{ keyId: string; keyLabel: string; provider: ProviderId; spendUsd: number; calls: number }>;
+  spendByModel: Array<{ modelId: string; provider: ProviderId; spendUsd: number; calls: number; avgLatencyMs: number }>;
+  spendByAgent: Array<{ agentId: string; agentName: string; spendUsd: number; calls: number }>;
+  energy: {
+    estimatedWatts: number;
+    sensorSource: 'estimated_cpu_tdp' | 'smart_plug_sensor';
+    hostTdpWatts: number;
+    electricityPricePerKwh: number;
+    currency: string;
+    dailyKwh: number;
+    monthlyKwh: number;
+    monthlyEnergyCost: number;
+  };
+  optimizations: string[];
+}
+
+export interface ScheduleAwareness {
+  inMeeting: boolean;
+  quietModeRecommended: boolean;
+  currentEvent: CalendarEvent | null;
+  upcomingEvent: CalendarEvent | null;
+  todaysEvents: CalendarEvent[];
+  morningAgendaSummary: string;
+}
+
 

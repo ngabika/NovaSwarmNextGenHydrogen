@@ -17,6 +17,7 @@
  */
 import crypto from 'node:crypto';
 import readline from 'node:readline';
+import { restoreEncryptedBackupArchive } from '../server/infra/externalBackup';
 import {
   consumeOneTimeSetupCode,
   resetAllLoginLocks,
@@ -428,9 +429,27 @@ async function main() {
     }
   }
 
+  if (cmd === 'restore-backup') {
+    const fileFlagIdx = rest.indexOf('--file');
+    const filePath = fileFlagIdx >= 0 ? rest[fileFlagIdx + 1] : rest.find((r) => !r.startsWith('--'));
+    const pwFlagIdx = rest.indexOf('--password');
+    let pw = (pwFlagIdx >= 0 ? rest[pwFlagIdx + 1] : '') || process.env.NOVASWARM_BACKUP_PASSWORD || '';
+    if (!filePath) {
+      throw new Error('Használat: novaswarm restore-backup --file <útvonal> [--password <jelszó>]');
+    }
+    if (!pw) {
+      pw = await readHiddenLineFromTty('Titkosítási jelszó: ');
+    }
+    const out = restoreEncryptedBackupArchive(filePath, pw);
+    console.log(
+      `Mentés sikeresen visszaállítva (${out.restoredAt}): ${out.agentCount} ágens, ${out.memoryCount} memória.`
+    );
+    return;
+  }
+
   console.log(`NovaSwarm CLI (Cél: ${BASE_URL})`);
   console.log(
-    'Parancsok: status | set-password [--generate] | remove-password [--yes] | reset-login-lock | autonomy-status | ollama-reselect | lockdown [ok] | unlock <jelszó> | restore-security [lépés] | ask "<szöveg>" | mission "<cél>" | kanban | weather [város] | doctor | backup'
+    'Parancsok: status | set-password [--generate] | remove-password [--yes] | reset-login-lock | autonomy-status | ollama-reselect | lockdown [ok] | unlock <jelszó> | restore-security [lépés] | ask "<szöveg>" | mission "<cél>" | kanban | weather [város] | doctor | backup | restore-backup --file <fájl>'
   );
 }
 

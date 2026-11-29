@@ -827,7 +827,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shrink-0 overflow-hidden">
+        <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shrink-0 overflow-visible relative z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -941,7 +941,7 @@ export default function App() {
               <HelpCircle className="h-3.5 w-3.5" />
             </button>
             <div className="hidden sm:block">
-              <PWAControls />
+              <PWAControls webPushEnabled={state.settings.webPushEnabled !== false} />
             </div>
             {state.settings.webAuthEnabled && (
               <button
@@ -1177,10 +1177,12 @@ export default function App() {
               <McpSkillsView
                 language={lang}
                 mcpServers={state.mcpServers}
+                mcpPendingInstalls={state.mcpPendingInstalls || []}
                 skills={state.skills}
                 channelConnectors={state.channelConnectors}
                 pairingRequests={state.pairingRequests}
                 agents={state.agents}
+                settings={state.settings}
                 onRefreshState={fetchState}
               />
             )}
@@ -1222,7 +1224,7 @@ export default function App() {
               />
             )}
             {activeTab === 'autonomy' && (
-              <AutonomyCenterView onRefreshState={fetchState} />
+              <AutonomyCenterView settings={state.settings} onRefreshState={fetchState} />
             )}
             {activeTab === 'settings' && (
               <SettingsView

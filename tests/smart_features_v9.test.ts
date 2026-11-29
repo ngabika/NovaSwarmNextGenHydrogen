@@ -142,6 +142,9 @@ test('9b: weekly self-evaluation benchmark tracks cost, solved/failed items, cre
 test('9c: MCP telemetry, autonomous discovery from capability catalog, ROI verdict and failing auto-disable', async () => {
   const env = createTempEnv();
   try {
+    updateState((s) => {
+      s.settings.mcpAutoDiscoverEnabled = true;
+    });
     const discovered = await autonomousDiscoverAndInstallMcp({
       capabilityQuery: 'home automation hass mqtt',
       autoTest: false,

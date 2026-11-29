@@ -229,27 +229,90 @@ export const SwarmChatView: React.FC<Props> = ({
     }
   };
 
-  const handleVoiceDictate = () => {
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<Blob[]>([]);
+
+  const handleVoiceDictate = async () => {
+    if (settings.voiceControlEnabled === false) {
+      setMediaNotice(tx('Hangvezérlés ki van kapcsolva a Beállításokban.'));
+      return;
+    }
+
+    if (listening && mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      setListening(false);
+      return;
+    }
+
     const SpeechRec =
       (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
         .SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
-    if (!SpeechRec) return;
-    const rec = new SpeechRec();
-    rec.lang = SUPPORTED_LANGUAGES.find((l) => l.code === activeLang)?.speechLocale || intlLocale;
-    rec.interimResults = false;
-    setListening(true);
-    rec.onresult = (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => {
-      const text = ev.results?.[0]?.[0]?.transcript;
-      if (text) {
-        setInput((prev) => (prev ? `${prev} ${text}` : text));
-        setUsedVoiceInput(true);
+
+    if (SpeechRec) {
+      try {
+        const rec = new SpeechRec();
+        rec.lang = SUPPORTED_LANGUAGES.find((l) => l.code === activeLang)?.speechLocale || intlLocale;
+        rec.interimResults = false;
+        setListening(true);
+        rec.onresult = (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => {
+          const text = ev.results?.[0]?.[0]?.transcript;
+          if (text) {
+            setInput((prev) => (prev ? `${prev} ${text}` : text));
+            setUsedVoiceInput(true);
+          }
+          setListening(false);
+        };
+        rec.onerror = () => {
+          setListening(false);
+          if (!window.isSecureContext) {
+            setMediaNotice(
+              tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+            );
+          }
+        };
+        rec.onend = () => setListening(false);
+        rec.start();
+        return;
+      } catch {
+        setListening(false);
       }
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMediaNotice(
+        !window.isSecureContext
+          ? tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+          : tx('Mikrofon hozzáférés megtagadva vagy nem elérhető.')
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      mediaChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) mediaChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(mediaChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const file = new File([blob], 'voice.webm', { type: blob.type || 'audio/webm' });
+        handleAudioUpload(file);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+      setMediaNotice(tx('Hangrögzítés folyamatban (kattints a leállításhoz)...'));
+    } catch {
       setListening(false);
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    rec.start();
+      setMediaNotice(
+        !window.isSecureContext
+          ? tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+          : tx('Mikrofon hozzáférés megtagadva vagy nem elérhető.')
+      );
+    }
   };
 
   // Ú45: Hands-free wake-word listener when enabled in Settings
@@ -279,7 +342,7 @@ export const SwarmChatView: React.FC<Props> = ({
           setUsedVoiceInput(true);
         } else {
           rec.stop();
-          handleVoiceDictate();
+          void handleVoiceDictate();
         }
       }
     };
@@ -383,7 +446,7 @@ export const SwarmChatView: React.FC<Props> = ({
         if (shouldSpeak) {
           speakBrowserTts(finalText, activeLang);
           if (continuousVoice) {
-            setTimeout(() => handleVoiceDictate(), 900);
+            setTimeout(() => void handleVoiceDictate(), 900);
           }
         }
       }
@@ -1311,8 +1374,8 @@ export const SwarmChatView: React.FC<Props> = ({
             />
             <button
               type="button"
-              onClick={handleVoiceDictate}
-              title={tx('Hang diktálás (Web Speech STT)')}
+              onClick={() => void handleVoiceDictate()}
+              title={tx('Hangfelvétel diktálása (STT)')}
               aria-label={tx('Hang diktálás')}
               className={`p-2 border rounded-lg ${
                 listening ? 'bg-red-600 text-white border-red-600' : 'border-slate-300 text-slate-700 hover:bg-slate-50'
