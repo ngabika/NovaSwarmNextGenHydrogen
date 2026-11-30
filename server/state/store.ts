@@ -278,19 +278,34 @@ export function restoreVaultBundleFromEncryptedBackup(bundle: {
   vault?: SecretVault | Record<string, unknown>;
   masterKeyHex?: string;
 }): void {
+  if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
+    throw new Error('Érvénytelen titkosított széf-csomag (bundle objektum szükséges).');
+  }
+  if (!bundle.vault || typeof bundle.vault !== 'object' || Array.isArray(bundle.vault)) {
+    throw new Error('Hiányzó vagy sérült széf-objektum a mentésben.');
+  }
+  const v = bundle.vault as Partial<SecretVault>;
+  if (
+    (v.providerKeys !== undefined && (typeof v.providerKeys !== 'object' || v.providerKeys === null || Array.isArray(v.providerKeys))) ||
+    (v.mcpCredentials !== undefined && (typeof v.mcpCredentials !== 'object' || v.mcpCredentials === null || Array.isArray(v.mcpCredentials)))
+  ) {
+    throw new Error('Érvénytelen providerKeys vagy mcpCredentials szerkezet a mentésben.');
+  }
+  if (bundle.masterKeyHex !== undefined) {
+    if (typeof bundle.masterKeyHex !== 'string' || !/^[0-9a-f]{32,}$/i.test(bundle.masterKeyHex.trim())) {
+      throw new Error('Érvénytelen mesterkulcs formátum a mentésben.');
+    }
+  }
   if (bundle.masterKeyHex && !process.env.NOVASWARM_MASTER_KEY?.trim()) {
     atomicWriteFileSync(getSecretsKeyPath(), `${bundle.masterKeyHex.trim()}\n`);
     cachedMasterKeyHex = bundle.masterKeyHex.trim();
     cachedMasterKeyFilePath = getSecretsKeyPath();
   }
-  if (bundle.vault && typeof bundle.vault === 'object') {
-    const v = bundle.vault as Partial<SecretVault>;
-    saveSecretVault({
-      providerKeys: v.providerKeys || {},
-      mcpCredentials: v.mcpCredentials || {},
-      ...v,
-    });
-  }
+  saveSecretVault({
+    ...v,
+    providerKeys: v.providerKeys || {},
+    mcpCredentials: v.mcpCredentials || {},
+  });
 }
 
 export function setTelegramTokenSecret(token: string): void {
@@ -805,6 +820,8 @@ export function createDefaultSettings(): Settings {
     mcpCatalogPath: 'config/mcp-catalog.json',
     mcpCatalogUrl: '',
     mcpWhitelistedCatalogSources: ['config/mcp-catalog.json'],
+    mcpWhitelistedStdioCommands: [],
+    mcpWhitelistedHttpHosts: [],
     morningNightReportEnabled: true,
     ruleAutomationsEnabled: true,
     externalEncryptedBackupEnabled: false,

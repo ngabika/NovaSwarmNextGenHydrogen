@@ -13,10 +13,10 @@ import type {
 import { controlDockerContainer, listDockerContainers, scanLanDevices } from '../infra/hostAdmin';
 import { sendWakeOnLanPacket } from '../infra/networkAndCluster';
 import type { RouterDependencies } from '../providers/router';
-import { invokeMeshNodeViaRouter, invokeWithFailover, unloadOllamaModel } from '../providers/router';
+import { evaluateGuardrails, invokeMeshNodeViaRouter, invokeWithFailover, unloadOllamaModel } from '../providers/router';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { assertHostPermission } from '../security/permissionGate';
-import { isSystemLockedDown } from '../security/totalAutonomy';
+import { evaluateUntrustedActionGuard, isSystemLockedDown } from '../security/totalAutonomy';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { flushTelemetryRingBuffer, runRamOomWatchdogTick } from '../system/hardwareOptimizer';
 import { collectHardwareMetrics } from '../system/ops';
@@ -239,6 +239,15 @@ export function updateAutonomyRule(
     }
     updated = { ...target };
   });
+  if (updated) {
+    appendAuditLog({
+      type: 'workflow',
+      sourceAgentId: 'apex-rule-engine',
+      sourceAgentName: 'Autonóm Szabálymotor',
+      message: `Szabály módosítva: ${(updated as AutonomyRule).name} (enabled=${(updated as AutonomyRule).enabled}, action=${(updated as AutonomyRule).actionKind})`,
+      verifiedExecution: true,
+    });
+  }
   return updated;
 }
 
@@ -546,8 +555,22 @@ export async function evaluateAutonomyRules(overrides?: Partial<RuleMetricsSnaps
           break;
         }
         case 'run_agent_prompt': {
+          const promptText = `${rule.actionTarget}\nKontextus: RAM ${snap.ramPercent}%, CPU ${snap.cpuPercent}%, Disk ${snap.diskPercent}%`;
+          const gr = evaluateGuardrails(promptText, 'input', s.settings);
+          if (!gr.ok) {
+            throw new Error(`Guardrail blokkolta a szabály promptot (${gr.blockedRule}).`);
+          }
+          const inj = evaluateUntrustedActionGuard({
+            hasUntrustedContext: /\[UNTRUSTED/i.test(rule.actionTarget),
+            actionName: 'exec_shell',
+            actionArgsText: rule.actionTarget,
+            sourcePromptOrContext: rule.naturalLanguageSource || rule.actionTarget,
+          });
+          if (!inj.allowed) {
+            throw new Error(inj.reason || 'Kritikus Felülvizsgáló blokkolta a szabály promptot.');
+          }
           const ai = await invokeWithFailover({
-            prompt: `${rule.actionTarget}\nKontextus: RAM ${snap.ramPercent}%, CPU ${snap.cpuPercent}%, Disk ${snap.diskPercent}%`,
+            prompt: promptText,
             complexity: 'simple',
             agentId: 'apex-rule-engine',
           });

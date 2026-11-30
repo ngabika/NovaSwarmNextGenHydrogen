@@ -67,6 +67,7 @@ export const McpSkillsView: React.FC<Props> = ({
   const [mcpCommand, setMcpCommand] = useState('');
   const [mcpArgs, setMcpArgs] = useState('');
   const [mcpAuth, setMcpAuth] = useState<McpAuthType>('apikey');
+  const [mcpFormMsg, setMcpFormMsg] = useState<{ ok: boolean; pending?: boolean; text: string } | null>(null);
 
   // External Catalog Import
   const [catalogUrl, setCatalogUrl] = useState('');
@@ -172,7 +173,8 @@ export const McpSkillsView: React.FC<Props> = ({
     if (!mcpName.trim()) return;
     if (mcpTransport === 'http' && !mcpUrl.trim()) return;
     if (mcpTransport === 'stdio' && !mcpCommand.trim()) return;
-    await fetch('/api/mcp', {
+    setMcpFormMsg(null);
+    const res = await fetch('/api/mcp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -184,6 +186,28 @@ export const McpSkillsView: React.FC<Props> = ({
         authType: mcpTransport === 'stdio' ? 'none' : mcpAuth,
       }),
     });
+    const data = (await res.json().catch(() => ({}))) as {
+      requiresApproval?: boolean;
+      error?: string;
+    };
+    if (res.status === 202 && data.requiresApproval) {
+      setMcpFormMsg({
+        ok: true,
+        pending: true,
+        text: tx('MCP szerver jóváhagyási várólistára került'),
+      });
+    } else if (!res.ok) {
+      setMcpFormMsg({
+        ok: false,
+        text: data.error || tx('MCP regisztráció sikertelen'),
+      });
+      return;
+    } else {
+      setMcpFormMsg({
+        ok: true,
+        text: tx('MCP szerver hozzáadva'),
+      });
+    }
     setMcpName('');
     setMcpUrl('');
     setMcpCommand('');
@@ -756,6 +780,19 @@ export const McpSkillsView: React.FC<Props> = ({
                 </>
               )}
             </div>
+            {mcpFormMsg && (
+              <div
+                className={`p-2.5 rounded border text-xs ${
+                  !mcpFormMsg.ok
+                    ? 'bg-red-50 border-red-200 text-red-800'
+                    : mcpFormMsg.pending
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {mcpFormMsg.text}
+              </div>
+            )}
             <button
               type="submit"
               className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"

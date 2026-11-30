@@ -148,6 +148,33 @@ export function decryptBackupArchive(
   }
 }
 
+function validateDecodedBackupState(rawState: unknown): asserts rawState is NovaSwarmState {
+  if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) {
+    throw new Error('Sérült mentés: érvénytelen state objektum.');
+  }
+  const st = rawState as Partial<NovaSwarmState>;
+  if (!st.settings || typeof st.settings !== 'object' || Array.isArray(st.settings)) {
+    throw new Error('Sérült mentés: hiányzó vagy érvénytelen settings.');
+  }
+  if (!Array.isArray(st.agents) || !Array.isArray(st.kanban) || !Array.isArray(st.memories) || !Array.isArray(st.mcpServers)) {
+    throw new Error('Sérült mentés: hiányzó kötelező gyűjtemények (agents/kanban/memories/mcpServers).');
+  }
+}
+
+export function validateSafeRsyncDestination(destination: string): string {
+  const clean = String(destination || '').trim();
+  if (!clean) {
+    throw new Error('Hiányzó ssh_rsync célállomás.');
+  }
+  if (clean.startsWith('-')) {
+    throw new Error(`Tiltott ssh_rsync célállomás (opció-injekció tilos): ${clean}`);
+  }
+  if (/[;&|`$<>()\r\n\0]/.test(clean) || /\s/.test(clean)) {
+    throw new Error(`Tiltott karakterek az ssh_rsync célállomásban: ${clean}`);
+  }
+  return clean;
+}
+
 export function restoreEncryptedBackupArchive(filePath: string, password: string): {
   restoredAt: string;
   agentCount: number;
@@ -159,8 +186,28 @@ export function restoreEncryptedBackupArchive(filePath: string, password: string
   }
   const buf = fs.readFileSync(abs);
   const decoded = decryptBackupArchive(buf, password);
-  saveState(decoded.state);
-  restoreVaultBundleFromEncryptedBackup(decoded.vaultBundle);
+  validateDecodedBackupState(decoded.state);
+
+  const prevStateSnapshot = structuredClone(getState());
+  const prevVaultSnapshot = exportVaultBundleForEncryptedBackup();
+
+  try {
+    restoreVaultBundleFromEncryptedBackup(decoded.vaultBundle);
+    saveState(decoded.state);
+  } catch (err) {
+    try {
+      restoreVaultBundleFromEncryptedBackup(prevVaultSnapshot);
+    } catch {
+      // best-effort vault rollback
+    }
+    try {
+      saveState(prevStateSnapshot);
+    } catch {
+      // best-effort state rollback
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Visszaállítás sikertelen — előző állapot visszaállítva: ${msg}`);
+  }
 
   appendAuditLog({
     type: 'security',
@@ -239,7 +286,8 @@ export async function runExternalEncryptedBackup(opts?: {
       fs.renameSync(tmpFile, outFile);
       record.destination = outFile;
     } else if (targetType === 'ssh_rsync') {
-      assertHostPermission(`backup:rsync:${destination}`);
+      const safeDest = validateSafeRsyncDestination(destination);
+      assertHostPermission(`backup:rsync:${safeDest}`);
       const stageBase = opts?.stagingDir || path.join(process.cwd(), 'backups');
       if (!fs.existsSync(stageBase)) fs.mkdirSync(stageBase, { recursive: true });
       const localStage = path.join(stageBase, fileName);
@@ -248,8 +296,8 @@ export async function runExternalEncryptedBackup(opts?: {
         const execFn: BackupExecFn =
           opts?.execFn ||
           ((bin, args) => execFileAsync(bin, args, { timeout: 30_000 }));
-        const remoteDest = destination.endsWith('/') ? `${destination}${fileName}` : `${destination}/${fileName}`;
-        await execFn('rsync', ['-az', '--protect-args', localStage, remoteDest]);
+        const remoteDest = safeDest.endsWith('/') ? `${safeDest}${fileName}` : `${safeDest}/${fileName}`;
+        await execFn('rsync', ['-az', '--protect-args', '--', localStage, remoteDest]);
         record.destination = remoteDest;
       } finally {
         if (fs.existsSync(localStage)) fs.rmSync(localStage, { force: true });

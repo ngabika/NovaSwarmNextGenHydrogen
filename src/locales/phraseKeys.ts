@@ -2597,7 +2597,12 @@ export const HU_PHRASE_LIST = [
   "YouTube elemzési hiba.",
   "YouTube Videó Elemző & SM-2 Kártya Készítő",
   "Zárolás...",
-  "ZÁROLVA"
+  "ZÁROLVA",
+  "Engedélyezett MCP HTTP hostok (vesszővel)",
+  "Engedélyezett MCP stdio parancsok (vesszővel)",
+  "MCP regisztráció sikertelen",
+  "MCP szerver hozzáadva",
+  "MCP szerver jóváhagyási várólistára került"
 ] as const;
 
 export type PhraseKey = (typeof HU_PHRASE_LIST)[number];

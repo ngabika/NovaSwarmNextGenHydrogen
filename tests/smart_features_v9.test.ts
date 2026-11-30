@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,9 +12,26 @@ import {
   autonomousDiscoverAndInstallMcp,
   recordMcpCallOutcome,
 } from '../server/mcp/manager';
+import type { StrictJsSandboxMockExecutor } from '../server/sandbox/supervisorSandbox';
 import { resetAuthSecurityStateForTests } from '../server/security/auth';
 import { createAndValidateSkill, runSkillSelfTest } from '../server/skills/loader';
 import { getState, resetInMemoryStateForTests, updateState } from '../server/state/store';
+
+const simulatedBwrapExecutor: StrictJsSandboxMockExecutor = (ctx) =>
+  spawnSync(
+    process.execPath,
+    ['--disallow-code-generation-from-strings', '--max-old-space-size=64', ctx.runnerPath],
+    {
+      cwd: ctx.sandboxDir,
+      encoding: 'utf8',
+      timeout: 4000,
+      env: ctx.env,
+    }
+  );
+const simSandboxOpts = {
+  _testBackendOverride: 'bwrap_sandbox' as const,
+  _testMockExecutor: simulatedBwrapExecutor,
+};
 
 function createTempEnv() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'novaswarm-v9-'));
@@ -45,19 +63,26 @@ test('9a: skill automated unit test gate rejects failing assertion and approves 
   const env = createTempEnv();
   const createdFiles: string[] = [];
   try {
-    const badSkill = createAndValidateSkill({
-      name: 'BuggyMathSkill',
-      description: 'Hibás tesztű skill',
-      code: 'export function run(x) { return Number(x) * 2; }',
-      testCode: 'if (run(3) !== 999) { throw new Error("Assertion failed: expected 999"); }',
-      createdByAgentId: 'tester',
-    });
+    const badSkill = createAndValidateSkill(
+      {
+        name: 'BuggyMathSkill',
+        description: 'Hibás tesztű skill',
+        code: 'export function run(x) { return Number(x) * 2; }',
+        testCode: 'if (run(3) !== 999) { throw new Error("Assertion failed: expected 999"); }',
+        createdByAgentId: 'tester',
+      },
+      simSandboxOpts
+    );
     createdFiles.push(path.join(process.cwd(), badSkill.filePath));
     assert.equal(badSkill.testPassed, false);
     assert.equal(badSkill.status, 'rejected');
     assert.match(badSkill.testReport || '', /ELBUKOTT/);
 
-    const fixed = runSkillSelfTest(badSkill.id, 'if (run(3) !== 6) { throw new Error("unexpected"); }');
+    const fixed = runSkillSelfTest(
+      badSkill.id,
+      'if (run(3) !== 6) { throw new Error("unexpected"); }',
+      simSandboxOpts
+    );
     assert.ok(fixed);
     assert.equal(fixed.testPassed, true);
     assert.equal(fixed.status, 'verified');
@@ -142,30 +167,41 @@ test('9b: weekly self-evaluation benchmark tracks cost, solved/failed items, cre
 test('9c: MCP telemetry, autonomous discovery from capability catalog, ROI verdict and failing auto-disable', async () => {
   const env = createTempEnv();
   try {
-    updateState((s) => {
-      s.settings.mcpAutoDiscoverEnabled = true;
-    });
-    const discovered = await autonomousDiscoverAndInstallMcp({
-      capabilityQuery: 'home automation hass mqtt',
-      autoTest: false,
-      catalogItems: [
+    const localCatalogPath = path.join(env.tmpDir, 'trusted-catalog.json');
+    fs.writeFileSync(
+      localCatalogPath,
+      JSON.stringify([
         {
           name: 'Home Assistant MCP',
           endpointUrl: 'http://192.168.1.50:8123/mcp',
+          transport: 'http',
           authType: 'none',
           kind: 'mcp',
+          riskLevel: 'low',
           capabilities: ['home', 'hass', 'mqtt', 'automation'],
           description: 'Helyi okosotthon MCP',
         },
         {
           name: 'Unrelated Weather',
           endpointUrl: 'http://192.168.1.60:9000/mcp',
+          transport: 'http',
           authType: 'none',
           kind: 'mcp',
+          riskLevel: 'low',
           description: 'Időjárás MCP',
           capabilities: ['weather'],
         },
-      ],
+      ]),
+      'utf8'
+    );
+    updateState((s) => {
+      s.settings.mcpAutoDiscoverEnabled = true;
+      s.settings.mcpWhitelistedHttpHosts = ['192.168.1.50'];
+    });
+    const discovered = await autonomousDiscoverAndInstallMcp({
+      capabilityQuery: 'home automation hass mqtt',
+      autoTest: false,
+      catalogPath: localCatalogPath,
     });
     assert.equal(discovered.installed.length, 1);
     const haMcp = discovered.installed[0];

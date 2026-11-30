@@ -331,6 +331,8 @@ export interface McpServer {
   riskLevel?: 'low' | 'medium' | 'high';
   estimatedCostNote?: string;
   trustedSource?: boolean;
+  approvedCommandHash?: string;
+  decisionReason?: string;
   lastCheckedAt: string | null;
   lastCheckMessage: string;
 }
@@ -353,6 +355,8 @@ export interface McpPendingInstall {
   worthIt: boolean;
   rationale: string;
   status: 'pending' | 'approved' | 'rejected';
+  commandHash?: string;
+  decisionReason?: string;
   createdAt: string;
   resolvedAt?: string;
 }
@@ -1101,6 +1105,8 @@ export interface Settings {
   mcpCatalogPath?: string;
   mcpCatalogUrl?: string;
   mcpWhitelistedCatalogSources?: string[];
+  mcpWhitelistedStdioCommands?: string[];
+  mcpWhitelistedHttpHosts?: string[];
   morningNightReportEnabled?: boolean;
   ruleAutomationsEnabled?: boolean;
   externalEncryptedBackupEnabled?: boolean;

@@ -2,8 +2,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Skill } from '../../shared/types';
-import { runInSupervisorSandbox } from '../sandbox/supervisorSandbox';
+import {
+  runStrictJsSandbox,
+  type StrictJsSandboxExecutionResult,
+  type StrictJsSandboxMockExecutor,
+  type StrongSandboxBackend,
+} from '../sandbox/supervisorSandbox';
 import { appendAuditLog, getState, updateState } from '../state/store';
+
+export interface SkillSandboxOptions {
+  _testBackendOverride?: StrongSandboxBackend | null;
+  _testMockExecutor?: StrictJsSandboxMockExecutor;
+}
 
 function getSkillsDir(): string {
   return path.join(process.cwd(), 'skills');
@@ -18,21 +28,37 @@ function toSafeSlug(name: string): string {
   return slug || 'skill';
 }
 
+function stripExportKeywords(code: string): string {
+  return code
+    .replace(/\bexport\s+default\s+/g, '')
+    .replace(/\bexport\s+(?=(async\s+)?function\s+|const\s+|let\s+|var\s+)/g, '')
+    .replace(/\bexport\s+/g, '');
+}
+
+function formatStrictSandboxStdout(res: StrictJsSandboxExecutionResult): string {
+  const parts: string[] = [];
+  if (res.logs.length > 0) parts.push(res.logs.join('\n'));
+  if (!res.wasUndefined && res.value !== undefined) {
+    parts.push(typeof res.value === 'string' ? res.value : JSON.stringify(res.value));
+  }
+  return parts.join('\n').trim();
+}
+
 export function buildDefaultSkillTestCode(skillName: string, skillCode: string): string {
   const exportsRun = /\bexport\s+(async\s+)?function\s+run\b|\bmodule\.exports\b|\bfunction\s+run\b/.test(skillCode);
   return [
     `// Automatikus Skill egységteszt (${skillName})`,
     exportsRun
-      ? `if (typeof run === 'function') { const res = await Promise.resolve(run('teszt-bemenet')); if (res === undefined || res === null) { throw new Error('A run() visszatérési értéke üres'); } if (typeof res === 'object' && 'ok' in res && res.ok === false) { throw new Error('A run() ok=false értékkel tért vissza'); } }`
+      ? `if (typeof run === 'function') { const res = run('teszt-bemenet'); if (res && typeof res.then === 'function') { throw new Error('Aszinkron Promise skill nem támogatott a szigorú sandboxban'); } if (res === undefined || res === null) { throw new Error('A run() visszatérési értéke üres'); } if (typeof res === 'object' && 'ok' in res && res.ok === false) { throw new Error('A run() ok=false értékkel tért vissza'); } }`
       : `// Kimenet és futási stabilitás ellenőrzése`,
     `console.log('SKILL_TEST_OK:${toSafeSlug(skillName)}');`,
   ].join('\n');
 }
 
 function combineSkillAndTestForSandbox(code: string, testCode: string): string {
-  const sanitizedCode = code.replace(/\bexport\s+(?=(async\s+)?function\s+|const\s+|let\s+)/g, '');
-  const sanitizedTest = testCode.replace(/\bexport\s+/g, '');
-  return `'use strict';\n(async () => {\n${sanitizedCode}\n;\n${sanitizedTest}\n})().catch((err) => { console.error(err && err.stack ? err.stack : String(err)); process.exit(1); });`;
+  const sanitizedCode = stripExportKeywords(code);
+  const sanitizedTest = stripExportKeywords(testCode);
+  return `${sanitizedCode}\n;\n${sanitizedTest}`;
 }
 
 function normalizeTags(tags?: string[], name = '', description = ''): string[] {
@@ -67,46 +93,61 @@ export interface CreateSkillInput {
   sourceTaskHash?: string;
 }
 
-function runSandboxAndTest(name: string, code: string, customTestCode?: string): {
+function runSandboxAndTest(
+  name: string,
+  code: string,
+  customTestCode?: string,
+  sandboxOptions?: SkillSandboxOptions
+): {
   status: Skill['status'];
   testCode: string;
   testPassed: boolean;
   sandboxReport: string;
   testReport: string;
 } {
-  const sandboxRes = runInSupervisorSandbox({
-    scriptOrCommand: code,
-    isNodeScript: true,
+  const startedAt = Date.now();
+  const sandboxRes = runStrictJsSandbox({
+    userCode: stripExportKeywords(code),
+    inputData: {},
     timeoutMs: 4000,
+    _testBackendOverride: sandboxOptions?._testBackendOverride,
+    _testMockExecutor: sandboxOptions?._testMockExecutor,
   });
+  const sandboxDurationMs = Date.now() - startedAt;
 
   const testCode =
     customTestCode && customTestCode.trim() ? customTestCode.trim() : buildDefaultSkillTestCode(name, code);
 
-  const testSandboxRes = runInSupervisorSandbox({
-    scriptOrCommand: combineSkillAndTestForSandbox(code, testCode),
-    isNodeScript: true,
+  const testStartedAt = Date.now();
+  const testSandboxRes = runStrictJsSandbox({
+    userCode: combineSkillAndTestForSandbox(code, testCode),
+    inputData: {},
     timeoutMs: 4000,
+    _testBackendOverride: sandboxOptions?._testBackendOverride,
+    _testMockExecutor: sandboxOptions?._testMockExecutor,
   });
+  const testDurationMs = Date.now() - testStartedAt;
 
-  const testPassed = testSandboxRes.passed;
-  const bothPassed = sandboxRes.passed && testPassed;
+  const testPassed = testSandboxRes.ok;
+  const bothPassed = sandboxRes.ok && testPassed;
   const status: Skill['status'] = bothPassed ? 'verified' : 'rejected';
 
-  const stdoutText = sandboxRes.stdout.trim() || '(üres)';
-  const stderrText = sandboxRes.stderr.trim();
+  const stdoutText = formatStrictSandboxStdout(sandboxRes) || '(üres)';
+  const stderrText = (sandboxRes.error || sandboxRes.stderr || '').trim();
   const sandboxReport = [
-    `[${sandboxRes.isolationMode}] exit=${sandboxRes.exitCode} (${sandboxRes.durationMs}ms)`,
+    `[${sandboxRes.isolationMode}] ok=${sandboxRes.ok}${sandboxRes.code ? ` code=${sandboxRes.code}` : ''} (${sandboxDurationMs}ms)`,
     `STDOUT: ${stdoutText}`,
     stderrText ? `STDERR: ${stderrText}` : '',
   ]
     .filter(Boolean)
     .join('\n');
 
+  const testStdout = formatStrictSandboxStdout(testSandboxRes);
+  const testStderr = (testSandboxRes.error || testSandboxRes.stderr || '').trim();
   const testReport = [
-    `[Skill Teszt / ${testSandboxRes.isolationMode}] ${testPassed ? 'SIKERES ✅' : 'ELBUKOTT ❌'} (exit=${testSandboxRes.exitCode}, ${testSandboxRes.durationMs}ms)`,
-    testSandboxRes.stdout.trim() ? `STDOUT: ${testSandboxRes.stdout.trim()}` : '',
-    testSandboxRes.stderr.trim() ? `STDERR: ${testSandboxRes.stderr.trim()}` : '',
+    `[Skill Teszt / ${testSandboxRes.isolationMode}] ${testPassed ? 'SIKERES ✅' : 'ELBUKOTT ❌'}${testSandboxRes.code ? ` (${testSandboxRes.code})` : ''} (${testDurationMs}ms)`,
+    testStdout ? `STDOUT: ${testStdout}` : '',
+    testStderr ? `STDERR: ${testStderr}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -114,7 +155,7 @@ function runSandboxAndTest(name: string, code: string, customTestCode?: string):
   return { status, testCode, testPassed, sandboxReport, testReport };
 }
 
-export function createAndValidateSkill(input: CreateSkillInput): Skill {
+export function createAndValidateSkill(input: CreateSkillInput, sandboxOptions?: SkillSandboxOptions): Skill {
   const id = `skill-${crypto.randomUUID().slice(0, 8)}`;
   const fileName = `${toSafeSlug(input.name)}-${id.slice(-4)}.js`;
   const skillsDir = getSkillsDir();
@@ -125,7 +166,7 @@ export function createAndValidateSkill(input: CreateSkillInput): Skill {
   const absPath = path.join(skillsDir, path.basename(fileName));
   fs.writeFileSync(absPath, input.code, 'utf8');
 
-  const validated = runSandboxAndTest(input.name, input.code, input.testCode);
+  const validated = runSandboxAndTest(input.name, input.code, input.testCode, sandboxOptions);
   const pitfalls = Array.isArray(input.pitfalls) ? input.pitfalls.map((p) => p.trim()).filter(Boolean) : [];
   const now = new Date().toISOString();
 
@@ -176,21 +217,24 @@ export function createAndValidateSkill(input: CreateSkillInput): Skill {
 /**
  * A2: Auto-create or deduplicate-upgrade a reusable skill STRICTLY after a verified execution pass.
  */
-export function autoCreateSkillFromVerifiedOutcome(params: {
-  verified: boolean;
-  name: string;
-  description: string;
-  whenToUse: string;
-  steps: string[];
-  code: string;
-  testCode?: string;
-  inputSchema?: Record<string, string>;
-  exampleInput?: string;
-  exampleOutput?: string;
-  tags?: string[];
-  createdByAgentId: string;
-  sourceTaskKey?: string;
-}): Skill | null {
+export function autoCreateSkillFromVerifiedOutcome(
+  params: {
+    verified: boolean;
+    name: string;
+    description: string;
+    whenToUse: string;
+    steps: string[];
+    code: string;
+    testCode?: string;
+    inputSchema?: Record<string, string>;
+    exampleInput?: string;
+    exampleOutput?: string;
+    tags?: string[];
+    createdByAgentId: string;
+    sourceTaskKey?: string;
+  },
+  sandboxOptions?: SkillSandboxOptions
+): Skill | null {
   const state = getState();
   if (state.settings.skillAutoImproveEnabled === false) {
     return null;
@@ -206,7 +250,7 @@ export function autoCreateSkillFromVerifiedOutcome(params: {
     .digest('hex')
     .slice(0, 16);
 
-  const validated = runSandboxAndTest(params.name, params.code, params.testCode);
+  const validated = runSandboxAndTest(params.name, params.code, params.testCode, sandboxOptions);
   if (validated.status !== 'verified') {
     appendAuditLog({
       type: 'skill',
@@ -268,23 +312,30 @@ export function autoCreateSkillFromVerifiedOutcome(params: {
     return updatedSkill;
   }
 
-  return createAndValidateSkill({
-    name: params.name,
-    description: params.description,
-    code: params.code,
-    testCode: validated.testCode,
-    createdByAgentId: params.createdByAgentId,
-    whenToUse: params.whenToUse,
-    steps: params.steps,
-    inputSchema: params.inputSchema,
-    exampleInput: params.exampleInput,
-    exampleOutput: params.exampleOutput,
-    tags: params.tags,
-    sourceTaskHash,
-  });
+  return createAndValidateSkill(
+    {
+      name: params.name,
+      description: params.description,
+      code: params.code,
+      testCode: validated.testCode,
+      createdByAgentId: params.createdByAgentId,
+      whenToUse: params.whenToUse,
+      steps: params.steps,
+      inputSchema: params.inputSchema,
+      exampleInput: params.exampleInput,
+      exampleOutput: params.exampleOutput,
+      tags: params.tags,
+      sourceTaskHash,
+    },
+    sandboxOptions
+  );
 }
 
-export function runSkillSelfTest(skillId: string, customTestCode?: string): Skill | null {
+export function runSkillSelfTest(
+  skillId: string,
+  customTestCode?: string,
+  sandboxOptions?: SkillSandboxOptions
+): Skill | null {
   const state = getState();
   const existing = state.skills.find((sk) => sk.id === skillId);
   if (!existing) return null;
@@ -294,16 +345,22 @@ export function runSkillSelfTest(skillId: string, customTestCode?: string): Skil
       ? customTestCode.trim()
       : existing.testCode?.trim() || buildDefaultSkillTestCode(existing.name, existing.code);
 
-  const res = runInSupervisorSandbox({
-    scriptOrCommand: combineSkillAndTestForSandbox(existing.code, testCode),
-    isNodeScript: true,
+  const startedAt = Date.now();
+  const res = runStrictJsSandbox({
+    userCode: combineSkillAndTestForSandbox(existing.code, testCode),
+    inputData: {},
     timeoutMs: 4000,
+    _testBackendOverride: sandboxOptions?._testBackendOverride,
+    _testMockExecutor: sandboxOptions?._testMockExecutor,
   });
+  const durationMs = Date.now() - startedAt;
 
+  const stdoutText = formatStrictSandboxStdout(res);
+  const stderrText = (res.error || res.stderr || '').trim();
   const testReport = [
-    `[Skill Teszt / ${res.isolationMode}] ${res.passed ? 'SIKERES ✅' : 'ELBUKOTT ❌'} (exit=${res.exitCode}, ${res.durationMs}ms)`,
-    res.stdout.trim() ? `STDOUT: ${res.stdout.trim()}` : '',
-    res.stderr.trim() ? `STDERR: ${res.stderr.trim()}` : '',
+    `[Skill Teszt / ${res.isolationMode}] ${res.ok ? 'SIKERES ✅' : 'ELBUKOTT ❌'}${res.code ? ` (${res.code})` : ''} (${durationMs}ms)`,
+    stdoutText ? `STDOUT: ${stdoutText}` : '',
+    stderrText ? `STDERR: ${stderrText}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -313,9 +370,9 @@ export function runSkillSelfTest(skillId: string, customTestCode?: string): Skil
     const target = s.skills.find((sk) => sk.id === skillId);
     if (!target) return;
     target.testCode = testCode;
-    target.testPassed = res.passed;
+    target.testPassed = res.ok;
     target.testReport = testReport;
-    target.status = res.passed ? 'verified' : 'rejected';
+    target.status = res.ok ? 'verified' : 'rejected';
     target.updatedAt = new Date().toISOString();
     updated = { ...target };
   });
@@ -324,8 +381,8 @@ export function runSkillSelfTest(skillId: string, customTestCode?: string): Skil
     type: 'skill',
     sourceAgentId: 'skill-factory',
     sourceAgentName: 'Skill Önteszt',
-    message: `Skill egységteszt (${existing.name}): ${res.passed ? 'SIKERES' : 'SIKERTELEN'}`,
-    verifiedExecution: res.passed,
+    message: `Skill egységteszt (${existing.name}): ${res.ok ? 'SIKERES' : 'SIKERTELEN'}`,
+    verifiedExecution: res.ok,
   });
 
   return updated;
@@ -379,7 +436,8 @@ export function recordSkillExecutionOutcome(skillId: string, ok: boolean, pitfal
 
 export function executeSkillInSandbox(
   skillId: string,
-  input?: unknown
+  input?: unknown,
+  sandboxOptions?: SkillSandboxOptions
 ): {
   ok: boolean;
   skillId: string;
@@ -389,6 +447,7 @@ export function executeSkillInSandbox(
   isolationMode: string;
   durationMs: number;
   deprecated: boolean;
+  code?: StrictJsSandboxExecutionResult['code'];
 } {
   const existing = getState().skills.find((sk) => sk.id === skillId);
   if (!existing) {
@@ -398,48 +457,54 @@ export function executeSkillInSandbox(
     throw new Error(`A skill elavultnak (deprecated) van jelölve: ${existing.name}`);
   }
 
-  const sanitizedCode = existing.code.replace(/\bexport\s+(?=(async\s+)?function\s+|const\s+|let\s+)/g, '');
-  const serializedInput = JSON.stringify(input ?? '');
+  const sanitizedCode = stripExportKeywords(existing.code);
   const runnerScript = [
-    `'use strict';`,
-    `(async () => {`,
     sanitizedCode,
     `if (typeof run === 'function') {`,
-    `  const __res = await Promise.resolve(run(${serializedInput}));`,
-    `  console.log(typeof __res === 'string' ? __res : JSON.stringify(__res));`,
+    `  const __res = run(input ? input.payload : undefined);`,
+    `  if (__res && typeof __res.then === 'function') {`,
+    `    throw new Error('Aszinkron Promise visszatérés nem támogatott a szigorú sandboxban.');`,
+    `  }`,
+    `  return __res;`,
     `}`,
-    `})().catch((err) => { console.error(err && err.stack ? err.stack : String(err)); process.exit(1); });`,
   ].join('\n');
 
-  const res = runInSupervisorSandbox({
-    scriptOrCommand: runnerScript,
-    isNodeScript: true,
+  const startedAt = Date.now();
+  const res = runStrictJsSandbox({
+    userCode: runnerScript,
+    inputData: { payload: input ?? '' },
     timeoutMs: 5000,
+    _testBackendOverride: sandboxOptions?._testBackendOverride,
+    _testMockExecutor: sandboxOptions?._testMockExecutor,
   });
+  const durationMs = Date.now() - startedAt;
+  const stdout = formatStrictSandboxStdout(res);
+  const stderr = (res.error || res.stderr || '').trim();
 
   const updated = recordSkillExecutionOutcome(
     skillId,
-    res.passed,
-    res.passed ? undefined : (res.stderr || res.stdout || `exit=${res.exitCode}`)
+    res.ok,
+    res.ok ? undefined : stderr || stdout || res.code || 'sandbox_error'
   );
 
   appendAuditLog({
     type: 'skill',
     sourceAgentId: 'skill-runner',
     sourceAgentName: 'Sandbox Skill Futtató',
-    message: `Skill futtatva sandboxban (${existing.name}): ${res.passed ? 'SIKER' : 'HIBA'} (${res.durationMs}ms)`,
-    verifiedExecution: res.passed,
+    message: `Skill futtatva szigorú sandboxban (${existing.name}): ${res.ok ? 'SIKER' : 'HIBA'} (${res.isolationMode}, ${durationMs}ms)`,
+    verifiedExecution: res.ok,
   });
 
   return {
-    ok: res.passed,
+    ok: res.ok,
     skillId: existing.id,
     skillName: existing.name,
-    stdout: res.stdout.trim(),
-    stderr: res.stderr.trim(),
+    stdout,
+    stderr,
     isolationMode: res.isolationMode,
-    durationMs: res.durationMs,
+    durationMs,
     deprecated: Boolean(updated?.deprecated),
+    code: res.code,
   };
 }
 
@@ -502,7 +567,8 @@ export function updateSkill(
     tags: string[];
     deprecated: boolean;
     deprecatedReason: string;
-  }>
+  }>,
+  sandboxOptions?: SkillSandboxOptions
 ): Skill | null {
   const existing = getState().skills.find((sk) => sk.id === skillId);
   if (!existing) return null;
@@ -513,7 +579,7 @@ export function updateSkill(
 
   let revalidated: ReturnType<typeof runSandboxAndTest> | null = null;
   if (patch.code !== undefined || patch.testCode !== undefined) {
-    revalidated = runSandboxAndTest(nextName, nextCode, nextTest);
+    revalidated = runSandboxAndTest(nextName, nextCode, nextTest, sandboxOptions);
     const absPath = path.join(process.cwd(), existing.filePath);
     const dir = path.dirname(absPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -614,7 +680,10 @@ export function exportSkillsBundle(): {
   };
 }
 
-export function importSkillsBundle(items: Array<Partial<Skill>>): {
+export function importSkillsBundle(
+  items: Array<Partial<Skill>>,
+  sandboxOptions?: SkillSandboxOptions
+): {
   imported: Skill[];
   skipped: string[];
 } {
@@ -631,20 +700,23 @@ export function importSkillsBundle(items: Array<Partial<Skill>>): {
       skipped.push(`${item.name} (már létezik)`);
       continue;
     }
-    const created = createAndValidateSkill({
-      name: item.name,
-      description: item.description || 'Importált skill',
-      code: item.code,
-      testCode: item.testCode,
-      createdByAgentId: 'skill-import',
-      pitfalls: item.pitfalls,
-      whenToUse: item.whenToUse,
-      steps: item.steps,
-      inputSchema: item.inputSchema,
-      exampleInput: item.exampleInput,
-      exampleOutput: item.exampleOutput,
-      tags: item.tags,
-    });
+    const created = createAndValidateSkill(
+      {
+        name: item.name,
+        description: item.description || 'Importált skill',
+        code: item.code,
+        testCode: item.testCode,
+        createdByAgentId: 'skill-import',
+        pitfalls: item.pitfalls,
+        whenToUse: item.whenToUse,
+        steps: item.steps,
+        inputSchema: item.inputSchema,
+        exampleInput: item.exampleInput,
+        exampleOutput: item.exampleOutput,
+        tags: item.tags,
+      },
+      sandboxOptions
+    );
     imported.push(created);
   }
 

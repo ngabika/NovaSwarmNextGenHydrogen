@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import express from 'express';
 import http from 'node:http';
 import test from 'node:test';
@@ -386,12 +387,23 @@ test('Memory, Skills, Federation & Uptime: Tiered Hybrid RRF Memory, Salience De
   assert.ok(compactRes.savedMemoryId);
 
   // 3. Skill Factory Pitfalls + Progressive Index
-  const sk = createAndValidateSkill({
-    name: 'DiskHealthCheck',
-    description: 'Ellenőrzi a lemezhasználatot',
-    code: 'console.log("Disk OK");',
-    createdByAgentId: 'bot-alpha',
-  });
+  const sk = createAndValidateSkill(
+    {
+      name: 'DiskHealthCheck',
+      description: 'Ellenőrzi a lemezhasználatot',
+      code: 'console.log("Disk OK");',
+      createdByAgentId: 'bot-alpha',
+    },
+    {
+      _testBackendOverride: 'bwrap_sandbox',
+      _testMockExecutor: (ctx) =>
+        spawnSync(
+          process.execPath,
+          ['--disallow-code-generation-from-strings', '--max-old-space-size=64', ctx.runnerPath],
+          { cwd: ctx.sandboxDir, encoding: 'utf8', timeout: 4000, env: ctx.env }
+        ),
+    }
+  );
   addSkillPitfall(sk.id, 'Ne fusson /proc alatt rekurzív walkkal');
   const idxText = buildProgressiveSkillsIndex();
   assert.match(idxText, /DiskHealthCheck/);

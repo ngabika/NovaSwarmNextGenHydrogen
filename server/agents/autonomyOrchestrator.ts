@@ -316,7 +316,6 @@ export async function evaluateMcpRoiAndDiscover(opts?: {
   catalogUrl?: string;
   catalogPath?: string;
   catalogItems?: CatalogTemplate[];
-  sourceOrigin?: string;
   autoTest?: boolean;
 }): Promise<{
   evaluations: McpRoiEvaluationItem[];
@@ -335,7 +334,6 @@ export async function evaluateMcpRoiAndDiscover(opts?: {
       catalogUrl: opts.catalogUrl,
       catalogPath: opts.catalogPath,
       catalogItems: opts.catalogItems,
-      sourceOrigin: opts.sourceOrigin,
       autoTest: opts.autoTest,
     });
     newlyInstalled = disc.installed.map((i) => ({ id: i.id, name: i.name }));

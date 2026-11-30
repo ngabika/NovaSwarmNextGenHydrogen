@@ -1842,6 +1842,57 @@ export const SettingsView: React.FC<Props> = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label
+                  htmlFor="mcp-whitelisted-stdio-commands"
+                  className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tx('Engedélyezett MCP stdio parancsok (vesszővel)')}
+                </label>
+                <input
+                  id="mcp-whitelisted-stdio-commands"
+                  type="text"
+                  value={(form.mcpWhitelistedStdioCommands || []).join(', ')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      mcpWhitelistedStdioCommands: e.target.value
+                        .split(',')
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="uvx, mcp-server-sqlite"
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="mcp-whitelisted-http-hosts"
+                  className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tx('Engedélyezett MCP HTTP hostok (vesszővel)')}
+                </label>
+                <input
+                  id="mcp-whitelisted-http-hosts"
+                  type="text"
+                  value={(form.mcpWhitelistedHttpHosts || []).join(', ')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      mcpWhitelistedHttpHosts: e.target.value
+                        .split(',')
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="192.168.1.50, mcp.internal"
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">

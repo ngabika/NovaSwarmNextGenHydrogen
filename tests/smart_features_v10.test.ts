@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import express from 'express';
 import http from 'node:http';
 import { createApiRouter } from '../server/routes/api';
 import { createUniversalV6Router } from '../server/routes/universalV6Router';
+import type { StrictJsSandboxMockExecutor } from '../server/sandbox/supervisorSandbox';
 import { selectOptimalOllamaSuite } from '../server/system/ollamaSelector';
 import {
   autoCreateSkillFromVerifiedOutcome,
@@ -154,15 +156,33 @@ test('A1: Ollama selector excludes vision models from text/fast/code/embedding r
 test('A2: Self-improving skill store lifecycle (verified create, search, run, versioned upgrade, auto-deprecate, export/import, delete)', () => {
   const env = withTempWorkspace();
   const createdIds: string[] = [];
+  const simExecutor: StrictJsSandboxMockExecutor = (ctx) =>
+    spawnSync(
+      process.execPath,
+      ['--disallow-code-generation-from-strings', '--max-old-space-size=64', ctx.runnerPath],
+      {
+        cwd: ctx.sandboxDir,
+        encoding: 'utf8',
+        timeout: 4000,
+        env: ctx.env,
+      }
+    );
+  const simSandboxOpts = {
+    _testBackendOverride: 'bwrap_sandbox' as const,
+    _testMockExecutor: simExecutor,
+  };
   try {
-    const s1 = createAndValidateSkill({
-      name: 'V10 Vat Helper',
-      description: 'Computes 27% VAT in HUF',
-      whenToUse: 'Use when user asks for Hungarian 27% VAT calculation',
-      tags: ['vat', 'finance', 'huf'],
-      code: 'export function run(input) { return { ok: true, gross: Number(input || 100) * 1.27 }; }',
-      createdByAgentId: 'test-agent',
-    });
+    const s1 = createAndValidateSkill(
+      {
+        name: 'V10 Vat Helper',
+        description: 'Computes 27% VAT in HUF',
+        whenToUse: 'Use when user asks for Hungarian 27% VAT calculation',
+        tags: ['vat', 'finance', 'huf'],
+        code: 'export function run(input) { return { ok: true, gross: Number(input || 100) * 1.27 }; }',
+        createdByAgentId: 'test-agent',
+      },
+      simSandboxOpts
+    );
     createdIds.push(s1.id);
     assert.equal(s1.status, 'verified');
     assert.equal(s1.version, 1);
@@ -172,22 +192,25 @@ test('A2: Self-improving skill store lifecycle (verified create, search, run, ve
     assert.equal(found[0]?.id, s1.id);
 
     // Sandbox execute succeeds and increments successCount
-    const runOut = executeSkillInSandbox(s1.id, 100);
+    const runOut = executeSkillInSandbox(s1.id, 100, simSandboxOpts);
     assert.equal(runOut.ok, true);
     assert.match(runOut.stdout, /127/);
     assert.equal(getState().skills.find((x) => x.id === s1.id)?.successCount, 1);
 
     // Upgrade via autoCreateSkillFromVerifiedOutcome deduplicates and bumps version
-    const upgraded = autoCreateSkillFromVerifiedOutcome({
-      verified: true,
-      name: 'V10 Vat Helper',
-      description: 'Computes 27% VAT with rounding',
-      whenToUse: 'Hungarian VAT calculation',
-      steps: ['Parse net', 'Multiply 1.27'],
-      code: 'export function run(input) { return { ok: true, gross: Math.round(Number(input || 100) * 1.27) }; }',
-      tags: ['vat'],
-      createdByAgentId: 'test-agent',
-    });
+    const upgraded = autoCreateSkillFromVerifiedOutcome(
+      {
+        verified: true,
+        name: 'V10 Vat Helper',
+        description: 'Computes 27% VAT with rounding',
+        whenToUse: 'Hungarian VAT calculation',
+        steps: ['Parse net', 'Multiply 1.27'],
+        code: 'export function run(input) { return { ok: true, gross: Math.round(Number(input || 100) * 1.27) }; }',
+        tags: ['vat'],
+        createdByAgentId: 'test-agent',
+      },
+      simSandboxOpts
+    );
     assert.ok(upgraded);
     assert.equal(upgraded.id, s1.id);
     assert.equal(upgraded.version, 2);
@@ -204,11 +227,11 @@ test('A2: Self-improving skill store lifecycle (verified create, search, run, ve
     assert.equal(searchRelevantSkills('Hungarian VAT calculation', 5).length, 0);
 
     // Un-deprecate via updateSkill
-    const restored = updateSkill(s1.id, { deprecated: false, description: 'Restored VAT helper' });
+    const restored = updateSkill(s1.id, { deprecated: false, description: 'Restored VAT helper' }, simSandboxOpts);
     assert.equal(restored?.deprecated, false);
 
     assert.equal(deleteSkill(s1.id), true);
-    const reimp = importSkillsBundle(bundle.skills);
+    const reimp = importSkillsBundle(bundle.skills, simSandboxOpts);
     assert.equal(reimp.imported.length, 1);
     createdIds.push(reimp.imported[0].id);
   } finally {
@@ -301,21 +324,48 @@ test('A4: MCP catalog discovery auto-installs trusted local templates, queues un
     assert.ok(gatedRes.pendingApprovals.length >= 1);
     await resolvePendingMcpInstall(gatedRes.pendingApprovals[0].id, 'rejected', false);
 
-    // When mcpAutoDiscoverEnabled=true, trusted local source auto-installs
+    // Even with mcpAutoDiscoverEnabled=true, non-allowlisted stdio interpreters (npx in config/mcp-catalog.json) STILL queue for approval
     updateState((s) => {
       s.settings.mcpAutoDiscoverEnabled = true;
+      s.settings.mcpWhitelistedHttpHosts = ['127.0.0.1'];
     });
-    const localRes = await autonomousDiscoverAndInstallMcp({
+    const highRiskStdioRes = await autonomousDiscoverAndInstallMcp({
       capabilityQuery: 'filesystem',
       autoTest: false,
     });
-    assert.ok(localRes.installed.length >= 1);
+    assert.equal(highRiskStdioRes.installed.length, 0);
+    assert.ok(highRiskStdioRes.pendingApprovals.length >= 1);
+    await resolvePendingMcpInstall(highRiskStdioRes.pendingApprovals[0].id, 'rejected', false);
+
+    // Trusted local catalog file with low-risk HTTP item + allowlisted host auto-installs when mcpAutoDiscoverEnabled=true
+    const trustedLocalCat = path.join(env.tmpDir, 'local-http-catalog.json');
+    fs.writeFileSync(
+      trustedLocalCat,
+      JSON.stringify([
+        {
+          kind: 'mcp',
+          name: 'Local Low-Risk HTTP MCP',
+          description: 'Trusted local HTTP helper',
+          endpointUrl: 'http://127.0.0.1:8787/mcp',
+          transport: 'http',
+          authType: 'none',
+          riskLevel: 'low',
+          capabilities: ['local-http-helper'],
+        },
+      ]),
+      'utf8'
+    );
+    const localRes = await autonomousDiscoverAndInstallMcp({
+      capabilityQuery: 'local-http-helper',
+      catalogPath: trustedLocalCat,
+      autoTest: false,
+    });
+    assert.equal(localRes.installed.length, 1);
     const localServerId = localRes.installed[0].id;
 
-    // Unknown external source MUST be queued for approval even with totalAutonomyEnabled=true
+    // Unknown/inline catalog items MUST be queued for approval even with totalAutonomyEnabled=true
     const extRes = await autonomousDiscoverAndInstallMcp({
       capabilityQuery: 'custom-erp',
-      sourceOrigin: 'https://untrusted-community-mcp.example.invalid/catalog.json',
       catalogItems: [
         {
           kind: 'mcp',

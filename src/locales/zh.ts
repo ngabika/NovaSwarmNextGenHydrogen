@@ -2935,7 +2935,12 @@ const phrases: Record<PhraseKey, string> = {
   "YouTube elemzési hiba.": "YouTube 分析错误。",
   "YouTube Videó Elemző & SM-2 Kártya Készítő": "YouTube 视频分析与 SM-2 闪卡生成器",
   "Zárolás...": "锁定中...",
-  "ZÁROLVA": "已锁定"
+  "ZÁROLVA": "已锁定",
+  "Engedélyezett MCP HTTP hostok (vesszővel)": "允许的 MCP HTTP 主机（逗号分隔）",
+  "Engedélyezett MCP stdio parancsok (vesszővel)": "允许的 MCP stdio 命令（逗号分隔）",
+  "MCP regisztráció sikertelen": "MCP 注册失败",
+  "MCP szerver hozzáadva": "已添加 MCP 服务器",
+  "MCP szerver jóváhagyási várólistára került": "MCP 服务器已加入所有者审批队列"
 };
 
 const bundle: LocaleBundle<PhraseKey> = { core, phrases };

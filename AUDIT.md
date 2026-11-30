@@ -2,7 +2,7 @@
 
 **Vizsgált kódbázis:** `https://github.com/ngabika/NovaSwarmNextGenHydrogen` (helyi munkakönyvtár)  
 **Futtatókörnyezet az ellenőrzéskor:** Linux, Node.js `v22.23.5`, csomagkezelő: `npm`  
-**Audit dátuma:** 2026-11-29
+**Audit dátuma:** 2026-11-30
 
 ---
 
@@ -18,9 +18,9 @@ Végigellenőrzött fájlok és könyvtárak: `server.ts`, `server/**`, `shared/
 | `npm run build` (`vite build`) | Sikeres | A kliens és PWA csomag hiba nélkül lefordul. |
 | `bash -n install.sh update.sh uninstall.sh scripts/check-hygiene.sh` | Sikeres (0 hiba) | Szintaktikai és repó-higiénia ellenőrzés rendben; éles Debian/Pi `apt`/`visudo`/`systemd`/`chattr +a` végrehajtás **nem ellenőrizhető** ebben a konténerben. |
 | `npm ci --dry-run` | Sikeres (0 hiba) | A `package.json` és `package-lock.json` (`novaswarm`) egységesen szinkronban van; ebben a konténerben egy futásidejű `bun.lock` található a gyökérben (helyi repóból törlendő). |
-| `npm test` | **150 teszt: 145 sikeres, 1 hiba, 4 `SKIP`** | Tartalmazza az `i18n.test.ts` (6/6), `smart_features_v9.test.ts` (3/3), `smart_features_v10.test.ts` (11/11), `installer_e2e.test.ts`, `cli_and_audit_chain.test.ts` és biztonsági teszteket. Az 1 hiba kizárólag a `tests/repo_hygiene.test.ts` (a konténerben lévő `bun.lock` fájl miatt), a 4 `SKIP` pedig a hiányzó helyi `docker`/`bwrap` binárisok miatt marad ki. |
+| `npm test` | **162 teszt: 157 sikeres, 1 hiba, 4 `SKIP`** | Tartalmazza az `mcp_trust_security.test.ts` (6/6), `smart_features_audit_v11.test.ts` (6/6), `i18n.test.ts` (6/6), `smart_features_v9.test.ts` (3/3), `smart_features_v10.test.ts` (11/11), `installer_e2e.test.ts`, `cli_and_audit_chain.test.ts` és a korábbi biztonsági teszteket. Az 1 hiba kizárólag a `tests/repo_hygiene.test.ts` (a konténerben lévő `bun.lock` fájl miatt), a 4 `SKIP` pedig a hiányzó helyi `docker`/`bwrap` binárisok miatt marad ki. |
 | `npm audit` | 4 `moderate`, 0 `high`, 0 `critical` | Mind a 4 mérsékelt jelzés a `vite-plugin-pwa -> workbox-build -> glob / minimatch` dev/build láncból jön; `--force` főverzió-visszalépést (`vite-plugin-pwa@1.1.0`) okozna. |
-| Git repo / `feature/smart-features` branch | **nem ellenőrizhető** | A vizsgált munkakönyvtárban nem található `.git` könyvtár, így a branch, pontonkénti commitok és `git push` csak a felhasználó saját git-másolatában hozhatók létre. |
+| Git repo / `fix/mcp-trust` branch | **nem ellenőrizhető** | A vizsgált munkakönyvtárban nem található `.git` könyvtár, így a `fix/mcp-trust` branch, a külön commitok és a PR csak a felhasználó saját git-másolatában hozhatók létre. |
 
 ---
 
@@ -164,6 +164,21 @@ Jelmagyarázat a státuszokhoz: **javítva** | **részben javítva** | **nyitva*
 | B10 | `server/network/deviceDiscoveryAndAdapters.ts:1206-1390`, `src/components/AutonomyCenterView.tsx` | **Okosotthon Szobatérkép & Szokástanulás:** eszközök csoportosítása `room` szerint, `"Szobák javaslása"`, eszközönkénti szobamentés és `/api/network/habits*` javaslatok elfogadása/elutasítása. Tesztelve: `smart_features_v10.test.ts` + élő UI ellenőrzés. | **kész** |
 | B11 | `server/channels/webPush.ts:10-160`, `server/routes/api.ts:1774`, `src/components/PWAControls.tsx`, `src/components/SwarmChatView.tsx`, `src/App.tsx:830` | **Mobil Web Push (VAPID) & Hangdiktálás:** VAPID kulcspár + feliratkozás/leiratkozás/teszt (`PWAControls`), `MediaRecorder` -> `/api/media/transcribe` fallback (`SwarmChatView`), javított header popover láthatóság (`overflow-visible`), valamint sima HTTP LAN tájékoztató HTTPS kikényszerítése nélkül. Tesztelve: `smart_features_v10.test.ts` + élő Chromium ellenőrzés. *(Éles iOS Safari/Android Push kézbesítés és fizikai mikrofon **nem ellenőrizhető**.)* | **részben** *(VAPID/UI/transcribe végpontok tesztelve; élő mobil Push/mikrofon **nem ellenőrizhető**)* |
 
+### 2.17. MCP Biztonsági Kapu és Új Funkciók Mélyauditja (`fix/mcp-trust`)
+| # | Hely (`fájl:sor`) | Súlyosság | Leírás & Reprodukció | Alkalmazott Fix & Regressziós Teszt | Státusz |
+|---|---|---|---|---|---|
+| MCP1 | `server/mcp/manager.ts:703-746, 1297-1322`, `server/routes/api.ts:2681-2730`, `server/agents/autonomyOrchestrator.ts:314-341` | **Kritikus** | **Inline katalógus és hamisítható `sourceOrigin`:** a `POST /api/mcp/autonomous-discover` és `autonomyOrchestrator` átvette a kérésből jövő `sourceOrigin` értéket (`'local_catalog'`), így inline `catalogItems` vagy külső átirányítás megbízhatónak számított és jóváhagyás nélkül települhetett. | A kérésből jövő `sourceOrigin` teljesen figyelmen kívül hagyva; `local_catalog` kizárólag a szerveroldali katalógusfájlból jöhet, az inline `catalogItems` forrása mindig `'inline_untrusted'`, külső URL esetén pedig az átirányítás utáni tényleges `res.url` számít (`fetchExternalCatalogWithOrigin`). Tesztelve: `mcp_trust_security.test.ts` #1, #6. | **javítva** |
+| MCP2 | `server/mcp/manager.ts:118-160, 297-369` | **Kritikus** | **Önbevallott kockázat és veszélyes `stdio` parancsok:** egy katalóguselem alacsonyra (`riskLevel: 'low'`) deklarálhatta saját magát `sh`/`bash`/`node`/`python`/`npx` vagy `-c`/`-e`/`--eval` argumentumok mellett is. | `assessStdioSafety()` és szerveroldali `evaluateMcpCandidate()`: a shell/interpreter parancsok (beleértve a verziózott binárisokat pl. `python3.11`, `node22`), shell metakarakterek és `-c`/`-e`/`--eval`/`--exec` kapcsolók automatikusan `high` kockázatra + `host_exec` jogosultságra emelik az elemet; az elem saját `riskLevel`-je csak szigoríthat. Tesztelve: `mcp_trust_security.test.ts` #2, #3. | **javítva** |
+| MCP3 | `server/mcp/manager.ts:162-211, 231-262` | **Magas** | **Gyenge katalógus URL fehérlista:** az egyszerű előtag-illesztés engedhette az útvonal-ütközést (`https://host/cat` vs `https://host/catalog`), origin `/` wildcardot, `@` userinfo-t, `#`/`\`/`%2e`/`%2f`/`%5c` traversalt vagy `local:*` előtagot. | `parseStrictWhitelistUrl()` szigorú URL-normalizáció `isCatalogSourceWhitelisted()`-ben: `local:*` elutasítva, origin `/` csak pontos root egyezés, path-határ szerinti prefix, `@`/`#`/`\`/`%2e`/`%2f`/`%5c`/`..` tiltva. Tesztelve: `mcp_trust_security.test.ts` #3. | **javítva** |
+| MCP4 | `server/mcp/manager.ts:264-295, 371-605`, `server/routes/api.ts:2499-2585, 2635-2659`, `shared/types.ts`, `server/state/store.ts`, `src/components/SettingsView.tsx:1845-1894`, `src/components/McpSkillsView.tsx:174-206, 756-768` | **Kritikus** | **Megkerülhető telepítési kapu és célpont-engedélylisták hiánya:** közvetlen `registerMcpServer` vagy kézi `POST /api/mcp` jóváhagyás nélkül engedélyezhetett veszélyes `stdio` szervert; hiányzott a külön `stdio` parancs és HTTP host engedélylista. | Központi `decideMcpInstall()` belső `Symbol` tokennel (`MCP_DECISION_TOKEN`) védi a `registerMcpServer()`-t; automatikus telepítés csak `mcpAutoDiscoverEnabled === true` + fehérlistás forrás + szerver-számolt `low` kockázat + `mcpWhitelistedStdioCommands`/`mcpWhitelistedHttpHosts` egyezéssel lehetséges (különben `McpPendingInstall`, kézi `POST /api/mcp` -> `HTTP 202 requiresApproval`); `PATCH /api/mcp/:id/toggle` auditálva; UI beviteli mezők és 11 nyelvű fordítás elkészítve. Tesztelve: `mcp_trust_security.test.ts` #2, #4 + Chromium élő UI próba. | **javítva** |
+| MCP5 | `server/mcp/manager.ts:982-1060, 1201, 1392, 1462` | **Kritikus** | **Jóváhagyás utáni `stdio` parancs-eltérés (TOCTOU):** ha jóváhagyás után módosult az MCP szerver `command` vagy `args` mezője az állapotban, az ellenőrzés nélkül elindulhatott. | `computeStdioCommandHash()` SHA-256 hash + `crypto.timingSafeEqual` ellenőrzés (`assertStdioMcpExecutionAllowed()`, `invokeStdioJsonRpc()`) minden `test`, `tools/list` és `tools/call` hívás előtt; eltérésnél azonnal megtagadja és `'security'` auditnaplóba írja. Tesztelve: `mcp_trust_security.test.ts` #5. *(Éles külső `stdio` MCP bináris indítása ebben a konténerben **nem ellenőrizhető**.)* | **javítva** *(guard/hash/HTTP tesztelve; élő `stdio` bináris **nem ellenőrizhető**)* |
+| 4a | `server/power/batch6ApexEngine.ts:209-252, 485-580` | **Magas** | **Természetes nyelvű szabálymotor:** hiányzott a szabálymódosítás auditálása és a `run_agent_prompt` akció bemeneti/injekciós ellenőrzése. | `updateAutonomyRule` auditnaplót ír; `evaluateAutonomyRules` a `run_agent_prompt` végrehajtása előtt lefuttatja a `evaluateGuardrails()` + `evaluateUntrustedActionGuard()` szűrőt, miközben tiszteletben tartja a `LOCKDOWN` és `maxRunsPerHour` korlátot. Tesztelve: `smart_features_audit_v11.test.ts` #1. | **javítva** |
+| 4b | `server/skills/loader.ts:96-156, 334-360, 437-490`, `server/sandbox/supervisorSandbox.ts` | **Kritikus** | **Skill Sandbox visszaesési hiba:** `runSandboxAndTest`, `runSkillSelfTest` és `executeSkillInSandbox` korábban a `runInSupervisorSandbox`-ot hívta, ami `docker`/`bwrap` nélkül alacsonyabb izolációjú módra eshetett vissza. | Mindhárom útvonal átállítva kizárólag a szigorú `runStrictJsSandbox()` motorra (`docker` vagy `bwrap --tmpfs /`); háttér hiányában azonnal `NO_SANDBOX_BACKEND` hibával megtagadja a futást (`isolationMode: 'unavailable'`), szimulált Node `runner.mjs` `registerHooks` próbával ellenőrizve. Tesztelve: `smart_features_audit_v11.test.ts` #2, `smart_features_v9.test.ts`, `smart_features_v10.test.ts`. | **javítva** *(fail-closed + mock tesztelt; valós `docker`/`bwrap` **nem ellenőrizhető**)* |
+| 4c | `server/channels/webPush.ts:10-159`, `server/routes/api.ts:1774`, `server/security/auth.ts` | **Közepes** | **Mobil Web Push (VAPID) biztonság:** VAPID privát kulcs tárolás, végpont SSRF és auth/CSRF ellenőrzés felülvizsgálata. | EC `P-256` privát kulcs a titkosított Vaultban (`vapid_private_pem`), `404`/`410` végpontok automatikus törlése, SSRF tiltás belső/loopback címekre és HTTPS-kényszerítés nélküli LAN mód ellenőrizve. Tesztelve: `smart_features_audit_v11.test.ts` #3 (mock `fetchFn`). | **javítva** *(logika/SSRF/auth tesztelt; valós HTTPS böngésző Push / FCM **nem ellenőrizhető**)* |
+| 4d | `server/routes/api.ts:3687-3741`, `server/integrations/ecosystem.ts:444-577`, `server/agents/tools.ts:769-785` | **Magas** | **Naptár/Email tudatosság és `import-ics` írásvédelem:** `POST /api/calendar/import-ics` korábban megkerülhette a `createCalendarEventGuarded()` read-only és prompt-injection védelmét. | `POST /api/calendar/import-ics` ellenőrzi a `calendarEmailIntegrationEnabled` és `emailCalendarWriteEnabled` kapcsolókat, és minden importált eseményt a `createCalendarEventGuarded()` + `evaluateUntrustedActionGuard()` kapun futtat át (`schedule_reminder` eszközzel együtt). Tesztelve: `smart_features_audit_v11.test.ts` #4. | **javítva** *(guardok tesztelve; élő IMAP/SMTP/CalDAV **nem ellenőrizhető**)* |
+| 4e | `server/system/costEnergyMonitor.ts:9-183` | **Alacsony** | **Költség & Energia Monitor:** napi/heti/havi AI költés, 80%-os figyelmeztetés, CPU TDP becslés és okoskonnektor watt-értelmezés vizsgálata. | Számítási határok és `shelly_tasmota`/`home_assistant` watt-érzékelő olvasás (`0 < W < 5000`) igazolva. Tesztelve: `smart_features_audit_v11.test.ts` #5. | **javítva** *(logika tesztelt; fizikai LAN okoskonnektor **nem ellenőrizhető**)* |
+| 4f | `server/infra/externalBackup.ts:151-225, 288-305`, `server/state/store.ts` | **Kritikus** | **Külső AES-256-GCM mentés & `ssh_rsync` injekció:** hibás/sérült backup visszaállítása közben félbeszakadt az állapot+széf írása, illetve az `ssh_rsync` célmező opció-/parancs-injekcióra (`-e ...`, `;`) érzékeny lehetett. | `validateDecodedBackupState()` séma-ellenőrzés, visszaállítás előtti `prevStateSnapshot` + `prevVaultSnapshot` mentés és hiba esetén atomi rollback, továbbá `validateSafeRsyncDestination()` + `--protect-args --` + `assertHostPermission`. Tesztelve: `smart_features_audit_v11.test.ts` #6. | **javítva** *(AES/rollback/rsync-guard tesztelt; élő SSH/S3/USB **nem ellenőrizhető**)* |
+
 ---
 
 ## 3. Funkció-Felülvizsgálat (~560 README ígéret vs. Valós Kód)
@@ -200,23 +215,40 @@ A korábbi iterációkban a README több mint ~560 elnevezett (`Mxxx`, `Úxxx`, 
 
 ## 5. Ezt csináld meg egyszer (Kézi Teendők a saját gépeden / GitHubon)
 
-Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`bubblewrap`, `bun.lock` található a munkakönyvtár gyökerében, valamint nincsenek külső S3/SMTP/Ollama/mobil eszközeid, az alábbi lépéseket futtasd le egyszer a saját gépeden:
+Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`docker`/`bubblewrap`, `bun.lock` található a munkakönyvtár gyökerében, valamint nincsenek külső S3/SMTP/IMAP/Ollama/mobil eszközeid, az alábbi lépéseket futtasd le egyszer a saját gépeden:
 
-1. **Külön `feature/smart-features` branch, tisztítás, commitok és Pull Request létrehozása:**
+1. **Külön `fix/mcp-trust` branch, tisztítás, külön commitok és Pull Request létrehozása:**
    ```bash
-   git checkout -b feature/smart-features
+   git checkout -b fix/mcp-trust
    rm -f bun.lock
    git rm --cached -r --ignore-unmatch bun.lock .state.json .state.json.bak* .secrets.key .secrets.vault.json .config.json dev-dist novaswarm.sqlite* .novaswarm-setup.log .login-locks.json audit-chain.jsonl*
-   git add -A
-   git commit -m "feat(smart): implement A1-B11 smart features, tests, i18n, UI fixes & docs"
-   git push -u origin feature/smart-features
-   # Ezután nyiss Pull Requestet GitHubon a feature/smart-features -> main ágra!
+
+   # 1. commit: MCP biztonsági kapu, engedélylisták, stdio hash-védelem és regressziós tesztek
+   git add shared/types.ts server/state/store.ts server/mcp/manager.ts server/agents/autonomyOrchestrator.ts server/routes/api.ts \
+     src/components/SettingsView.tsx src/components/McpSkillsView.tsx src/locales/ tests/mcp_trust_security.test.ts tests/parity_features.test.ts tests/smart_features_v9.test.ts
+   git commit -m "fix(mcp): enforce server-side source/risk checks, allowlists, pending gate and stdio hash"
+
+   # 2. commit: 4a-4f új funkciók biztonsági javításai (sandbox, rsync/backup rollback, ICS/szabálymotor)
+   git add server/skills/loader.ts server/infra/externalBackup.ts server/power/batch6ApexEngine.ts server/agents/tools.ts \
+     tests/smart_features_audit_v11.test.ts tests/smart_features_v10.test.ts
+   git commit -m "fix(audit): fail-closed skill sandbox, atomic backup restore, rsync and rule/ICS guards"
+
+   # 3. commit: Audit jelentés és dokumentáció frissítése
+   git add AUDIT.md README.md
+   git commit -m "docs(audit): update AUDIT.md and README.md with MCP trust rules and v11 audit"
+
+   git push -u origin fix/mcp-trust
+   # Ezután nyiss Pull Requestet GitHubon a fix/mcp-trust -> main ágra!
    ```
 
-2. **Éles telepítés / Ollama újraválasztás a célhardveren:**
+2. **MCP engedélylisták és `mcpAutoDiscoverEnabled` beállítása (Beállítások oldal):**
+   - Tartsd `mcpAutoDiscoverEnabled: false` értéken, amíg nem állítod be az engedélylistákat (`mcpWhitelistedCatalogSources`, `mcpWhitelistedStdioCommands`, `mcpWhitelistedHttpHosts`).
+   - Csak ellenőrzött helyi/belső `stdio` binárisokat és HTTP hostokat vegyél fel, külső katalógus URL-nél pontos útvonalat adj meg (`/` wildcard nélkül).
+
+3. **Éles telepítés / Ollama újraválasztás a célhardveren:**
    A `chmod +x install.sh update.sh && ./install.sh` (vagy meglévő gépen a `npm run cli -- ollama-reselect`) detektálja a valódi CPU/RAM/GPU/tárhely adatokat, kiválasztja és szükség esetén letölti az optimális helyi Ollama csomagot, majd `tok/s` gyors-benchmarkot futtat. *(Megjegyzés: Gemini API kulcsokból több valódi kvótához külön Google Cloud projektekhez tartozó kulcsokat adj meg az AI Modellek & Router nézetben.)*
 
-3. **Git History ellenőrzése (maradt-e titok korábbi commitokban — ne tisztítsd vaktában, előbb nézd meg):**
+4. **Git History ellenőrzése (maradt-e titok korábbi commitokban — ne tisztítsd vaktában, előbb nézd meg):**
    ```bash
    git log --all --stat -- '.state.json*' '.secrets*' '.env*'
    git log --all -p -S 'TELEGRAM_BOT_TOKEN' -- '.env*' '.state.json*'
@@ -230,12 +262,12 @@ Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`bubbl
    git push --force --all
    ```
 
-4. **Kötelező kulcs- és token-rotáció (ha a `git log --all` találatot hoz `.state.json*`, `.secrets*` vagy `.env*` fájlokra):**
+5. **Kötelező kulcs- és token-rotáció (ha a `git log --all` találatot hoz `.state.json*`, `.secrets*` vagy `.env*` fájlokra):**
    - **Telegram Bot token**: állíts be újat a `@BotFather`-nél (`/revoke`).
    - **AI szolgáltatói API kulcsok**: cseréld le az összes érintett OpenAI / Gemini / Anthropic / OpenRouter / Groq / stb. kulcsot és vond vissza a régieket.
    - **Vault mesterkulcs (`.secrets.key` / `NOVASWARM_MASTER_KEY`) és webes operátori jelszó**: töröld/generáld újra a `.secrets.key`-t az éles szerveren, és állíts be új operátori jelszót az egyszeri setup-kóddal.
    - **Föderációs és webhook titkok / SSH költöztető kulcsok**: cseréld a `federationTokens`-t, webhook HMAC kulcsokat és az SSH kulcsokat/jelszavakat, ha valaha belekerültek az állapotfájlokba.
 
-5. **OTA GPG-ellenőrzés és napi audit-horgony bekapcsolása:**
+6. **OTA GPG-ellenőrzés és napi audit-horgony bekapcsolása:**
    - Írd alá GPG-vel a kiadási tageket (`git tag -s vX.Y.Z`), opcionálisan állítsd be a `/etc/systemd/system/novaswarm.service` fájlban az `Environment=NOVASWARM_VERIFY_TAG_SIG=1` sort (különben `auto` módban működik, és figyelmeztet, ha nincs aláírt tag).
    - A Web UI **Beállítások** oldalán engedélyezd a **Napi Audit Fej-Hash küldése Telegramra** kapcsolót.

@@ -50,10 +50,46 @@ A NovaSwarm funkcionalitása két rétegre oszlik:
    - **Központi, feladat-alapú AI Router (`server/providers/router.ts`):** Egyetlen belépési pont minden felhő és helyi hívásra; többkulcsos széf tömeges bevitellel és Google Cloud `projectId` tudatosítással, kulcsonkénti 24 órás modellfelderítéssel (`keyModelMatrix`), terheléselosztással (80% RPM/TPM előreváltás + párhuzamossági szemafór), `Modell -> Kulcs1..N -> Modell2 -> Helyi Ollama (degradált mód + szigorú verifikáció) -> Várólista` lánccal és Telegram `/kulcsok` paranccsal.
    - **Hardver-érzékeny Helyi Ollama Csomag (`config/ollama-models.json` + `ollamaSelector.ts`):** Automatikusan felméri a CPU (AVX2/NEON), RAM, swap/zram, GPU VRAM és szabad lemez/SD állapotot; kizárja a látás-modelleket (`moondream`, `llama3.2-vision:11b`) a fő/gyors/kód/beágyazó szerepekből (`visionModel` külön mezőbe kerül), külön optimalizál Raspberry Pi (2–3 GB -> `qwen2.5:1.5b`), asztali CPU és GPU profilokra, offline módban késlelteti a letöltést, és méri a valós `tok/s` sebességet.
    - **Önfejlesztő Skill Store & Heti Önértékelő Benchmark (`skills/loader.ts`, `autonomyOrchestrator.ts`):** Sandboxolt skill-futtatás, `whenToUse`/`tags`/verziózás, automatikus leminősítés ismételt hibánál, JSON export/import, valamint heti benchmark hiba-/modell-/kulcs-bontással és jóváhagyáshoz kötött routing-ajánlásokkal.
-   - **MCP Tool Discovery & Jóváhagyási Kapu (`mcp/manager.ts`):** Helyi katalógus-betöltés, ismeretlen külső forrásnál kötelező operátori jóváhagyás (`McpPendingInstall`) Totális autonómiában is, megbízhatósági jelvények és 1-kattintásos eltávolítás.
+   - **MCP Tool Discovery & Jóváhagyási Kapu (`mcp/manager.ts`):** Szerveroldali forrás- és kockázatszámítás, `config/mcp-catalog.json` helyi katalógus, engedélylistás (`mcpWhitelistedCatalogSources`, `mcpWhitelistedStdioCommands`, `mcpWhitelistedHttpHosts`) szűrés, SHA-256 `approvedCommandHash` futtatáskori védelem és kötelező tulajdonosi jóváhagyás (`McpPendingInstall`) Totális autonómiában is.
    - Raj Chat (SSE streaming, elágaztatás, visszatekerés, Red-Team elemző, **mikrofon diktálás `/api/media/transcribe` fallbackkal**) + OpenAI-kompatibilis `/v1/*` proxy
    - Memória & Tudástár (`novaswarm.sqlite` WAL + FTS5, Obsidian Vault, rétegzett hot/warm/cold memória)
    - Hitelesítés, `.secrets.vault.json` (`.secrets.key` + scrypt + AES-256-GCM), HMAC-SHA256 audit-lánc, Telegram csatorna-engedélylista, **külső AES-256-GCM titkosított mentés (USB/SSH/S3)** és **VAPID Mobil Web Push**
+
+#### MCP Szerverek Telepítési Szabályai, Engedélylisták és Katalógus Formátum
+
+- **Mikor települ automatikusan (`mcpAutoDiscoverEnabled: true`):** kizárólag akkor, ha **mindhárom** feltétel teljesül:
+  1. **Megbízható forrás:** a katalógus kizárólag a szerveroldali helyi fájlból (`local_catalog`, azaz `config/mcp-catalog.json` / `mcpCatalogPath`) érkezik, **vagy** az átirányítás utáni tényleges URL pontosan/útvonal-határra illeszkedik a `settings.mcpWhitelistedCatalogSources` listán (origin `/` wildcard, `@` userinfo, `#`, `\`, `%2e`/`%2f`/`%5c` tiltott; a kérésből érkező `sourceOrigin` mező figyelmen kívül marad, az inline `catalogItems` forrása mindig `inline_untrusted`).
+  2. **Szerver által számolt `low` kockázat:** az elem saját `riskLevel`/`requestedPermissions` mezője csak szigoríthat, enyhíteni nem. `stdio` transzportnál a shell/interpreter parancsok (`sh`, `bash`, `node`, `python*`, `npx`, `uvx`, `deno`, `bun`, `perl`, `ruby`, `php`, `pwsh`, stb.), a shell metakarakterek és a `-c`/`-e`/`--eval`/`--exec` kapcsolók automatikusan `high` kockázatra + `host_exec` jogosultságra emelik a jelöltet.
+  3. **Engedélylistás célpont:** `stdio` esetén a parancs szerepel a `settings.mcpWhitelistedStdioCommands` listában, `http` esetén a host (vagy `host:port`) szerepel a `settings.mcpWhitelistedHttpHosts` listában és átmegy az SSRF védelmen.
+- **Mikor kötelező a tulajdonosi jóváhagyás (`McpPendingInstall`):** minden egyéb esetben (inline/ismeretlen forrás, `medium`/`high` kockázat, engedélylistán kívüli parancs vagy HTTP host, illetve `mcpAutoDiscoverEnabled: false`) a felfedezés és a veszélyes kézi regisztráció (`POST /api/mcp` -> `HTTP 202 requiresApproval`) függő jóváhagyási sorba kerül **még Totális autonómia módban is**. A jóváhagyott `stdio` parancsokról és argumentumokról SHA-256 `approvedCommandHash` készül, amelyet minden `test`, `tools/list` és `tools/call` előtt `timingSafeEqual` ellenőriz; módosítás esetén a végrehajtás azonnal blokkolódik.
+- **Engedélylisták beállítása (Web UI -> Beállítások vagy `PATCH /api/settings`):**
+  - `mcpAutoDiscoverEnabled`: automatikus felderítés engedélyezése (alap: `false`)
+  - `mcpCatalogPath`: helyi katalógus fájl útvonala (alap: `config/mcp-catalog.json`)
+  - `mcpCatalogUrl`: opcionális külső katalógus URL
+  - `mcpWhitelistedCatalogSources`: megbízható külső katalógus URL-ek pontos útvonallal (pl. `https://trusted.internal/mcp/catalog.json`)
+  - `mcpWhitelistedStdioCommands`: engedélyezett `stdio` parancs-binárisok (pl. `mcp-server-sqlite`)
+  - `mcpWhitelistedHttpHosts`: engedélyezett HTTP MCP hostok (pl. `192.168.1.50`, `mcp.internal:8080`)
+- **`config/mcp-catalog.json` bejegyzés formátum:**
+  ```json
+  {
+    "version": 1,
+    "items": [
+      {
+        "name": "Local SQLite Analytics MCP",
+        "description": "Írásvédett helyi SQLite lekérdezés",
+        "endpointUrl": "http://192.168.1.50:8090/mcp",
+        "transport": "http",
+        "authType": "none",
+        "kind": "mcp",
+        "capabilities": ["sqlite", "analytics", "read"],
+        "requestedPermissions": ["db:read"],
+        "riskLevel": "low",
+        "estimatedCostNote": "Ingyenes (helyi LAN)"
+      }
+    ]
+  }
+  ```
+  *(Stdio bejegyzésnél add meg a `"transport": "stdio"`, `"command": "<bináris>"`, `"args": [...]` és `"endpointUrl": "stdio://<bináris>"` mezőket — a biztonságos `stdio` parancsok és az engedélylisták szabálya szerint.)*
 2. **Opcionális Modulok (Beállításokban vagy menüből kapcsolhatók):**
    - **Munkapad & Fejlesztés:** Mélykutatás, Prompt Aréna, SQL böngésző, Diff, DevOps CVE/Regex/Docker/OpenAPI, Data Wrangler & QR/SVG eszközök
    - **Életvitel & Automatizálás:** Munkafolyamatok, **Természetes nyelvű „ha ... akkor” szabálymotor (`dryRun` + óránkénti futási korlát)**, Webhookok, Naptár/Email tudatosság (alapértelmezés szerint **csak olvasható**, `emailCalendarWriteEnabled: false`), RSS hírek, Okosotthon (**szobatérkép + szokástanulás**), Költségvetés, Csomagkövető, Kamra & Okmányszéf

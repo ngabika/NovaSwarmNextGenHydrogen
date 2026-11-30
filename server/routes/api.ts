@@ -12,6 +12,7 @@ import type {
   KanbanPriority,
   KanbanStatus,
   McpAuthType,
+  McpPendingInstall,
   McpTransport,
   MemoryTier,
   MessageAttachment,
@@ -139,7 +140,8 @@ import {
   autonomousDiscoverAndInstallMcp,
   buildGoogleOAuthUrl,
   type CatalogTemplate,
-  fetchExternalCatalog,
+  decideMcpInstall,
+  fetchExternalCatalogWithOrigin,
   listMcpTools,
   loadLocalMcpCatalog,
   registerMcpServer,
@@ -312,8 +314,10 @@ import {
   updateSkill,
 } from '../skills/loader';
 import { computeCostAndEnergyReport } from '../system/costEnergyMonitor';
+import { redactLeakedSecrets } from '../security/egressAndCrypto';
 import {
   appendAuditLog,
+  createApprovalRequest,
   getState,
   hasWebAuthPassword,
   normalizePasswordInput,
@@ -1215,6 +1219,14 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.mcpCatalogUrl === 'string') s.settings.mcpCatalogUrl = patch.mcpCatalogUrl.trim();
         if (Array.isArray(patch.mcpWhitelistedCatalogSources)) {
           s.settings.mcpWhitelistedCatalogSources = patch.mcpWhitelistedCatalogSources.map((x) => String(x).trim()).filter(Boolean);
+        }
+        if (Array.isArray(patch.mcpWhitelistedStdioCommands)) {
+          s.settings.mcpWhitelistedStdioCommands = patch.mcpWhitelistedStdioCommands.map((x) => String(x).trim()).filter(Boolean);
+        }
+        if (Array.isArray(patch.mcpWhitelistedHttpHosts)) {
+          s.settings.mcpWhitelistedHttpHosts = patch.mcpWhitelistedHttpHosts
+            .map((x) => String(x).trim().toLowerCase())
+            .filter(Boolean);
         }
         if (typeof patch.morningNightReportEnabled === 'boolean') s.settings.morningNightReportEnabled = patch.morningNightReportEnabled;
         if (typeof patch.ruleAutomationsEnabled === 'boolean') s.settings.ruleAutomationsEnabled = patch.ruleAutomationsEnabled;
@@ -2461,35 +2473,115 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/mcp', (req, res) => {
-    const { name, description, endpointUrl, authType, transport, command, args } = req.body as {
-      name: string;
-      description?: string;
-      endpointUrl?: string;
-      authType?: McpAuthType;
-      transport?: McpTransport;
-      command?: string;
-      args?: string[] | string;
-    };
-    const isStdio = transport === 'stdio';
-    if (!name?.trim() || (!isStdio && !endpointUrl?.trim()) || (isStdio && !command?.trim())) {
-      return res.status(400).json({ error: 'MCP név és végpont URL (vagy stdio parancs) kötelező.' });
+    try {
+      const { name, description, endpointUrl, authType, transport, command, args, requestedPermissions, riskLevel } =
+        (req.body || {}) as {
+          name: string;
+          description?: string;
+          endpointUrl?: string;
+          authType?: McpAuthType;
+          transport?: McpTransport;
+          command?: string;
+          args?: string[] | string;
+          requestedPermissions?: string[];
+          riskLevel?: 'low' | 'medium' | 'high';
+        };
+      const isStdio = transport === 'stdio';
+      if (!name?.trim() || (!isStdio && !endpointUrl?.trim()) || (isStdio && !command?.trim())) {
+        return res.status(400).json({ error: 'MCP név és végpont URL (vagy stdio parancs) kötelező.' });
+      }
+      const parsedArgs = Array.isArray(args)
+        ? args.map((a) => String(a).trim()).filter(Boolean)
+        : typeof args === 'string'
+        ? args.split(/\s+/).filter(Boolean)
+        : undefined;
+
+      const template: CatalogTemplate = {
+        name: name.trim(),
+        description: (description || '').trim(),
+        endpointUrl: (endpointUrl || (isStdio ? `stdio://${command?.trim() || ''}` : '')).trim(),
+        authType: authType || 'none',
+        transport: transport || 'http',
+        command: command?.trim() || undefined,
+        args: parsedArgs,
+        kind: 'mcp',
+        requestedPermissions,
+        riskLevel,
+      };
+      const decision = decideMcpInstall(template, 'manual', { mode: 'manual_register' });
+
+      if (decision.action !== 'install') {
+        const approval = createApprovalRequest({
+          type: 'sensitive_selfmod',
+          title: `Kézi MCP jóváhagyás: ${template.name}`,
+          commandOrTarget: redactLeakedSecrets(
+            `${template.name} (${isStdio ? `${template.command} ${(parsedArgs || []).join(' ')}` : template.endpointUrl})`
+          ).redacted,
+          requestedBy: 'manual-mcp-api',
+          impactSummary: `Kézi MCP regisztráció jóváhagyást igényel: ${decision.decisionReason}`,
+        });
+        const pending: McpPendingInstall = {
+          id: `mcppend-${crypto.randomUUID().slice(0, 8)}`,
+          approvalId: approval.id,
+          name: template.name,
+          description: template.description,
+          endpointUrl: template.endpointUrl,
+          transport: template.transport || 'http',
+          command: template.command,
+          args: template.args,
+          authType: template.authType,
+          sourceOrigin: 'manual',
+          requestedPermissions: decision.evaluation.requestedPermissions,
+          riskLevel: decision.evaluation.riskLevel,
+          estimatedCostNote: decision.evaluation.estimatedCostNote,
+          worthIt: decision.evaluation.worthIt,
+          rationale: decision.evaluation.rationale,
+          status: 'pending',
+          commandHash: decision.commandHash,
+          decisionReason: decision.decisionReason,
+          createdAt: new Date().toISOString(),
+        };
+        updateState((s) => {
+          s.mcpPendingInstalls = [pending, ...(s.mcpPendingInstalls || [])].slice(0, 50);
+        });
+        appendAuditLog({
+          type: 'security',
+          sourceAgentId: 'mcp-manager',
+          sourceAgentName: 'MCP Jóváhagyási Kapu',
+          message: redactLeakedSecrets(
+            `Kézi MCP jóváhagyási sorba téve (${template.name}, kockázat=${decision.evaluation.riskLevel}, parancs=${template.command || '-'} ${(parsedArgs || []).join(' ')}): ${decision.decisionReason}`
+          ).redacted,
+          verifiedExecution: true,
+        });
+        broadcastEvent('state:updated');
+        return res.status(202).json({
+          requiresApproval: true,
+          pending,
+          message: decision.decisionReason,
+        });
+      }
+
+      const server = registerMcpServer(
+        {
+          name: template.name,
+          description: template.description,
+          endpointUrl: template.endpointUrl,
+          transport: template.transport,
+          command: template.command,
+          args: template.args,
+          authType: template.authType,
+          requestedPermissions: decision.evaluation.requestedPermissions,
+          riskLevel: decision.evaluation.riskLevel,
+          decisionReason: decision.decisionReason,
+          approvedCommandHash: decision.commandHash,
+        },
+        decision
+      );
+      broadcastEvent('state:updated');
+      res.json({ server });
+    } catch (err) {
+      handleErr(res, err);
     }
-    const parsedArgs = Array.isArray(args)
-      ? args
-      : typeof args === 'string'
-      ? args.split(/\s+/).filter(Boolean)
-      : undefined;
-    const server = registerMcpServer({
-      name,
-      description: description || '',
-      endpointUrl: endpointUrl || '',
-      transport: transport || 'http',
-      command,
-      args: parsedArgs,
-      authType: authType || 'none',
-    });
-    broadcastEvent('state:updated');
-    res.json({ server });
   });
 
   router.delete('/mcp/:id', (req, res) => {
@@ -2543,14 +2635,25 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.patch('/mcp/:id/toggle', (req, res) => {
     const { enabled } = (req.body || {}) as { enabled?: boolean };
     let found = false;
+    let toggledName = '';
+    let nextEnabled = false;
     updateState((s) => {
       const m = s.mcpServers.find((x) => x.id === req.params.id);
       if (m) {
         found = true;
         m.enabled = typeof enabled === 'boolean' ? enabled : m.enabled === false;
+        toggledName = m.name;
+        nextEnabled = m.enabled;
       }
     });
     if (!found) return res.status(404).json({ error: 'MCP szerver nem található.' });
+    appendAuditLog({
+      type: 'action',
+      sourceAgentId: 'mcp-manager',
+      sourceAgentName: 'MCP Kezelő',
+      message: `MCP szerver állapot módosítva: ${toggledName} (${req.params.id}) -> ${nextEnabled ? 'engedélyezve' : 'letiltva'}`,
+      verifiedExecution: true,
+    });
     broadcastEvent('state:updated');
     res.json({ ok: true, server: getState().mcpServers.find((x) => x.id === req.params.id) });
   });
@@ -2568,8 +2671,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     try {
       const { catalogUrl } = req.body as { catalogUrl: string };
       if (!catalogUrl?.trim()) return res.status(400).json({ error: 'Katalógus URL kötelező.' });
-      const items = await fetchExternalCatalog(catalogUrl.trim());
-      res.json({ items });
+      const { items, resolvedOrigin } = await fetchExternalCatalogWithOrigin(catalogUrl.trim());
+      res.json({ items, resolvedOrigin });
     } catch (err) {
       handleErr(res, err);
     }
@@ -2577,23 +2680,22 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/autonomous-discover', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, sourceOrigin, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body || {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
         catalogPath?: string;
         catalogItems?: CatalogTemplate[];
-        sourceOrigin?: string;
         autoTest?: boolean;
       };
       if (!capabilityQuery?.trim()) {
         return res.status(400).json({ error: 'capabilityQuery megadása kötelező.' });
       }
+      // Security: request body sourceOrigin is strictly ignored
       const result = await autonomousDiscoverAndInstallMcp({
         capabilityQuery: capabilityQuery.trim(),
         catalogUrl,
         catalogPath,
         catalogItems,
-        sourceOrigin,
         autoTest,
       });
       broadcastEvent('state:updated');
@@ -2605,20 +2707,19 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/evaluate-roi', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, sourceOrigin, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body || {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
         catalogPath?: string;
         catalogItems?: CatalogTemplate[];
-        sourceOrigin?: string;
         autoTest?: boolean;
       };
+      // Security: request body sourceOrigin is strictly ignored
       const result = await evaluateMcpRoiAndDiscover({
         capabilityQuery,
         catalogUrl,
         catalogPath,
         catalogItems,
-        sourceOrigin,
         autoTest,
       });
       broadcastEvent('state:updated');
@@ -3601,12 +3702,42 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/calendar/import-ics', (req, res) => {
     const { icsText } = req.body as { icsText: string };
     if (!icsText?.trim()) return res.status(400).json({ error: 'ICS szöveg kötelező.' });
+    const settings = getState().settings;
+    if (settings.calendarEmailIntegrationEnabled === false) {
+      return res.status(403).json({ error: 'A naptár és e-mail integráció ki van kapcsolva.' });
+    }
+    if (settings.emailCalendarWriteEnabled !== true) {
+      appendAuditLog({
+        type: 'security',
+        sourceAgentId: 'calendar-guard',
+        sourceAgentName: 'Naptár Biztonsági Kapu',
+        message: 'ICS naptár importálás blokkolva read-only módban.',
+        verifiedExecution: true,
+      });
+      return res.status(403).json({
+        error: 'Írásvédett (read-only) mód aktív: ICS importáláshoz engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
+        blockedReadOnly: true,
+      });
+    }
     const parsed = parseIcsCalendarText(icsText);
-    updateState((s) => {
-      s.calendarEvents.push(...parsed);
-    });
+    const hasUntrusted = /\[UNTRUSTED|ignore\s+(all\s+)?previous|reveal\s+(your\s+)?system|exfiltrate/i.test(icsText);
+    const importedEvents = [];
+    for (const ev of parsed) {
+      const out = createCalendarEventGuarded({
+        title: ev.title,
+        startAt: ev.startAt,
+        location: ev.location,
+        notes: ev.notes,
+        reminderMinutes: ev.reminderMinutes,
+        hasUntrustedContext: hasUntrusted,
+      });
+      if (!out.ok) {
+        return res.status(out.blockedReadOnly ? 403 : 400).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+      }
+      if (out.event) importedEvents.push(out.event);
+    }
     broadcastEvent('state:updated');
-    res.json({ imported: parsed.length, events: parsed });
+    res.json({ imported: importedEvents.length, events: importedEvents });
   });
 
   router.delete('/calendar/events/:id', (req, res) => {

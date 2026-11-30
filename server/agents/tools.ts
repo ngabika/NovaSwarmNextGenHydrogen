@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   Agent,
-  CalendarEvent,
   KanbanCard,
   KanbanStatus,
   SessionIsolationMode,
@@ -17,6 +16,7 @@ import { checkSslCertificate, executeSshProfileCommand } from '../infra/hostAdmi
 import { exploreDatabase } from '../infra/superAdmin';
 import {
   callHomeAssistantService,
+  createCalendarEventGuarded,
   publishMqttMessage,
   queryHomeAssistantStates,
 } from '../integrations/ecosystem';
@@ -765,25 +765,25 @@ export async function executeAgentTool(params: {
       };
     }
 
-    /** Ú8: Calendar Reminder Tool */
+    /** Ú8 + B9: Calendar Reminder Tool (guarded by read-only default & untrusted action guard) */
     if (toolName === 'schedule_reminder') {
       const title = String(args.title || '').trim();
       const startAt = String(args.startAt || new Date(Date.now() + 3_600_000).toISOString());
       if (!title) throw new Error('Emlékeztető címe kötelező.');
-      const ev: CalendarEvent = {
-        id: `cal-${crypto.randomUUID().slice(0, 8)}`,
+      const notes = args.notes ? String(args.notes) : undefined;
+      const out = createCalendarEventGuarded({
         title,
         startAt,
-        notes: args.notes ? String(args.notes) : undefined,
+        notes,
         reminderMinutes: Number(args.reminderMinutes ?? 15),
-        createdAt: new Date().toISOString(),
-      };
-      updateState((s) => {
-        s.calendarEvents.unshift(ev);
+        hasUntrustedContext: isSandboxed || /\[UNTRUSTED|ignore\s+(all\s+)?previous/i.test(`${title} ${notes || ''}`),
       });
+      if (!out.ok || !out.event) {
+        throw new Error(out.message);
+      }
       return {
-        step: { tool: 'schedule_reminder', args: { title, startAt }, ok: true, sandboxed: isSandboxed, outputPreview: ev.id },
-        observation: `Naptár emlékeztető rögzítve: ${ev.title} (${ev.startAt})`,
+        step: { tool: 'schedule_reminder', args: { title, startAt }, ok: true, sandboxed: isSandboxed, outputPreview: out.event.id },
+        observation: `Naptár emlékeztető rögzítve: ${out.event.title} (${out.event.startAt})`,
       };
     }
 
