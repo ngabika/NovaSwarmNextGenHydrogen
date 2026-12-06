@@ -41,14 +41,27 @@ import type {
 
 interface Props {
   state?: NovaSwarmState;
+  requestedInnerTab?: { id: string; nonce: number } | null;
   onRefreshState: () => Promise<void>;
 }
 
 type B8TabId = 'persona_style' | 'cognitive' | 'studio_dev' | 'analytics_catalog';
 
-export const Batch8SingularityPanel: React.FC<Props> = ({ state, onRefreshState }) => {
+export const Batch8SingularityPanel: React.FC<Props> = ({ state, requestedInnerTab, onRefreshState }) => {
   const { tx } = useLocale();
   const [tab, setTab] = useState<B8TabId>('persona_style');
+
+  useEffect(() => {
+    if (!requestedInnerTab?.id) return;
+    if (
+      requestedInnerTab.id === 'persona_style' ||
+      requestedInnerTab.id === 'cognitive' ||
+      requestedInnerTab.id === 'studio_dev' ||
+      requestedInnerTab.id === 'analytics_catalog'
+    ) {
+      setTab(requestedInnerTab.id);
+    }
+  }, [requestedInnerTab]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 

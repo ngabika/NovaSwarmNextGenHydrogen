@@ -31,6 +31,7 @@ interface Props {
   dreamSkillDrafts: DreamSkillDraft[];
   reflexionSuggestions: ReflexionSuggestion[];
   settings: Settings;
+  requestedSubTab?: { id: string; nonce: number } | null;
   onRefreshState: () => Promise<void>;
 }
 
@@ -72,10 +73,19 @@ export const MemoryDreamingView: React.FC<Props> = ({
   dreamSkillDrafts,
   reflexionSuggestions,
   settings,
+  requestedSubTab,
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
   const [subTab, setSubTab] = useState<'memory' | 'evolution' | 'rag' | 'wiki'>('memory');
+
+  useEffect(() => {
+    const id = requestedSubTab?.id;
+    if (!id) return;
+    if (id === 'memory' || id === 'evolution' || id === 'rag' || id === 'wiki') {
+      setSubTab(id);
+    }
+  }, [requestedSubTab]);
   const [query, setQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<MemoryTier | 'all'>('all');
   const [searchResults, setSearchResults] = useState<Array<MemoryEntry & { score?: number }> | null>(null);

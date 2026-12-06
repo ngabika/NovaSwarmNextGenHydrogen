@@ -38,6 +38,7 @@ const Batch4LifeAndAutopilotPanel = lazy(() =>
 
 interface Props {
   state: NovaSwarmState;
+  requestedSubTab?: { id: string; nonce: number } | null;
   onRefreshState: () => Promise<void>;
 }
 
@@ -58,10 +59,39 @@ type EcoTab =
   | 'life_os_b4'
   | 'bundle';
 
-export const EcosystemView: React.FC<Props> = ({ state, onRefreshState }) => {
+export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
   const [tab, setTab] = useState<EcoTab>('workflows');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = requestedSubTab?.id;
+    if (!id) return;
+    const valid: EcoTab[] = [
+      'workflows',
+      'webhooks',
+      'rss',
+      'email',
+      'calendar',
+      'smarthome',
+      'repos',
+      'habits',
+      'expenses',
+      'watchdog_media',
+      'journal',
+      'lists_subs',
+      'life_portal',
+      'life_os_b4',
+      'bundle',
+    ];
+    if (valid.includes(id as EcoTab)) {
+      setTab(id as EcoTab);
+      setStatusMsg(null);
+      if (id === 'lists_subs') {
+        void loadSubSummary();
+      }
+    }
+  }, [requestedSubTab]);
 
   // Workflows (Ú17, M51, M57)
   const [wfName, setWfName] = useState('');

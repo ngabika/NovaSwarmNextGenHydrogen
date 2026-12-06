@@ -48,6 +48,7 @@ import type {
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 const Batch3InfraClusterPanel = lazy(() =>
   import('./Batch3InfraClusterPanel').then((m) => ({ default: m.Batch3InfraClusterPanel }))
@@ -88,6 +89,10 @@ interface Props {
   sandboxCapabilities?: SandboxCapabilities | null;
   sudoStatus?: SudoCheckStatus | null;
   phoenixAutonomy?: PhoenixAutonomyStatus | null;
+  requestedSubTab?: { id: string; nonce: number } | null;
+  requestedInnerTab?: { id: string; nonce: number } | null;
+  uiComplexityMode?: UiComplexityMode;
+  onOpenAdvancedSettings?: () => void;
   onRefreshState: () => Promise<void>;
 }
 
@@ -107,10 +112,33 @@ export const SystemOpsView: React.FC<Props> = ({
   sandboxCapabilities,
   sudoStatus,
   phoenixAutonomy,
+  requestedSubTab,
+  requestedInnerTab,
+  uiComplexityMode = 'simple',
+  onOpenAdvancedSettings,
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
   const [subTab, setSubTab] = useState<'ops' | 'autonomy_center' | 'selfmod' | 'infra' | 'pi_hw_b4' | 'b5_migrate' | 'b6_apex' | 'b7_universe' | 'b8_omni' | 'diagnostics'>('ops');
+
+  useEffect(() => {
+    const id = requestedSubTab?.id;
+    if (!id) return;
+    if (
+      id === 'ops' ||
+      id === 'autonomy_center' ||
+      id === 'selfmod' ||
+      id === 'infra' ||
+      id === 'pi_hw_b4' ||
+      id === 'b5_migrate' ||
+      id === 'b6_apex' ||
+      id === 'b7_universe' ||
+      id === 'b8_omni' ||
+      id === 'diagnostics'
+    ) {
+      setSubTab(id);
+    }
+  }, [requestedSubTab]);
   const [sudoLocal, setSudoLocal] = useState<SudoCheckStatus | null>(sudoStatus ?? null);
   const [sudoChecking, setSudoChecking] = useState(false);
   const [phoenixSaving, setPhoenixSaving] = useState(false);
@@ -1116,7 +1144,7 @@ export const SystemOpsView: React.FC<Props> = ({
               className="space-y-2"
             >
               <div className="text-xs font-semibold text-slate-700">
-                {tx('Célzott Diff Patch Önmódosítás (Search & Replace — M33)')}
+                {tx('Célzott Diff Patch Önmódosítás (Search & Replace)')}
               </div>
               <input
                 type="text"
@@ -2054,12 +2082,20 @@ export const SystemOpsView: React.FC<Props> = ({
       )}
       {subTab === 'b8_omni' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Képesség Stúdió betöltése...')}</div>}>
-          <Batch8SingularityPanel state={state} onRefreshState={onRefreshState} />
+          <Batch8SingularityPanel
+            state={state}
+            requestedInnerTab={requestedInnerTab}
+            onRefreshState={onRefreshState}
+          />
         </Suspense>
       )}
       {subTab === 'autonomy_center' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Autonómia központ betöltése...')}</div>}>
-          <AutonomyCenterView onRefreshState={onRefreshState} />
+          <AutonomyCenterView
+            uiComplexityMode={uiComplexityMode}
+            onOpenAdvancedSettings={onOpenAdvancedSettings}
+            onRefreshState={onRefreshState}
+          />
         </Suspense>
       )}
     </div>

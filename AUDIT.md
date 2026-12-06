@@ -17,10 +17,10 @@ Végigellenőrzött fájlok és könyvtárak: `server.ts`, `server/**`, `shared/
 | `npm run lint` (`tsc --noEmit`) | Sikeres (0 hiba) | TypeScript típusellenőrzés hiba nélkül lefut. |
 | `npm run build` (`vite build`) | Sikeres | A kliens és PWA csomag hiba nélkül lefordul. |
 | `bash -n install.sh update.sh uninstall.sh scripts/check-hygiene.sh` | Sikeres (0 hiba) | Szintaktikai és repó-higiénia ellenőrzés rendben; éles Debian/Pi `apt`/`visudo`/`systemd`/`chattr +a` végrehajtás **nem ellenőrizhető** ebben a konténerben. |
-| `npm ci --dry-run` | Sikeres (0 hiba) | A `package.json` és `package-lock.json` (`novaswarm`) egységesen szinkronban van; ebben a konténerben egy futásidejű `bun.lock` található a gyökérben (helyi repóból törlendő). |
-| `npm test` | **162 teszt: 157 sikeres, 1 hiba, 4 `SKIP`** | Tartalmazza az `mcp_trust_security.test.ts` (6/6), `smart_features_audit_v11.test.ts` (6/6), `i18n.test.ts` (6/6), `smart_features_v9.test.ts` (3/3), `smart_features_v10.test.ts` (11/11), `installer_e2e.test.ts`, `cli_and_audit_chain.test.ts` és a korábbi biztonsági teszteket. Az 1 hiba kizárólag a `tests/repo_hygiene.test.ts` (a konténerben lévő `bun.lock` fájl miatt), a 4 `SKIP` pedig a hiányzó helyi `docker`/`bwrap` binárisok miatt marad ki. |
+| `npm ci --dry-run` | Sikeres (0 hiba) | A `package.json` és a többplatformos `package-lock.json` (`novaswarm`, `linux-arm64-gnu` + `linux-x64-gnu` + musl/darwin/win32 natív kötésekkel) egységesen szinkronban van; ebben a konténerben egy futásidejű `bun.lock` található a gyökérben (helyi repóból törlendő). |
+| `npm test` | **176 teszt: 171 sikeres, 1 hiba, 4 `SKIP`** | Tartalmazza az UI funkciójegyzék (`ui_feature_manifest.test.ts` 3/3) és komponens/navigációs regressziós teszteket (`ui_components.test.ts` 10/10), `i18n.test.ts` (6/6), `repo_hygiene.test.ts` #8, `mcp_trust_security.test.ts` (6/6), `smart_features_audit_v11.test.ts` (6/6), `smart_features_v9.test.ts` (3/3), `smart_features_v10.test.ts` (11/11), `installer_e2e.test.ts`, `cli_and_audit_chain.test.ts` és a korábbi biztonsági teszteket. Az 1 hiba kizárólag a `tests/repo_hygiene.test.ts` #7 (a konténerben lévő `bun.lock` fájl miatt), a 4 `SKIP` pedig a hiányzó helyi `docker`/`bwrap` binárisok miatt marad ki. |
 | `npm audit` | 4 `moderate`, 0 `high`, 0 `critical` | Mind a 4 mérsékelt jelzés a `vite-plugin-pwa -> workbox-build -> glob / minimatch` dev/build láncból jön; `--force` főverzió-visszalépést (`vite-plugin-pwa@1.1.0`) okozna. |
-| Git repo / `fix/mcp-trust` branch | **nem ellenőrizhető** | A vizsgált munkakönyvtárban nem található `.git` könyvtár, így a `fix/mcp-trust` branch, a külön commitok és a PR csak a felhasználó saját git-másolatában hozhatók létre. |
+| Git repo / `feature/ui-simplify` branch | **nem ellenőrizhető** | A vizsgált munkakönyvtárban nem található `.git` könyvtár, így a `feature/ui-simplify` (és korábban a `fix/mcp-trust`) branch, a külön commitok és a PR csak a felhasználó saját git-másolatában hozhatók létre. |
 
 ---
 
@@ -178,6 +178,50 @@ Jelmagyarázat a státuszokhoz: **javítva** | **részben javítva** | **nyitva*
 | 4d | `server/routes/api.ts:3687-3741`, `server/integrations/ecosystem.ts:444-577`, `server/agents/tools.ts:769-785` | **Magas** | **Naptár/Email tudatosság és `import-ics` írásvédelem:** `POST /api/calendar/import-ics` korábban megkerülhette a `createCalendarEventGuarded()` read-only és prompt-injection védelmét. | `POST /api/calendar/import-ics` ellenőrzi a `calendarEmailIntegrationEnabled` és `emailCalendarWriteEnabled` kapcsolókat, és minden importált eseményt a `createCalendarEventGuarded()` + `evaluateUntrustedActionGuard()` kapun futtat át (`schedule_reminder` eszközzel együtt). Tesztelve: `smart_features_audit_v11.test.ts` #4. | **javítva** *(guardok tesztelve; élő IMAP/SMTP/CalDAV **nem ellenőrizhető**)* |
 | 4e | `server/system/costEnergyMonitor.ts:9-183` | **Alacsony** | **Költség & Energia Monitor:** napi/heti/havi AI költés, 80%-os figyelmeztetés, CPU TDP becslés és okoskonnektor watt-értelmezés vizsgálata. | Számítási határok és `shelly_tasmota`/`home_assistant` watt-érzékelő olvasás (`0 < W < 5000`) igazolva. Tesztelve: `smart_features_audit_v11.test.ts` #5. | **javítva** *(logika tesztelt; fizikai LAN okoskonnektor **nem ellenőrizhető**)* |
 | 4f | `server/infra/externalBackup.ts:151-225, 288-305`, `server/state/store.ts` | **Kritikus** | **Külső AES-256-GCM mentés & `ssh_rsync` injekció:** hibás/sérült backup visszaállítása közben félbeszakadt az állapot+széf írása, illetve az `ssh_rsync` célmező opció-/parancs-injekcióra (`-e ...`, `;`) érzékeny lehetett. | `validateDecodedBackupState()` séma-ellenőrzés, visszaállítás előtti `prevStateSnapshot` + `prevVaultSnapshot` mentés és hiba esetén atomi rollback, továbbá `validateSafeRsyncDestination()` + `--protect-args --` + `assertHostPermission`. Tesztelve: `smart_features_audit_v11.test.ts` #6. | **javítva** *(AES/rollback/rsync-guard tesztelt; élő SSH/S3/USB **nem ellenőrizhető**)* |
+| I5 | `package-lock.json`, `install.sh:320-342`, `tests/repo_hygiene.test.ts:49-107`, `scripts/check-hygiene.sh:65-93`, `README.md:199-205` | **Magas** | **Raspberry Pi ARM64 telepítési hiba (`Cannot find native binding`):** a régi `package-lock.json` csak az `x64` opcionális natív kötéseket tartalmazta (`@rolldown/binding-linux-x64-gnu`, `@esbuild/linux-x64`, `lightningcss-linux-x64-gnu`, `@tailwindcss/oxide-linux-x64-gnu`, `@rollup/rollup-linux-x64-gnu`), ezért ARM64-en `npm ci` után elhasalt az `npm run build`. | `package-lock.json` újragenerálva minden platform (`linux-arm64-gnu`, `linux-arm64-musl`, `linux-x64-gnu`, `linux-x64-musl`, `darwin`, `win32`) natív kötéseivel (`resolved` + `integrity` ellenőrizve); új regressziós teszt (`repo_hygiene.test.ts` #8) és CI-higiénia ellenőrzés (`check-hygiene.sh` #5); `install.sh` `"Cannot find native binding"` esetén egyszer automatikusan futtatja a `rm -rf node_modules && npm install --no-audit --no-fund && npm run build` helyreállítást (különben piros `HIBA:` üzenettel és kézi paranccsal leáll); `README.md` Hibaelhárítás frissítve. *(Fizikai `aarch64` Raspberry Pi-n való éles futtatás ezen az `x86_64` gépen **nem ellenőrizhető**.)* | **javítva** *(lockfile/teszt/szintaxis/x64 build tesztelt; fizikai ARM64 hardver **nem ellenőrizhető**)* |
+
+### 2.18. Felületi Egyszerűsítés és Funkció-Védőháló (`feature/ui-simplify`)
+
+- **Mennyiségi összehasonlítás (`src/featureManifest.ts`):**
+  - **Előtte:** 12 főmenü-elem + szétszórt belső fülek és fejléc-gombok, helyenként technikai fejlesztési kör elnevezésekkel (`Batch 3–8`, `Mxxx`, `Úxxx`).
+  - **Utána:** **7** letisztult főmenü (`Ma`, `Beszélgetés`, `Ágensek`, `Eszközök és otthon`, `Automatizmusok`, `Modellek és kulcsok`, `Rendszer és biztonság`), **13** ki-/bekapcsolható modul a `Funkciók` lapon (`Ma (Kezdőlap)` és `Beállítások és Funkciók` zárolt), **63** stabil azonosítójú bejegyzett funkció a `FEATURE_MANIFEST`-ben (**0 elveszett funkció** — `61` meglévő képességcsoport + `2` új irányítási felület: `chat-action-cards` és `sec-modules-visibility`). Maximális kattintási mélység a kezdőlapról (`Ma`): **<= 3**.
+  - **Fájlnév- és API-védelem:** `server/**`, `install.sh`, sima HTTP LAN mód, opcionális webes jelszó, Security Watchdog, a Totális autonómia 3 sérthetetlen garanciája, valamint a tesztek által olvasott `Batch5MigrationAndAutoPanel.tsx` / `Batch6ApexLabPanel.tsx` / `Batch7UniverseLabPanel.tsx` / `Batch8SingularityPanel.tsx` fájlnevek érintetlenül maradtak.
+- **Kiemelt felületi újdonságok és átstrukturálás:**
+  - **Védőháló és átirányítás (`src/featureManifest.ts`, `src/utils/uiPrefs.ts`, `src/App.tsx`):** Induláskor lefut a `migrateLegacyUiPreferences()` + hash/query-param `resolveLegacyRoute()` (`#settings`, `?tab=models`, `system:b5_migrate`, `#batch5`, `#smarthome`), így a régi könyvjelzők és mentett kedvencek/előzmények törésmentesen átkerülnek az új menüstruktúrába.
+  - **„Ma” kezdőképernyő (`OverviewDashboard.tsx`):** 5-elemes állapotjelző csík, *Mi kér figyelmet* prioritási lista, átrendezhető *Gyors műveletek*, Autonómia összegző + `/stop` Vészleállító, *Legutóbbi tevékenységek*, Reggeli éjszakai jelentés és AI Költségkeret; másodlagos widgetek `CollapsibleSection` alatt, `Egyszerű / Haladó` módhoz kötve.
+  - **Egységes `AutonomyModeSelector.tsx`:** 3-állású választó (`Biztonságos` / `Önálló` / `Teljes` + `Egyéni` állapotjelző) valós `/api/autonomy-profile` és `/api/total-autonomy/toggle` végpontokkal, megerősítő ablakkal és jelszavas védelemmel.
+  - **Swarm Chat műveleti kártyák (`SwarmChatView.tsx`):** A szerkesztősáv felett 3 élő API-hoz kötött kártyagomb (`Kulcsok és Kvóta` -> `/api/gateway/projection`, `Okosotthon / LAN` -> `/api/network/devices` + eszközvezérlés, `Reggeli Állapot / Doktor` -> `/api/nightshift/morning-report` + `/api/system/doctor`). *(Megjegyzés: destruktív gazdagép/OS parancsokat indító gyorsgomb szándékosan nem került be közvetlen chat-kártyaként, hogy a jóváhagyási kapu és a `/stop` kontroll változatlanul érvényesüljön.)*
+  - **Beállítások kereshető egyszerűsítése (`SettingsView.tsx`):** Közvetlen *Alap beállítások* + élő keresősáv (`settingsQuery`, automatikusan nyitja az érintett *Haladó A–D* `CollapsibleSection` blokkokat) + operátori jelszózár és Vészleállító.
+  - **Gyorskereső (`CommandPalette.tsx`, `Ctrl+K`) és `Funkciók` (`ModulesPage.tsx`):** Minden funkció kereshető a régi név alapján is, kedvenc csillagozással (`Kedvencek`) és előzményekkel (`Legutóbb használt`); az elrejtett moduloknál `elrejtett` jelvénnyel maradnak elérhetők.
+  - **Mobil alsó sáv (`App.tsx`):** `390x844` nézetben 5 gombos (`>= 44 px` érintési magasság) alsó navigáció (`Ma`, `Beszélgetés`, `Ágensek`, `Eszközök`, `Több`) felugró `Több` lappal.
+  - **11 nyelvű szinkronizáció (`src/locales/`):** 179 új/hiányzó UI szöveg lefordítva mind a 11 nyelvre (`i18n.test.ts` 6/6 sikeres).
+
+| Régi hely (`oldLocation`) | Új hely (`newLocation`) | Komponens |
+|---|---|---|
+| Áttekintő > Gép Állapota, Fejléc, Éjszakai jelentés, Költségkeret | **Ma** (Állapotsáv, Mi kér figyelmet, Gyors műveletek, Autonómia, Napi keret) | `OverviewDashboard.tsx` |
+| Swarm Chat & Jobb oldali fiók (Kanban, Ötletek, Média) | **Beszélgetés** (Csapat-chat, Műveleti kártyák, Feladatok/Ötletek/Média fiók) | `SwarmChatView.tsx` |
+| Ágensek & Szervezet | **Ágensek > Ágensek & Szervezet** | `OrgAgentsView.tsx` |
+| Memória, Álmodás & RAG (Tudásgráf, Obsidian Wiki) | **Ágensek > Memória & Tudástár** | `MemoryDreamingView.tsx` |
+| Munkapad & Küldetések + Fejlesztői Ellenőrző (Batch 3) + Adat, QR & Képek (Batch 3) + Kreatív & Okos Eszközök (Batch 4) | **Eszközök és otthon > Munkapad** (Küldetések, Mélykutatás, API/SQL, Diff, Tanulókártyák, Aréna, Fejlesztői Ellenőrző, Adat/QR, Kreatív Eszközök) | `WorkbenchView.tsx`, `Batch3DevOpsPanel.tsx`, `Batch3DataCreativePanel.tsx`, `Batch4OmniWorkbenchPanel.tsx` |
+| Terminál (PTY) | **Eszközök és otthon > Terminál** | `TerminalView.tsx` |
+| Automatizálás & Hub > Okosotthon, Szokások, Kiadások, Napló, Listák, Batch 3–4 Életvitel | **Eszközök és otthon > Okosotthon & Személyes** | `EcosystemView.tsx`, `Batch3LifePortalPanel.tsx`, `Batch4LifeAndAutopilotPanel.tsx` |
+| Automatizálás & Hub > Munkafolyamatok, Webhookok, RSS, E-mail, Naptár, GitHub, Webfigyelő | **Automatizmusok > Automatizmusok & Csatornák** | `EcosystemView.tsx` |
+| Rendszer & Üzemeltetés > Életvitel & Automaták (Batch 7) | **Automatizmusok > Életvitel & Rutinok** | `Batch7UniverseLabPanel.tsx` |
+| Modellek & Kulcs-Router (Kulcs-pool, Ollama, Gateway & Cache) | **Modellek és kulcsok > Modellek & Kulcsok** | `ModelsRouterView.tsx` |
+| MCP, Skillek & Csatornák | **Modellek és kulcsok > MCP & Skillek** | `McpSkillsView.tsx` |
+| Autonómia Központ (3 garancia, 12 adapter, Szabályok, Célciklus, Világmodell, Döntések) | **Rendszer és biztonság > Autonómia** (`Autonómia-mód Választó` + garanciák + vezérlők) | `AutonomyCenterView.tsx`, `AutonomyModeSelector.tsx` |
+| Rendszer & Üzemeltetés (Üzemeltetés, OTA/Önmódosítás, Infra/Batch 3, Diagnosztika, Hardver/Batch 4, Költöztető/Batch 5, Hálózat/Batch 6, Stúdió/Batch 8) | **Rendszer és biztonság > Üzemeltetés & Szerver** *(+ Személyiségek és Tervezőstúdió mélylink az Ágensek menüből)* | `SystemOpsView.tsx`, `Batch3InfraClusterPanel.tsx`, `Batch4HardwareNetPanel.tsx`, `Batch5MigrationAndAutoPanel.tsx`, `Batch6ApexLabPanel.tsx`, `Batch8SingularityPanel.tsx` |
+| Beállítások (teljes űrlap) | **Rendszer és biztonság > Beállítások** (Alap + kereshető Haladó A–D csoportok) | `SettingsView.tsx` |
+| *(Új irányítási felület)* | **Rendszer és biztonság > Funkciók** (13 modul láthatóság-kezelő) | `ModulesPage.tsx` |
+
+- **Valós böngészős (Playwright headless Chromium) ellenőrzés és javított UI hibák:**
+  - *Ellenőrizve `1440×900` asztali és `390×844` mobil nézeten (`0` konzol hiba, `0` vízszintes túlcsordulás):*
+  - Javítva az 1440px felső fejléc jobb oldali kilógása (a részletes státuszcsík `2xl`-re került, a jóváhagyási számláló kompaktabb feliratot kapott).
+  - Javítva a `CommandPalette` kétsoros sormintája, hogy hosszú útvonalak ne vágják le a funkcióneveket.
+  - Javítva a `SettingsView` keresőmező dupla törlés ikonja (`type="search"` -> `type="text"`).
+  - Javítva a `OverviewDashboard` / `SwarmChatView` `providerKeys` összesítési és típusbeli hibái (TS `tsc --noEmit` és SSR teszt fedte fel).
+  - Javítva a 390px mobil fejléc (`Ma` cím összenyomódása egy betűre a hosszú jóváhagyási gomb miatt).
+  - **Nem ellenőrizhető:** fizikai Raspberry Pi / ARM64 eszköz, külső okosotthon / LAN hardver és éles Git repó commit/push műveletek (`.git` hiánya miatt).
 
 ---
 
@@ -271,3 +315,21 @@ Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`docke
 6. **OTA GPG-ellenőrzés és napi audit-horgony bekapcsolása:**
    - Írd alá GPG-vel a kiadási tageket (`git tag -s vX.Y.Z`), opcionálisan állítsd be a `/etc/systemd/system/novaswarm.service` fájlban az `Environment=NOVASWARM_VERIFY_TAG_SIG=1` sort (különben `auto` módban működik, és figyelmeztet, ha nincs aláírt tag).
    - A Web UI **Beállítások** oldalán engedélyezd a **Napi Audit Fej-Hash küldése Telegramra** kapcsolót.
+
+7. **Külön `feature/ui-simplify` branch és több-commitos mentés a saját git repódban:**
+   ```bash
+   git checkout -b feature/ui-simplify
+   git add src/featureManifest.ts src/utils/uiPrefs.ts src/components/ui/SharedPrimitives.tsx tests/ui_feature_manifest.test.ts
+   git commit -m "feat(ui): add feature manifest safeguard, route migration and shared UI primitives"
+
+   git add src/components/AutonomyModeSelector.tsx src/components/AutonomyCenterView.tsx src/components/ModulesPage.tsx src/components/OverviewDashboard.tsx
+   git commit -m "feat(ui): redesign Ma dashboard, unified autonomy selector and module visibility page"
+
+   git add src/components/SettingsView.tsx src/components/SwarmChatView.tsx src/components/CommandPalette.tsx src/components/ModelsRouterView.tsx src/components/McpSkillsView.tsx src/components/OrgAgentsView.tsx src/components/WorkbenchView.tsx src/components/EcosystemView.tsx src/components/MemoryDreamingView.tsx src/components/SystemOpsView.tsx src/components/Batch8SingularityPanel.tsx src/App.tsx
+   git commit -m "feat(ui): simplify navigation into 7 menus, inline chat action cards and mobile bottom bar"
+
+   git add src/locales/ tests/ui_components.test.ts AUDIT.md README.md
+   git commit -m "docs(ui): sync 11 locales, add UI component tests and update AUDIT/README"
+   git push -u origin feature/ui-simplify
+   ```
+

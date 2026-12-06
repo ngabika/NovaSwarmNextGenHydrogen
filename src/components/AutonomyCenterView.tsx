@@ -40,6 +40,9 @@ import type {
   WorldModelNode,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
+import { AutonomyModeSelector } from './AutonomyModeSelector';
+import { CollapsibleSection } from './ui/SharedPrimitives';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 interface TotalAutonomyStatusResponse {
   totalAutonomyEnabled: boolean;
@@ -93,6 +96,8 @@ interface NetworkDevicesResponse {
 
 interface Props {
   settings?: Settings;
+  uiComplexityMode?: UiComplexityMode;
+  onOpenAdvancedSettings?: () => void;
   onRefreshState: () => Promise<void>;
 }
 
@@ -115,7 +120,12 @@ function isSecretFieldName(field: string): boolean {
   return /(pass|secret|token|key|community|pin)/i.test(field);
 }
 
-export const AutonomyCenterView: React.FC<Props> = ({ settings, onRefreshState }) => {
+export const AutonomyCenterView: React.FC<Props> = ({
+  settings,
+  uiComplexityMode = 'simple',
+  onOpenAdvancedSettings,
+  onRefreshState,
+}) => {
   const { t, tx, intlLocale } = useLocale();
   const [statusData, setStatusData] = useState<TotalAutonomyStatusResponse | null>(null);
   const [networkData, setNetworkData] = useState<NetworkDevicesResponse>({
@@ -603,6 +613,14 @@ export const AutonomyCenterView: React.FC<Props> = ({ settings, onRefreshState }
           {bannerMsg.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
           <span>{bannerMsg.text}</span>
         </div>
+      )}
+
+      {settings && (
+        <AutonomyModeSelector
+          settings={settings}
+          onRefreshState={onRefreshState}
+          onOpenAdvancedSettings={onOpenAdvancedSettings}
+        />
       )}
 
       {/* 3 Inviolable Guarantees Grid */}
@@ -1278,6 +1296,14 @@ export const AutonomyCenterView: React.FC<Props> = ({ settings, onRefreshState }
         </div>
       </div>
 
+      <CollapsibleSection
+        title={tx('Részletes diagnosztika: Pillanatképek, Világmodell, Döntési napló és Költségmonitor')}
+        subtitle={tx('{0} pillanatkép · {1} világmodell csomópont · {2} döntési rekord', statusData.snapshots.length, statusData.worldModelNodes.length, decisionsToRender.length)}
+        badgeText={uiComplexityMode === 'simple' ? tx('Haladó') : undefined}
+        defaultOpen={uiComplexityMode === 'advanced'}
+        forceOpen={uiComplexityMode === 'advanced' ? true : undefined}
+      >
+        <div className="space-y-6">
       {/* Security Snapshots & World Model */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
@@ -1427,6 +1453,9 @@ export const AutonomyCenterView: React.FC<Props> = ({ settings, onRefreshState }
           )}
         </div>
       </div>
+
+        </div>
+      </CollapsibleSection>
 
       {/* B6: Rule-Based Automations ("Ha ... akkor") + NL Parser & Dry-Run */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">

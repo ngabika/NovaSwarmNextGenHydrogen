@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Command, Search, X } from 'lucide-react';
+import { Clock, Command, Search, Star, X } from 'lucide-react';
 import type { Agent, KanbanCard, MemoryEntry, PromptTemplate } from '../../shared/types';
+import { FEATURE_MANIFEST, searchFeatureManifest, type FeatureManifestEntry } from '../featureManifest';
+import {
+  getFavoriteFeatureIds,
+  getRecentFeatureIds,
+  pushRecentFeatureId,
+  toggleFavoriteFeatureId,
+} from '../utils/uiPrefs';
 import { useLocale } from '../locales/translations';
 
 export interface CommandPaletteAction {
@@ -8,6 +15,8 @@ export interface CommandPaletteAction {
   group: string;
   label: string;
   hint?: string;
+  canFavorite?: boolean;
+  isHiddenModule?: boolean;
   onRun: () => void;
 }
 
@@ -18,9 +27,29 @@ interface Props {
   templates: PromptTemplate[];
   memories?: MemoryEntry[];
   kanban?: KanbanCard[];
-  onNavigate: (tab: string) => void;
+  hiddenModules?: string[];
+  onNavigate: (tab: string, subTab?: string, innerTab?: string) => void;
   onApplyTemplate: (body: string) => void;
   onQuickAction: (actionId: string) => void;
+}
+
+function manifestItemToAction(
+  entry: FeatureManifestEntry,
+  hiddenSet: Set<string>,
+  tx: (phrase: never, ...args: Array<string | number>) => string,
+  runNav: (entry: FeatureManifestEntry) => void,
+  groupOverride?: string
+): CommandPaletteAction {
+  const hidden = hiddenSet.has(entry.moduleId);
+  return {
+    id: entry.id,
+    group: groupOverride || entry.newLocation,
+    label: entry.name,
+    hint: hidden ? `${entry.oldLocation} · ${tx('elrejtett' as never)}` : entry.oldLocation,
+    canFavorite: true,
+    isHiddenModule: hidden,
+    onRun: () => runNav(entry),
+  };
 }
 
 export const CommandPalette: React.FC<Props> = ({
@@ -30,37 +59,66 @@ export const CommandPalette: React.FC<Props> = ({
   templates,
   memories = [],
   kanban = [],
+  hiddenModules = [],
   onNavigate,
   onApplyTemplate,
   onQuickAction,
 }) => {
-  const { t } = useLocale();
+  const { t, tx } = useLocale();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteFeatureIds());
+  const [recentIds, setRecentIds] = useState<string[]>(() => getRecentFeatureIds());
 
   useEffect(() => {
     if (open) {
       setQuery('');
       setSelectedIndex(0);
+      setFavoriteIds(getFavoriteFeatureIds());
+      setRecentIds(getRecentFeatureIds());
     }
   }, [open]);
 
   const items = useMemo<CommandPaletteAction[]>(() => {
-    const navGroup = t('cmdGroupNav');
     const quickGroup = t('cmdGroupQuick');
-    const list: CommandPaletteAction[] = [
-      { id: 'nav-overview', group: navGroup, label: t('navOverview'), onRun: () => onNavigate('overview') },
-      { id: 'nav-swarm', group: navGroup, label: t('navSwarm'), onRun: () => onNavigate('swarm') },
-      { id: 'nav-workbench', group: navGroup, label: t('navWorkbench'), onRun: () => onNavigate('workbench') },
-      { id: 'nav-agents', group: navGroup, label: t('navAgents'), onRun: () => onNavigate('agents') },
-      { id: 'nav-memory', group: navGroup, label: t('navMemory'), onRun: () => onNavigate('memory') },
-      { id: 'nav-models', group: navGroup, label: t('navModels'), onRun: () => onNavigate('models') },
-      { id: 'nav-mcp', group: navGroup, label: t('navMcp'), onRun: () => onNavigate('mcp') },
-      { id: 'nav-eco', group: navGroup, label: t('navEcosystem'), onRun: () => onNavigate('ecosystem') },
-      { id: 'nav-term', group: navGroup, label: t('navTerminal'), onRun: () => onNavigate('terminal') },
-      { id: 'nav-sys', group: navGroup, label: t('navSystem'), onRun: () => onNavigate('system') },
-      { id: 'nav-autonomy', group: navGroup, label: t('navAutonomy'), onRun: () => onNavigate('autonomy') },
-      { id: 'nav-set', group: navGroup, label: t('navSettings'), onRun: () => onNavigate('settings') },
+    const hiddenSet = new Set(hiddenModules);
+
+    const runManifestNav = (entry: FeatureManifestEntry) => {
+      setRecentIds(pushRecentFeatureId(entry.id));
+      onNavigate(entry.targetView, entry.targetSubTab, entry.targetInnerTab);
+    };
+
+    const q = query.trim().toLowerCase();
+    const manifestById = new Map(FEATURE_MANIFEST.map((e) => [e.id, e]));
+
+    const list: CommandPaletteAction[] = [];
+
+    if (!q) {
+      for (const favId of favoriteIds) {
+        const entry = manifestById.get(favId);
+        if (entry) {
+          list.push(
+            manifestItemToAction(entry, hiddenSet, tx as never, runManifestNav, tx('Kedvencek'))
+          );
+        }
+      }
+      for (const recId of recentIds) {
+        if (favoriteIds.includes(recId)) continue;
+        const entry = manifestById.get(recId);
+        if (entry) {
+          list.push(
+            manifestItemToAction(entry, hiddenSet, tx as never, runManifestNav, tx('Legutóbb használt'))
+          );
+        }
+      }
+    }
+
+    const matchedFeatures = q ? searchFeatureManifest(q) : FEATURE_MANIFEST;
+    for (const entry of matchedFeatures) {
+      list.push(manifestItemToAction(entry, hiddenSet, tx as never, runManifestNav));
+    }
+
+    const quickActions: CommandPaletteAction[] = [
       { id: 'act-dream', group: quickGroup, label: t('cmdActDream'), onRun: () => onQuickAction('run_dream') },
       { id: 'act-audit', group: quickGroup, label: t('cmdActAudit'), onRun: () => onQuickAction('run_audit') },
       { id: 'act-doctor', group: quickGroup, label: t('cmdActDoctor'), onRun: () => onQuickAction('run_doctor') },
@@ -70,9 +128,15 @@ export const CommandPalette: React.FC<Props> = ({
       { id: 'act-unload', group: quickGroup, label: t('cmdActUnload'), onRun: () => onQuickAction('unload_ollama') },
     ];
 
+    for (const act of quickActions) {
+      if (!q || act.label.toLowerCase().includes(q) || act.group.toLowerCase().includes(q)) {
+        list.push(act);
+      }
+    }
+
     for (const ag of agents) {
       if (ag.isSupervisor) continue;
-      list.push({
+      const item: CommandPaletteAction = {
         id: `ag-${ag.id}`,
         group: t('cmdGroupAgent'),
         label: `@${ag.name} — ${ag.role}`,
@@ -81,11 +145,19 @@ export const CommandPalette: React.FC<Props> = ({
           onNavigate('swarm');
           onApplyTemplate(`@${ag.name} `);
         },
-      });
+      };
+      if (
+        !q ||
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        (item.hint || '').toLowerCase().includes(q)
+      ) {
+        list.push(item);
+      }
     }
 
     for (const tpl of templates) {
-      list.push({
+      const item: CommandPaletteAction = {
         id: `tpl-${tpl.id}`,
         group: t('cmdGroupTemplate'),
         label: `${tpl.command} — ${tpl.title}`,
@@ -94,38 +166,59 @@ export const CommandPalette: React.FC<Props> = ({
           onNavigate('swarm');
           onApplyTemplate(tpl.body);
         },
-      });
+      };
+      if (
+        !q ||
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        (item.hint || '').toLowerCase().includes(q)
+      ) {
+        list.push(item);
+      }
     }
 
     for (const card of kanban.filter((c) => !c.archived).slice(0, 15)) {
-      list.push({
+      const item: CommandPaletteAction = {
         id: `kb-${card.id}`,
         group: t('cmdGroupKanban'),
         label: card.title,
         hint: card.status,
-        onRun: () => onNavigate('swarm'),
-      });
+        onRun: () => onNavigate('swarm', 'kanban'),
+      };
+      if (!q || item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q)) {
+        list.push(item);
+      }
     }
 
     for (const mem of memories.slice(-15)) {
-      list.push({
+      const item: CommandPaletteAction = {
         id: `mem-${mem.id}`,
         group: t('cmdGroupMemory'),
         label: `${mem.entity}: ${mem.content.slice(0, 64)}`,
         hint: mem.tier ?? 'warm',
-        onRun: () => onNavigate('memory'),
-      });
+        onRun: () => onNavigate('memory', 'memory'),
+      };
+      if (!q || item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q)) {
+        list.push(item);
+      }
     }
 
-    const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (i) =>
-        i.label.toLowerCase().includes(q) ||
-        i.group.toLowerCase().includes(q) ||
-        (i.hint || '').toLowerCase().includes(q)
-    );
-  }, [query, agents, templates, memories, kanban, onNavigate, onApplyTemplate, onQuickAction, t]);
+    return list.slice(0, 80);
+  }, [
+    query,
+    favoriteIds,
+    recentIds,
+    hiddenModules,
+    agents,
+    templates,
+    memories,
+    kanban,
+    onNavigate,
+    onApplyTemplate,
+    onQuickAction,
+    t,
+    tx,
+  ]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -151,14 +244,14 @@ export const CommandPalette: React.FC<Props> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/50 flex items-start justify-center pt-20 px-4"
+      className="fixed inset-0 z-50 bg-slate-950/50 flex items-start justify-center pt-16 px-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={t('cmdPaletteAria')}
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden"
+        className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -182,39 +275,82 @@ export const CommandPalette: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
           {items.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-slate-500">
               {t('cmdNoMatch')} &ldquo;{query}&rdquo;
             </div>
           ) : (
-            items.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  item.onRun();
-                  onClose();
-                }}
-                className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 text-xs transition-colors ${
-                  idx === selectedIndex
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
-                }`}
-              >
-                <div className="min-w-0">
-                  <span className={`font-mono me-2 ${idx === selectedIndex ? 'text-slate-300 dark:text-slate-600' : 'text-slate-400'}`}>
-                    {item.group}
-                  </span>
-                  <span className="font-medium">{item.label}</span>
+            items.map((item, idx) => {
+              const isFav = favoriteIds.includes(item.id);
+              const selected = idx === selectedIndex;
+              return (
+                <div
+                  key={`${item.group}-${item.id}`}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                    selected
+                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      item.onRun();
+                      onClose();
+                    }}
+                    className="flex-1 min-w-0 text-start flex flex-col gap-0.5 py-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="font-semibold text-[13px] truncate">{item.label}</span>
+                      {item.hint && (
+                        <span
+                          className={`font-mono text-[10px] shrink-0 truncate max-w-[45%] ${
+                            item.isHiddenModule
+                              ? 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+                              : selected
+                              ? 'text-slate-300 dark:text-slate-600'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {item.hint}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={`font-mono text-[11px] truncate ${
+                        selected ? 'text-slate-300 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {item.group === tx('Legutóbb használt') && (
+                        <Clock className="inline h-3 w-3 me-1 -mt-0.5" />
+                      )}
+                      {item.group}
+                    </div>
+                  </button>
+                  {item.canFavorite && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFavoriteIds(toggleFavoriteFeatureId(item.id));
+                      }}
+                      aria-label={isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')}
+                      title={isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')}
+                      className={`p-1 rounded shrink-0 ${
+                        isFav
+                          ? 'text-amber-500'
+                          : selected
+                          ? 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
+                          : 'text-slate-400 hover:text-amber-500'
+                      }`}
+                    >
+                      <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                    </button>
+                  )}
                 </div>
-                {item.hint && (
-                  <span className={`font-mono shrink-0 ${idx === selectedIndex ? 'text-slate-300 dark:text-slate-600' : 'text-slate-400'}`}>
-                    {item.hint}
-                  </span>
-                )}
-              </button>
-            ))
+              );
+            })
           )}
         </div>
 

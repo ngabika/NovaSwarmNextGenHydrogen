@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, KeyRound, OctagonAlert, Save, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, KeyRound, OctagonAlert, Save, Search, Shield, ShieldAlert, X } from 'lucide-react';
 import type {
   ExecutionPreset,
   LanguageCode,
@@ -10,6 +10,9 @@ import type {
 } from '../../shared/types';
 import { InfoHint } from './InfoHint';
 import { SUPPORTED_LANGUAGES, useLocale } from '../locales/translations';
+import { CollapsibleSection } from './ui/SharedPrimitives';
+import { deriveAutonomyMode } from './AutonomyModeSelector';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 interface Props {
   language?: LanguageCode;
@@ -17,6 +20,9 @@ interface Props {
   sandboxCapabilities?: SandboxCapabilities | null;
   sudoStatus?: SudoCheckStatus | null;
   phoenixAutonomy?: PhoenixAutonomyStatus | null;
+  requestedSubTab?: { id: string; nonce: number } | null;
+  uiComplexityMode?: UiComplexityMode;
+  onOpenAutonomyCenter?: () => void;
   onRefreshState: () => Promise<void>;
 }
 
@@ -25,9 +31,13 @@ export const SettingsView: React.FC<Props> = ({
   sandboxCapabilities,
   sudoStatus,
   phoenixAutonomy,
+  requestedSubTab,
+  uiComplexityMode = 'simple',
+  onOpenAutonomyCenter,
   onRefreshState,
 }) => {
   const { t, tx, setLang } = useLocale();
+  const [settingsQuery, setSettingsQuery] = useState('');
   const [form, setForm] = useState<Settings>(settings);
   const [telegramToken, setTelegramToken] = useState('');
   const [braveSearchKey, setBraveSearchKey] = useState('');
@@ -219,11 +229,52 @@ export const SettingsView: React.FC<Props> = ({
     await onRefreshState();
   };
 
+  const sq = settingsQuery.trim().toLowerCase();
+  const isAdvancedDefault = uiComplexityMode === 'advanced' || requestedSubTab?.id === 'advanced';
+  const matchesA = Boolean(
+    sq &&
+      'backup ütemezés preset eszközlánc react havi költség álmodás termikus akkumulátor ollama ctx keep alive weather időjárás piper tts ébresztőszó wake telegram engedélylista kereső searxng brave home assistant mqtt rsync caldav föderáció heartbeat kanban wip ota github embedding n-gram gazdagép host gateway hang hangvezérlés'.includes(
+        sq
+      )
+  );
+  const matchesB = Boolean(
+    sq &&
+      'önállóság felügyelő strictness pénznem currency éjszakai műszak napló megőrzés totális autonómia teljes profil önálló mód veszélyes zóna exec shell sandbox docker bubblewrap bwrap audit anchor költséglimit ollama guardrail védőkorlát telegram gyorsgomb'.includes(
+        sq
+      )
+  );
+  const matchesC = Boolean(
+    sq &&
+      'hardver raspberry pi ram oom őrszem reggeli brief esti gpio ventilátor sd kímélő hibrid routing walkie-talkie öngyógyító lan őszen speedtest sebességmérés docker watchtower swarm mesh üzemmód kompakt ui prompt stream személyre szabás válaszstílus tone ténybank fact vault'.includes(
+        sq
+      )
+  );
+  const matchesD = Boolean(
+    sq &&
+      'okos funkciók skill benchmark mcp auto discover reggeli jelentés szabálymotor külső titkosított mentés aes-256-gcm költség energia monitor naptár email hangvezérlés katalógus whitelist stdio http host tdp watt áramár usb ssh rsync s3 adattörlés reset'.includes(
+        sq
+      )
+  );
+  const autonomyPreset = deriveAutonomyMode(settings);
+  const autonomyPresetLabel =
+    autonomyPreset === 'full'
+      ? tx('Teljes')
+      : autonomyPreset === 'autonomous'
+      ? tx('Önálló')
+      : autonomyPreset === 'custom'
+      ? tx('Egyéni')
+      : tx('Biztonságos');
+
   return (
-    <div className="max-w-4xl space-y-8">
-      <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t('navSettings')}</h2>
+    <div className="max-w-4xl space-y-6">
+      <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t('navSettings')}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Az Alap szekcióban a leggyakoribb beállítások találhatók; minden finomhangolás kereshető a Haladó csoportokban.')}
+            </p>
+          </div>
           <button
             type="submit"
             disabled={saving}
@@ -232,6 +283,60 @@ export const SettingsView: React.FC<Props> = ({
             <Save className="h-4 w-4" />
             {t('saveSettings')}
           </button>
+        </div>
+
+        {/* Live Settings Search */}
+        <div className="relative">
+          <Search className="h-4 w-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={settingsQuery}
+            onChange={(e) => setSettingsQuery(e.target.value)}
+            placeholder={tx('Keresés a beállításokban (pl. sandbox, telegram, piper, ollama, mqtt, mentés)...')}
+            aria-label={tx('Keresés a beállításokban')}
+            className="w-full ps-9 pe-9 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-900"
+          />
+          {settingsQuery && (
+            <button
+              type="button"
+              aria-label={tx('Keresőmező törlése')}
+              onClick={() => setSettingsQuery('')}
+              className="p-1 text-slate-400 hover:text-slate-700 absolute end-2 top-1/2 -translate-y-1/2"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        {sq && (
+          <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
+            {matchesA || matchesB || matchesC || matchesD
+              ? tx('Keresési találat: az érintett Haladó szekciók automatikusan megnyíltak.')
+              : tx('Ellenőrizd az Alap mezőket fent, vagy próbálj más kulcsszót (pl. ollama, telegram, sandbox, tdp, mcp).')}
+          </div>
+        )}
+
+        {/* Unified Autonomy Mode Quick Banner */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Shield className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
+            <div className="text-xs">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {tx('Autonómia-mód: {0}', autonomyPresetLabel)}
+              </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                {tx('A Biztonságos / Önálló / Teljes üzemmódok az Autonómia és Védelem képernyőn egyetlen választóval kapcsolhatók.')}
+              </div>
+            </div>
+          </div>
+          {onOpenAutonomyCenter && (
+            <button
+              type="button"
+              onClick={onOpenAutonomyCenter}
+              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              {tx('Autonómia-választó megnyitása')}
+            </button>
+          )}
         </div>
 
         {savedMsg && (
@@ -245,25 +350,161 @@ export const SettingsView: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <label htmlFor="set-lang" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              <span>{tx('Felület és Hangkimenet Nyelve')}</span>
-              <InfoHint theme="light" label={tx('Nyelv')} description={tx('A felület gombjai, értesítései és a felolvasó hang is ezen a nyelven szólal meg.')} />
-            </label>
-            <select
-              id="set-lang"
-              value={form.language}
-              onChange={(e) => setForm({ ...form, language: e.target.value as LanguageCode })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            >
-              {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.nativeName} ({l.code})
-                </option>
-              ))}
-            </select>
+        {/* ALAP BEÁLLÍTÁSOK (always visible, ~7 essential everyday controls) */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {tx('Alap beállítások')}
+            </h3>
+            <span className="text-[11px] font-mono text-slate-500">{tx('Mindennapi használathoz')}</span>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="set-lang" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <span>{tx('Felület és Hangkimenet Nyelve')}</span>
+                <InfoHint theme="light" label={tx('Nyelv')} description={tx('A felület gombjai, értesítései és a felolvasó hang is ezen a nyelven szólal meg.')} />
+              </label>
+              <select
+                id="set-lang"
+                value={form.language}
+                onChange={(e) => setForm({ ...form, language: e.target.value as LanguageCode })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.nativeName} ({l.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="set-theme-mode" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <span>{tx('Megjelenési Téma')}</span>
+                <InfoHint label={tx('Megjelenési téma')} text={tx('Világos, sötét vagy nagy kontrasztú megjelenés választása.')} />
+              </label>
+              <select
+                id="set-theme-mode"
+                value={form.themeMode || 'light'}
+                onChange={(e) => setForm({ ...form, themeMode: e.target.value as Settings['themeMode'] })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+              >
+                <option value="light">{tx('Világos (Light)')}</option>
+                <option value="dark">{tx('Sötét Mód (Dark)')}</option>
+                <option value="high_contrast">{tx('Magas Kontraszt')}</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="set-budget" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <span>{tx('Globális Napi Költséglimit (USD)')}</span>
+                <InfoHint theme="light" label={tx('Napi költséglimit')} description={tx('Maximális napi dollárkeret fizetős AI modellekre. Ha eléri, automatikusan átvált ingyenes vagy helyi modellre.')} />
+              </label>
+              <input
+                id="set-budget"
+                type="number"
+                step="0.1"
+                min="0"
+                value={form.dailyCostLimitUsd}
+                onChange={(e) => setForm({ ...form, dailyCostLimitUsd: Number(e.target.value) })}
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-ollama-url" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {tx('Lokális Ollama URL')}
+              </label>
+              <input
+                id="set-ollama-url"
+                type="text"
+                value={form.ollamaUrl}
+                onChange={(e) => setForm({ ...form, ollamaUrl: e.target.value })}
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-ollama-model" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {tx('Lokális Ollama Modell')}
+              </label>
+              <input
+                id="set-ollama-model"
+                type="text"
+                value={form.ollamaModel}
+                onChange={(e) => setForm({ ...form, ollamaModel: e.target.value })}
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-tg-chat" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <span>{tx('Fő Telegram Chat ID')}</span>
+                <InfoHint theme="light" label="Telegram Chat ID" description={tx('A saját Telegram fiókod vagy csoportod azonosítója. Biztonsági okból csak az itt megadott azonosítók vezérelhetik a botot.')} />
+              </label>
+              <input
+                id="set-tg-chat"
+                type="text"
+                value={form.telegramChatId}
+                onChange={(e) => setForm({ ...form, telegramChatId: e.target.value })}
+                placeholder={tx('pl. 582910394')}
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-tg-token" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Telegram Bot Token {settings.telegramHasToken ? tx('(konfigurálva)') : ''}
+              </label>
+              <input
+                id="set-tg-token"
+                type="password"
+                value={telegramToken}
+                onChange={(e) => setTelegramToken(e.target.value)}
+                placeholder={tx('Új token megadása...')}
+                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
+              />
+            </div>
+
+            <div className="flex flex-col justify-center gap-2 pt-2">
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.telegramEnabled}
+                    onChange={(e) => setForm({ ...form, telegramEnabled: e.target.checked })}
+                  />
+                  <span>{tx('Kétirányú Telegram gateway aktív')}</span>
+                </label>
+                <InfoHint
+                  label="Telegram gateway"
+                  text={tx('Telefonról is tudsz parancsokat küldeni és értesítéseket kapni. Csak a fent megadott Telegram Chat ID-kről fogad el üzenetet.')}
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.privacyMaskEnabled)}
+                    onChange={(e) => setForm({ ...form, privacyMaskEnabled: e.target.checked })}
+                  />
+                  <span>{tx('Kávézó Mód (Privacy Mask) — összegek elrejtése')}</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* HALADÓ A */}
+        <CollapsibleSection
+          title={tx('Haladó A — AI hangolás, Telegram engedélylista, hangvezérlés és integrációk')}
+          subtitle={tx('Mentés ütemezése, SearXNG/Brave, Home Assistant, MQTT, CalDAV, Piper TTS')}
+          badgeText={tx('Haladó')}
+          defaultOpen={isAdvancedDefault}
+          forceOpen={isAdvancedDefault || matchesA ? true : undefined}
+        >
+        <div className="space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
           <div>
             <label htmlFor="set-backup" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -315,21 +556,7 @@ export const SettingsView: React.FC<Props> = ({
             />
           </div>
 
-          <div>
-            <label htmlFor="set-budget" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              <span>{tx('Globális Napi Költséglimit (USD)')}</span>
-              <InfoHint theme="light" label={tx('Napi költséglimit')} description={tx('Maximális napi dollárkeret fizetős AI modellekre. Ha eléri, automatikusan átvált ingyenes vagy helyi modellre.')} />
-            </label>
-            <input
-              id="set-budget"
-              type="number"
-              step="0.1"
-              min="0"
-              value={form.dailyCostLimitUsd}
-              onChange={(e) => setForm({ ...form, dailyCostLimitUsd: Number(e.target.value) })}
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
-            />
-          </div>
+
 
           <div>
             <label htmlFor="set-monthly-alert" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -386,31 +613,7 @@ export const SettingsView: React.FC<Props> = ({
             />
           </div>
 
-          <div>
-            <label htmlFor="set-ollama-url" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {tx('Lokális Ollama URL')}
-            </label>
-            <input
-              id="set-ollama-url"
-              type="text"
-              value={form.ollamaUrl}
-              onChange={(e) => setForm({ ...form, ollamaUrl: e.target.value })}
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
-            />
-          </div>
 
-          <div>
-            <label htmlFor="set-ollama-model" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {tx('Lokális Ollama Modell')}
-            </label>
-            <input
-              id="set-ollama-model"
-              type="text"
-              value={form.ollamaModel}
-              onChange={(e) => setForm({ ...form, ollamaModel: e.target.value })}
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
-            />
-          </div>
 
           <div>
             <label htmlFor="set-ollama-ctx" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -495,20 +698,7 @@ export const SettingsView: React.FC<Props> = ({
             />
           </div>
 
-          <div>
-            <label htmlFor="set-tg-chat" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              <span>{tx('Fő Telegram Chat ID')}</span>
-              <InfoHint theme="light" label="Telegram Chat ID" description={tx('A saját Telegram fiókod vagy csoportod azonosítója. Biztonsági okból csak az itt megadott azonosítók vezérelhetik a botot.')} />
-            </label>
-            <input
-              id="set-tg-chat"
-              type="text"
-              value={form.telegramChatId}
-              onChange={(e) => setForm({ ...form, telegramChatId: e.target.value })}
-              placeholder={tx('pl. 582910394')}
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
-            />
-          </div>
+
 
           <div>
             <label htmlFor="set-tg-allowed" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -533,19 +723,7 @@ export const SettingsView: React.FC<Props> = ({
             />
           </div>
 
-          <div>
-            <label htmlFor="set-tg-token" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Telegram Bot Token {settings.telegramHasToken ? tx('(konfigurálva)') : ''}
-            </label>
-            <input
-              id="set-tg-token"
-              type="password"
-              value={telegramToken}
-              onChange={(e) => setTelegramToken(e.target.value)}
-              placeholder={tx('Új token megadása...')}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-          </div>
+
 
           <div>
             <label htmlFor="set-search-prov" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -798,20 +976,7 @@ export const SettingsView: React.FC<Props> = ({
             />
             <span>{tx('Globális napi költséglimit aktív')}</span>
           </label>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.telegramEnabled}
-                onChange={(e) => setForm({ ...form, telegramEnabled: e.target.checked })}
-              />
-              <span>{tx('Kétirányú Telegram gateway aktív')}</span>
-            </label>
-            <InfoHint
-              label="Telegram gateway"
-              text={tx('Telefonról is tudsz parancsokat küldeni és értesítéseket kapni. Csak a fent megadott Telegram Chat ID-kről fogad el üzenetet.')}
-            />
-          </div>
+
           <label className="flex items-center gap-2.5 text-sm cursor-pointer">
             <input
               type="checkbox"
@@ -892,33 +1057,27 @@ export const SettingsView: React.FC<Props> = ({
           </label>
         </div>
 
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={tx('Haladó B — Autonómia finomhangolás, Veszélyes Zóna és Sandbox izoláció')}
+          subtitle={tx('Egyéni autonómia kapcsolók, Totális Autonómia, Docker/bwrap Sandbox és Audit Horgony')}
+          badgeText={tx('Haladó')}
+          defaultOpen={isAdvancedDefault}
+          forceOpen={isAdvancedDefault || matchesB ? true : undefined}
+        >
+        <div className="space-y-4">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {tx('Önállóság, Megjelenés & Adatvédelem')}
+              {tx('Önállóság, Felügyelet & Biztonsági Finomhangolás')}
             </h3>
             <InfoHint
               label={tx('Önállóság és megjelenés')}
-              text={tx('Itt állíthatod be a felület kinézetét, az adatvédelmi maszkot, valamint azt, hogy az asszisztens mennyire önállóan cselekedjen jóváhagyás nélkül.')}
+              text={tx('Itt finomhangolhatod egyenként, hogy az asszisztens mennyire önállóan cselekedjen jóváhagyás nélkül.')}
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="set-theme-mode" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                <span>{tx('Megjelenési Téma')}</span>
-                <InfoHint label={tx('Megjelenési téma')} text={tx('Világos, sötét vagy nagy kontrasztú megjelenés választása.')} />
-              </label>
-              <select
-                id="set-theme-mode"
-                value={form.themeMode || 'light'}
-                onChange={(e) => setForm({ ...form, themeMode: e.target.value as Settings['themeMode'] })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
-              >
-                <option value="light">{tx('Világos (Light)')}</option>
-                <option value="dark">{tx('Sötét Mód (Dark)')}</option>
-                <option value="high_contrast">{tx('Magas Kontraszt')}</option>
-              </select>
-            </div>
             <div>
               <label htmlFor="set-sup-strict" className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 <span>{tx('Felügyelő Szigorúság')}</span>
@@ -1280,20 +1439,7 @@ export const SettingsView: React.FC<Props> = ({
                 text={tx('Naponta egyszer elküldi az audit napló HMAC-SHA256 zárólenyomatát Telegramra, így utólag sem módosíthatók észrevétlenül a helyi naplók.')}
               />
             </div>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(form.privacyMaskEnabled)}
-                  onChange={(e) => setForm({ ...form, privacyMaskEnabled: e.target.checked })}
-                />
-                <span>{tx('Kávézó Mód (Privacy Mask) — költések és érzékeny összegek elrejtése a képernyőn')}</span>
-              </label>
-              <InfoHint
-                label={tx('Kávézó mód')}
-                text={tx('Ha nyilvános helyen dolgozol vagy képernyőt osztasz meg, elhomályosítja az érzékeny összegeket és adatokat.')}
-              />
-            </div>
+
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-2.5 text-sm cursor-pointer">
                 <input
@@ -1348,8 +1494,16 @@ export const SettingsView: React.FC<Props> = ({
             </label>
           </div>
         </div>
+        </CollapsibleSection>
 
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        <CollapsibleSection
+          title={tx('Haladó C — Hardver, Raspberry Pi, LAN Őrszem és Ágens Válaszstílus')}
+          subtitle={tx('RAM/OOM őrszem, Pi SD-kímélő, brief időpontok, üzemmódok és személyre szabás')}
+          badgeText={tx('Haladó')}
+          defaultOpen={isAdvancedDefault}
+          forceOpen={isAdvancedDefault || matchesC ? true : undefined}
+        >
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -1690,8 +1844,18 @@ export const SettingsView: React.FC<Props> = ({
             </div>
           </div>
 
+        </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={tx('Haladó D — Okos funkciók, MCP biztonsági szabályok, TDP és Külső Mentés')}
+          subtitle={tx('MCP parancs/HTTP fehérlisták, TDP/áramár, AES-256-GCM külső mentés és adattörlés')}
+          badgeText={tx('Haladó')}
+          defaultOpen={isAdvancedDefault}
+          forceOpen={isAdvancedDefault || matchesD ? true : undefined}
+        >
           {/* A2-B11 Okos Funkciók, Külső Titkosított Mentés & Energia */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="space-y-4">
             <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {tx('Okos Funkciók, Biztonsági Mentés & Szenzorok (A2–B11)')}
             </h4>
@@ -2099,7 +2263,7 @@ export const SettingsView: React.FC<Props> = ({
             )}
             {resetMsg && <span className="text-xs font-mono text-emerald-700">{resetMsg}</span>}
           </div>
-        </div>
+        </CollapsibleSection>
       </form>
 
       {/* LAN Operator Auth Lock Section */}

@@ -39,11 +39,29 @@ import type {
 } from '../shared/types';
 import { CommandPalette } from './components/CommandPalette';
 import { InfoHint } from './components/InfoHint';
+import { ModulesPage } from './components/ModulesPage';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { PWAControls } from './components/PWAControls';
 import { SwarmChatView } from './components/SwarmChatView';
 import type { TerminalSessionSummary } from './components/TerminalView';
+import {
+  getMainMenuForView,
+  MAIN_MENUS,
+  MODULE_DEFINITIONS,
+  resolveLegacyRoute,
+  type MainMenuId,
+  type ViewRouteId,
+} from './featureManifest';
+import {
+  getHiddenModules,
+  getUiComplexityMode,
+  migrateLegacyUiPreferences,
+  resetHiddenModules,
+  setModuleHidden,
+  setUiComplexityMode,
+  type UiComplexityMode,
+} from './utils/uiPrefs';
 import {
   getLanguageDir,
   getSavedLanguage,
@@ -86,19 +104,12 @@ const AutonomyCenterView = lazy(() =>
   import('./components/AutonomyCenterView').then((m) => ({ default: m.AutonomyCenterView }))
 );
 
-type TabId =
-  | 'overview'
-  | 'swarm'
-  | 'workbench'
-  | 'agents'
-  | 'memory'
-  | 'models'
-  | 'mcp'
-  | 'ecosystem'
-  | 'terminal'
-  | 'system'
-  | 'autonomy'
-  | 'settings';
+type TabId = ViewRouteId;
+
+interface SubTabRequest {
+  id: string;
+  nonce: number;
+}
 
 export default function App() {
   const [state, setState] = useState<NovaSwarmState | null>(null);
@@ -111,7 +122,13 @@ export default function App() {
   const [phoenixAutonomy, setPhoenixAutonomy] = useState<PhoenixAutonomyStatus | null>(null);
   const [creatingPhoenixSnap, setCreatingPhoenixSnap] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeMainMenu, setActiveMainMenu] = useState<MainMenuId>('today');
+  const [requestedSubTab, setRequestedSubTab] = useState<SubTabRequest | null>(null);
+  const [requestedInnerTab, setRequestedInnerTab] = useState<SubTabRequest | null>(null);
+  const [uiComplexityMode, setUiComplexityState] = useState<UiComplexityMode>(() => getUiComplexityMode());
+  const [hiddenModules, setHiddenModulesState] = useState<string[]>(() => getHiddenModules());
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -163,8 +180,57 @@ export default function App() {
     }
   }, [activeLang]);
 
+  const navigateTo = useCallback((viewId: string, subTab?: string, innerTab?: string) => {
+    const resolved =
+      resolveLegacyRoute(subTab ? `${viewId}:${subTab}` : viewId) ||
+      resolveLegacyRoute(viewId);
+    const targetView = (resolved?.targetView || viewId) as TabId;
+    const effectiveSub = subTab ?? resolved?.targetSubTab;
+    const effectiveInner = innerTab ?? resolved?.targetInnerTab;
+    const nextMenu = getMainMenuForView(targetView, effectiveSub);
+    const nonce = Date.now() + Math.floor(Math.random() * 1000);
+    setActiveTab(targetView);
+    setActiveMainMenu(nextMenu);
+    if (effectiveSub) {
+      setRequestedSubTab({ id: effectiveSub, nonce });
+    }
+    if (effectiveInner) {
+      setRequestedInnerTab({ id: effectiveInner, nonce });
+    }
+    setMobileNavOpen(false);
+    setMoreSheetOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const { initialRoute } = migrateLegacyUiPreferences();
+    const applyCurrentUrl = (fallbackRoute: typeof initialRoute = null) => {
+      const hashRoute = typeof window !== 'undefined' ? resolveLegacyRoute(window.location.hash) : null;
+      const searchRoute = typeof window !== 'undefined' ? resolveLegacyRoute(window.location.search) : null;
+      const route = hashRoute || searchRoute || fallbackRoute;
+      if (route) {
+        navigateTo(route.targetView, route.targetSubTab, route.targetInnerTab);
+      }
+    };
+    applyCurrentUrl(initialRoute);
+    const onHashChange = () => applyCurrentUrl(null);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [navigateTo]);
+
+  const handleChangeUiMode = useCallback((mode: UiComplexityMode) => {
+    setUiComplexityState(setUiComplexityMode(mode));
+  }, []);
+
+  const handleToggleHiddenModule = useCallback((moduleId: string, hidden: boolean) => {
+    setHiddenModulesState(setModuleHidden(moduleId, hidden));
+  }, []);
+
+  const handleResetHiddenModules = useCallback(() => {
+    setHiddenModulesState(resetHiddenModules());
+  }, []);
+
   const navigateToPasswordSetup = useCallback(() => {
-    setActiveTab('settings');
+    navigateTo('settings');
     setTimeout(() => {
       const el = document.getElementById('operator-password-input') || document.getElementById('lan-operator-password-section');
       if (el) {
@@ -172,7 +238,7 @@ export default function App() {
         if (el instanceof HTMLInputElement) el.focus();
       }
     }, 120);
-  }, []);
+  }, [navigateTo]);
 
   const snoozePasswordBanner7Days = useCallback(() => {
     const until = Date.now() + 7 * 24 * 60 * 60 * 1000;
@@ -301,26 +367,27 @@ export default function App() {
         return;
       }
       if (now - lastGTime < 800) {
-        const map: Record<string, TabId> = {
-          o: 'overview',
-          c: 'swarm',
-          w: 'workbench',
-          a: 'agents',
-          m: 'memory',
-          r: 'system',
-          t: 'autonomy',
-          s: 'settings',
+        const map: Record<string, { view: TabId; sub?: string }> = {
+          o: { view: 'overview' },
+          c: { view: 'swarm' },
+          w: { view: 'workbench', sub: 'missions' },
+          a: { view: 'agents' },
+          m: { view: 'memory', sub: 'memory' },
+          k: { view: 'models' },
+          r: { view: 'system', sub: 'ops' },
+          t: { view: 'autonomy' },
+          s: { view: 'settings' },
         };
         const target = map[e.key.toLowerCase()];
         if (target) {
-          setActiveTab(target);
+          navigateTo(target.view, target.sub);
           lastGTime = 0;
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [navigateTo]);
 
   useEffect(() => {
     try {
@@ -595,114 +662,86 @@ export default function App() {
 
   const isDarkTheme = state.settings.themeMode === 'dark' || state.settings.themeMode === 'high_contrast';
   const hintTheme: 'dark' | 'light' = isDarkTheme ? 'dark' : 'light';
+  const hiddenSet = new Set(hiddenModules);
 
-  const navGroups: Array<{
-    groupLabel: string;
-    items: Array<{ id: TabId; label: string; icon: React.ReactNode; hint: string }>;
-  }> = [
-    {
-      groupLabel: tr(lang, 'navGroupDaily'),
-      items: [
-        {
-          id: 'overview',
-          label: tr(lang, 'navOverview'),
-          icon: <LayoutDashboard className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navOverviewHint'),
-        },
-        {
-          id: 'swarm',
-          label: tr(lang, 'navSwarm'),
-          icon: <MessageSquare className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navSwarmHint'),
-        },
-        {
-          id: 'workbench',
-          label: tr(lang, 'navWorkbench'),
-          icon: <Wrench className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navWorkbenchHint'),
-        },
-        {
-          id: 'terminal',
-          label: tr(lang, 'navTerminal'),
-          icon: <TerminalIcon className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navTerminalHint'),
-        },
-      ],
-    },
-    {
-      groupLabel: tr(lang, 'navGroupKnowledge'),
-      items: [
-        {
-          id: 'agents',
-          label: tr(lang, 'navAgents'),
-          icon: <Bot className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navAgentsHint'),
-        },
-        {
-          id: 'memory',
-          label: tr(lang, 'navMemory'),
-          icon: <Brain className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navMemoryHint'),
-        },
-        {
-          id: 'models',
-          label: tr(lang, 'navModels'),
-          icon: <Cpu className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navModelsHint'),
-        },
-        {
-          id: 'mcp',
-          label: tr(lang, 'navMcp'),
-          icon: <Plug className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navMcpHint'),
-        },
-      ],
-    },
-    {
-      groupLabel: tr(lang, 'navGroupLife'),
-      items: [
-        {
-          id: 'ecosystem',
-          label: tr(lang, 'navEcosystem'),
-          icon: <Layers className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navEcosystemHint'),
-        },
-      ],
-    },
-    {
-      groupLabel: tr(lang, 'navGroupSystem'),
-      items: [
-        {
-          id: 'system',
-          label: tr(lang, 'navSystem'),
-          icon: <Activity className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navSystemHint'),
-        },
-        {
-          id: 'autonomy',
-          label: tr(lang, 'navAutonomy'),
-          icon: <Shield className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navAutonomyHint'),
-        },
-        {
-          id: 'settings',
-          label: tr(lang, 'navSettings'),
-          icon: <SettingsIcon className="h-4 w-4 shrink-0" />,
-          hint: tr(lang, 'navSettingsHint'),
-        },
-      ],
-    },
-  ];
+  const menuIcons: Record<MainMenuId, React.ReactNode> = {
+    today: <LayoutDashboard className="h-4 w-4 shrink-0" />,
+    chat: <MessageSquare className="h-4 w-4 shrink-0" />,
+    agents: <Bot className="h-4 w-4 shrink-0" />,
+    tools_home: <Wrench className="h-4 w-4 shrink-0" />,
+    automations: <Layers className="h-4 w-4 shrink-0" />,
+    models_keys: <Cpu className="h-4 w-4 shrink-0" />,
+    system_security: <Shield className="h-4 w-4 shrink-0" />,
+  };
 
-  const allNavItems = navGroups.flatMap((g) => g.items);
-  const activeNavLabel = allNavItems.find((n) => n.id === activeTab)?.label || '';
+  interface SubNavItem {
+    id: string;
+    label: string;
+    viewId: TabId;
+    subTab?: string;
+    moduleId: string;
+  }
+
+  const subNavByMenu: Record<MainMenuId, SubNavItem[]> = {
+    today: [],
+    chat: [],
+    agents: [
+      { id: 'agents', label: tx(lang, 'Ágensek & Szervezet'), viewId: 'agents', moduleId: 'mod-agents-roster' },
+      { id: 'memory', label: tx(lang, 'Memória & Tudástár'), viewId: 'memory', subTab: 'memory', moduleId: 'mod-memory' },
+    ],
+    tools_home: [
+      { id: 'workbench', label: tx(lang, 'Munkapad'), viewId: 'workbench', subTab: 'missions', moduleId: 'mod-workbench' },
+      { id: 'smarthome', label: tx(lang, 'Okosotthon & Személyes'), viewId: 'ecosystem', subTab: 'smarthome', moduleId: 'mod-personal-life' },
+      { id: 'terminal', label: tx(lang, 'Terminál'), viewId: 'terminal', moduleId: 'mod-terminal' },
+    ],
+    automations: [
+      { id: 'workflows', label: tx(lang, 'Automatizmusok & Csatornák'), viewId: 'ecosystem', subTab: 'workflows', moduleId: 'mod-automations' },
+      { id: 'routines', label: tx(lang, 'Életvitel & Rutinok'), viewId: 'system', subTab: 'b7_universe', moduleId: 'mod-system-ops' },
+    ],
+    models_keys: [
+      { id: 'models', label: tx(lang, 'Modellek & Kulcsok'), viewId: 'models', moduleId: 'mod-models' },
+      { id: 'mcp', label: tx(lang, 'MCP & Skillek'), viewId: 'mcp', moduleId: 'mod-mcp' },
+    ],
+    system_security: [
+      { id: 'autonomy', label: tx(lang, 'Autonómia'), viewId: 'autonomy', moduleId: 'mod-autonomy' },
+      { id: 'system', label: tx(lang, 'Üzemeltetés & Szerver'), viewId: 'system', subTab: 'ops', moduleId: 'mod-system-ops' },
+      { id: 'settings', label: tx(lang, 'Beállítások'), viewId: 'settings', moduleId: 'mod-settings' },
+      { id: 'modules', label: tx(lang, 'Funkciók'), viewId: 'modules', moduleId: 'mod-settings' },
+    ],
+  };
+
+  const visibleMainMenus = MAIN_MENUS.filter((menu) => {
+    if (menu.id === 'today' || menu.id === 'system_security') return true;
+    const mods = MODULE_DEFINITIONS.filter((m) => m.mainMenu === menu.id);
+    return mods.some((m) => !hiddenSet.has(m.id) || m.locked);
+  });
+
+  const activeMenuDef = MAIN_MENUS.find((m) => m.id === activeMainMenu) || MAIN_MENUS[0];
+  const activeSubNavItems = (subNavByMenu[activeMainMenu] || []).filter(
+    (item) => item.moduleId === 'mod-settings' || !hiddenSet.has(item.moduleId)
+  );
+  const activeNavLabel = tx(lang, activeMenuDef.labelHu as never);
+
+  const openMenu = (menuId: MainMenuId) => {
+    const subItems = (subNavByMenu[menuId] || []).filter(
+      (i) => i.moduleId === 'mod-settings' || !hiddenSet.has(i.moduleId)
+    );
+    if (subItems.length > 0) {
+      navigateTo(subItems[0].viewId, subItems[0].subTab);
+      return;
+    }
+    const menuDef = MAIN_MENUS.find((m) => m.id === menuId);
+    if (menuDef) {
+      navigateTo(menuDef.defaultView, menuDef.defaultSubTab);
+    }
+  };
 
   return (
     <LocaleProvider lang={lang} setLang={(next) => void handleLanguageChange(next)}>
-    <div dir={getLanguageDir(lang)} className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
-      {/* Sidebar */}
+    <div dir={getLanguageDir(lang)} className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex overflow-x-clip">
+      {/* Desktop Sidebar & Tablet/Mobile Slide-over */}
       <aside
-        className={`fixed inset-y-0 ltr:left-0 rtl:right-0 z-30 w-64 bg-white dark:bg-slate-900 ltr:border-r rtl:border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 ltr:left-0 rtl:right-0 z-40 w-64 bg-white dark:bg-slate-900 ltr:border-r rtl:border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform lg:static lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'
         }`}
       >
@@ -725,7 +764,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex-1 flex items-center justify-between px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="flex-1 flex items-center justify-between px-3 py-2 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
             >
               <span className="inline-flex items-center gap-1.5 truncate">
                 <Command className="h-3.5 w-3.5 shrink-0" />
@@ -741,34 +780,33 @@ export default function App() {
             />
           </div>
 
-          <nav className="p-3 space-y-4" aria-label={tr(lang, 'mainNavLabel')}>
-            {navGroups.map((group) => (
-              <div key={group.groupLabel} className="space-y-1">
-                <div className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {group.groupLabel}
+          <nav className="p-3 space-y-1.5" aria-label={tr(lang, 'mainNavLabel')}>
+            {visibleMainMenus.map((menu) => {
+              const isSelected = activeMainMenu === menu.id;
+              return (
+                <div key={menu.id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid={`nav-menu-${menu.id}`}
+                    onClick={() => openMenu(menu.id)}
+                    className={`flex-1 min-w-0 min-h-[40px] flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium rounded-lg transition-colors text-start ${
+                      isSelected
+                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {menuIcons[menu.id]}
+                    <span className="truncate">{tx(lang, menu.labelHu as never)}</span>
+                  </button>
+                  <InfoHint
+                    theme={hintTheme}
+                    align="right"
+                    label={tx(lang, menu.labelHu as never)}
+                    description={tx(lang, menu.descriptionHu as never)}
+                  />
                 </div>
-                {group.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(item.id);
-                        setMobileNavOpen(false);
-                      }}
-                      className={`flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors text-start ${
-                        activeTab === item.id
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {item.icon}
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                    <InfoHint theme={hintTheme} align="right" label={item.label} description={item.hint} />
-                  </div>
-                ))}
-              </div>
-            ))}
+              );
+            })}
           </nav>
         </div>
 
@@ -827,7 +865,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shrink-0 overflow-visible relative z-30">
+        <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0 overflow-visible relative z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -843,7 +881,51 @@ export default function App() {
             </span>
           </div>
 
-          <div className="hidden md:flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+          {/* Simple / Advanced Mode Toggle & Search */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              data-testid="header-search-btn"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+            >
+              <Command className="h-3 w-3" />
+              <span>{tr(lang, 'quickSearch')}</span>
+            </button>
+
+            <div
+              role="group"
+              aria-label={tx(lang, 'Nézet összetettsége')}
+              className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium"
+            >
+              <button
+                type="button"
+                data-testid="mode-simple-btn"
+                onClick={() => handleChangeUiMode('simple')}
+                className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                  uiComplexityMode === 'simple'
+                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-sm font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                {tx(lang, 'Egyszerű')}
+              </button>
+              <button
+                type="button"
+                data-testid="mode-advanced-btn"
+                onClick={() => handleChangeUiMode('advanced')}
+                className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                  uiComplexityMode === 'advanced'
+                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-sm font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                {tx(lang, 'Haladó')}
+              </button>
+            </div>
+          </div>
+
+          <div className="hidden 2xl:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
             <span>
               {state.settings.fullAutonomousMode
                 ? tr(lang, 'hostPermAutonomous')
@@ -906,7 +988,7 @@ export default function App() {
                 });
                 await fetchState();
               }}
-              className={`p-1.5 border rounded-lg shrink-0 ${
+              className={`hidden sm:inline-flex p-1.5 border rounded-lg shrink-0 ${
                 state.settings.privacyMaskEnabled
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
                   : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -914,7 +996,7 @@ export default function App() {
             >
               {state.settings.privacyMaskEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             </button>
-            <div className="hidden md:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg shrink-0" title={tr(lang, 'lanPingTitle')}>
+            <div className="hidden lg:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg shrink-0" title={tr(lang, 'lanPingTitle')}>
               <Wifi className="h-3 w-3" />
               <span>{lanPingMs !== null ? `${lanPingMs}ms` : 'LAN'}</span>
             </div>
@@ -923,7 +1005,7 @@ export default function App() {
               title={tr(lang, 'scratchpadBtnTitle')}
               aria-label={tr(lang, 'scratchpadBtnTitle')}
               onClick={() => setScratchpadOpen((v) => !v)}
-              className={`p-1.5 border rounded-lg shrink-0 ${
+              className={`hidden sm:inline-flex p-1.5 border rounded-lg shrink-0 ${
                 scratchpadOpen
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
                   : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -940,7 +1022,7 @@ export default function App() {
             >
               <HelpCircle className="h-3.5 w-3.5" />
             </button>
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <PWAControls webPushEnabled={state.settings.webPushEnabled !== false} />
             </div>
             {state.settings.webAuthEnabled && (
@@ -956,12 +1038,15 @@ export default function App() {
             )}
             <button
               type="button"
-              onClick={() => setActiveTab('system')}
-              className="px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+              onClick={() => navigateTo('system', 'ops')}
+              title={`${tr(lang, 'approvalsPendingShort')}: ${state.approvals.filter((a) => a.status === 'pending').length}`}
+              aria-label={`${tr(lang, 'approvalsPendingShort')}: ${state.approvals.filter((a) => a.status === 'pending').length}`}
+              className="px-2 sm:px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
             >
-              <span className="hidden sm:inline">{tr(lang, 'approvalsPending')}: </span>
-              <span className="sm:hidden">{tr(lang, 'approvalsPendingShort')}: </span>
-              {state.approvals.filter((a) => a.status === 'pending').length}
+              <Shield className="h-3.5 w-3.5 sm:hidden" />
+              <span className="hidden 2xl:inline">{tr(lang, 'approvalsPending')}: </span>
+              <span className="hidden sm:inline 2xl:hidden">{tr(lang, 'approvalsPendingShort')}: </span>
+              <span>{state.approvals.filter((a) => a.status === 'pending').length}</span>
             </button>
           </div>
         </header>
@@ -1104,15 +1189,43 @@ export default function App() {
 
         <main
           className={`flex-1 overflow-y-auto ${
-            state.settings.compactUiMode ? 'p-3 sm:p-4 pb-16 lg:pb-4' : 'p-6 pb-20 lg:pb-6'
+            state.settings.compactUiMode ? 'p-3 sm:p-4 pb-20 lg:pb-4' : 'p-4 sm:p-6 pb-20 lg:pb-6'
           }`}
         >
+          {activeSubNavItems.length > 0 && (
+            <div
+              role="navigation"
+              aria-label={tx(lang, 'Almenü navigáció')}
+              className="mb-4 flex flex-wrap items-center gap-1.5 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-fit max-w-full"
+            >
+              {activeSubNavItems.map((sub) => {
+                const isSubActive = activeTab === sub.viewId;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    data-testid={`subnav-${sub.id}`}
+                    onClick={() => navigateTo(sub.viewId, sub.subTab)}
+                    className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                      isSubActive
+                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <Suspense fallback={<div className="p-8 text-xs text-slate-500 font-mono">{tr(lang, 'viewLoadingText')}</div>}>
             {activeTab === 'overview' && (
               <OverviewDashboard
                 state={state}
                 hardware={hardware}
-                onNavigate={(tab) => setActiveTab(tab as TabId)}
+                uiMode={uiComplexityMode}
+                onNavigate={(tab, sub) => navigateTo(tab, sub)}
                 onRefreshState={fetchState}
               />
             )}
@@ -1128,11 +1241,17 @@ export default function App() {
                 artifacts={state.artifacts || []}
                 settings={state.settings}
                 externalDraft={externalDraft}
+                requestedSubTab={requestedSubTab}
+                onNavigate={(tab, sub) => navigateTo(tab, sub)}
                 onRefreshState={fetchState}
               />
             )}
             {activeTab === 'workbench' && (
-              <WorkbenchView state={state} onRefreshState={fetchState} />
+              <WorkbenchView
+                state={state}
+                requestedSubTab={requestedSubTab}
+                onRefreshState={fetchState}
+              />
             )}
             {activeTab === 'agents' && (
               <OrgAgentsView
@@ -1144,6 +1263,7 @@ export default function App() {
                 federationEnabled={state.settings.federationEnabled}
                 agentBenchmarks={state.agentBenchmarks || []}
                 nightShiftRuns={state.nightShiftRuns || []}
+                uiComplexityMode={uiComplexityMode}
                 onRefreshState={fetchState}
               />
             )}
@@ -1155,6 +1275,7 @@ export default function App() {
                 dreamSkillDrafts={state.dreamSkillDrafts || []}
                 reflexionSuggestions={state.reflexionSuggestions || []}
                 settings={state.settings}
+                requestedSubTab={requestedSubTab}
                 onRefreshState={fetchState}
               />
             )}
@@ -1170,6 +1291,7 @@ export default function App() {
                 virtualKeys={state.virtualKeys}
                 gatewayAnalytics={state.gatewayAnalytics}
                 cacheSize={cacheSize}
+                uiComplexityMode={uiComplexityMode}
                 onRefreshState={fetchState}
               />
             )}
@@ -1183,11 +1305,16 @@ export default function App() {
                 pairingRequests={state.pairingRequests}
                 agents={state.agents}
                 settings={state.settings}
+                uiComplexityMode={uiComplexityMode}
                 onRefreshState={fetchState}
               />
             )}
             {activeTab === 'ecosystem' && (
-              <EcosystemView state={state} onRefreshState={fetchState} />
+              <EcosystemView
+                state={state}
+                requestedSubTab={requestedSubTab}
+                onRefreshState={fetchState}
+              />
             )}
             {activeTab === 'terminal' && (
               <TerminalView
@@ -1195,10 +1322,10 @@ export default function App() {
                 hostPermissionsGranted={state.settings.hostPermissionsGranted}
                 sessions={terminalSessions}
                 onRefreshState={fetchState}
-                onOpenSettings={() => setActiveTab('settings')}
+                onOpenSettings={() => navigateTo('settings')}
                 onSendToSwarm={(draftText) => {
                   setExternalDraft({ text: draftText, nonce: Date.now() });
-                  setActiveTab('swarm');
+                  navigateTo('swarm');
                 }}
               />
             )}
@@ -1220,11 +1347,20 @@ export default function App() {
                 sandboxCapabilities={sandboxCapabilities}
                 sudoStatus={sudoStatus}
                 phoenixAutonomy={phoenixAutonomy}
+                requestedSubTab={requestedSubTab}
+                requestedInnerTab={requestedInnerTab}
+                uiComplexityMode={uiComplexityMode}
+                onOpenAdvancedSettings={() => navigateTo('settings', 'advanced')}
                 onRefreshState={fetchState}
               />
             )}
             {activeTab === 'autonomy' && (
-              <AutonomyCenterView settings={state.settings} onRefreshState={fetchState} />
+              <AutonomyCenterView
+                settings={state.settings}
+                uiComplexityMode={uiComplexityMode}
+                onOpenAdvancedSettings={() => navigateTo('settings', 'advanced')}
+                onRefreshState={fetchState}
+              />
             )}
             {activeTab === 'settings' && (
               <SettingsView
@@ -1233,40 +1369,161 @@ export default function App() {
                 sandboxCapabilities={sandboxCapabilities}
                 sudoStatus={sudoStatus}
                 phoenixAutonomy={phoenixAutonomy}
+                uiComplexityMode={uiComplexityMode}
+                requestedSubTab={requestedSubTab}
                 onRefreshState={fetchState}
+              />
+            )}
+            {activeTab === 'modules' && (
+              <ModulesPage
+                hiddenModules={hiddenModules}
+                onToggleModule={handleToggleHiddenModule}
+                onResetAll={handleResetHiddenModules}
+                onOpenModule={(viewId, subTab) => navigateTo(viewId, subTab)}
+                onOpenSearch={() => setPaletteOpen(true)}
               />
             )}
           </Suspense>
         </main>
       </div>
 
-      {/* Compact Mobile Bottom Nav Bar */}
+      {/* Compact Mobile Bottom Nav Bar (5 primary destinations, >=44px targets) */}
       <nav
         aria-label={tr(lang, 'mobileNavAria')}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-20 h-14 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-1 flex items-center justify-around"
+        data-testid="mobile-bottom-nav"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-1 flex items-center justify-around"
       >
         {(
           [
-            { id: 'overview', label: tr(lang, 'mobileHome'), icon: <LayoutDashboard className="h-4 w-4" /> },
-            { id: 'swarm', label: 'Swarm', icon: <MessageSquare className="h-4 w-4" /> },
-            { id: 'workbench', label: tr(lang, 'navWorkbench').split(' ')[0], icon: <Wrench className="h-4 w-4" /> },
-            { id: 'ecosystem', label: tr(lang, 'mobileLife'), icon: <Layers className="h-4 w-4" /> },
-            { id: 'system', label: tr(lang, 'navGroupSystem'), icon: <Activity className="h-4 w-4" /> },
+            { id: 'today', label: tx(lang, 'Ma'), icon: <LayoutDashboard className="h-4 w-4" /> },
+            { id: 'chat', label: tx(lang, 'Beszélgetés'), icon: <MessageSquare className="h-4 w-4" /> },
+            { id: 'agents', label: tx(lang, 'Ágensek'), icon: <Bot className="h-4 w-4" /> },
+            { id: 'tools_home', label: tx(lang, 'Eszközök'), icon: <Wrench className="h-4 w-4" /> },
           ] as const
         ).map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => setActiveTab(item.id)}
-            className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium rounded whitespace-nowrap shrink-0 ${
-              activeTab === item.id ? 'text-slate-900 dark:text-slate-100 font-semibold' : 'text-slate-500'
+            data-testid={`mobile-nav-${item.id}`}
+            onClick={() => openMenu(item.id)}
+            className={`min-h-[44px] min-w-[56px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-[11px] font-medium rounded-lg whitespace-nowrap shrink-0 ${
+              activeMainMenu === item.id && !moreSheetOpen
+                ? 'text-slate-900 dark:text-slate-100 font-semibold bg-slate-100 dark:bg-slate-800'
+                : 'text-slate-500 dark:text-slate-400'
             }`}
           >
             {item.icon}
             <span>{item.label}</span>
           </button>
         ))}
+        <button
+          type="button"
+          data-testid="mobile-nav-more"
+          aria-expanded={moreSheetOpen}
+          onClick={() => setMoreSheetOpen((v) => !v)}
+          className={`min-h-[44px] min-w-[56px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-[11px] font-medium rounded-lg whitespace-nowrap shrink-0 ${
+            moreSheetOpen || ['automations', 'models_keys', 'system_security'].includes(activeMainMenu)
+              ? 'text-slate-900 dark:text-slate-100 font-semibold bg-slate-100 dark:bg-slate-800'
+              : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <Menu className="h-4 w-4" />
+          <span>{tx(lang, 'Több')}</span>
+        </button>
       </nav>
+
+      {/* Mobile Több Slide-up Sheet */}
+      {moreSheetOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-40 bg-slate-950/50 flex items-end"
+          onClick={() => setMoreSheetOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={tx(lang, 'További menük')}
+        >
+          <div
+            data-testid="mobile-more-sheet"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 rounded-t-2xl p-4 pb-6 space-y-3 max-h-[82vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {tx(lang, 'További menük és vezérlők')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMoreSheetOpen(false)}
+                aria-label={tr(lang, 'closeBtn')}
+                className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreSheetOpen(false);
+                  setPaletteOpen(true);
+                }}
+                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800"
+              >
+                <Command className="h-3.5 w-3.5" />
+                {tr(lang, 'quickSearch')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeUiMode(uiComplexityMode === 'simple' ? 'advanced' : 'simple')}
+                className="min-h-[44px] px-3 py-2 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+              >
+                {uiComplexityMode === 'simple' ? tx(lang, 'Mód: Egyszerű') : tx(lang, 'Mód: Haladó')}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5">
+              {visibleMainMenus
+                .filter((m) => ['automations', 'models_keys', 'system_security'].includes(m.id))
+                .map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => openMenu(m.id)}
+                    className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-start"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      {menuIcons[m.id]}
+                      <span>{tx(lang, m.labelHu as never)}</span>
+                    </span>
+                    <span className="text-slate-400">→</span>
+                  </button>
+                ))}
+              <button
+                type="button"
+                onClick={() => navigateTo('settings')}
+                className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-start"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <SettingsIcon className="h-4 w-4" />
+                  <span>{tx(lang, 'Beállítások')}</span>
+                </span>
+                <span className="text-slate-400">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('modules')}
+                className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-start"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Plug className="h-4 w-4" />
+                  <span>{tx(lang, 'Funkciók')}</span>
+                </span>
+                <span className="text-slate-400">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <CommandPalette
         open={paletteOpen}
@@ -1275,7 +1532,8 @@ export default function App() {
         templates={state.promptTemplates || []}
         memories={state.memories}
         kanban={state.kanban}
-        onNavigate={(tab) => setActiveTab(tab as TabId)}
+        hiddenModules={hiddenModules}
+        onNavigate={(tab, sub, inner) => navigateTo(tab, sub, inner)}
         onApplyTemplate={(body) => setExternalDraft({ text: body, nonce: Date.now() })}
         onQuickAction={(actionId) => void handleQuickAction(actionId)}
       />

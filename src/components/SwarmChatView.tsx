@@ -58,6 +58,8 @@ interface Props {
   artifacts: MediaArtifact[];
   settings: Settings;
   externalDraft?: { text: string; nonce: number } | null;
+  requestedSubTab?: { id: string; nonce: number } | null;
+  onNavigate?: (tab: string, subTab?: string) => void;
   onRefreshState: () => Promise<void>;
 }
 
@@ -72,6 +74,8 @@ export const SwarmChatView: React.FC<Props> = ({
   artifacts,
   settings,
   externalDraft,
+  requestedSubTab,
+  onNavigate,
   onRefreshState,
 }) => {
   const { lang, t, tx, intlLocale } = useLocale();
@@ -79,6 +83,31 @@ export const SwarmChatView: React.FC<Props> = ({
   const [selectedThreadId, setSelectedThreadId] = useState<string>(threads[0]?.id || 'thread-main');
   const [viewMode, setViewMode] = useState<'summary' | 'team'>('summary');
   const [rightTab, setRightTab] = useState<'kanban' | 'ideas' | 'artifacts'>('kanban');
+  const [activeCard, setActiveCard] = useState<'quota' | 'smarthome' | 'morning' | null>(null);
+  const [cardLoading, setCardLoading] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [quotaData, setQuotaData] = useState<{
+    dailySpendUsd: number;
+    dailyLimitUsd: number;
+    projectedMonthlyUsd: number;
+    monthlyAlertThresholdUsd: number;
+    alertTriggered: boolean;
+  } | null>(null);
+  const [lanDevices, setLanDevices] = useState<Array<{
+    id: string;
+    name: string;
+    ip: string;
+    adapter: string;
+    reachable: boolean;
+    protocol: string;
+  }>>([]);
+  const [morningData, setMorningData] = useState<{
+    summary: string;
+    completedCount: number;
+    pendingDecisions: number;
+    createdAt?: string;
+  } | null>(null);
+  const [doctorMsg, setDoctorMsg] = useState<string | null>(null);
   const [targetAgentId, setTargetAgentId] = useState<string>('');
   const [preset, setPreset] = useState<ExecutionPreset>(settings.defaultPreset || 'fast');
   const [input, setInput] = useState('');
@@ -138,6 +167,52 @@ export const SwarmChatView: React.FC<Props> = ({
       setInput(externalDraft.text);
     }
   }, [externalDraft]);
+
+  useEffect(() => {
+    if (!requestedSubTab?.id) return;
+    if (requestedSubTab.id === 'kanban' || requestedSubTab.id === 'ideas' || requestedSubTab.id === 'artifacts') {
+      setRightTab(requestedSubTab.id);
+    }
+  }, [requestedSubTab]);
+
+  const openActionCard = async (card: 'quota' | 'smarthome' | 'morning') => {
+    if (activeCard === card) {
+      setActiveCard(null);
+      return;
+    }
+    setActiveCard(card);
+    setCardError(null);
+    setCardLoading(true);
+    try {
+      if (card === 'quota') {
+        const res = await fetch('/api/gateway/projection');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        setQuotaData(d);
+      } else if (card === 'smarthome') {
+        const res = await fetch('/api/network/devices');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = (await res.json()) as { devices?: typeof lanDevices };
+        setLanDevices(d.devices || []);
+      } else if (card === 'morning') {
+        const res = await fetch('/api/nightshift/morning-report');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = (await res.json()) as {
+          report?: {
+            summary: string;
+            completedCount: number;
+            pendingDecisions: number;
+            createdAt?: string;
+          } | null;
+        };
+        setMorningData(d.report || null);
+      }
+    } catch (e) {
+      setCardError(e instanceof Error ? e.message : tx('Betöltési hiba'));
+    } finally {
+      setCardLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!selectedArtifactId && artifacts.length > 0) {
@@ -1221,6 +1296,187 @@ export const SwarmChatView: React.FC<Props> = ({
             </form>
           </div>
         )}
+
+        {/* Inline Chat Action Cards Bar */}
+        <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 me-1">
+              {tx('Gyors kártyák:')}
+            </span>
+            <button
+              type="button"
+              onClick={() => void openActionCard('quota')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
+                activeCard === 'quota'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {tx('Kulcsok és Kvóta')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void openActionCard('smarthome')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
+                activeCard === 'smarthome'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {tx('Okosotthon / LAN')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void openActionCard('morning')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
+                activeCard === 'morning'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {tx('Reggeli Állapot / Doktor')}
+            </button>
+          </div>
+
+          {activeCard && (
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {activeCard === 'quota'
+                    ? tx('AI Költségkeret és Kulcsok')
+                    : activeCard === 'smarthome'
+                    ? tx('LAN & Okosotthon Eszközök')
+                    : tx('Reggeli Összefoglaló & Rendszer Doktor')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveCard(null)}
+                  aria-label={t('closeBtn')}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {cardLoading && <div className="text-slate-500">{tx('Betöltés...')}</div>}
+              {cardError && <div className="text-red-600 font-mono">{cardError}</div>}
+
+              {!cardLoading && activeCard === 'quota' && quotaData && (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <span>
+                      {tx('Napi költés:')} ${quotaData.dailySpendUsd.toFixed(4)} / ${quotaData.dailyLimitUsd.toFixed(2)}
+                    </span>
+                    <span>
+                      {tx('Havi becslés:')} ${quotaData.projectedMonthlyUsd.toFixed(2)}
+                    </span>
+                    <span>
+                      {tx('Aktív kulcsok:')}{' '}
+                      {Object.values(settings.providerKeys || {}).flat().filter((k) => k.enabled).length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('models')}
+                        className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {tx('Modellek és kulcsok megnyitása')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {!cardLoading && activeCard === 'smarthome' && (
+                <div className="space-y-1.5">
+                  {lanDevices.length === 0 ? (
+                    <div className="text-slate-500">{tx('Nincs még felderített LAN eszköz.')}</div>
+                  ) : (
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {lanDevices.slice(0, 5).map((dev) => (
+                        <div
+                          key={dev.id}
+                          className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                        >
+                          <span className="truncate font-mono">
+                            {dev.name} ({dev.ip}) · {dev.protocol}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`/api/network/devices/${dev.id}/control`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'ping' }),
+                              });
+                              await openActionCard('smarthome');
+                            }}
+                            className="px-2 py-0.5 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 shrink-0"
+                          >
+                            {tx('Ping')}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('ecosystem', 'smarthome')}
+                      className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {tx('Okosotthon & LAN megnyitása')}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!cardLoading && activeCard === 'morning' && (
+                <div className="space-y-2">
+                  {morningData ? (
+                    <div className="text-slate-700 dark:text-slate-300">
+                      <div className="font-mono text-[11px] text-slate-500 mb-0.5">
+                        {tx('{0} befejezett · {1} függő döntés', morningData.completedCount, morningData.pendingDecisions)}
+                      </div>
+                      <p className="line-clamp-3">{morningData.summary}</p>
+                    </div>
+                  ) : (
+                    <div className="text-slate-500">{tx('Még nem készült mai éjszakai reggeli jelentés.')}</div>
+                  )}
+                  {doctorMsg && <div className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">{doctorMsg}</div>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setDoctorMsg(tx('Rendszer Doktor futtatása...'));
+                        const r = await fetch('/api/system/doctor', { method: 'POST' });
+                        const d = (await r.json()) as { score?: number; checks?: Array<{ ok: boolean }> };
+                        const passed = (d.checks || []).filter((c) => c.ok).length;
+                        const total = (d.checks || []).length;
+                        setDoctorMsg(
+                          r.ok ? tx('Doktor kész: {0}/{1} ellenőrzés rendben', passed, total) : tx('Doktor hiba')
+                        );
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-medium bg-slate-900 text-white rounded hover:bg-slate-800"
+                    >
+                      {tx('Rendszer Doktor Futtatása')}
+                    </button>
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('system', 'diagnostics')}
+                        className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {tx('Diagnosztika megnyitása')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         <form onSubmit={handleSendStream} className="p-4 border-t border-slate-200 space-y-2 relative">
           {slashSuggestions.length > 0 && (

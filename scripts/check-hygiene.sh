@@ -62,6 +62,36 @@ if command -v npm >/dev/null 2>&1; then
   fi
 fi
 
+# 5. Cross-platform native bindings check (linux-arm64-gnu + linux-x64-gnu)
+if command -v node >/dev/null 2>&1 && [ -f "package-lock.json" ]; then
+  if ! node -e '
+    const fs = require("fs");
+    const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+    const pkgs = lock.packages || {};
+    const req = [
+      "node_modules/@rolldown/binding-linux-arm64-gnu",
+      "node_modules/@rolldown/binding-linux-x64-gnu",
+      "node_modules/@esbuild/linux-arm64",
+      "node_modules/@esbuild/linux-x64",
+      "node_modules/lightningcss-linux-arm64-gnu",
+      "node_modules/lightningcss-linux-x64-gnu",
+      "node_modules/@tailwindcss/oxide-linux-arm64-gnu",
+      "node_modules/@tailwindcss/oxide-linux-x64-gnu",
+      "node_modules/@rollup/rollup-linux-arm64-gnu",
+      "node_modules/@rollup/rollup-linux-x64-gnu"
+    ];
+    for (const k of req) {
+      const e = pkgs[k];
+      if (!e || !e.resolved || !e.integrity) {
+        console.error("HIBA: Hiányzó többplatformos natív kötés a package-lock.json-ból:", k);
+        process.exit(1);
+      }
+    }
+  '; then
+    FAIL=1
+  fi
+fi
+
 if [ "${FAIL}" -ne 0 ]; then
   exit 1
 fi

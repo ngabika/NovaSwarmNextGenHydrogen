@@ -31,6 +31,8 @@ import type {
   Skill,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
+import { CollapsibleSection } from './ui/SharedPrimitives';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 interface Props {
   language?: LanguageCode;
@@ -41,6 +43,7 @@ interface Props {
   pairingRequests: PairingRequest[];
   agents: Agent[];
   settings?: Settings;
+  uiComplexityMode?: UiComplexityMode;
   onRefreshState: () => Promise<void>;
 }
 
@@ -51,6 +54,7 @@ export const McpSkillsView: React.FC<Props> = ({
   channelConnectors,
   pairingRequests,
   agents,
+  uiComplexityMode = 'simple',
   onRefreshState,
 }) => {
   const { t, tx } = useLocale();
@@ -1254,7 +1258,15 @@ export const McpSkillsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Live Web Search & Headless Browser Inspector (Ú1, Ú2) */}
+      {/* Live Web Search, Headless Browser & Channels */}
+      <CollapsibleSection
+        title={tx('Webkereső, Headless Böngésző & Csatorna-csatlakozók')}
+        subtitle={tx('Élő webes keresés, böngésző vizsgáló, Discord/Slack/Webhook csatornák és párosítás')}
+        badgeText={tx('Haladó')}
+        defaultOpen={uiComplexityMode === 'advanced'}
+        forceOpen={uiComplexityMode === 'advanced' ? true : undefined}
+      >
+      <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
@@ -1575,6 +1587,8 @@ export const McpSkillsView: React.FC<Props> = ({
           </div>
         </div>
       </div>
+      </div>
+      </CollapsibleSection>
     </div>
   );
 };

@@ -34,6 +34,8 @@ import type {
   VirtualKey,
 } from '../../shared/types';
 import { useLocale, type PhraseKey } from '../locales/translations';
+import { CollapsibleSection } from './ui/SharedPrimitives';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 interface Props {
   language?: LanguageCode;
@@ -46,6 +48,7 @@ interface Props {
   virtualKeys: VirtualKey[];
   gatewayAnalytics: GatewayAnalytics;
   cacheSize: number;
+  uiComplexityMode?: UiComplexityMode;
   onRefreshState: () => Promise<void>;
 }
 
@@ -169,6 +172,7 @@ export const ModelsRouterView: React.FC<Props> = ({
   virtualKeys,
   gatewayAnalytics,
   cacheSize,
+  uiComplexityMode = 'simple',
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
@@ -1325,7 +1329,15 @@ export const ModelsRouterView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Last 20 Routed Decisions + Discovered Models */}
+          {/* Last 20 Routed Decisions + Discovered Models + Gateway */}
+          <CollapsibleSection
+            title={tx('Útvonalválasztási Napló, Felfedezett Modellek & AI Gateway')}
+            subtitle={tx('Utolsó 20 router döntés, modell-lista, virtuális API kulcsok és Guardrails')}
+            badgeText={tx('Haladó')}
+            defaultOpen={uiComplexityMode === 'advanced'}
+            forceOpen={uiComplexityMode === 'advanced' ? true : undefined}
+          >
+          <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
@@ -1688,6 +1700,8 @@ export const ModelsRouterView: React.FC<Props> = ({
               )}
             </div>
           </div>
+          </div>
+          </CollapsibleSection>
     </div>
   );
 };

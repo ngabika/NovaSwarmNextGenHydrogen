@@ -319,7 +319,26 @@ fi
 
 [ -f "${NOVASWARM_DIR}/package-lock.json" ] || fail_loud "Hiányzik a package-lock.json — az npm ci nem futtatható."
 npm ci --no-audit --no-fund || fail_loud "Az 'npm ci' sikertelen. Ellenőrizd a hálózatot és a build eszközöket (python3, make, g++)."
-npm run build || fail_loud "Az 'npm run build' sikertelen."
+
+BUILD_LOG=$(mktemp)
+set +e
+npm run build 2>&1 | tee "${BUILD_LOG}"
+BUILD_RC=${PIPESTATUS[0]}
+set -e
+if [ "${BUILD_RC}" -ne 0 ]; then
+  if grep -qi "Cannot find native binding" "${BUILD_LOG}"; then
+    warn_loud "Hiányzó natív kötés ('Cannot find native binding') észlelve — egyszeri újratelepítés (rm -rf node_modules && npm install --no-audit --no-fund && npm run build)..."
+    rm -rf "${NOVASWARM_DIR}/node_modules"
+    if ! npm install --no-audit --no-fund || ! npm run build; then
+      rm -f "${BUILD_LOG}"
+      fail_loud "Az 'npm run build' sikertelen a natív kötés újratelepítése után is. Futtasd kézzel: cd ${NOVASWARM_DIR} && rm -rf node_modules && npm install --no-audit --no-fund && npm run build"
+    fi
+  else
+    rm -f "${BUILD_LOG}"
+    fail_loud "Az 'npm run build' sikertelen."
+  fi
+fi
+rm -f "${BUILD_LOG}"
 
 [ -f "${NOVASWARM_DIR}/dist/index.html" ] || fail_loud "A Web UI build (dist/index.html) nem jött létre!"
 

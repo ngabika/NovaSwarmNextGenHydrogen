@@ -13,6 +13,8 @@ import type {
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
+import { CollapsibleSection } from './ui/SharedPrimitives';
+import type { UiComplexityMode } from '../utils/uiPrefs';
 
 interface Props {
   language?: LanguageCode;
@@ -23,6 +25,7 @@ interface Props {
   federationEnabled: boolean;
   agentBenchmarks?: AgentBenchmarkRun[];
   nightShiftRuns?: NightShiftRun[];
+  uiComplexityMode?: UiComplexityMode;
   onRefreshState: () => Promise<void>;
 }
 
@@ -318,6 +321,7 @@ export const OrgAgentsView: React.FC<Props> = ({
   federationEnabled,
   agentBenchmarks = [],
   nightShiftRuns = [],
+  uiComplexityMode = 'simple',
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
@@ -636,7 +640,15 @@ export const OrgAgentsView: React.FC<Props> = ({
         </form>
       </div>
 
-      {/* P2P Federation Section */}
+      {/* P2P Federation & Night Shift Section */}
+      <CollapsibleSection
+        title={tx('Föderáció & Éjszakai Műszak')}
+        subtitle={tx('Távoli NovaSwarm csomópontok, Kanban handoff, memória-szinkron és éjszakai karbantartás')}
+        badgeText={tx('Haladó')}
+        defaultOpen={uiComplexityMode === 'advanced'}
+        forceOpen={uiComplexityMode === 'advanced' ? true : undefined}
+      >
+      <div className="space-y-6">
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -916,6 +928,8 @@ export const OrgAgentsView: React.FC<Props> = ({
           </div>
         )}
       </div>
+      </div>
+      </CollapsibleSection>
     </div>
   );
 };

@@ -99,27 +99,51 @@ A NovaSwarm funkcionalitása két rétegre oszlik:
 
 ---
 
-## Főbb Nézetek
+## A felület felépítése
 
-### 1. Napi munka
-- **Áttekintő**: Rendszerállapot, időjárás, költség-becslés, **„Mit csinált az éjjel” reggeli jelentés (1-kattintásos rollbackkel)**, közelgő teendők és gyorsindítók.
-- **Csapat Chat**: Valós idejű AI beszélgetés több ágenssel, megállítással, válasz-ellenőrzéssel (Red-Team), előzmény-visszatekeréssel és **hangdiktálással**.
-- **Munkapad**: Kutatás, kód-összehasonlítás, API tesztelő, adatszerkesztő, dokumentum-közjegyző és QR/diagram generátor.
-- **Terminál**: Böngészőből elérhető valódi Linux parancssor (csak gazdagép-engedéllyel).
+A Web UI felépítése **7 logikus főmenüre** egyszerűsödött úgy, hogy egyetlen korábbi képesség vagy beállítás sem tűnt el (`src/featureManifest.ts`: **63** bejegyzett funkció, max. **3** kattintásos mélységgel):
 
-### 2. Tudás & AI
-- **Ágensek & Csapat**: AI szerepek, hierarchia, automatikus küldetések, Éjszakai Műszak és Kanban tábla.
-- **Memória & Tudástár**: Tartós jegyzetek, SQLite FTS5 kereső, éjszakai memória-rendszerezés és Obsidian integráció.
-- **AI Modellek & Költség**: Modellválasztó, költségkeret és havi előrejelzés.
-- **Képességek & Eszközök**: MCP szerverek (helyi/külső katalógus jóváhagyási sorral, megbízhatósági jelvényekkel), önfejlesztő sandboxolt skillek (keresés, statisztika, JSON export/import), mini-app építő és tudásstúdió.
+1. **Ma (`overview`):** Rendszerállapot 5-elemes csík (*Szolgáltatás*, *Helyi Ollama*, *Kulcsok és Modellek*, *Tárhely*, *Hőmérséklet*), *Mi kér figyelmet* prioritási kártya, átrendezhető *Gyors műveletek*, Autonómia összegző + `/stop` Vészleállító, *Legutóbbi tevékenységek*, Reggeli éjszakai jelentés és AI Költségkeret.
+2. **Beszélgetés (`swarm`):** Több-ágens Swarm chat, hangdiktálás, **3 élő gyors műveleti kártya** a szövegdoboz felett (*Kulcsok és Kvóta*, *Okosotthon / LAN*, *Reggeli Állapot / Doktor*), valamint jobb oldali *Kanban*, *Ötletláda* és *Artifaktok* fiók.
+3. **Ágensek:**
+   - *Ágensek & Szervezet:* AI szerepkörök, láncmodellek, benchmarkok, személyiségek.
+   - *Memória & Tudástár:* Tartós jegyzetek, SQLite FTS5 kereső, éjszakai álmodás, lokális RAG és Obsidian Wiki.
+4. **Eszközök és otthon:**
+   - *Munkapad:* Küldetések, saját eszközök, mélykutatás, API/SQL böngésző, kód-diff, tanulókártyák, modell-aréna, fejlesztői ellenőrzők (Röntgen/CVE/Regex/Docker/SEO), adat/QR/SVG eszközök és mini-app/mock/vita stúdió.
+   - *Okosotthon & Személyes:* Home Assistant/MQTT szobatérkép, szokások és Pomodoro, kiadások, napló, listák, névjegyek, csomagkövető és okmányszéf.
+   - *Terminál:* Valós interaktív PTY Linux parancssor (gazdagép-engedéllyel).
+5. **Automatizmusok:**
+   - *Automatizmusok & Csatornák:* Munkafolyamatok, webhookok, RSS, e-mail (alapból csak olvasható védelemmel), naptár, GitHub figyelő és webfigyelő.
+   - *Életvitel & Rutinok:* Üzemmódok, időzítők, gyógyszer-emlékeztetők és személyes rutinok.
+6. **Modellek és kulcsok:**
+   - *Modellek & Kulcsok:* Többkulcsos pool, Google Cloud projekt-kvóták, hardverérzékeny helyi Ollama választó és OpenAI-kompatibilis `/v1` Gateway + Cache/Guardrails.
+   - *MCP & Skillek:* Jóváhagyási kapus MCP katalógus és önfejlesztő sandboxolt Skill Store.
+7. **Rendszer és biztonság:**
+   - *Autonómia:* Egységes **3-állású Autonómia-mód Választó** (`Biztonságos` / `Önálló` / `Teljes` + `Egyéni` jelző), 3 sérthetetlen garancia, `/stop` LOCKDOWN, 12-adapteres LAN vezérlés, célciklus és döntési napló.
+   - *Üzemeltetés & Szerver:* Mentés/Phoenix visszaállítás, OTA frissítés, konténerek/fürt, diagnosztika/auto-doctor, Pi hardverszenzorok/fájlkezelő, 1-kattintásos SSH költöztető, hálózat/őrszem és tervezőstúdió.
+   - *Beállítások:* Mindennapi *Alap beállítások* + élő kereső (`Keresés a beállításokban`), amely automatikusan megnyitja az érintett *Haladó A–D* csoportokat, valamint az operátori jelszózár és Vészleállító.
+   - *Funkciók:* **13** modul egyéni elrejtése/megjelenítése a menüből (`Ma` és `Beállítások és Funkciók` zárolva). Az elrejtett modulok a háttérben tovább működnek és a keresőből azonnal megnyithatók.
 
-### 3. Mindennapok & Otthon
-- **Életvitel & Automatizálás**: Szabályok, naptár/email **csak olvasható alapvédelemmel és ütközés-tudatossággal**, RSS hírek, okosotthon, kamra, kiadások, utazási csomaglista és okmányszéf.
+- **Egyszerű / Haladó nézetváltó:** A felső sávban váltható; *Egyszerű* módban a másodlagos/mérnöki szekciók alapból csukva maradnak, *Haladó* módban minden panel és finomhangolás nyitva jelenik meg.
+- **Gyorskereső (`Ctrl+K` / `Cmd+K`):** Keres minden funkciót (a régi nevekre és `Batch` kifejezésekre is), támogatja a csillagozott **Kedvenceket** és **Legutóbb használt** ugrásokat, és jelzi az *elrejtett* modulokat.
+- **Mobil alsó sáv (`< 1024 px`):** 5 nagy (`>= 44 px`) gomb (*Ma*, *Beszélgetés*, *Ágensek*, *Eszközök*, *Több* felugró menüvel).
+- **Régi URL / hash útvonalak megőrzése:** A régi könyvjelzők (`#settings`, `?tab=models`, `#smarthome`, `system:b5_migrate` stb.) és mentett kedvencek automatikusan az új helyükre irányítanak át.
 
-### 4. Rendszer
-- **Rendszer & Költöztetés**: Hardver-adaptív optimalizálás, 1-kattintásos SSH költöztető új gépre, Phoenix biztonsági mentés, LAN eszközök és fürt.
-- **Autonómia központ**: A 3 sérthetetlen garancia élő állapota, LOCKDOWN vészleállítás/feloldás, Watchdog próba, felhő keret + Circuit Breaker, célciklus, **heti önértékelő benchmark + routing ajánlások**, **természetes nyelvű szabálymotor (`dryRun`)**, **Költség & Energia Monitor (SVG grafikonokkal)**, RFC1918 LAN felderítés, **Okosotthon szobatérkép & szokástanulás**, 12-adapteres eszközvezérlő, biztonsági visszaállítási pontok, világmodell és kereshető döntési napló.
-- **Beállítások**: Belépési jelszó, Telegram csatorna, API kulcsok széfje, „Totális autonómia” piros kártya, külső titkosított mentés (USB/SSH/S3), **`emailCalendarWriteEnabled` / `webPushEnabled` / `voiceControlEnabled` / MCP whitelist kapcsolók**, vészleállító és modulok engedélyezése.
+#### Régi hely → Új hely összefoglaló
+
+| Régi nézet / fül | Új menü és hely |
+|---|---|
+| `Áttekintő` | **Ma** |
+| `Swarm Chat` | **Beszélgetés** |
+| `Ágensek & Szervezet`, `Memória & Álmodás & RAG` | **Ágensek > Ágensek & Szervezet** / **Memória & Tudástár** |
+| `Munkapad & Küldetések` (incl. `Batch 3–4` eszközök) | **Eszközök és otthon > Munkapad** |
+| `Terminál` | **Eszközök és otthon > Terminál** |
+| `Automatizálás & Hub > Okosotthon / Életvitel` | **Eszközök és otthon > Okosotthon & Személyes** |
+| `Automatizálás & Hub > Munkafolyamatok / Email / Naptár / RSS` | **Automatizmusok > Automatizmusok & Csatornák** |
+| `Rendszer & Üzemeltetés > Batch 7` | **Automatizmusok > Életvitel & Rutinok** |
+| `Modellek & Kulcs-Router`, `MCP, Skillek & Csatornák` | **Modellek és kulcsok > Modellek & Kulcsok** / **MCP & Skillek** |
+| `Autonómia Központ` | **Rendszer és biztonság > Autonómia** |
+| `Rendszer & Üzemeltetés` (incl. `Batch 3–6, 8`), `Beállítások` | **Rendszer és biztonság > Üzemeltetés & Szerver** / **Beállítások** / **Funkciók** |
 
 ---
 
@@ -198,6 +222,11 @@ novaswarm reset-login-lock
 
 ## Hibaelhárítás
 
+- **Raspberry Pi / ARM64 `npm run build` hiba (`Cannot find native binding`, pl. `@rolldown/binding-linux-arm64-gnu`):** Régebbi, csak `x64`-en generált `package-lock.json` mellett az `npm ci` kihagyhatta az ARM64 opcionális natív kötéseket (`@rolldown/binding-*`, `@esbuild/*`, `lightningcss-*`, `@tailwindcss/oxide-*`, `@rollup/rollup-*`). A `package-lock.json` most már tartalmazza az összes támogatott architektúra kötéseit, az `install.sh` pedig hiba esetén egyszer automatikusan újratelepíti a függőségeket. Kézi javítás meglévő telepítésen:
+  ```bash
+  cd /útvonal/a/NovaSwarmNextGenHydrogen-hez
+  rm -rf node_modules && npm install --no-audit --no-fund && npm run build
+  ```
 - **Hiányzik a `tsx` (`HIBA: hiányzik a tsx — futtasd: cd ... && npm ci`):** Valószínűleg törlődött a `node_modules/` (pl. `uninstall.sh` futtatásakor). Lépj be a könyvtárba és futtasd: `npm ci && npm run build && sudo systemctl restart novaswarm`.
 - **„Félbehagyott telepítés / `NO_PASSWORD_CONFIGURED`” üzenet belépéskor:** A `webAuthEnabled: true`, de nincs mentett jelszó-hash (pl. félbeszakadt telepítés miatt). Helyreállítás terminálból: futtasd a `novaswarm set-password --generate` parancsot (vagy `novaswarm remove-password`-ot jelszó nélküli LAN módhoz).
 - **Web Push vagy Mikrofon nem működik sima HTTP LAN címen (`http://192.168.x.x:3000`):** A böngészők biztonsági házirendje (`Secure Context`) a **Web Push API-t** és a **mikrofon/hangdiktálást** távoli IP-címen csak **HTTPS** vagy **`localhost`** alatt engedélyezi (sima HTTP LAN-on a böngésző blokkolja őket). A NovaSwarm **szándékosan megőrzi a sima HTTP LAN működést** (nem erőltet HTTPS-t); távoli Web Pushhoz vagy mikrofonhoz használj **Tailscale HTTPS**-t (`tailscale serve https / http://127.0.0.1:3000`) vagy **SSH port-továbbítást** (`ssh -L 3000:127.0.0.1:3000 user@szerver` -> böngészőben `http://localhost:3000`), illetve értesítésekhez a beépített Telegram csatornát.

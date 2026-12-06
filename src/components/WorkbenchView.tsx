@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BookOpen,
   Code2,
@@ -43,6 +43,7 @@ const Batch4OmniWorkbenchPanel = lazy(() =>
 
 interface Props {
   state: NovaSwarmState;
+  requestedSubTab?: { id: string; nonce: number } | null;
   onRefreshState: () => Promise<void>;
 }
 
@@ -74,10 +75,31 @@ interface ArenaResult {
   error?: string;
 }
 
-export const WorkbenchView: React.FC<Props> = ({ state, onRefreshState }) => {
+export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
   const [subTab, setSubTab] = useState<WorkbenchTab>('missions');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = requestedSubTab?.id;
+    if (!id) return;
+    const valid: WorkbenchTab[] = [
+      'missions',
+      'tools',
+      'research',
+      'api_sql',
+      'diff_review',
+      'lang_learn',
+      'arena',
+      'devops',
+      'data_creative',
+      'omni_b4',
+    ];
+    if (valid.includes(id as WorkbenchTab)) {
+      setSubTab(id as WorkbenchTab);
+      setStatusMsg(null);
+    }
+  }, [requestedSubTab]);
 
   // B1: Autonomous Missions
   const [missionGoal, setMissionGoal] = useState('');
