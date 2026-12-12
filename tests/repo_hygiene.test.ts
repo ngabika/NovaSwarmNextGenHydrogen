@@ -38,12 +38,32 @@ test('7: repository hygiene — single npm lockfile, valid package-lock.json, co
   const updateSh = fs.readFileSync(path.join(ROOT, 'update.sh'), 'utf8');
   const uninstallSh = fs.readFileSync(path.join(ROOT, 'uninstall.sh'), 'utf8');
 
-  assert.equal(installSh.includes('initStateStore'), false, 'install.sh must not reference missing initStateStore');
-  assert.equal(updateSh.includes('initStateStore'), false, 'update.sh must not reference missing initStateStore');
+  assert.equal(
+    installSh.includes('initStateStore'),
+    false,
+    'install.sh must not reference missing initStateStore'
+  );
+  assert.equal(
+    updateSh.includes('initStateStore'),
+    false,
+    'update.sh must not reference missing initStateStore'
+  );
   assert.equal(installSh.includes('--no-password'), true, 'install.sh must support --no-password');
-  assert.equal(installSh.includes('--generate-password'), true, 'install.sh must support --generate-password');
-  assert.equal(installSh.includes('chattr +a'), true, 'install.sh must attempt chattr +a on audit-chain.jsonl');
-  assert.equal(uninstallSh.includes('--service-only'), true, 'uninstall.sh must support --service-only');
+  assert.equal(
+    installSh.includes('--generate-password'),
+    true,
+    'install.sh must support --generate-password'
+  );
+  assert.equal(
+    installSh.includes('chattr +a'),
+    true,
+    'install.sh must attempt chattr +a on audit-chain.jsonl'
+  );
+  assert.equal(
+    uninstallSh.includes('--service-only'),
+    true,
+    'uninstall.sh must support --service-only'
+  );
 });
 
 test('8: package-lock.json includes linux-arm64-gnu and linux-x64-gnu native bindings and install.sh recovers from missing native binding', () => {
@@ -105,4 +125,3 @@ test('8: package-lock.json includes linux-arm64-gnu and linux-x64-gnu native bin
     'install.sh must attempt single clean npm install fallback on native binding error'
   );
 });
-

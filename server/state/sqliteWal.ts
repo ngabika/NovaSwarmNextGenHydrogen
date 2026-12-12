@@ -74,9 +74,8 @@ export function getWalDatabase(customPath?: string): DatabaseSync {
   } catch {
     fts5Supported = false;
   }
-  const existingVer = db
-    .prepare('SELECT MAX(version) as v FROM schema_migrations')
-    .get() as { v: number | null } | undefined;
+  const existingVer = db.prepare('SELECT MAX(version) as v FROM schema_migrations').get() as
+    { v: number | null } | undefined;
   if (!existingVer?.v || existingVer.v < WAL_SCHEMA_VERSION) {
     db.prepare('INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
       WAL_SCHEMA_VERSION,
@@ -175,7 +174,11 @@ export function syncMessageToWal(msg: UnifiedMessage, customPath?: string): void
   }
 }
 
-export function queryWalAuditLogs(limit = 50, typeFilter?: string, customPath?: string): Array<{
+export function queryWalAuditLogs(
+  limit = 50,
+  typeFilter?: string,
+  customPath?: string
+): Array<{
   id: string;
   timestamp: string;
   type: string;
@@ -229,7 +232,8 @@ export function getSqliteWalStatus(customPath?: string): {
   const jm = db.prepare('PRAGMA journal_mode').get() as { journal_mode?: string } | undefined;
   const a = (db.prepare('SELECT COUNT(*) as c FROM audit_logs').get() as { c: number })?.c ?? 0;
   const m = (db.prepare('SELECT COUNT(*) as c FROM memories_index').get() as { c: number })?.c ?? 0;
-  const msg = (db.prepare('SELECT COUNT(*) as c FROM messages_index').get() as { c: number })?.c ?? 0;
+  const msg =
+    (db.prepare('SELECT COUNT(*) as c FROM messages_index').get() as { c: number })?.c ?? 0;
   const sizeBytes = fs.existsSync(target) ? fs.statSync(target).size : 0;
   return {
     available: true,
@@ -267,7 +271,12 @@ export function searchWalFullText(
           .prepare(
             `SELECT doc_id as docId, kind, title, body FROM fts_docs WHERE fts_docs MATCH ? LIMIT ?`
           )
-          .all(ftsQuery, capped) as Array<{ docId: string; kind: string; title: string; body: string }>;
+          .all(ftsQuery, capped) as Array<{
+          docId: string;
+          kind: string;
+          title: string;
+          body: string;
+        }>;
       }
     } catch {
       // fall through to LIKE
@@ -280,13 +289,23 @@ export function searchWalFullText(
       `SELECT ('mem:' || id) as docId, 'memory' as kind, entity as title, content as body
        FROM memories_index WHERE entity LIKE ? OR content LIKE ? LIMIT ?`
     )
-    .all(pattern, pattern, capped) as Array<{ docId: string; kind: string; title: string; body: string }>;
+    .all(pattern, pattern, capped) as Array<{
+    docId: string;
+    kind: string;
+    title: string;
+    body: string;
+  }>;
   const msgRows = db
     .prepare(
       `SELECT ('msg:' || id) as docId, 'message' as kind, sender_name as title, content as body
        FROM messages_index WHERE sender_name LIKE ? OR content LIKE ? LIMIT ?`
     )
-    .all(pattern, pattern, capped) as Array<{ docId: string; kind: string; title: string; body: string }>;
+    .all(pattern, pattern, capped) as Array<{
+    docId: string;
+    kind: string;
+    title: string;
+    body: string;
+  }>;
   return [...memRows, ...msgRows].slice(0, capped);
 }
 
@@ -304,7 +323,8 @@ export function runSqliteMaintenance(customPath?: string): {
   const db = getWalDatabase(target);
   const beforeBytes = fs.existsSync(target) ? fs.statSync(target).size : 0;
   const qcRow = db.prepare('PRAGMA quick_check').get() as { quick_check?: string } | undefined;
-  const icRow = db.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
+  const icRow = db.prepare('PRAGMA integrity_check').get() as
+    { integrity_check?: string } | undefined;
   const quickCheck = qcRow?.quick_check || 'ok';
   const integrityCheck = icRow?.integrity_check || quickCheck;
   db.exec('PRAGMA wal_checkpoint(TRUNCATE); VACUUM;');
@@ -333,4 +353,3 @@ export function closeWalDatabaseForTests(): void {
 }
 
 export const closeSqliteWal = closeWalDatabaseForTests;
-

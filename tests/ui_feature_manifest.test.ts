@@ -18,7 +18,11 @@ const COMPONENTS_DIR = path.join(ROOT, 'src', 'components');
 
 test('UI Feature Manifest: unique IDs, valid menus, and max clickDepth <= 3 from Home', () => {
   assert.ok(MAIN_MENUS.length >= 6 && MAIN_MENUS.length <= 7, 'Must have 6–7 main menus');
-  assert.equal(MOBILE_PRIMARY_MENU_IDS.length, 4, 'Mobile bar has 4 primary items + 1 More button = 5 items');
+  assert.equal(
+    MOBILE_PRIMARY_MENU_IDS.length,
+    4,
+    'Mobile bar has 4 primary items + 1 More button = 5 items'
+  );
 
   const ids = new Set<string>();
   const mainMenuIds = new Set(MAIN_MENUS.map((m) => m.id));
@@ -36,14 +40,15 @@ test('UI Feature Manifest: unique IDs, valid menus, and max clickDepth <= 3 from
     assert.ok(item.newLocation.trim().length > 0, `Missing newLocation for ${item.id}`);
     assert.ok(mainMenuIds.has(item.mainMenu), `Invalid mainMenu ${item.mainMenu} for ${item.id}`);
     assert.ok(moduleIds.has(item.moduleId), `Invalid moduleId ${item.moduleId} for ${item.id}`);
-    assert.ok(item.clickDepth >= 0 && item.clickDepth <= 3, `Click depth > 3 for ${item.id}: ${item.clickDepth}`);
+    assert.ok(
+      item.clickDepth >= 0 && item.clickDepth <= 3,
+      `Click depth > 3 for ${item.id}: ${item.clickDepth}`
+    );
   }
 });
 
 test('UI Feature Manifest: every component under src/components/*.tsx is accounted for', () => {
-  const referencedComponents = new Set(
-    FEATURE_MANIFEST.map((f) => path.basename(f.component))
-  );
+  const referencedComponents = new Set(FEATURE_MANIFEST.map((f) => path.basename(f.component)));
   const internalSet = new Set<string>(INTERNAL_SHELL_COMPONENTS);
 
   const componentFiles: string[] = [];
@@ -96,14 +101,37 @@ test('UI Feature Manifest: all legacy views, Batch3-8 labs, and Settings section
 
   for (const term of requiredLegacyTerms) {
     const hits = searchFeatureManifest(term);
-    assert.ok(hits.length > 0, `Expected searchFeatureManifest(${JSON.stringify(term)}) to return >= 1 entry`);
+    assert.ok(
+      hits.length > 0,
+      `Expected searchFeatureManifest(${JSON.stringify(term)}) to return >= 1 entry`
+    );
   }
 
   // Verify legacy route resolution
-  assert.deepEqual(resolveLegacyRoute('#overview'), { mainMenu: 'today', targetView: 'overview', targetSubTab: undefined, targetInnerTab: undefined });
-  assert.deepEqual(resolveLegacyRoute('?tab=autonomy'), { mainMenu: 'system_security', targetView: 'autonomy', targetSubTab: undefined, targetInnerTab: undefined });
-  assert.deepEqual(resolveLegacyRoute('#settings'), { mainMenu: 'system_security', targetView: 'settings', targetSubTab: undefined, targetInnerTab: undefined });
-  assert.deepEqual(resolveLegacyRoute('#smarthome'), { mainMenu: 'tools_home', targetView: 'ecosystem', targetSubTab: 'smarthome', targetInnerTab: undefined });
+  assert.deepEqual(resolveLegacyRoute('#overview'), {
+    mainMenu: 'today',
+    targetView: 'overview',
+    targetSubTab: undefined,
+    targetInnerTab: undefined,
+  });
+  assert.deepEqual(resolveLegacyRoute('?tab=autonomy'), {
+    mainMenu: 'system_security',
+    targetView: 'autonomy',
+    targetSubTab: undefined,
+    targetInnerTab: undefined,
+  });
+  assert.deepEqual(resolveLegacyRoute('#settings'), {
+    mainMenu: 'system_security',
+    targetView: 'settings',
+    targetSubTab: undefined,
+    targetInnerTab: undefined,
+  });
+  assert.deepEqual(resolveLegacyRoute('#smarthome'), {
+    mainMenu: 'tools_home',
+    targetView: 'ecosystem',
+    targetSubTab: 'smarthome',
+    targetInnerTab: undefined,
+  });
   assert.equal(getMainMenuForView('ecosystem', 'habits'), 'tools_home');
   assert.equal(getMainMenuForView('ecosystem', 'workflows'), 'automations');
 });

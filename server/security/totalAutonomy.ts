@@ -247,7 +247,13 @@ export async function unlockEmergencyLockdown(params: {
   password?: string;
   actorIp?: string;
   actorLabel?: string;
-}): Promise<{ ok: boolean; statusCode: number; error?: string; code?: string; retryAfterSeconds?: number }> {
+}): Promise<{
+  ok: boolean;
+  statusCode: number;
+  error?: string;
+  code?: string;
+  retryAfterSeconds?: number;
+}> {
   const ip = params.actorIp || '127.0.0.1';
   if (hasWebAuthPassword()) {
     const rate = checkLoginRateLimit(ip);
@@ -374,7 +380,9 @@ export async function flushDailyExceptionDigest(
     `• Események ma: ${todayItems.length} db (kritikus: ${highCount}, rutin: ${routineCount})`,
     `• Napi felhő költés: $${state.settings.dailySpendUsd.toFixed(4)} / $${state.settings.dailyCostLimitUsd.toFixed(2)}`,
     `• Biztonsági pillanatképek: ${(state.securitySnapshots || []).length} db`,
-    ...todayItems.slice(0, 5).map((i) => `- [${i.highImpact ? 'FONTOS' : 'rutin'}] ${i.summary.slice(0, 120)}`),
+    ...todayItems
+      .slice(0, 5)
+      .map((i) => `- [${i.highImpact ? 'FONTOS' : 'rutin'}] ${i.summary.slice(0, 120)}`),
   ].join('\n');
 
   const sendFn =
@@ -515,7 +523,9 @@ export async function runSecurityWatchdog(params: {
     (async () => {
       const s = getState();
       if (!s.settings.telegramEnabled) return true;
-      return Boolean(s.settings.telegramChatId || (s.settings.telegramAllowedChatIds || []).length > 0);
+      return Boolean(
+        s.settings.telegramChatId || (s.settings.telegramAllowedChatIds || []).length > 0
+      );
     });
 
   const [hOk, aOk, tOk] = await Promise.all([
@@ -546,7 +556,12 @@ export async function runSecurityWatchdog(params: {
     rolledBack = restoreRes.ok;
   }
 
-  recordTaskExecutionOutcome('security-watchdog', false, true, `Watchdog hiba: ${failedChecks.join(', ')}`);
+  recordTaskExecutionOutcome(
+    'security-watchdog',
+    false,
+    true,
+    `Watchdog hiba: ${failedChecks.join(', ')}`
+  );
 
   const alertMsg = `🚨 [BIZTONSÁGI WATCHDOG VISSZAÁLLÍTÁS] Módosítás (${params.changeLabel}) hibás állapotot okozott (${failedChecks.join(', ')}). Automatikus visszaállítás: ${rolledBack ? 'SIKERES' : 'SIKERTELEN'}.`;
   await notifyExceptionToTelegram(alertMsg, true, params.probes?.telegramSender).catch(() => {});
@@ -559,7 +574,10 @@ export async function runSecurityWatchdog(params: {
   };
 }
 
-export function isTaskCircuitOpen(taskKey: string): { open: boolean; record?: CircuitBreakerTaskRecord } {
+export function isTaskCircuitOpen(taskKey: string): {
+  open: boolean;
+  record?: CircuitBreakerTaskRecord;
+} {
   const rec = (getState().circuitBreakerTasks || []).find((c) => c.taskKey === taskKey);
   if (!rec) return { open: false };
   return { open: rec.state === 'open', record: rec };
@@ -731,7 +749,10 @@ export async function applyAgentSettingsAdmin(params: {
       'SÉRTETLEN GARANCIA: Totális autonómia alatt a napi audit fej-hash Telegram horgony nem kapcsolható ki.'
     );
   }
-  if (typeof params.patch.auditLogMaxEntries === 'number' && params.patch.auditLogMaxEntries < 100) {
+  if (
+    typeof params.patch.auditLogMaxEntries === 'number' &&
+    params.patch.auditLogMaxEntries < 100
+  ) {
     throw new InviolableGuaranteeError(
       'SÉRTETLEN GARANCIA: Az audit napló nem csonkítható vagy nullázható.'
     );
@@ -743,7 +764,9 @@ export async function applyAgentSettingsAdmin(params: {
   }
 
   const patchKeys = Object.keys(params.patch);
-  const unknownKeys = patchKeys.filter((k) => !ALLOWED_AGENT_ADMIN_SETTINGS_KEYS.has(k as keyof Settings));
+  const unknownKeys = patchKeys.filter(
+    (k) => !ALLOWED_AGENT_ADMIN_SETTINGS_KEYS.has(k as keyof Settings)
+  );
   if (unknownKeys.length > 0) {
     throw new InviolableGuaranteeError(
       `A következő mezők nem módosíthatók az ágens admin eszközön keresztül: ${unknownKeys.join(', ')}`
@@ -751,7 +774,10 @@ export async function applyAgentSettingsAdmin(params: {
   }
 
   const reasonStr = params.reason?.trim() || 'Autonóm konfigurációs igazítás';
-  const preSnapshot = createSecuritySnapshot(`settings_admin (${params.agentName}): ${reasonStr}`, params.agentId);
+  const preSnapshot = createSecuritySnapshot(
+    `settings_admin (${params.agentName}): ${reasonStr}`,
+    params.agentId
+  );
 
   const changedKeys: string[] = [];
   updateState((s) => {
@@ -840,7 +866,8 @@ export async function toggleTotalAutonomyMode(params: {
       return {
         ok: false,
         statusCode: 423,
-        error: 'A Vészleállítás (LOCKDOWN) aktív — előbb oldd fel a vészleállítást a tulajdonosi jelszóval!',
+        error:
+          'A Vészleállítás (LOCKDOWN) aktív — előbb oldd fel a vészleállítást a tulajdonosi jelszóval!',
         code: 'SYSTEM_LOCKED_DOWN',
       };
     }
@@ -859,7 +886,11 @@ export async function toggleTotalAutonomyMode(params: {
       }
       const pw = normalizePasswordInput(params.password || '');
       if (!pw || !verifyWebAuthPassword(pw)) {
-        const fail = recordLoginFailure(ip, Date.now(), 'Hibás jelszó Totális autonómia aktiválásához');
+        const fail = recordLoginFailure(
+          ip,
+          Date.now(),
+          'Hibás jelszó Totális autonómia aktiválásához'
+        );
         return {
           ok: false,
           statusCode: 401,
@@ -881,7 +912,8 @@ export async function toggleTotalAutonomyMode(params: {
       s.settings.hostPermissionsGranted = true;
       s.settings.fullAutonomousMode = true;
       s.settings.dangerousExecAutoApprove = true;
-      s.settings.dailyCloudCostFallbackToOllama = s.settings.dailyCloudCostFallbackToOllama !== false;
+      s.settings.dailyCloudCostFallbackToOllama =
+        s.settings.dailyCloudCostFallbackToOllama !== false;
       s.settings.autoWatchdogRollbackEnabled = true;
       s.settings.sendAuditAnchorToTelegram = true;
     });
@@ -941,13 +973,20 @@ export function getTotalAutonomySummary() {
         active: true,
         chainValid: auditChain.valid,
         entriesCount: s.auditLogs.length,
-        dailyAnchorActive: Boolean(s.settings.totalAutonomyEnabled || s.settings.sendAuditAnchorToTelegram),
+        dailyAnchorActive: Boolean(
+          s.settings.totalAutonomyEnabled || s.settings.sendAuditAnchorToTelegram
+        ),
         lastAnchorDate: s.settings.lastAuditAnchorSentDate || null,
       },
       emergencyLockdown: {
         active: true,
         lockedDown: isSystemLockedDown(),
-        channels: ['telegram:/stop', 'cli:lockdown', 'web:veszleallitas', `file:${getPrimaryLockdownFilePath()}`],
+        channels: [
+          'telegram:/stop',
+          'cli:lockdown',
+          'web:veszleallitas',
+          `file:${getPrimaryLockdownFilePath()}`,
+        ],
       },
       securityRestore: {
         active: true,
@@ -961,7 +1000,10 @@ export function getTotalAutonomySummary() {
       spendUsd: s.settings.dailySpendUsd,
       limitUsd: s.settings.dailyCostLimitUsd,
       fallbackToOllama: s.settings.dailyCloudCostFallbackToOllama !== false,
-      ratioPct: Math.min(100, Math.round((s.settings.dailySpendUsd / Math.max(0.01, s.settings.dailyCostLimitUsd)) * 100)),
+      ratioPct: Math.min(
+        100,
+        Math.round((s.settings.dailySpendUsd / Math.max(0.01, s.settings.dailyCostLimitUsd)) * 100)
+      ),
     },
     circuitBreakers: s.circuitBreakerTasks || [],
     recentDecisions: (s.autonomyDecisions || []).slice(0, 50),

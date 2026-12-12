@@ -173,7 +173,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
             {tx('Ágens-szerepkörök, Csapatok & Együttműködés')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Szerepkör- és csapat-sablonok, vitafórum, hangnem, felelősségi mátrix, biztonságos átadás és sandbox teszt')}
+            {tx(
+              'Szerepkör- és csapat-sablonok, vitafórum, hangnem, felelősségi mátrix, biztonságos átadás és sandbox teszt'
+            )}
           </p>
         </div>
         <button
@@ -277,7 +279,12 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               />
               <button
                 type="button"
-                disabled={busy === 'save-role' || !newRoleName.trim() || !newRoleTitle.trim() || !newRolePrompt.trim()}
+                disabled={
+                  busy === 'save-role' ||
+                  !newRoleName.trim() ||
+                  !newRoleTitle.trim() ||
+                  !newRolePrompt.trim()
+                }
                 onClick={async () => {
                   const res = await runPost(
                     'save-role',
@@ -314,8 +321,12 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
                 className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{team.name}</div>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-400">{team.description}</div>
+                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {team.name}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {team.description}
+                  </div>
                   <div className="text-[11px] font-mono text-slate-500">
                     {team.members.map((m) => `${m.name} (${m.roleTitle})`).join(' · ')}
                   </div>
@@ -354,13 +365,16 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
                 className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{card.agentName}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {card.agentName}
+                  </span>
                   <span className="font-mono text-slate-500 tabular-nums">
                     {card.successRatePct}% {tx('siker')}
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                  {card.role} · {tx('Futások')}: {card.totalRuns} · {card.avgLatencyMs}ms · ${card.dailySpendUsd.toFixed(4)}
+                  {card.role} · {tx('Futások')}: {card.totalRuns} · {card.avgLatencyMs}ms · $
+                  {card.dailySpendUsd.toFixed(4)}
                   {card.benchmarkScore !== null ? ` · Bench: ${card.benchmarkScore}%` : ''}
                 </div>
               </div>
@@ -399,14 +413,15 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
                     externalWrite: false,
                     piiAccess: false,
                   };
-                  const cells: Array<{ key: keyof AgentResponsibilityPermissions; val: boolean }> = [
-                    { key: 'memoryWrite', val: m.memoryWrite },
-                    { key: 'webSearch', val: m.webSearch },
-                    { key: 'mcpCall', val: m.mcpCall },
-                    { key: 'hostExec', val: m.hostExec },
-                    { key: 'externalWrite', val: m.externalWrite },
-                    { key: 'piiAccess', val: m.piiAccess },
-                  ];
+                  const cells: Array<{ key: keyof AgentResponsibilityPermissions; val: boolean }> =
+                    [
+                      { key: 'memoryWrite', val: m.memoryWrite },
+                      { key: 'webSearch', val: m.webSearch },
+                      { key: 'mcpCall', val: m.mcpCall },
+                      { key: 'hostExec', val: m.hostExec },
+                      { key: 'externalWrite', val: m.externalWrite },
+                      { key: 'piiAccess', val: m.piiAccess },
+                    ];
                   return (
                     <tr key={ag.id} className="border-b border-slate-100 dark:border-slate-800/60">
                       <td className="py-2 pr-3 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
@@ -476,7 +491,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="w-full min-w-0 px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>Pro: {a.name}</option>
+                <option key={a.id} value={a.id}>
+                  Pro: {a.name}
+                </option>
               ))}
             </select>
             <select
@@ -485,7 +502,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="w-full min-w-0 px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>Contra: {a.name}</option>
+                <option key={a.id} value={a.id}>
+                  Contra: {a.name}
+                </option>
               ))}
             </select>
             <select
@@ -494,19 +513,33 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="w-full min-w-0 px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{tx('Bíró')}: {a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {tx('Bíró')}: {a.name}
+                </option>
               ))}
             </select>
           </div>
           <div className="space-y-2 max-h-56 overflow-y-auto">
             {(data?.agentDebateSessions || []).slice(0, 4).map((deb) => (
-              <div key={deb.id} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1">
+              <div
+                key={deb.id}
+                className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1"
+              >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
-                  {deb.topic} · <span className="font-mono text-emerald-700 dark:text-emerald-400">{deb.winningSide.toUpperCase()} ({deb.confidencePct}%)</span>
+                  {deb.topic} ·{' '}
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                    {deb.winningSide.toUpperCase()} ({deb.confidencePct}%)
+                  </span>
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-300">{deb.proArgument}</div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-300">{deb.contraArgument}</div>
-                <div className="text-[11px] font-medium text-slate-800 dark:text-slate-200">{deb.judgeVerdict}</div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {deb.proArgument}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {deb.contraArgument}
+                </div>
+                <div className="text-[11px] font-medium text-slate-800 dark:text-slate-200">
+                  {deb.judgeVerdict}
+                </div>
               </div>
             ))}
           </div>
@@ -524,7 +557,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
             </select>
             <select
@@ -533,7 +568,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {(data?.agentToneProfiles || []).map((tp) => (
-                <option key={tp.id} value={tp.id}>{tp.name} ({tp.conciseness})</option>
+                <option key={tp.id} value={tp.id}>
+                  {tp.name} ({tp.conciseness})
+                </option>
               ))}
             </select>
             <button
@@ -604,7 +641,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{tx('Küldő')}: {a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {tx('Küldő')}: {a.name}
+                </option>
               ))}
             </select>
             <select
@@ -613,7 +652,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{tx('Fogadó')}: {a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {tx('Fogadó')}: {a.name}
+                </option>
               ))}
             </select>
           </div>
@@ -638,7 +679,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               type="text"
               value={handoffInputs}
               onChange={(e) => setHandoffInputs(e.target.value)}
-              placeholder={tx('Átadott kontextus (a rendszer automatikusan maszkolja az esetleges titkokat)')}
+              placeholder={tx(
+                'Átadott kontextus (a rendszer automatikusan maszkolja az esetleges titkokat)'
+              )}
               className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             />
             <button
@@ -670,7 +713,10 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
           </div>
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {(data?.agentHandoffProtocols || []).slice(0, 5).map((h) => (
-              <div key={h.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={h.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
+              >
                 <div className="min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-slate-100">
                     {h.fromAgentName} → {h.toAgentName}: {h.taskTitle}
@@ -683,11 +729,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
                   <button
                     type="button"
                     onClick={() =>
-                      void runPost(
-                        `hres-${h.id}`,
-                        `/api/batch09/agents/handoffs/${h.id}/resolve`,
-                        { status: 'completed' }
-                      )
+                      void runPost(`hres-${h.id}`, `/api/batch09/agents/handoffs/${h.id}/resolve`, {
+                        status: 'completed',
+                      })
                     }
                     className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded hover:bg-white dark:hover:bg-slate-800"
                   >
@@ -711,7 +755,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
             </select>
             <input
@@ -740,15 +786,27 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
           </div>
           <div className="space-y-2 max-h-44 overflow-y-auto">
             {(data?.agentSandboxTestRuns || []).slice(0, 4).map((run) => (
-              <div key={run.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1">
+              <div
+                key={run.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1"
+              >
                 <div className="flex justify-between gap-2 font-semibold">
                   <span>{run.agentName}</span>
-                  <span className={run.overallPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
-                    {run.overallPassed ? tx('MEGFELELT') : tx('BLOKKOLVA / FIGYELMEZTETÉS')} · {run.durationMs}ms
+                  <span
+                    className={
+                      run.overallPassed
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }
+                  >
+                    {run.overallPassed ? tx('MEGFELELT') : tx('BLOKKOLVA / FIGYELMEZTETÉS')} ·{' '}
+                    {run.durationMs}ms
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                  {run.policyChecks.map((c) => `${c.check}: ${c.passed ? 'OK' : 'WARN'}`).join(' · ')}
+                  {run.policyChecks
+                    .map((c) => `${c.check}: ${c.passed ? 'OK' : 'WARN'}`)
+                    .join(' · ')}
                 </div>
               </div>
             ))}
@@ -770,7 +828,9 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
               className="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
             >
               {agents.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
             </select>
             <button
@@ -854,7 +914,10 @@ export const AgentRolesCollabPanel: React.FC<Props> = ({ agents, onRefreshState 
           </div>
           <div className="space-y-1.5 max-h-44 overflow-y-auto">
             {(data?.communityAgentTemplateSources || []).slice(0, 6).map((c) => (
-              <div key={c.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs">
+              <div
+                key={c.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs"
+              >
                 <div className="font-mono text-[11px] truncate">{c.sourceUrl}</div>
                 <div className="text-[11px] text-slate-500">
                   {c.status} · {c.note}

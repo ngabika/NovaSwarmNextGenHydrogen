@@ -17,7 +17,7 @@ import {
   isPrivateLanTarget,
   undoDeviceAction,
 } from '../network/deviceDiscoveryAndAdapters';
-import { speakHostSpeakerAnnouncement } from '../power/batch5AutonomyEngine';
+import { speakHostSpeakerAnnouncement } from '../power/autonomySchedulerEngine';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { callHomeAssistantService } from './ecosystem';
@@ -63,7 +63,13 @@ export async function runSmartHomeScene(
   ok: boolean;
   scene: SmartHomeScene;
   dryRun: boolean;
-  executedActions: Array<{ target: string; action: string; ok: boolean; detail: string; actionRecordId?: string }>;
+  executedActions: Array<{
+    target: string;
+    action: string;
+    ok: boolean;
+    detail: string;
+    actionRecordId?: string;
+  }>;
   summary: string;
 }> {
   const state = getState();
@@ -82,7 +88,10 @@ export async function runSmartHomeScene(
 
   for (const act of scene.actions) {
     const lanDev = (state.lanDeviceInventory || []).find(
-      (d) => d.id === act.deviceIdOrEntity || d.hostname === act.deviceIdOrEntity || d.ip === act.deviceIdOrEntity
+      (d) =>
+        d.id === act.deviceIdOrEntity ||
+        d.hostname === act.deviceIdOrEntity ||
+        d.ip === act.deviceIdOrEntity
     );
 
     if (lanDev) {
@@ -102,11 +111,9 @@ export async function runSmartHomeScene(
       });
     } else if (!dryRun && state.settings.homeAssistantUrl && act.deviceIdOrEntity.includes('.')) {
       const domain = act.deviceIdOrEntity.split('.')[0];
-      const haRes = await callHomeAssistantService(
-        domain,
-        act.action,
-        act.deviceIdOrEntity
-      ).catch((err) => ({ ok: false, message: err instanceof Error ? err.message : String(err) }));
+      const haRes = await callHomeAssistantService(domain, act.action, act.deviceIdOrEntity).catch(
+        (err) => ({ ok: false, message: err instanceof Error ? err.message : String(err) })
+      );
       executedActions.push({
         target: act.deviceIdOrEntity,
         action: act.action,
@@ -153,7 +160,9 @@ export async function runSmartHomeScene(
   return { ok: okCount > 0, scene: updatedScene, dryRun, executedActions, summary };
 }
 
-export async function undoLastSceneActionRecord(actionRecordId: string): Promise<{ ok: boolean; message: string }> {
+export async function undoLastSceneActionRecord(
+  actionRecordId: string
+): Promise<{ ok: boolean; message: string }> {
   return undoDeviceAction(actionRecordId);
 }
 
@@ -177,7 +186,8 @@ export function recordSmartPlugEnergyReading(input: {
 
   const reading: SmartPlugEnergyReading = {
     id: `plug-${crypto.randomUUID().slice(0, 8)}`,
-    deviceId: input.deviceId?.trim() || `plug-${input.deviceName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+    deviceId:
+      input.deviceId?.trim() || `plug-${input.deviceName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
     deviceName: input.deviceName.trim() || 'Okoskonnektor',
     watts,
     dailyKwh,
@@ -248,16 +258,22 @@ export function upsertPresenceRule(input: {
     lastTriggeredTransition: null,
   };
   updateState((s) => {
-    s.presenceRules = [rule, ...(s.presenceRules || []).filter((r) => r.id !== rule.id)].slice(0, 30);
+    s.presenceRules = [rule, ...(s.presenceRules || []).filter((r) => r.id !== rule.id)].slice(
+      0,
+      30
+    );
   });
   return rule;
 }
 
-export function evaluatePresenceAutomation(
-  onlineHints?: string[]
-): {
+export function evaluatePresenceAutomation(onlineHints?: string[]): {
   checkedCount: number;
-  transitions: Array<{ ruleId: string; personLabel: string; transition: 'arrived' | 'departed'; action: string }>;
+  transitions: Array<{
+    ruleId: string;
+    personLabel: string;
+    transition: 'arrived' | 'departed';
+    action: string;
+  }>;
 } {
   const s = getState();
   const onlineSet = new Set<string>();
@@ -272,7 +288,12 @@ export function evaluatePresenceAutomation(
   }
 
   const now = new Date().toISOString();
-  const transitions: Array<{ ruleId: string; personLabel: string; transition: 'arrived' | 'departed'; action: string }> = [];
+  const transitions: Array<{
+    ruleId: string;
+    personLabel: string;
+    transition: 'arrived' | 'departed';
+    action: string;
+  }> = [];
 
   updateState((draft) => {
     for (const rule of draft.presenceRules || []) {
@@ -329,7 +350,7 @@ function computePreheatClock(
   const minutes = Math.min(240, Math.round((delta / safeSlope) * 60));
   const [hh, mm] = targetTimeHHMM.split(':').map((x) => Number(x) || 0);
   const targetTotalMin = Math.max(0, Math.min(1439, hh * 60 + mm));
-  const startTotal = ((targetTotalMin - minutes) % 1440 + 1440) % 1440;
+  const startTotal = (((targetTotalMin - minutes) % 1440) + 1440) % 1440;
   const rH = String(Math.floor(startTotal / 60)).padStart(2, '0');
   const rM = String(startTotal % 60).padStart(2, '0');
   return { preheatMinutesNeeded: minutes, recommendedStartHHMM: `${rH}:${rM}` };
@@ -363,7 +384,12 @@ export function upsertClimateProfileAndLearn(input: {
     }
   }
 
-  const calc = computePreheatClock(input.currentTempC, input.targetTempC, input.targetTimeHHMM, slope);
+  const calc = computePreheatClock(
+    input.currentTempC,
+    input.targetTempC,
+    input.targetTimeHHMM,
+    slope
+  );
   const profile: ClimateScheduleProfile = {
     id: existing?.id || input.id?.trim() || `clim-${crypto.randomUUID().slice(0, 8)}`,
     room: input.room.trim() || 'Nappali',
@@ -465,7 +491,10 @@ export function upsertIrrigationZone(input: {
     skipBelowTempC: input.skipBelowTempC ?? 4,
   };
   updateState((s) => {
-    s.irrigationZones = [zone, ...(s.irrigationZones || []).filter((z) => z.id !== zone.id)].slice(0, 20);
+    s.irrigationZones = [zone, ...(s.irrigationZones || []).filter((z) => z.id !== zone.id)].slice(
+      0,
+      20
+    );
   });
   return zone;
 }
@@ -474,9 +503,18 @@ export async function runWeatherAwareIrrigation(
   zoneId: string,
   options?: {
     dryRun?: boolean;
-    weatherOverride?: { temperatureC: number; precipProbabilityPct: number; conditionText?: string };
+    weatherOverride?: {
+      temperatureC: number;
+      precipProbabilityPct: number;
+      conditionText?: string;
+    };
   }
-): Promise<{ ok: boolean; zone: IrrigationZoneConfig; decision: IrrigationZoneConfig['lastDecision']; reason: string }> {
+): Promise<{
+  ok: boolean;
+  zone: IrrigationZoneConfig;
+  decision: IrrigationZoneConfig['lastDecision'];
+  reason: string;
+}> {
   const s = getState();
   const zone = (s.irrigationZones || []).find((z) => z.id === zoneId);
   if (!zone) throw new Error(`Öntözési zóna nem található: ${zoneId}`);
@@ -485,7 +523,9 @@ export async function runWeatherAwareIrrigation(
   let rainProb = options?.weatherOverride?.precipProbabilityPct ?? 0;
 
   if (!options?.weatherOverride) {
-    const w = await fetchOpenMeteoWeather(s.settings.weatherLocation || 'Budapest').catch(() => null);
+    const w = await fetchOpenMeteoWeather(s.settings.weatherLocation || 'Budapest').catch(
+      () => null
+    );
     if (w && w.ok) {
       tempC = typeof w.temperatureC === 'number' ? w.temperatureC : 18;
       const condLower = (w.condition || '').toLowerCase();
@@ -535,15 +575,18 @@ export function evaluateUtilityMeterAnomaly(input: {
     input.baselineHourlyRate > 0
       ? input.observedHourlyRate / input.baselineHourlyRate
       : input.observedHourlyRate > 0
-      ? 99
-      : 1;
+        ? 99
+        : 1;
   const nightHours = Math.max(0, input.continuousNightFlowHours || 0);
 
   let anomalyDetected = false;
   let severity: UtilityMeterAnomaly['severity'] = 'normal';
   let diagnosis = `${input.meterLabel}: normál fogyasztási mintázat.`;
 
-  if ((input.meterType === 'water' && nightHours >= 3 && input.observedHourlyRate > 0.02) || ratio >= 3.2) {
+  if (
+    (input.meterType === 'water' && nightHours >= 3 && input.observedHourlyRate > 0.02) ||
+    ratio >= 3.2
+  ) {
     anomalyDetected = true;
     severity = 'critical';
     diagnosis =
@@ -657,11 +700,10 @@ export async function announceOnSmartSpeaker(input: {
     detail = `[DRY-RUN] Hangos bejelentés (${speakerTarget}): "${text}"`;
   } else if (s.settings.homeAssistantUrl && speakerTarget.startsWith('media_player.')) {
     channel = 'ha_tts';
-    const res = await callHomeAssistantService(
-      'tts',
-      'speak',
-      speakerTarget
-    ).catch((err) => ({ ok: false, message: err instanceof Error ? err.message : String(err) }));
+    const res = await callHomeAssistantService('tts', 'speak', speakerTarget).catch((err) => ({
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    }));
     ok = res.ok;
     detail = res.message;
   } else {

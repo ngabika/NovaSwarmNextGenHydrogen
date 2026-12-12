@@ -12,7 +12,13 @@ import type {
   SolarHolidaySchedulePreview,
   VisualAutomationRule,
 } from '../../shared/types';
-import { appendAuditLog, getNamedSecret, getState, setNamedSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getNamedSecret,
+  getState,
+  setNamedSecret,
+  updateState,
+} from '../state/store';
 
 function makeMetricRuleTree(
   field: 'cpu' | 'ram' | 'temp' | 'disk' | 'daily_spend_usd',
@@ -163,7 +169,8 @@ const BASE_TEMPLATE_SPECS: Array<{
   {
     category: 'Ünnepnap & Időzítés',
     name: 'Magyar munkaszüneti nap csendes mód',
-    description: 'Magyar ünnepnapokon visszafogja a reggeli értesítéseket és csendes profilt aktivál.',
+    description:
+      'Magyar ünnepnapokon visszafogja a reggeli értesítéseket és csendes profilt aktivál.',
     triggerKind: 'holiday_hu',
     thresholdValue: 1,
     actionKind: 'telegram_notify',
@@ -177,47 +184,418 @@ const BASE_TEMPLATE_SPECS: Array<{
   },
 ];
 
-const EXTRA_TEMPLATE_SEEDS: Array<[string, string, string, VisualAutomationRule['triggerKind'], number, VisualAutomationRule['actionKind'], string, number]> = [
-  ['Költség & Modellek', 'Napi API költség 80% figyelmeztetés', 'Jelzi, ha a napi AI kiadás közelít a kerethez.', 'schedule', 0.8, 'telegram_notify', 'Napi AI költés elérte a küszöböt.', 120],
-  ['Költség & Modellek', 'Hétvégi takarékos Ollama átállás', 'Hétvégén alacsony prioritású köröket helyi modellre irányít.', 'schedule', 0, 'log_only', 'weekend-eco', 720],
-  ['Rendszer & Pi', 'Kritikus CPU túlmelegedés (83 °C)', 'Hangos és Telegram riasztás vészhelyzeti hőfokon.', 'temp_above', 83, 'speak_tts', 'Figyelem, kritikus processzor hőmérséklet!', 10],
-  ['Rendszer & Pi', 'Korai RAM előtisztítás (78%)', 'Megelőző gyorsítótár tisztítás 78% memóriánál.', 'ram_above', 78, 'ram_cleanup', 'preemptive', 25],
-  ['Rendszer & Pi', 'Munkanapi reggeli rendszer-ellenőrzés', 'Hétköznap 08:00–09:00 között rövid állapotjelentés.', 'schedule', 0, 'run_agent_prompt', 'Ellenőrizd a szolgáltatások és az adatbázis épségét.', 1440],
-  ['Okosotthon & Napállás', 'Nappali zsaluzia / világítás ellenőrzés', 'Nappali fényviszonyok mellett ellenőrzi a felesleges lámpákat.', 'solar_sunrise', 0, 'run_agent_prompt', 'Ellenőrizd, maradt-e égve lámpa nappal.', 360],
-  ['Okosotthon & Napállás', 'Éjszakai biztonsági körkép', 'Sötétedés után összegzi a hálózati és szenzor állapotot.', 'solar_sunset', 0, 'telegram_notify', 'Éjszakai biztonsági ellenőrzés lefutott.', 720],
-  ['Hálózat & Homelab', 'NAS / munkaállomás reggeli Wake-on-LAN', 'Munkanapon reggel felébreszti a fő munkagépet.', 'schedule', 0, 'wol_wake', 'main-workstation', 1440],
-  ['Hálózat & Homelab', 'Szolgáltatás leállás azonnali riasztás', 'Uptime cél hibánál azonnal értesít.', 'uptime_down', 1, 'telegram_notify', 'Leállt egy megfigyelt belső szolgáltatás!', 10],
-  ['Hálózat & Homelab', 'Konténer állapot-helyreállítás este', 'Esti ablakban megkísérli az inaktív konténerek javítását.', 'uptime_down', 1, 'docker_heal', 'evening-containers', 60],
-  ['Ünnepnap & Időzítés', 'Munkanapi esti összefoglaló (nem ünnepnap)', 'Csak normál munkanapokon küld 19:00-kor napi lezárást.', 'schedule', 0, 'run_agent_prompt', 'Foglald össze a mai elvégzett feladatokat.', 1440],
-  ['Ünnepnap & Időzítés', 'Ünnepnapi tartalék mentés', 'Magyar ünnepnap délelőtt automatikus biztonsági mentés-ellenőrzés.', 'holiday_hu', 1, 'run_agent_prompt', 'Ellenőrizd az utolsó biztonsági mentés épségét.', 1440],
-  ['Biztonság & Hálózat', 'Aláírt GitHub webhook feladatindítás', 'Külső aláírt webhook eseményre elemzést indít.', 'signed_webhook', 1, 'run_agent_prompt', 'Elemezd a beérkezett aláírt webhook eseményt.', 2],
-  ['Biztonság & Hálózat', 'Éjszakai ismeretlen MAC riasztás', 'Éjfél és 05:00 között szigorú riasztás új LAN kliensre.', 'new_lan_mac', 1, 'speak_tts', 'Figyelem, éjszakai új eszköz a hálózaton!', 15],
-  ['Biztonság & Hálózat', 'Éjszakai port- és biztonsági audit', 'Éjjel 03:00 körül ellenőrzi a kritikus biztonsági jelzőket.', 'schedule', 0, 'run_agent_prompt', 'Futtass gyors biztonsági naplóellenőrzést.', 1440],
-  ['Ágensek & Munka', 'Kanban torlódás figyelmeztetés', 'Magas terhelés mellett átrendezi a függő feladatokat.', 'cpu_above', 88, 'log_only', 'kanban-throttle', 30],
-  ['Ágensek & Munka', 'Heti önreflexió emlékeztető', 'Péntek délután emlékeztet a heti tanulságok rögzítésére.', 'schedule', 0, 'telegram_notify', 'Idő a heti önreflexiók és célfa frissítésére!', 1440],
-  ['Ágensek & Munka', 'Hosszú távú cél ellenőrzés hétfőn', 'Hétfő reggel áttekinti az aktív célfák állapotát.', 'schedule', 0, 'run_agent_prompt', 'Ellenőrizd az aktív célfák függőségeit.', 1440],
-  ['Rendszer & Pi', 'Ventilátor GPIO indítás (65 °C)', 'Bekapcsolja a Pi hűtőventilátorát 65 °C felett.', 'temp_above', 65, 'gpio_set', 'fan:1', 5],
-  ['Rendszer & Pi', 'Ventilátor GPIO leállítás (48 °C)', 'Hűvös állapotban takarékos üzembe állítja a ventilátort.', 'temp_above', 48, 'gpio_set', 'fan:0', 10],
-  ['Rendszer & Pi', 'Lemez figyelmeztető jelzés (82%)', 'Korai figyelmeztetés napló- és backup-tisztításhoz.', 'disk_above', 82, 'telegram_notify', 'Lemezhasználat elérte a 82%-ot.', 240],
-  ['Rendszer & Pi', 'Hétvégi karbantartási ablak', 'Vasárnap hajnalban rendszertisztítást végez.', 'schedule', 0, 'ram_cleanup', 'sunday-maint', 1440],
-  ['Költség & Modellek', 'Költségplafon közeli riasztás', 'Szól, ha a napi költés meghaladja a 0.75 USD-t.', 'schedule', 0.75, 'telegram_notify', 'Napi AI költség meghaladta a 0.75 USD-t.', 180],
-  ['Költség & Modellek', 'Gyors gyorsítótár állapotjelentés', 'Esténként rögzíti a gyorsítótár megtakarítást.', 'schedule', 0, 'log_only', 'cache-audit', 1440],
-  ['Okosotthon & Napállás', 'Napnyugtai külső világítás jelzés', 'Sötétedéskor jelzést küld a kinti fényekhez.', 'solar_sunset', 0, 'gpio_set', 'porch:1', 720],
-  ['Okosotthon & Napállás', 'Napkeltei fény lekapcsolás', 'Pirkadatkor lekapcsolja az éjszakai fényt.', 'solar_sunrise', 0, 'gpio_set', 'porch:0', 720],
-  ['Okosotthon & Napállás', 'Hétvégi késői ébredés üdvözlés', 'Szombat/vasárnap 09:30-kor hétvégi brief.', 'schedule', 0, 'run_agent_prompt', 'Készíts laza hétvégi híreket és tervet.', 1440],
-  ['Hálózat & Homelab', 'Külső aláírt CI/CD build értesítő', 'Webhook hívásra összegzi a build kimenetét.', 'signed_webhook', 1, 'telegram_notify', 'Aláírt CI/CD webhook esemény érkezett.', 1],
-  ['Hálózat & Homelab', 'Hálózati router figyelés', 'Uptime hiba esetén megpróbálja a helyi hálózati diagnosztikát.', 'uptime_down', 1, 'run_agent_prompt', 'Ellenőrizd a LAN átjáró és DNS állapotát.', 30],
-  ['Hálózat & Homelab', 'Kritikus memória vészleállító tisztítás (93%)', 'Utolsó védelmi lépés OOM kill megelőzésére.', 'ram_above', 93, 'ram_cleanup', 'emergency-oom', 5],
-  ['Ünnepnap & Időzítés', 'Munkaszüneti nap délutáni emlékeztető', 'Ünnepnap 14:00 körül pihenő/detox javaslat.', 'holiday_hu', 1, 'telegram_notify', 'Ünnepnap van — javasolt a digitális pihenő!', 1440],
-  ['Ünnepnap & Időzítés', 'Munkanap délutáni fókusz lezárás', 'Hétköznap 17:30-kor összegzi a nyitott Kanban tételeket.', 'schedule', 0, 'run_agent_prompt', 'Nézd át a folyamatban lévő Kanban kártyákat zárás előtt.', 1440],
-  ['Biztonság & Hálózat', 'Aláírt riasztó webhook hangos jelzés', 'Aláírt biztonsági webhooknál hangos figyelmeztetés.', 'signed_webhook', 1, 'speak_tts', 'Aláírt biztonsági riasztás érkezett!', 2],
-  ['Biztonság & Hálózat', 'Hétköznapi belépési napló áttekintés', 'Este ellenőrzi az új bejelentkező eszközöket.', 'schedule', 0, 'run_agent_prompt', 'Ellenőrizd a mai belépési előzményeket.', 1440],
-  ['Ágensek & Munka', 'Bizonytalan művelet audit összegzés', 'Napi jelzés a jóváhagyásra váró műveletekről.', 'schedule', 0, 'telegram_notify', 'Ellenőrizd a jóváhagyási sort és a post-mortemeket.', 720],
-  ['Ágensek & Munka', 'Reggeli prioritás-rendezés (Eisenhower)', '08:30-kor frissíti a sürgős/fontos mátrixot.', 'schedule', 0, 'run_agent_prompt', 'Rendezd az aktív feladatokat Eisenhower mátrixba.', 1440],
-  ['Rendszer & Pi', 'Magas swap / RAM védelem este (80%)', 'Esti film/munka mellett kíméletes RAM felszabadítás.', 'ram_above', 80, 'ram_cleanup', 'evening-guard', 30],
-  ['Rendszer & Pi', 'Nappali stabilitási logolás (70% CPU)', 'Statisztikai naplóbejegyzés tartós 70%+ CPU esetén.', 'cpu_above', 70, 'log_only', 'cpu-trend', 60],
-  ['Költség & Modellek', 'Éjszakai modell-egészség ellenőrzés', 'Ellenőrzi az API kulcsok és kvóták állapotát.', 'schedule', 0, 'run_agent_prompt', 'Ellenőrizd a kulcsok napi kvóta előrejelzését.', 1440],
-  ['Hálózat & Homelab', 'Munkahét előkészítő vasárnap este', 'Vasárnap 20:00-kor összesíti a következő hét teendőit.', 'schedule', 0, 'run_agent_prompt', 'Készítsd elő a hétfői prioritáslistát és határidőket.', 1440],
+const EXTRA_TEMPLATE_SEEDS: Array<
+  [
+    string,
+    string,
+    string,
+    VisualAutomationRule['triggerKind'],
+    number,
+    VisualAutomationRule['actionKind'],
+    string,
+    number,
+  ]
+> = [
+  [
+    'Költség & Modellek',
+    'Napi API költség 80% figyelmeztetés',
+    'Jelzi, ha a napi AI kiadás közelít a kerethez.',
+    'schedule',
+    0.8,
+    'telegram_notify',
+    'Napi AI költés elérte a küszöböt.',
+    120,
+  ],
+  [
+    'Költség & Modellek',
+    'Hétvégi takarékos Ollama átállás',
+    'Hétvégén alacsony prioritású köröket helyi modellre irányít.',
+    'schedule',
+    0,
+    'log_only',
+    'weekend-eco',
+    720,
+  ],
+  [
+    'Rendszer & Pi',
+    'Kritikus CPU túlmelegedés (83 °C)',
+    'Hangos és Telegram riasztás vészhelyzeti hőfokon.',
+    'temp_above',
+    83,
+    'speak_tts',
+    'Figyelem, kritikus processzor hőmérséklet!',
+    10,
+  ],
+  [
+    'Rendszer & Pi',
+    'Korai RAM előtisztítás (78%)',
+    'Megelőző gyorsítótár tisztítás 78% memóriánál.',
+    'ram_above',
+    78,
+    'ram_cleanup',
+    'preemptive',
+    25,
+  ],
+  [
+    'Rendszer & Pi',
+    'Munkanapi reggeli rendszer-ellenőrzés',
+    'Hétköznap 08:00–09:00 között rövid állapotjelentés.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Ellenőrizd a szolgáltatások és az adatbázis épségét.',
+    1440,
+  ],
+  [
+    'Okosotthon & Napállás',
+    'Nappali zsaluzia / világítás ellenőrzés',
+    'Nappali fényviszonyok mellett ellenőrzi a felesleges lámpákat.',
+    'solar_sunrise',
+    0,
+    'run_agent_prompt',
+    'Ellenőrizd, maradt-e égve lámpa nappal.',
+    360,
+  ],
+  [
+    'Okosotthon & Napállás',
+    'Éjszakai biztonsági körkép',
+    'Sötétedés után összegzi a hálózati és szenzor állapotot.',
+    'solar_sunset',
+    0,
+    'telegram_notify',
+    'Éjszakai biztonsági ellenőrzés lefutott.',
+    720,
+  ],
+  [
+    'Hálózat & Homelab',
+    'NAS / munkaállomás reggeli Wake-on-LAN',
+    'Munkanapon reggel felébreszti a fő munkagépet.',
+    'schedule',
+    0,
+    'wol_wake',
+    'main-workstation',
+    1440,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Szolgáltatás leállás azonnali riasztás',
+    'Uptime cél hibánál azonnal értesít.',
+    'uptime_down',
+    1,
+    'telegram_notify',
+    'Leállt egy megfigyelt belső szolgáltatás!',
+    10,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Konténer állapot-helyreállítás este',
+    'Esti ablakban megkísérli az inaktív konténerek javítását.',
+    'uptime_down',
+    1,
+    'docker_heal',
+    'evening-containers',
+    60,
+  ],
+  [
+    'Ünnepnap & Időzítés',
+    'Munkanapi esti összefoglaló (nem ünnepnap)',
+    'Csak normál munkanapokon küld 19:00-kor napi lezárást.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Foglald össze a mai elvégzett feladatokat.',
+    1440,
+  ],
+  [
+    'Ünnepnap & Időzítés',
+    'Ünnepnapi tartalék mentés',
+    'Magyar ünnepnap délelőtt automatikus biztonsági mentés-ellenőrzés.',
+    'holiday_hu',
+    1,
+    'run_agent_prompt',
+    'Ellenőrizd az utolsó biztonsági mentés épségét.',
+    1440,
+  ],
+  [
+    'Biztonság & Hálózat',
+    'Aláírt GitHub webhook feladatindítás',
+    'Külső aláírt webhook eseményre elemzést indít.',
+    'signed_webhook',
+    1,
+    'run_agent_prompt',
+    'Elemezd a beérkezett aláírt webhook eseményt.',
+    2,
+  ],
+  [
+    'Biztonság & Hálózat',
+    'Éjszakai ismeretlen MAC riasztás',
+    'Éjfél és 05:00 között szigorú riasztás új LAN kliensre.',
+    'new_lan_mac',
+    1,
+    'speak_tts',
+    'Figyelem, éjszakai új eszköz a hálózaton!',
+    15,
+  ],
+  [
+    'Biztonság & Hálózat',
+    'Éjszakai port- és biztonsági audit',
+    'Éjjel 03:00 körül ellenőrzi a kritikus biztonsági jelzőket.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Futtass gyors biztonsági naplóellenőrzést.',
+    1440,
+  ],
+  [
+    'Ágensek & Munka',
+    'Kanban torlódás figyelmeztetés',
+    'Magas terhelés mellett átrendezi a függő feladatokat.',
+    'cpu_above',
+    88,
+    'log_only',
+    'kanban-throttle',
+    30,
+  ],
+  [
+    'Ágensek & Munka',
+    'Heti önreflexió emlékeztető',
+    'Péntek délután emlékeztet a heti tanulságok rögzítésére.',
+    'schedule',
+    0,
+    'telegram_notify',
+    'Idő a heti önreflexiók és célfa frissítésére!',
+    1440,
+  ],
+  [
+    'Ágensek & Munka',
+    'Hosszú távú cél ellenőrzés hétfőn',
+    'Hétfő reggel áttekinti az aktív célfák állapotát.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Ellenőrizd az aktív célfák függőségeit.',
+    1440,
+  ],
+  [
+    'Rendszer & Pi',
+    'Ventilátor GPIO indítás (65 °C)',
+    'Bekapcsolja a Pi hűtőventilátorát 65 °C felett.',
+    'temp_above',
+    65,
+    'gpio_set',
+    'fan:1',
+    5,
+  ],
+  [
+    'Rendszer & Pi',
+    'Ventilátor GPIO leállítás (48 °C)',
+    'Hűvös állapotban takarékos üzembe állítja a ventilátort.',
+    'temp_above',
+    48,
+    'gpio_set',
+    'fan:0',
+    10,
+  ],
+  [
+    'Rendszer & Pi',
+    'Lemez figyelmeztető jelzés (82%)',
+    'Korai figyelmeztetés napló- és backup-tisztításhoz.',
+    'disk_above',
+    82,
+    'telegram_notify',
+    'Lemezhasználat elérte a 82%-ot.',
+    240,
+  ],
+  [
+    'Rendszer & Pi',
+    'Hétvégi karbantartási ablak',
+    'Vasárnap hajnalban rendszertisztítást végez.',
+    'schedule',
+    0,
+    'ram_cleanup',
+    'sunday-maint',
+    1440,
+  ],
+  [
+    'Költség & Modellek',
+    'Költségplafon közeli riasztás',
+    'Szól, ha a napi költés meghaladja a 0.75 USD-t.',
+    'schedule',
+    0.75,
+    'telegram_notify',
+    'Napi AI költség meghaladta a 0.75 USD-t.',
+    180,
+  ],
+  [
+    'Költség & Modellek',
+    'Gyors gyorsítótár állapotjelentés',
+    'Esténként rögzíti a gyorsítótár megtakarítást.',
+    'schedule',
+    0,
+    'log_only',
+    'cache-audit',
+    1440,
+  ],
+  [
+    'Okosotthon & Napállás',
+    'Napnyugtai külső világítás jelzés',
+    'Sötétedéskor jelzést küld a kinti fényekhez.',
+    'solar_sunset',
+    0,
+    'gpio_set',
+    'porch:1',
+    720,
+  ],
+  [
+    'Okosotthon & Napállás',
+    'Napkeltei fény lekapcsolás',
+    'Pirkadatkor lekapcsolja az éjszakai fényt.',
+    'solar_sunrise',
+    0,
+    'gpio_set',
+    'porch:0',
+    720,
+  ],
+  [
+    'Okosotthon & Napállás',
+    'Hétvégi késői ébredés üdvözlés',
+    'Szombat/vasárnap 09:30-kor hétvégi brief.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Készíts laza hétvégi híreket és tervet.',
+    1440,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Külső aláírt CI/CD build értesítő',
+    'Webhook hívásra összegzi a build kimenetét.',
+    'signed_webhook',
+    1,
+    'telegram_notify',
+    'Aláírt CI/CD webhook esemény érkezett.',
+    1,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Hálózati router figyelés',
+    'Uptime hiba esetén megpróbálja a helyi hálózati diagnosztikát.',
+    'uptime_down',
+    1,
+    'run_agent_prompt',
+    'Ellenőrizd a LAN átjáró és DNS állapotát.',
+    30,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Kritikus memória vészleállító tisztítás (93%)',
+    'Utolsó védelmi lépés OOM kill megelőzésére.',
+    'ram_above',
+    93,
+    'ram_cleanup',
+    'emergency-oom',
+    5,
+  ],
+  [
+    'Ünnepnap & Időzítés',
+    'Munkaszüneti nap délutáni emlékeztető',
+    'Ünnepnap 14:00 körül pihenő/detox javaslat.',
+    'holiday_hu',
+    1,
+    'telegram_notify',
+    'Ünnepnap van — javasolt a digitális pihenő!',
+    1440,
+  ],
+  [
+    'Ünnepnap & Időzítés',
+    'Munkanap délutáni fókusz lezárás',
+    'Hétköznap 17:30-kor összegzi a nyitott Kanban tételeket.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Nézd át a folyamatban lévő Kanban kártyákat zárás előtt.',
+    1440,
+  ],
+  [
+    'Biztonság & Hálózat',
+    'Aláírt riasztó webhook hangos jelzés',
+    'Aláírt biztonsági webhooknál hangos figyelmeztetés.',
+    'signed_webhook',
+    1,
+    'speak_tts',
+    'Aláírt biztonsági riasztás érkezett!',
+    2,
+  ],
+  [
+    'Biztonság & Hálózat',
+    'Hétköznapi belépési napló áttekintés',
+    'Este ellenőrzi az új bejelentkező eszközöket.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Ellenőrizd a mai belépési előzményeket.',
+    1440,
+  ],
+  [
+    'Ágensek & Munka',
+    'Bizonytalan művelet audit összegzés',
+    'Napi jelzés a jóváhagyásra váró műveletekről.',
+    'schedule',
+    0,
+    'telegram_notify',
+    'Ellenőrizd a jóváhagyási sort és a post-mortemeket.',
+    720,
+  ],
+  [
+    'Ágensek & Munka',
+    'Reggeli prioritás-rendezés (Eisenhower)',
+    '08:30-kor frissíti a sürgős/fontos mátrixot.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Rendezd az aktív feladatokat Eisenhower mátrixba.',
+    1440,
+  ],
+  [
+    'Rendszer & Pi',
+    'Magas swap / RAM védelem este (80%)',
+    'Esti film/munka mellett kíméletes RAM felszabadítás.',
+    'ram_above',
+    80,
+    'ram_cleanup',
+    'evening-guard',
+    30,
+  ],
+  [
+    'Rendszer & Pi',
+    'Nappali stabilitási logolás (70% CPU)',
+    'Statisztikai naplóbejegyzés tartós 70%+ CPU esetén.',
+    'cpu_above',
+    70,
+    'log_only',
+    'cpu-trend',
+    60,
+  ],
+  [
+    'Költség & Modellek',
+    'Éjszakai modell-egészség ellenőrzés',
+    'Ellenőrzi az API kulcsok és kvóták állapotát.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Ellenőrizd a kulcsok napi kvóta előrejelzését.',
+    1440,
+  ],
+  [
+    'Hálózat & Homelab',
+    'Munkahét előkészítő vasárnap este',
+    'Vasárnap 20:00-kor összesíti a következő hét teendőit.',
+    'schedule',
+    0,
+    'run_agent_prompt',
+    'Készítsd elő a hétfői prioritáslistát és határidőket.',
+    1440,
+  ],
 ];
 
 export const AUTOMATION_TEMPLATES: AutomationTemplateItem[] = [
@@ -234,36 +612,71 @@ export const AUTOMATION_TEMPLATES: AutomationTemplateItem[] = [
     actionTarget: t.actionTarget,
     cooldownMinutes: t.cooldownMinutes,
   })),
-  ...EXTRA_TEMPLATE_SEEDS.map(([category, name, description, triggerKind, thresholdValue, actionKind, actionTarget, cooldownMinutes], i) => {
-    const idx = i + 11;
-    let tree: CompoundConditionNode;
-    if (triggerKind === 'ram_above') tree = makeMetricRuleTree('ram', '>=', thresholdValue);
-    else if (triggerKind === 'cpu_above') tree = makeMetricRuleTree('cpu', '>=', thresholdValue);
-    else if (triggerKind === 'temp_above') tree = makeMetricRuleTree('temp', '>=', thresholdValue);
-    else if (triggerKind === 'disk_above') tree = makeMetricRuleTree('disk', '>=', thresholdValue);
-    else if (triggerKind === 'solar_sunrise') tree = { id: `n-sr-${idx}`, type: 'leaf', leaf: { kind: 'solar', window: 'around_sunrise', offsetMinutes: 20 } };
-    else if (triggerKind === 'solar_sunset') tree = { id: `n-ss-${idx}`, type: 'leaf', leaf: { kind: 'solar', window: 'around_sunset', offsetMinutes: 20 } };
-    else if (triggerKind === 'holiday_hu') tree = { id: `n-hu-${idx}`, type: 'leaf', leaf: { kind: 'holiday', country: 'HU', mustBeHoliday: true } };
-    else if (triggerKind === 'schedule' && thresholdValue > 0 && thresholdValue < 5) {
-      tree = makeMetricRuleTree('daily_spend_usd', '>=', thresholdValue);
-    } else {
-      tree = { id: `n-tw-${idx}`, type: 'leaf', leaf: { kind: 'time_window', startHHMM: '00:00', endHHMM: '23:59' } };
-    }
+  ...EXTRA_TEMPLATE_SEEDS.map(
+    (
+      [
+        category,
+        name,
+        description,
+        triggerKind,
+        thresholdValue,
+        actionKind,
+        actionTarget,
+        cooldownMinutes,
+      ],
+      i
+    ) => {
+      const idx = i + 11;
+      let tree: CompoundConditionNode;
+      if (triggerKind === 'ram_above') tree = makeMetricRuleTree('ram', '>=', thresholdValue);
+      else if (triggerKind === 'cpu_above') tree = makeMetricRuleTree('cpu', '>=', thresholdValue);
+      else if (triggerKind === 'temp_above')
+        tree = makeMetricRuleTree('temp', '>=', thresholdValue);
+      else if (triggerKind === 'disk_above')
+        tree = makeMetricRuleTree('disk', '>=', thresholdValue);
+      else if (triggerKind === 'solar_sunrise')
+        tree = {
+          id: `n-sr-${idx}`,
+          type: 'leaf',
+          leaf: { kind: 'solar', window: 'around_sunrise', offsetMinutes: 20 },
+        };
+      else if (triggerKind === 'solar_sunset')
+        tree = {
+          id: `n-ss-${idx}`,
+          type: 'leaf',
+          leaf: { kind: 'solar', window: 'around_sunset', offsetMinutes: 20 },
+        };
+      else if (triggerKind === 'holiday_hu')
+        tree = {
+          id: `n-hu-${idx}`,
+          type: 'leaf',
+          leaf: { kind: 'holiday', country: 'HU', mustBeHoliday: true },
+        };
+      else if (triggerKind === 'schedule' && thresholdValue > 0 && thresholdValue < 5) {
+        tree = makeMetricRuleTree('daily_spend_usd', '>=', thresholdValue);
+      } else {
+        tree = {
+          id: `n-tw-${idx}`,
+          type: 'leaf',
+          leaf: { kind: 'time_window', startHHMM: '00:00', endHHMM: '23:59' },
+        };
+      }
 
-    return {
-      id: `tpl-${String(idx).padStart(3, '0')}`,
-      code: `SZ-${String(idx).padStart(2, '0')}`,
-      category,
-      name,
-      description,
-      triggerKind,
-      thresholdValue,
-      conditionTree: tree,
-      actionKind,
-      actionTarget,
-      cooldownMinutes,
-    };
-  }),
+      return {
+        id: `tpl-${String(idx).padStart(3, '0')}`,
+        code: `SZ-${String(idx).padStart(2, '0')}`,
+        category,
+        name,
+        description,
+        triggerKind,
+        thresholdValue,
+        conditionTree: tree,
+        actionKind,
+        actionTarget,
+        cooldownMinutes,
+      };
+    }
+  ),
 ];
 
 /** F055: NOAA Solar Sunrise/Sunset Calculation & Hungarian Public Holidays */
@@ -295,8 +708,12 @@ function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function getHungarianPublicHoliday(dateInput: Date | string): { isHoliday: boolean; name: string | null } {
-  const d = typeof dateInput === 'string' ? new Date(`${dateInput.slice(0, 10)}T12:00:00Z`) : dateInput;
+export function getHungarianPublicHoliday(dateInput: Date | string): {
+  isHoliday: boolean;
+  name: string | null;
+} {
+  const d =
+    typeof dateInput === 'string' ? new Date(`${dateInput.slice(0, 10)}T12:00:00Z`) : dateInput;
   const year = d.getUTCFullYear();
   const iso = toIsoDate(d);
   const mmdd = iso.slice(5);
@@ -326,7 +743,11 @@ export function getHungarianPublicHoliday(dateInput: Date | string): { isHoliday
   return { isHoliday: false, name: null };
 }
 
-export function computeSolarTimes(date: Date, lat = 47.4979, lon = 19.0402): {
+export function computeSolarTimes(
+  date: Date,
+  lat = 47.4979,
+  lon = 19.0402
+): {
   sunrise: Date;
   sunset: Date;
   sunriseLocalHHMM: string;
@@ -335,7 +756,11 @@ export function computeSolarTimes(date: Date, lat = 47.4979, lon = 19.0402): {
   const rad = Math.PI / 180;
   const deg = 180 / Math.PI;
   const startOfYear = new Date(Date.UTC(date.getUTCFullYear(), 0, 0));
-  const dayOfYear = Math.floor((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - startOfYear.getTime()) / 86400000);
+  const dayOfYear = Math.floor(
+    (Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) -
+      startOfYear.getTime()) /
+      86400000
+  );
 
   const calcSunUtcMinutes = (isSunrise: boolean): number => {
     const gamma = ((2 * Math.PI) / 365) * (dayOfYear - 1 + (isSunrise ? 6 : 18) / 24);
@@ -357,7 +782,8 @@ export function computeSolarTimes(date: Date, lat = 47.4979, lon = 19.0402): {
 
     const zenith = 90.833 * rad;
     const latRad = lat * rad;
-    const cosHa = Math.cos(zenith) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
+    const cosHa =
+      Math.cos(zenith) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
     const clampedCos = Math.max(-0.999, Math.min(0.999, cosHa));
     const ha = Math.acos(clampedCos) * deg;
     const deltaLon = isSunrise ? -(lon + ha) : -(lon - ha);
@@ -385,15 +811,20 @@ export function getSolarAndHolidayPreview(params?: {
   date?: Date;
 }): SolarHolidaySchedulePreview {
   const s = getState();
-  const lat = typeof params?.lat === 'number' ? params.lat : s.settings.defaultSolarLat ?? 47.4979;
-  const lon = typeof params?.lon === 'number' ? params.lon : s.settings.defaultSolarLon ?? 19.0402;
+  const lat =
+    typeof params?.lat === 'number' ? params.lat : (s.settings.defaultSolarLat ?? 47.4979);
+  const lon =
+    typeof params?.lon === 'number' ? params.lon : (s.settings.defaultSolarLon ?? 19.0402);
   const now = params?.date || new Date();
   const solar = computeSolarTimes(now, lat, lon);
   const holiday = getHungarianPublicHoliday(now);
 
   const upcomingHolidays: Array<{ date: string; name: string }> = [];
   for (let i = 0; i < 366 && upcomingHolidays.length < 5; i++) {
-    const d = addUtcDays(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), i);
+    const d = addUtcDays(
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
+      i
+    );
     const h = getHungarianPublicHoliday(d);
     if (h.isHoliday && h.name) {
       upcomingHolidays.push({ date: toIsoDate(d), name: h.name });
@@ -434,7 +865,10 @@ function parseHHMMToMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
-function evalLeaf(leaf: CompoundConditionLeaf, ctx: EvaluationTelemetryContext): { matched: boolean; label: string; detail: string } {
+function evalLeaf(
+  leaf: CompoundConditionLeaf,
+  ctx: EvaluationTelemetryContext
+): { matched: boolean; label: string; detail: string } {
   if (leaf.kind === 'metric') {
     const actual = Number(ctx[leaf.field] ?? 0);
     let matched = false;
@@ -454,7 +888,10 @@ function evalLeaf(leaf: CompoundConditionLeaf, ctx: EvaluationTelemetryContext):
     const mins = ctx.now.getHours() * 60 + ctx.now.getMinutes();
     const start = parseHHMMToMinutes(leaf.startHHMM);
     const end = parseHHMMToMinutes(leaf.endHHMM);
-    const dayOk = !leaf.daysOfWeek || leaf.daysOfWeek.length === 0 || leaf.daysOfWeek.includes(ctx.now.getDay());
+    const dayOk =
+      !leaf.daysOfWeek ||
+      leaf.daysOfWeek.length === 0 ||
+      leaf.daysOfWeek.includes(ctx.now.getDay());
     const inWindow = start <= end ? mins >= start && mins <= end : mins >= start || mins <= end;
     return {
       matched: dayOk && inWindow,
@@ -469,8 +906,10 @@ function evalLeaf(leaf: CompoundConditionLeaf, ctx: EvaluationTelemetryContext):
     let matched = false;
     if (leaf.window === 'daylight') matched = ctx.now >= solar.sunrise && ctx.now <= solar.sunset;
     else if (leaf.window === 'night') matched = ctx.now < solar.sunrise || ctx.now > solar.sunset;
-    else if (leaf.window === 'around_sunrise') matched = Math.abs(ctx.now.getTime() - solar.sunrise.getTime()) <= offsetMs;
-    else if (leaf.window === 'around_sunset') matched = Math.abs(ctx.now.getTime() - solar.sunset.getTime()) <= offsetMs;
+    else if (leaf.window === 'around_sunrise')
+      matched = Math.abs(ctx.now.getTime() - solar.sunrise.getTime()) <= offsetMs;
+    else if (leaf.window === 'around_sunset')
+      matched = Math.abs(ctx.now.getTime() - solar.sunset.getTime()) <= offsetMs;
 
     return {
       matched,
@@ -508,7 +947,12 @@ export function evaluateCompoundConditionTree(
   if (op === 'NOT') {
     const first = evaluateCompoundConditionTree(children[0], ctx, steps, depth + 1);
     const negated = !first;
-    steps.push({ nodeId: node.id, label: 'NOT csoport', result: negated, detail: `invertált=${negated}` });
+    steps.push({
+      nodeId: node.id,
+      label: 'NOT csoport',
+      result: negated,
+      detail: `invertált=${negated}`,
+    });
     return negated;
   }
 
@@ -517,7 +961,12 @@ export function evaluateCompoundConditionTree(
     for (const c of children) {
       if (evaluateCompoundConditionTree(c, ctx, steps, depth + 1)) any = true;
     }
-    steps.push({ nodeId: node.id, label: 'OR csoport', result: any, detail: `${children.length} ág` });
+    steps.push({
+      nodeId: node.id,
+      label: 'OR csoport',
+      result: any,
+      detail: `${children.length} ág`,
+    });
     return any;
   }
 
@@ -525,12 +974,19 @@ export function evaluateCompoundConditionTree(
   for (const c of children) {
     if (!evaluateCompoundConditionTree(c, ctx, steps, depth + 1)) all = false;
   }
-  steps.push({ nodeId: node.id, label: 'AND csoport', result: all, detail: `${children.length} ág` });
+  steps.push({
+    nodeId: node.id,
+    label: 'AND csoport',
+    result: all,
+    detail: `${children.length} ág`,
+  });
   return all;
 }
 
 /** F051 + F052: Visual Rules CRUD + Template Install */
-export function createVisualAutomationRule(input: Partial<VisualAutomationRule>): VisualAutomationRule {
+export function createVisualAutomationRule(
+  input: Partial<VisualAutomationRule>
+): VisualAutomationRule {
   const name = (input.name || '').trim();
   if (!name) throw new Error('A szabály neve kötelező.');
 
@@ -542,7 +998,8 @@ export function createVisualAutomationRule(input: Partial<VisualAutomationRule>)
     enabled: input.enabled ?? true,
     triggerKind: input.triggerKind || 'ram_above',
     thresholdValue: Number(input.thresholdValue ?? 80),
-    conditionTree: input.conditionTree || makeMetricRuleTree('ram', '>=', Number(input.thresholdValue ?? 80)),
+    conditionTree:
+      input.conditionTree || makeMetricRuleTree('ram', '>=', Number(input.thresholdValue ?? 80)),
     actionKind: input.actionKind || 'telegram_notify',
     actionTarget: (input.actionTarget || 'Automatikus értesítés').trim(),
     cooldownMinutes: Math.max(1, Number(input.cooldownMinutes ?? 15)),
@@ -571,7 +1028,8 @@ export function updateVisualAutomationRule(
     if (typeof patch.enabled === 'boolean') target.enabled = patch.enabled;
     if (typeof patch.name === 'string' && patch.name.trim()) target.name = patch.name.trim();
     if (typeof patch.description === 'string') target.description = patch.description.trim();
-    if (typeof patch.cooldownMinutes === 'number') target.cooldownMinutes = Math.max(1, patch.cooldownMinutes);
+    if (typeof patch.cooldownMinutes === 'number')
+      target.cooldownMinutes = Math.max(1, patch.cooldownMinutes);
     if (patch.conditionTree) target.conditionTree = patch.conditionTree;
     if (patch.actionKind) target.actionKind = patch.actionKind;
     if (typeof patch.actionTarget === 'string') target.actionTarget = patch.actionTarget;
@@ -609,8 +1067,24 @@ export function detectRuleConflicts(): RuleConflictReport {
   const visual = (s.visualAutomationRules || []).filter((r) => r.enabled);
   const autonomy = (s.autonomyRules || []).filter((r) => r.enabled);
   const all = [
-    ...visual.map((r) => ({ id: r.id, name: r.name, triggerKind: r.triggerKind, thresholdValue: r.thresholdValue, actionKind: r.actionKind, actionTarget: r.actionTarget, cooldownMinutes: r.cooldownMinutes })),
-    ...autonomy.map((r) => ({ id: r.id, name: r.name, triggerKind: r.triggerKind, thresholdValue: r.thresholdValue, actionKind: r.actionKind, actionTarget: r.actionTarget, cooldownMinutes: r.cooldownMinutes })),
+    ...visual.map((r) => ({
+      id: r.id,
+      name: r.name,
+      triggerKind: r.triggerKind,
+      thresholdValue: r.thresholdValue,
+      actionKind: r.actionKind,
+      actionTarget: r.actionTarget,
+      cooldownMinutes: r.cooldownMinutes,
+    })),
+    ...autonomy.map((r) => ({
+      id: r.id,
+      name: r.name,
+      triggerKind: r.triggerKind,
+      thresholdValue: r.thresholdValue,
+      actionKind: r.actionKind,
+      actionTarget: r.actionTarget,
+      cooldownMinutes: r.cooldownMinutes,
+    })),
   ];
 
   const conflicts: RuleConflictReport['conflicts'] = [];
@@ -624,7 +1098,12 @@ export function detectRuleConflicts(): RuleConflictReport {
       if (a.actionKind === 'gpio_set' && b.actionKind === 'gpio_set') {
         const [pinA, valA] = a.actionTarget.split(':');
         const [pinB, valB] = b.actionTarget.split(':');
-        if (pinA && pinA === pinB && valA !== valB && Math.abs(a.thresholdValue - b.thresholdValue) <= 5) {
+        if (
+          pinA &&
+          pinA === pinB &&
+          valA !== valB &&
+          Math.abs(a.thresholdValue - b.thresholdValue) <= 5
+        ) {
           conflicts.push({
             id: `conf-${crypto.randomUUID().slice(0, 6)}`,
             severity: 'critical',
@@ -639,7 +1118,11 @@ export function detectRuleConflicts(): RuleConflictReport {
       }
 
       // 2) Duplicate trigger + same action
-      if (a.triggerKind === b.triggerKind && a.actionKind === b.actionKind && Math.abs(a.thresholdValue - b.thresholdValue) <= 2) {
+      if (
+        a.triggerKind === b.triggerKind &&
+        a.actionKind === b.actionKind &&
+        Math.abs(a.thresholdValue - b.thresholdValue) <= 2
+      ) {
         conflicts.push({
           id: `conf-${crypto.randomUUID().slice(0, 6)}`,
           severity: 'warning',
@@ -689,7 +1172,9 @@ export function executeVisualRuleWithTrace(
   const matched = evaluateCompoundConditionTree(rule.conditionTree, ctx, steps, 0);
   const dryRun = opts?.dryRun !== false;
   let actionExecuted = false;
-  let actionResult = matched ? 'Feltételek teljesültek (száraz teszt).' : 'Feltételek nem teljesültek.';
+  let actionResult = matched
+    ? 'Feltételek teljesültek (száraz teszt).'
+    : 'Feltételek nem teljesültek.';
 
   if (matched && !dryRun) {
     actionExecuted = true;
@@ -743,7 +1228,10 @@ export function createSignedWebhook(input: {
   targetAgentId?: string;
   promptTemplate?: string;
 }): SignedWebhookEndpoint {
-  const cleanSlug = (input.slug || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+  const cleanSlug = (input.slug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-');
   if (!cleanSlug) throw new Error('Érvénytelen webhook slug.');
 
   const rawSecret = input.secret?.trim() || crypto.randomBytes(24).toString('hex');
@@ -790,7 +1278,11 @@ export function verifyAndTriggerSignedWebhook(params: {
   const s = getState();
   const endpoint = (s.signedWebhooks || []).find((h) => h.slug === params.slug && h.enabled);
   if (!endpoint) {
-    return { ok: false, statusCode: 404, error: 'Aláírt webhook végpont nem található vagy inaktív.' };
+    return {
+      ok: false,
+      statusCode: 404,
+      error: 'Aláírt webhook végpont nem található vagy inaktív.',
+    };
   }
 
   const secret = getNamedSecret(`signed_webhook:${endpoint.id}`);
@@ -804,24 +1296,40 @@ export function verifyAndTriggerSignedWebhook(params: {
       const ref = (st.signedWebhooks || []).find((h) => h.id === endpoint.id);
       if (ref) ref.lastSignatureStatus = 'rejected';
     });
-    return { ok: false, statusCode: 403, error: 'Hiányzó vagy hibás formátumú HMAC-SHA256 aláírás.' };
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Hiányzó vagy hibás formátumú HMAC-SHA256 aláírás.',
+    };
   }
 
   const nowMs = params.nowMs ?? Date.now();
   if (params.timestampHeader) {
     const tsNum = Number(params.timestampHeader);
-    const tsMs = Number.isFinite(tsNum) ? (tsNum < 1e12 ? tsNum * 1000 : tsNum) : Date.parse(params.timestampHeader);
+    const tsMs = Number.isFinite(tsNum)
+      ? tsNum < 1e12
+        ? tsNum * 1000
+        : tsNum
+      : Date.parse(params.timestampHeader);
     if (!Number.isFinite(tsMs) || Math.abs(nowMs - tsMs) > endpoint.replayWindowSec * 1000) {
       updateState((st) => {
         const ref = (st.signedWebhooks || []).find((h) => h.id === endpoint.id);
         if (ref) ref.lastSignatureStatus = 'rejected';
       });
-      return { ok: false, statusCode: 403, error: 'Lejárt vagy érvénytelen időbélyeg (replay védelem).' };
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'Lejárt vagy érvénytelen időbélyeg (replay védelem).',
+      };
     }
   }
 
   if (params.nonceHeader && (endpoint.recentNonces || []).includes(params.nonceHeader.trim())) {
-    return { ok: false, statusCode: 409, error: 'Ismétlődő nonce azonosító (replay támadás blokkolva).' };
+    return {
+      ok: false,
+      statusCode: 409,
+      error: 'Ismétlődő nonce azonosító (replay támadás blokkolva).',
+    };
   }
 
   const expectedSig = generateHmacSignatureHeader(secret, params.rawBody);
@@ -874,7 +1382,8 @@ export function verifyAndTriggerSignedWebhook(params: {
 /** F058: Automation Rule Bundle Export / Import (Secret-Stripped) */
 export function exportAutomationBundle(): AutomationRuleBundle {
   const s = getState();
-  const sanitizeStr = (v?: string) => (v ? v.replace(/(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,})/g, '[MASKED_SECRET]') : '');
+  const sanitizeStr = (v?: string) =>
+    v ? v.replace(/(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,})/g, '[MASKED_SECRET]') : '';
 
   return {
     bundleVersion: 1,
@@ -906,7 +1415,9 @@ export function importAutomationBundle(bundle: AutomationRuleBundle): {
   let skippedDuplicates = 0;
 
   updateState((s) => {
-    const existingVisualNames = new Set((s.visualAutomationRules || []).map((r) => r.name.toLowerCase()));
+    const existingVisualNames = new Set(
+      (s.visualAutomationRules || []).map((r) => r.name.toLowerCase())
+    );
     for (const vr of bundle.visualRules) {
       if (!vr?.name) continue;
       if (existingVisualNames.has(vr.name.toLowerCase())) {
@@ -974,16 +1485,19 @@ export function simulateLastWeekRules(referenceDate = new Date()): RuleSimulatio
       const ts = new Date(referenceDate.getTime() - h * 3600_000);
       const snap = snapshots[h % Math.max(1, snapshots.length)];
       const ctx: EvaluationTelemetryContext = {
-        cpu: snap?.cpuLoadPct ?? ((h % 19 === 0) ? 88 : 34),
-        ram: snap?.ramPct ?? ((h % 13 === 0) ? 86 : 58),
-        temp: snap?.tempC ?? ((h % 23 === 0) ? 79 : 49),
+        cpu: snap?.cpuLoadPct ?? (h % 19 === 0 ? 88 : 34),
+        ram: snap?.ramPct ?? (h % 13 === 0 ? 86 : 58),
+        temp: snap?.tempC ?? (h % 23 === 0 ? 79 : 49),
         disk: snap?.diskPct ?? 45,
         daily_spend_usd: (h % 24) * 0.03,
         now: ts,
         lat,
         lon,
       };
-      if (ts.getTime() - lastSimMs >= cooldownMs && evaluateCompoundConditionTree(rule.conditionTree, ctx)) {
+      if (
+        ts.getTime() - lastSimMs >= cooldownMs &&
+        evaluateCompoundConditionTree(rule.conditionTree, ctx)
+      ) {
         hits += 1;
         lastSimMs = ts.getTime();
         if (sampleTimestamps.length < 5) {
@@ -1002,8 +1516,8 @@ export function simulateLastWeekRules(referenceDate = new Date()): RuleSimulatio
         hits === 0
           ? 'Nem aktiválódott volna az elmúlt 7 napban.'
           : hits > 40
-          ? `Magas aktivitás (${hits} futás / hét) — érdemes növelni a pihenőidőt.`
-          : `Kiegyensúlyozott működés (${hits} futás / hét).`,
+            ? `Magas aktivitás (${hits} futás / hét) — érdemes növelni a pihenőidőt.`
+            : `Kiegyensúlyozott működés (${hits} futás / hét).`,
     });
   }
 
@@ -1021,7 +1535,17 @@ export function diagnoseRuleHealth(nowMs = Date.now()): RuleHealthDiagnostic {
   const s = getState();
   const items: RuleHealthDiagnostic['items'] = [];
 
-  const analyze = (r: { id: string; name: string; enabled: boolean; triggerCount: number; cooldownMinutes: number; createdAt: string }, source: 'visual' | 'autonomy') => {
+  const analyze = (
+    r: {
+      id: string;
+      name: string;
+      enabled: boolean;
+      triggerCount: number;
+      cooldownMinutes: number;
+      createdAt: string;
+    },
+    source: 'visual' | 'autonomy'
+  ) => {
     const ageHours = Math.max(0.1, (nowMs - Date.parse(r.createdAt)) / 3600_000);
     if (!r.enabled) {
       items.push({
@@ -1045,7 +1569,8 @@ export function diagnoseRuleHealth(nowMs = Date.now()): RuleHealthDiagnostic {
         status: 'over_firing',
         triggerCount: r.triggerCount,
         detail: `Túl sűrű aktiválódás (${r.triggerCount} futás, cooldown: ${r.cooldownMinutes} perc).`,
-        suggestedFix: 'Emeld a küszöbértéket vagy állíts be legalább 15 perces pihenőidőt (cooldown).',
+        suggestedFix:
+          'Emeld a küszöbértéket vagy állíts be legalább 15 perces pihenőidőt (cooldown).',
       });
       return;
     }

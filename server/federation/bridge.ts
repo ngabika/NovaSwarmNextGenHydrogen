@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "bridge" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'bridge' });
 
 import crypto from 'node:crypto';
 import type { FederationPeer } from '../../shared/types';
@@ -216,7 +217,10 @@ export async function receiveFederationMessage(params: {
   }
 
   const targetMatch = state.agents.find(
-    (a) => !a.isSupervisor && a.active && (a.name.toLowerCase() === params.targetAgent.toLowerCase() || a.id === params.targetAgent)
+    (a) =>
+      !a.isSupervisor &&
+      a.active &&
+      (a.name.toLowerCase() === params.targetAgent.toLowerCase() || a.id === params.targetAgent)
   );
   const turn = await handleUserTurn({
     threadId,
@@ -237,7 +241,10 @@ export async function receiveFederationMessage(params: {
 }
 
 /** M28: Handoff a local Kanban card to a federated peer */
-export async function handoffKanbanToPeer(cardId: string, peerId: string): Promise<{
+export async function handoffKanbanToPeer(
+  cardId: string,
+  peerId: string
+): Promise<{
   ok: boolean;
   message: string;
 }> {
@@ -294,7 +301,12 @@ export async function handoffKanbanToPeer(cardId: string, peerId: string): Promi
 
 export function receiveKanbanHandoff(params: {
   fromNode: string;
-  card: { title: string; description?: string; priority?: 'low' | 'medium' | 'high' | 'urgent'; project?: string };
+  card: {
+    title: string;
+    description?: string;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    project?: string;
+  };
 }) {
   const state = getState();
   if (!state.settings.federationEnabled) {
@@ -304,7 +316,8 @@ export function receiveKanbanHandoff(params: {
   const created = {
     id: `card-${crypto.randomUUID().slice(0, 8)}`,
     title: params.card.title.trim(),
-    description: `${params.card.description || ''}\n[Föderált átadás innen: ${params.fromNode}]`.trim(),
+    description:
+      `${params.card.description || ''}\n[Föderált átadás innen: ${params.fromNode}]`.trim(),
     status: 'todo' as const,
     assignedAgentId: null,
     priority: params.card.priority || 'medium',
@@ -374,7 +387,13 @@ export async function syncSharedMemoriesWithPeers(): Promise<{
 
 export function receiveSharedMemories(
   fromNode: string,
-  memories: Array<{ entity: string; content: string; tags?: string[]; links?: string[]; importanceScore?: number }>
+  memories: Array<{
+    entity: string;
+    content: string;
+    tags?: string[];
+    links?: string[];
+    importanceScore?: number;
+  }>
 ): { imported: number } {
   let imported = 0;
   updateState((s) => {

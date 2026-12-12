@@ -9,7 +9,7 @@ import {
   createAndSelfTestDynamicTool,
   executeIsolatedJsInSubprocess,
   SandboxBackendUnavailableError,
-} from '../server/power/batch5AutonomyEngine';
+} from '../server/power/autonomySchedulerEngine';
 import { executeDynamicTool } from '../server/power/universalSuite';
 import {
   buildBwrapBaseArgs,
@@ -23,7 +23,10 @@ import {
   runStrictJsSandbox,
   type StrictJsSandboxMockExecutor,
 } from '../server/sandbox/supervisorSandbox';
-import { parseSafeAllowlistedHostCommand, resolveWorkspacePathForAllowlist } from '../server/security/permissionGate';
+import {
+  parseSafeAllowlistedHostCommand,
+  resolveWorkspacePathForAllowlist,
+} from '../server/security/permissionGate';
 import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 
 function createNodePermissionRuntimeExecutor(): StrictJsSandboxMockExecutor {
@@ -104,7 +107,9 @@ test('Pass 3 Fix 1 & 2: Missing docker/bwrap causes immediate sandbox_js refusal
 test('Pass 3 Fix 2: Real Docker/bwrap container sandbox_js verification (skipped if backend missing)', async (t) => {
   const realBackend = detectStrongJsSandboxBackend();
   if (!realBackend) {
-    t.skip('SKIPPED: Sem docker, sem bwrap nincs telepítve ebben a környezetben; a valós konténeres futtatás éles Pi/Linux gépen ellenőrzendő.');
+    t.skip(
+      'SKIPPED: Sem docker, sem bwrap nincs telepítve ebben a környezetben; a valós konténeres futtatás éles Pi/Linux gépen ellenőrzendő.'
+    );
     return;
   }
 
@@ -164,7 +169,10 @@ test('Pass 3 Fix 1, 2, 3 & 5: Mock-backend verifies bwrap/docker args, Node --pe
     assert.equal(bwrap.args.includes('/root'), false);
 
     // 2. Validate Docker isolation flags
-    const docker = buildDockerSandboxJsArgs({ sandboxDir: probeTmp, nodeArgs: ['--disallow-code-generation-from-strings'] });
+    const docker = buildDockerSandboxJsArgs({
+      sandboxDir: probeTmp,
+      nodeArgs: ['--disallow-code-generation-from-strings'],
+    });
     assert.ok(docker.args.includes('--network=none'));
     assert.ok(docker.args.includes('--read-only'));
     assert.ok(docker.args.includes('--cap-drop=ALL'));
@@ -180,7 +188,11 @@ test('Pass 3 Fix 1, 2, 3 & 5: Mock-backend verifies bwrap/docker args, Node --pe
 
     // 4. Verify runtime Node --permission support detection + direct FS read refusal outside allowlisted files
     const permInfo = detectNodePermissionSupport();
-    assert.equal(permInfo.supported, true, `Node ${process.versions.node} should support --permission`);
+    assert.equal(
+      permInfo.supported,
+      true,
+      `Node ${process.versions.node} should support --permission`
+    );
     const permReadProbe = spawnSync(
       process.execPath,
       [
@@ -214,7 +226,11 @@ test('Pass 3 Fix 1, 2, 3 & 5: Mock-backend verifies bwrap/docker args, Node --pe
       _testMockExecutor: mockExecutor,
     });
     assert.equal(cpCommentBypass.ok, false);
-    assert.equal(fs.existsSync(pwnedCpFile), false, 'import /*x*/ ("node:child_process") MUST NOT run commands');
+    assert.equal(
+      fs.existsSync(pwnedCpFile),
+      false,
+      'import /*x*/ ("node:child_process") MUST NOT run commands'
+    );
 
     // Static ESM import syntax-breakout MUST NOT load node:fs
     const syntaxBreakout = runStrictJsSandbox({

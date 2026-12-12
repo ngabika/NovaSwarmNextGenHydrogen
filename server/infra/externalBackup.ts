@@ -44,9 +44,14 @@ export function saveExternalBackupPassword(password: string): void {
 }
 
 export function resolveExternalBackupPassword(explicitPassword?: string): string {
-  const pw = explicitPassword?.trim() || getNamedSecret('external_backup_password') || process.env.NOVASWARM_BACKUP_PASSWORD?.trim();
+  const pw =
+    explicitPassword?.trim() ||
+    getNamedSecret('external_backup_password') ||
+    process.env.NOVASWARM_BACKUP_PASSWORD?.trim();
   if (!pw) {
-    throw new Error('Külső mentéshez nincs megadva titkosítási jelszó (Beállítások -> Külső mentés jelszava vagy NOVASWARM_BACKUP_PASSWORD).');
+    throw new Error(
+      'Külső mentéshez nincs megadva titkosítási jelszó (Beállítások -> Külső mentés jelszava vagy NOVASWARM_BACKUP_PASSWORD).'
+    );
   }
   return pw;
 }
@@ -100,7 +105,12 @@ export function createEncryptedBackupArchive(password: string): {
 export function decryptBackupArchive(
   rawInput: Buffer | string,
   password: string
-): { version: number; createdAt: string; state: NovaSwarmState; vaultBundle: Record<string, unknown> } {
+): {
+  version: number;
+  createdAt: string;
+  state: NovaSwarmState;
+  vaultBundle: Record<string, unknown>;
+} {
   const rawStr = Buffer.isBuffer(rawInput) ? rawInput.toString('utf8') : rawInput;
   let env: EncryptedBackupEnvelope;
   try {
@@ -142,7 +152,9 @@ export function decryptBackupArchive(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/unable to authenticate|unsupported state/i.test(msg)) {
-      throw new Error('Hibás jelszó vagy sérült titkosított mentésfájl (GCM hitelesítés sikertelen).');
+      throw new Error(
+        'Hibás jelszó vagy sérült titkosított mentésfájl (GCM hitelesítés sikertelen).'
+      );
     }
     throw new Error(`Mentés visszafejtése sikertelen: ${msg}`);
   }
@@ -156,8 +168,15 @@ function validateDecodedBackupState(rawState: unknown): asserts rawState is Nova
   if (!st.settings || typeof st.settings !== 'object' || Array.isArray(st.settings)) {
     throw new Error('Sérült mentés: hiányzó vagy érvénytelen settings.');
   }
-  if (!Array.isArray(st.agents) || !Array.isArray(st.kanban) || !Array.isArray(st.memories) || !Array.isArray(st.mcpServers)) {
-    throw new Error('Sérült mentés: hiányzó kötelező gyűjtemények (agents/kanban/memories/mcpServers).');
+  if (
+    !Array.isArray(st.agents) ||
+    !Array.isArray(st.kanban) ||
+    !Array.isArray(st.memories) ||
+    !Array.isArray(st.mcpServers)
+  ) {
+    throw new Error(
+      'Sérült mentés: hiányzó kötelező gyűjtemények (agents/kanban/memories/mcpServers).'
+    );
   }
 }
 
@@ -175,7 +194,10 @@ export function validateSafeRsyncDestination(destination: string): string {
   return clean;
 }
 
-export function restoreEncryptedBackupArchive(filePath: string, password: string): {
+export function restoreEncryptedBackupArchive(
+  filePath: string,
+  password: string
+): {
   restoredAt: string;
   agentCount: number;
   memoryCount: number;
@@ -239,9 +261,10 @@ export async function runExternalEncryptedBackup(opts?: {
   stagingDir?: string;
 }): Promise<ExternalBackupRecord> {
   const state = getState();
-  const configuredType = state.settings.externalBackupType && state.settings.externalBackupType !== 'none'
-    ? state.settings.externalBackupType
-    : 'usb_mount';
+  const configuredType =
+    state.settings.externalBackupType && state.settings.externalBackupType !== 'none'
+      ? state.settings.externalBackupType
+      : 'usb_mount';
   const targetType = opts?.targetType || configuredType;
   const nowIso = new Date().toISOString();
   const stamp = nowIso.replace(/[:.]/g, '-').slice(0, 19);
@@ -249,9 +272,16 @@ export async function runExternalEncryptedBackup(opts?: {
 
   let destination = opts?.destination?.trim() || '';
   if (!destination) {
-    if (targetType === 'usb_mount') destination = state.settings.externalBackupTarget?.trim() || path.join(process.cwd(), 'backups');
-    else if (targetType === 'ssh_rsync') destination = state.settings.externalBackupTarget?.trim() || '';
-    else destination = state.settings.externalBackupS3Endpoint?.trim() || state.settings.externalBackupTarget?.trim() || '';
+    if (targetType === 'usb_mount')
+      destination =
+        state.settings.externalBackupTarget?.trim() || path.join(process.cwd(), 'backups');
+    else if (targetType === 'ssh_rsync')
+      destination = state.settings.externalBackupTarget?.trim() || '';
+    else
+      destination =
+        state.settings.externalBackupS3Endpoint?.trim() ||
+        state.settings.externalBackupTarget?.trim() ||
+        '';
   }
 
   const record: ExternalBackupRecord = {
@@ -294,9 +324,10 @@ export async function runExternalEncryptedBackup(opts?: {
       fs.writeFileSync(localStage, archive.buffer);
       try {
         const execFn: BackupExecFn =
-          opts?.execFn ||
-          ((bin, args) => execFileAsync(bin, args, { timeout: 30_000 }));
-        const remoteDest = safeDest.endsWith('/') ? `${safeDest}${fileName}` : `${safeDest}/${fileName}`;
+          opts?.execFn || ((bin, args) => execFileAsync(bin, args, { timeout: 30_000 }));
+        const remoteDest = safeDest.endsWith('/')
+          ? `${safeDest}${fileName}`
+          : `${safeDest}/${fileName}`;
         await execFn('rsync', ['-az', '--protect-args', '--', localStage, remoteDest]);
         record.destination = remoteDest;
       } finally {

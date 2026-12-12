@@ -8,10 +8,7 @@ import {
   evaluateMcpRoiAndDiscover,
   runWeeklySelfEvaluationBenchmark,
 } from '../server/agents/autonomyOrchestrator';
-import {
-  autonomousDiscoverAndInstallMcp,
-  recordMcpCallOutcome,
-} from '../server/mcp/manager';
+import { autonomousDiscoverAndInstallMcp, recordMcpCallOutcome } from '../server/mcp/manager';
 import type { StrictJsSandboxMockExecutor } from '../server/sandbox/supervisorSandbox';
 import { resetAuthSecurityStateForTests } from '../server/security/auth';
 import { createAndValidateSkill, runSkillSelfTest } from '../server/skills/loader';

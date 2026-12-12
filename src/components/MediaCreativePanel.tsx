@@ -44,7 +44,9 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
 
   // F141, F142, F146
   const [voiceLabel, setVoiceLabel] = useState('Heti projekt egyeztetés');
-  const [voiceText, setVoiceText] = useState('Első pont a rendszerfrissítés ütemezése. Második pont a biztonsági mentés ellenőrzése.');
+  const [voiceText, setVoiceText] = useState(
+    'Első pont a rendszerfrissítés ütemezése. Második pont a biztonsági mentés ellenőrzése.'
+  );
   const [captionLabel, setCaptionLabel] = useState('Nappali fénykép');
   const [ttsText, setTtsText] = useState('Szia! A napi jelentés készen áll.');
   const [ttsInfo, setTtsInfo] = useState<string | null>(null);
@@ -52,7 +54,9 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
   // F143, F144, F148
   const [scanDir, setScanDir] = useState('public');
   const [resizeFormat, setResizeFormat] = useState<'png' | 'jpg' | 'webp' | 'svg'>('svg');
-  const [resizeSvg, setResizeSvg] = useState('<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="100" fill="#0f172a"/></svg>');
+  const [resizeSvg, setResizeSvg] = useState(
+    '<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="100" fill="#0f172a"/></svg>'
+  );
   const [metaFilename, setMetaFilename] = useState('Árvíztűrő Fotó 2026.JPG');
   const [metaTags, setMetaTags] = useState('család, kirándulás, 2026');
   const [metaResult, setMetaResult] = useState<string | null>(null);
@@ -68,7 +72,8 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
   const [cardRecipient, setCardRecipient] = useState('Eszter');
   const [cardMessage, setCardMessage] = useState('Sok boldogságot és jó egészséget kívánok!');
   const [cardPalette, setCardPalette] = useState<GreetingCardRecord['palette']>('warm_gold');
-  const [writeTemplate, setWriteTemplate] = useState<CreativeWritingDraftRecord['template']>('blog');
+  const [writeTemplate, setWriteTemplate] =
+    useState<CreativeWritingDraftRecord['template']>('blog');
   const [writeTopic, setWriteTopic] = useState('Energiatakarékos okosotthon');
   const [writeTone, setWriteTone] = useState('barátságos, gyakorlatias');
 
@@ -107,10 +112,14 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
       {/* Header status */}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="font-medium text-slate-800">
-          {tx('Helyi-első Média & Kreatív Stúdió · Minden feldolgozás munkaterületre és helyi routerre korlátozva.')}
+          {tx(
+            'Helyi-első Média & Kreatív Stúdió · Minden feldolgozás munkaterületre és helyi routerre korlátozva.'
+          )}
         </div>
         <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-mono">
-          {data?.localVisionEnabled ? tx('Helyi Vision: Aktív') : tx('Helyi Vision: Pi RAM-védelem (KI)')}
+          {data?.localVisionEnabled
+            ? tx('Helyi Vision: Aktív')
+            : tx('Helyi Vision: Pi RAM-védelem (KI)')}
         </span>
       </div>
 
@@ -118,10 +127,26 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
       <div className="flex flex-wrap gap-1.5 bg-white border border-slate-200 rounded-xl p-2">
         {(
           [
-            { id: 'voice_vision_tts', label: tx('Hangátírás, Alt-szöveg & TTS'), icon: <FileAudio className="h-3.5 w-3.5" /> },
-            { id: 'photos_resize_meta', label: tx('Fotórendező, Méretező & Metaadat'), icon: <Camera className="h-3.5 w-3.5" /> },
-            { id: 'music_slides', label: tx('Lejátszási lista & Diavázlat'), icon: <Presentation className="h-3.5 w-3.5" /> },
-            { id: 'cards_writing', label: tx('Képeslap SVG & Szövegírás'), icon: <Gift className="h-3.5 w-3.5" /> },
+            {
+              id: 'voice_vision_tts',
+              label: tx('Hangátírás, Alt-szöveg & TTS'),
+              icon: <FileAudio className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'photos_resize_meta',
+              label: tx('Fotórendező, Méretező & Metaadat'),
+              icon: <Camera className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'music_slides',
+              label: tx('Lejátszási lista & Diavázlat'),
+              icon: <Presentation className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'cards_writing',
+              label: tx('Képeslap SVG & Szövegírás'),
+              icon: <Gift className="h-3.5 w-3.5" />,
+            },
           ] as Array<{ id: MediaTab; label: string; icon: React.ReactNode }>
         ).map((t) => (
           <button
@@ -139,7 +164,9 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {section === 'voice_vision_tts' && (
@@ -165,14 +192,21 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
             <button
               type="button"
               onClick={() =>
-                void callPost('/api/batch06/media/transcribe', { label: voiceLabel, transcriptText: voiceText }, tx('Hangjegyzet fejezetelve.'))
+                void callPost(
+                  '/api/batch06/media/transcribe',
+                  { label: voiceLabel, transcriptText: voiceText },
+                  tx('Hangjegyzet fejezetelve.')
+                )
               }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
             >
               {tx('Fejezetelt összegzés készítése')}
             </button>
             {(data?.voiceTranscripts || []).slice(0, 2).map((v) => (
-              <pre key={v.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] whitespace-pre-wrap">
+              <pre
+                key={v.id}
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] whitespace-pre-wrap"
+              >
                 {v.summaryMarkdown}
               </pre>
             ))}
@@ -193,7 +227,13 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
               />
               <button
                 type="button"
-                onClick={() => void callPost('/api/batch06/media/caption', { label: captionLabel }, tx('Kép alt-szöveg generálva.'))}
+                onClick={() =>
+                  void callPost(
+                    '/api/batch06/media/caption',
+                    { label: captionLabel },
+                    tx('Kép alt-szöveg generálva.')
+                  )
+                }
                 className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50"
               >
                 {tx('Alt-szöveg generálása')}
@@ -221,16 +261,23 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 <button
                   type="button"
                   onClick={async () => {
-                    const out = await callPost<{ engine: string; note: string; browserSpeechFallback?: boolean; text?: string }>(
-                      '/api/batch06/media/tts',
-                      { text: ttsText },
-                      tx('TTS előkészítve.')
-                    );
+                    const out = await callPost<{
+                      engine: string;
+                      note: string;
+                      browserSpeechFallback?: boolean;
+                      text?: string;
+                    }>('/api/batch06/media/tts', { text: ttsText }, tx('TTS előkészítve.'));
                     if (out) {
                       setTtsInfo(`${out.engine}: ${out.note}`);
-                      if (out.browserSpeechFallback && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                      if (
+                        out.browserSpeechFallback &&
+                        typeof window !== 'undefined' &&
+                        'speechSynthesis' in window
+                      ) {
                         try {
-                          window.speechSynthesis.speak(new SpeechSynthesisUtterance(out.text || ttsText));
+                          window.speechSynthesis.speak(
+                            new SpeechSynthesisUtterance(out.text || ttsText)
+                          );
                         } catch {
                           // ignore headless
                         }
@@ -266,15 +313,27 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
               />
               <button
                 type="button"
-                onClick={() => void callPost('/api/batch06/media/photos/scan', { relativeDir: scanDir, dryRun: true }, tx('Fotógyűjtemény átvizsgálva (dry-run).'))}
+                onClick={() =>
+                  void callPost(
+                    '/api/batch06/media/photos/scan',
+                    { relativeDir: scanDir, dryRun: true },
+                    tx('Fotógyűjtemény átvizsgálva (dry-run).')
+                  )
+                }
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
               >
                 {tx('Vizsgálat (Dry-run)')}
               </button>
             </div>
             {(data?.photoReports || []).slice(0, 1).map((rep) => (
-              <div key={rep.id} className="p-2.5 rounded bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div>{tx('Gyökér')}: {rep.scannedRoot} · {rep.totalFiles} {tx('fájl')} · {rep.duplicateGroups.length} {tx('duplikátum-csoport')}</div>
+              <div
+                key={rep.id}
+                className="p-2.5 rounded bg-slate-50 border border-slate-200 text-xs space-y-1"
+              >
+                <div>
+                  {tx('Gyökér')}: {rep.scannedRoot} · {rep.totalFiles} {tx('fájl')} ·{' '}
+                  {rep.duplicateGroups.length} {tx('duplikátum-csoport')}
+                </div>
               </div>
             ))}
           </div>
@@ -306,7 +365,16 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
               <button
                 type="button"
                 onClick={() =>
-                  void callPost('/api/batch06/media/images/convert', { svgText: resizeSvg, targetFormat: resizeFormat, maxWidth: 640, maxHeight: 400 }, tx('Kép átméretezés feldolgozva.'))
+                  void callPost(
+                    '/api/batch06/media/images/convert',
+                    {
+                      svgText: resizeSvg,
+                      targetFormat: resizeFormat,
+                      maxWidth: 640,
+                      maxHeight: 400,
+                    },
+                    tx('Kép átméretezés feldolgozva.')
+                  )
                 }
                 className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50"
               >
@@ -372,13 +440,22 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
             </div>
             <button
               type="button"
-              onClick={() => void callPost('/api/batch06/media/playlists', { mood: playlistMood, activity: playlistActivity }, tx('Lejátszási lista elkészült.'))}
+              onClick={() =>
+                void callPost(
+                  '/api/batch06/media/playlists',
+                  { mood: playlistMood, activity: playlistActivity },
+                  tx('Lejátszási lista elkészült.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
             >
               {tx('Lista generálása')}
             </button>
             {(data?.playlists || []).slice(0, 1).map((pl) => (
-              <pre key={pl.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] whitespace-pre-wrap">
+              <pre
+                key={pl.id}
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] whitespace-pre-wrap"
+              >
                 {pl.m3uText}
               </pre>
             ))}
@@ -408,13 +485,22 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
             </div>
             <button
               type="button"
-              onClick={() => void callPost('/api/batch06/media/presentations', { topic: deckTopic, audience: deckAudience, slideCount: 5 }, tx('Diavázlat elkészült.'))}
+              onClick={() =>
+                void callPost(
+                  '/api/batch06/media/presentations',
+                  { topic: deckTopic, audience: deckAudience, slideCount: 5 },
+                  tx('Diavázlat elkészült.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
             >
               {tx('Diák létrehozása')}
             </button>
             {(data?.presentations || []).slice(0, 1).map((pr) => (
-              <pre key={pr.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] max-h-44 overflow-y-auto whitespace-pre-wrap">
+              <pre
+                key={pr.id}
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] max-h-44 overflow-y-auto whitespace-pre-wrap"
+              >
                 {pr.markdownMarp}
               </pre>
             ))}
@@ -471,7 +557,12 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
               onClick={() =>
                 void callPost(
                   '/api/batch06/media/greeting-cards',
-                  { occasion: cardOccasion, recipient: cardRecipient, message: cardMessage, palette: cardPalette },
+                  {
+                    occasion: cardOccasion,
+                    recipient: cardRecipient,
+                    message: cardMessage,
+                    palette: cardPalette,
+                  },
                   tx('SVG képeslap elkészült.')
                 )
               }
@@ -498,7 +589,9 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={writeTemplate}
-                onChange={(e) => setWriteTemplate(e.target.value as CreativeWritingDraftRecord['template'])}
+                onChange={(e) =>
+                  setWriteTemplate(e.target.value as CreativeWritingDraftRecord['template'])
+                }
                 aria-label={tx('Szövegsablon')}
                 className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
               >
@@ -526,14 +619,21 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
             <button
               type="button"
               onClick={() =>
-                void callPost('/api/batch06/media/creative-writing', { template: writeTemplate, topic: writeTopic, tone: writeTone }, tx('Piszkozat elkészült.'))
+                void callPost(
+                  '/api/batch06/media/creative-writing',
+                  { template: writeTemplate, topic: writeTopic, tone: writeTone },
+                  tx('Piszkozat elkészült.')
+                )
               }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
             >
               {tx('Szöveg generálása')}
             </button>
             {(data?.writingDrafts || []).slice(0, 1).map((dr) => (
-              <pre key={dr.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] max-h-48 overflow-y-auto whitespace-pre-wrap">
+              <pre
+                key={dr.id}
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] max-h-48 overflow-y-auto whitespace-pre-wrap"
+              >
                 {dr.contentMarkdown}
               </pre>
             ))}

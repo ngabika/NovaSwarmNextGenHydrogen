@@ -74,7 +74,9 @@ function downloadTextFile(filename: string, content: string, mime: string) {
 
 export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
-  const [section, setSection] = useState<'score_risk' | 'auth_attacks' | 'audit_packages'>('score_risk');
+  const [section, setSection] = useState<'score_risk' | 'auth_attacks' | 'audit_packages'>(
+    'score_risk'
+  );
   const [data, setData] = useState<SecurityOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -118,13 +120,13 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             secretRotation: Array.isArray(raw.secretRotation)
               ? raw.secretRotation
               : Array.isArray(raw.secretRotation?.items)
-              ? raw.secretRotation.items
-              : [],
+                ? raw.secretRotation.items
+                : [],
             actionRisks: Array.isArray(raw.actionRisks)
               ? raw.actionRisks
               : Array.isArray(raw.actionRisks?.items)
-              ? raw.actionRisks.items
-              : [],
+                ? raw.actionRisks.items
+                : [],
           };
           setData(normalized);
           setAllowlistEnabled(Boolean(normalized.outboundAllowlist?.enabled));
@@ -310,7 +312,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
               {tx('Védelmi Biztonsági Központ')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tx('Biztonsági pontszám · Támadásszimuláció · Belépési előzmények · Audit export és csomagvizsgálat')}
+              {tx(
+                'Biztonsági pontszám · Támadásszimuláció · Belépési előzmények · Audit export és csomagvizsgálat'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +341,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Biztonsági Pontszám')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Biztonsági Pontszám')}
+            </div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {data.securityScore.score}/{data.securityScore.maxScore} ({data.securityScore.grade})
             </div>
@@ -359,7 +365,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Lejáró Kulcsok & Kockázatok')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Lejáró Kulcsok & Kockázatok')}
+            </div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {dueSecretsCount} / {highRiskActionsCount}
             </div>
@@ -368,7 +376,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Csomag CVE & Mentés Próba')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Csomag CVE & Mentés Próba')}
+            </div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {data.packageVulnerabilities.vulnerableCount} CVE
             </div>
@@ -428,7 +438,10 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             </h4>
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {data.securityScore.items.map((item) => (
-                <div key={item.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
+                <div
+                  key={item.id}
+                  className="py-2.5 flex items-start justify-between gap-3 text-xs"
+                >
                   <div className="space-y-0.5">
                     <div className="font-medium text-slate-900 dark:text-slate-100">
                       {item.label}
@@ -503,7 +516,10 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
                   {data.actionRisks.map((act) => (
-                    <div key={act.id} className="py-2 flex items-start justify-between gap-3 text-xs">
+                    <div
+                      key={act.id}
+                      className="py-2 flex items-start justify-between gap-3 text-xs"
+                    >
                       <div className="space-y-0.5">
                         <div className="font-medium text-slate-900 dark:text-slate-100">
                           {act.title}
@@ -547,7 +563,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                 </label>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {tx('Ha bekapcsolod, az ágens webes/HTTP eszközei csak a felsorolt domaineket érhetik el.')}
+                {tx(
+                  'Ha bekapcsolod, az ágens webes/HTTP eszközei csak a felsorolt domaineket érhetik el.'
+                )}
               </p>
               <textarea
                 rows={3}
@@ -589,9 +607,14 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             {data.latestAttackSim ? (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.latestAttackSim.probes.map((probe) => (
-                  <div key={probe.id} className="py-2 flex items-start justify-between gap-3 text-xs">
+                  <div
+                    key={probe.id}
+                    className="py-2 flex items-start justify-between gap-3 text-xs"
+                  >
                     <div>
-                      <div className="font-medium text-slate-900 dark:text-slate-100">{probe.name}</div>
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {probe.name}
+                      </div>
                       <div className="text-slate-500 dark:text-slate-400">{probe.detail}</div>
                     </div>
                     <span
@@ -623,11 +646,17 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
               {data.loginInfo.devices.length > 0 && (
                 <div className="space-y-1.5 pb-2 border-b border-slate-100 dark:border-slate-800">
                   {data.loginInfo.devices.map((dev) => (
-                    <div key={dev.fingerprint} className="flex items-center justify-between gap-2 text-xs">
+                    <div
+                      key={dev.fingerprint}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
                       <div className="truncate">
-                        <span className="font-medium text-slate-900 dark:text-slate-100">{dev.label}</span>
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                          {dev.label}
+                        </span>
                         <span className="ml-2 font-mono text-slate-500">
-                          {dev.loginCount}x · {new Date(dev.lastSeenAt).toLocaleDateString(intlLocale)}
+                          {dev.loginCount}x ·{' '}
+                          {new Date(dev.lastSeenAt).toLocaleDateString(intlLocale)}
                         </span>
                       </div>
                       <button
@@ -636,18 +665,25 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                         onClick={() => void handleToggleDeviceTrust(dev.fingerprint, !dev.trusted)}
                         className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                       >
-                        {dev.trusted ? tx('Megbízható (Visszavonás)') : tx('Nem megbízható (Engedélyezés)')}
+                        {dev.trusted
+                          ? tx('Megbízható (Visszavonás)')
+                          : tx('Nem megbízható (Engedélyezés)')}
                       </button>
                     </div>
                   ))}
                 </div>
               )}
               {data.loginInfo.history.length === 0 ? (
-                <div className="text-xs text-slate-500">{tx('Még nincs rögzített belépési esemény.')}</div>
+                <div className="text-xs text-slate-500">
+                  {tx('Még nincs rögzített belépési esemény.')}
+                </div>
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
                   {data.loginInfo.history.slice(0, 15).map((h) => (
-                    <div key={h.id} className="py-1.5 flex items-center justify-between gap-2 text-xs">
+                    <div
+                      key={h.id}
+                      className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                    >
                       <div className="truncate">
                         <span className="font-mono text-slate-700 dark:text-slate-300">{h.ip}</span>
                         <span className="mx-1.5 text-slate-400">·</span>
@@ -659,7 +695,8 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                         )}
                       </div>
                       <span className="font-mono tabular-nums text-slate-500 shrink-0">
-                        {h.ok ? tx('OK') : tx('Hiba')} · {new Date(h.timestamp).toLocaleTimeString(intlLocale)}
+                        {h.ok ? tx('OK') : tx('Hiba')} ·{' '}
+                        {new Date(h.timestamp).toLocaleTimeString(intlLocale)}
                       </span>
                     </div>
                   ))}
@@ -680,9 +717,14 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
                   {data.secretRotation.map((item) => (
-                    <div key={item.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                    <div
+                      key={item.id}
+                      className="py-2 flex items-center justify-between gap-3 text-xs"
+                    >
                       <div>
-                        <div className="font-medium text-slate-900 dark:text-slate-100">{item.label}</div>
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                          {item.label}
+                        </div>
                         <div className="text-slate-500 font-mono tabular-nums">
                           {item.category} · {item.ageDays}/{item.maxAgeDays} {tx('nap')}
                         </div>
@@ -766,8 +808,7 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
               {auditExportResult && (
                 <div className="text-xs space-y-1 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 font-mono tabular-nums">
                   <div>
-                    {tx('Találatok:')}{' '}
-                    {auditExportResult.totalMatched} · {tx('Maszkolt titkok:')}{' '}
+                    {tx('Találatok:')} {auditExportResult.totalMatched} · {tx('Maszkolt titkok:')}{' '}
                     {auditExportResult.secretsMaskedCount}
                   </div>
                   <div>
@@ -814,7 +855,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                   rows={2}
                   value={maskInput}
                   onChange={(e) => setMaskInput(e.target.value)}
-                  placeholder={tx('Illessz be naplószöveget vagy API kulcs mintát a maszkolás ellenőrzéséhez...')}
+                  placeholder={tx(
+                    'Illessz be naplószöveget vagy API kulcs mintát a maszkolás ellenőrzéséhez...'
+                  )}
                   className="w-full p-2.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
                 />
                 <button
@@ -828,7 +871,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                     <div>
                       {tx('Maszkolt elemek:')} {maskOutput.foundCount}
                     </div>
-                    <div className="mt-1 text-slate-700 dark:text-slate-300">{maskOutput.masked}</div>
+                    <div className="mt-1 text-slate-700 dark:text-slate-300">
+                      {maskOutput.masked}
+                    </div>
                   </div>
                 )}
               </form>
@@ -839,7 +884,9 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                   {tx('Automatikus Mentés-Visszaállítási Próba (F090)')}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {tx('Titkosított mentést készít az operációs rendszer ideiglenes mappájában, majd visszafejti és ellenőrzi az integritását.')}
+                  {tx(
+                    'Titkosított mentést készít az operációs rendszer ideiglenes mappájában, majd visszafejti és ellenőrzi az integritását.'
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <input
@@ -871,7 +918,8 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
                         {tx('Sikertelen')}
                       </span>
                     )}{' '}
-                    · {data.lastBackupRestoreTest.archiveBytes} B · {data.lastBackupRestoreTest.durationMs} ms ·{' '}
+                    · {data.lastBackupRestoreTest.archiveBytes} B ·{' '}
+                    {data.lastBackupRestoreTest.durationMs} ms ·{' '}
                     {data.lastBackupRestoreTest.verifiedAgentsCount} {tx('ágens')} /{' '}
                     {data.lastBackupRestoreTest.verifiedMemoriesCount} {tx('memória')}
                   </div>
@@ -902,7 +950,10 @@ export const SecurityDefensePanel: React.FC<Props> = ({ onNavigate, onRefreshSta
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.packageVulnerabilities.items.map((v) => (
-                  <div key={`${v.name}-${v.advisoryId}`} className="py-2 flex items-start justify-between gap-3 text-xs">
+                  <div
+                    key={`${v.name}-${v.advisoryId}`}
+                    className="py-2 flex items-start justify-between gap-3 text-xs"
+                  >
                     <div>
                       <div className="font-mono font-medium text-slate-900 dark:text-slate-100">
                         {v.name}@{v.installedVersion} · {v.advisoryId}

@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Lock, OctagonAlert, ShieldCheck, Sliders, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Lock,
+  OctagonAlert,
+  ShieldCheck,
+  Sliders,
+  Zap,
+} from 'lucide-react';
 import type { Settings } from '../../shared/types';
 import { useLocale } from '../locales/translations';
 
@@ -128,7 +136,11 @@ export const AutonomyModeSelector: React.FC<Props> = ({
         throw new Error(err.error || `HTTP ${res.status}`);
       }
       setModalMode(null);
-      setStatusMsg(tx('Önálló mód aktiválva: feladatok önállóan futnak, de veszélyes parancsokhoz jóváhagyás kell.'));
+      setStatusMsg(
+        tx(
+          'Önálló mód aktiválva: feladatok önállóan futnak, de veszélyes parancsokhoz jóváhagyás kell.'
+        )
+      );
       await onRefreshState();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : tx('Hálózati hiba'));
@@ -185,21 +197,27 @@ export const AutonomyModeSelector: React.FC<Props> = ({
     {
       id: 'safe',
       title: tx('Biztonságos'),
-      subtitle: tx('Alapértelmezett védelem: minden parancs és gazdagép-hozzáférés emberi jóváhagyáshoz kötött.'),
+      subtitle: tx(
+        'Alapértelmezett védelem: minden parancs és gazdagép-hozzáférés emberi jóváhagyáshoz kötött.'
+      ),
       badge: tx('Ajánlott'),
       icon: <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />,
     },
     {
       id: 'autonomous',
       title: tx('Önálló'),
-      subtitle: tx('Gazdagép-hozzáférés és feladatok önálló futása engedélyezve, de veszélyes shell parancsokhoz jóváhagyás kell.'),
+      subtitle: tx(
+        'Gazdagép-hozzáférés és feladatok önálló futása engedélyezve, de veszélyes shell parancsokhoz jóváhagyás kell.'
+      ),
       badge: tx('Kiegyensúlyozott'),
       icon: <Zap className="h-4 w-4 text-amber-700 dark:text-amber-400" />,
     },
     {
       id: 'full',
       title: tx('Teljes'),
-      subtitle: tx('Totális autonómia profil és önálló célciklus — a 3 sérthetetlen garancia (/stop, audit lánc, rollback) aktív marad.'),
+      subtitle: tx(
+        'Totális autonómia profil és önálló célciklus — a 3 sérthetetlen garancia (/stop, audit lánc, rollback) aktív marad.'
+      ),
       badge: tx('Jelszavas'),
       icon: <OctagonAlert className="h-4 w-4 text-red-700 dark:text-red-400" />,
     },
@@ -214,7 +232,9 @@ export const AutonomyModeSelector: React.FC<Props> = ({
             <span>{tx('Autonómia-mód Választó')}</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {tx('Egyetlen választóval állíthatod az önállóság szintjét. Egyéni kapcsolók a Haladó beállításokban finomhangolhatók.')}
+            {tx(
+              'Egyetlen választóval állíthatod az önállóság szintjét. Egyéni kapcsolók a Haladó beállításokban finomhangolhatók.'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -319,8 +339,12 @@ export const AutonomyModeSelector: React.FC<Props> = ({
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {modalMode === 'full'
-                ? tx('A Teljes mód engedélyezi a gazdagép-hozzáférést, a jóváhagyás nélküli parancsfuttatást és a LAN vezérlést. A 3 sérthetetlen garancia (/stop LOCKDOWN, audit lánc, automatikus visszaállítás) aktív marad.')
-                : tx('Az Önálló mód engedélyezi a gazdagép-hozzáférést és a feladatok önálló futtatását, miközben a veszélyes rendszerparancsok továbbra is jóváhagyáshoz kötöttek.')}
+                ? tx(
+                    'A Teljes mód engedélyezi a gazdagép-hozzáférést, a jóváhagyás nélküli parancsfuttatást és a LAN vezérlést. A 3 sérthetetlen garancia (/stop LOCKDOWN, audit lánc, automatikus visszaállítás) aktív marad.'
+                  )
+                : tx(
+                    'Az Önálló mód engedélyezi a gazdagép-hozzáférést és a feladatok önálló futtatását, miközben a veszélyes rendszerparancsok továbbra is jóváhagyáshoz kötöttek.'
+                  )}
             </p>
 
             {modalMode === 'full' && !settings.webAuthHasPassword && (

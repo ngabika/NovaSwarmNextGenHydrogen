@@ -38,7 +38,7 @@ import {
   verifyDocumentationCommands,
 } from '../server/qa/testingQualitySuite';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch10Router } from '../server/routes/batch10Router';
+import { createBatch10Router } from '../server/routes/voiceFilesIntegrationsRouter';
 import { closeWalDatabaseForTests, getWalDatabase } from '../server/state/sqliteWal';
 import {
   appendAuditLog,
@@ -133,7 +133,9 @@ test('F261-F270 Voice & Speech: wake word, offline STT, Hungarian TTS & night qu
   assert.equal(wakeMiss.matched, false);
 
   // F262: Offline-first speech recognition wrapper
-  const stt = await transcribeOfflineVoice({ simulatedTranscript: 'Nova nyiss egy napi összefoglalót' });
+  const stt = await transcribeOfflineVoice({
+    simulatedTranscript: 'Nova nyiss egy napi összefoglalót',
+  });
   assert.equal(stt.offlineCapable, true);
   assert.equal(stt.wakeWordCheck.matched, true);
 
@@ -280,7 +282,11 @@ test('F271-F280 File & Data Sharing: QR expiring links, password/maxDownloads/re
   assert.equal(afterRevoke.statusCode, 410);
 
   // F272: Cross-device clipboard sync
-  const clip = pushClipboardSyncItem({ text: 'ssh pi@192.168.1.50', sourceDevice: 'laptop', ttlMinutes: 120 });
+  const clip = pushClipboardSyncItem({
+    text: 'ssh pi@192.168.1.50',
+    sourceDevice: 'laptop',
+    ttlMinutes: 120,
+  });
   assert.equal(clip.sourceDevice, 'laptop');
   assert.ok((getState().clipboardHistory || []).some((c) => c.id === clip.id));
 
@@ -313,7 +319,10 @@ test('F271-F280 File & Data Sharing: QR expiring links, password/maxDownloads/re
   // F275: Workspace file search (excludes sensitive files)
   const search = searchWorkspaceFiles({ query: 'HYDROGEN_BATCH10', searchContent: true });
   assert.ok(search.hits.some((h) => h.relativePath === 'notes-alpha.md'));
-  assert.equal(search.hits.some((h) => h.relativePath.includes('.secrets')), false);
+  assert.equal(
+    search.hits.some((h) => h.relativePath.includes('.secrets')),
+    false
+  );
 
   // F276: SHA-256 duplicate file finder
   const dedupe = scanDuplicateWorkspaceFiles({ relativeDir: '.', dryRun: true });
@@ -334,7 +343,8 @@ test('F271-F280 File & Data Sharing: QR expiring links, password/maxDownloads/re
   assert.equal(watchEval.matchedRules[0].matchesCount, 1);
 
   // F279: Local image processing (SVG script strip + minimal PNG dimensions)
-  const svgInput = '<svg width="120" height="80" xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="10" height="10"/></svg>';
+  const svgInput =
+    '<svg width="120" height="80" xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="10" height="10"/></svg>';
   const imgSvg = processUploadedImage({
     fileName: 'diagram.svg',
     dataBase64: Buffer.from(svgInput, 'utf8').toString('base64'),
@@ -453,7 +463,11 @@ test('F291-F300 Testing & Quality: 300/300 Feature Test Registry, Chaos tests, P
 
   // F299: Documentation Command Verifier
   const docsCheck = verifyDocumentationCommands();
-  assert.equal(docsCheck.passed, true, `Hiányzó vagy hibás README parancsok: ${docsCheck.missingCommands.join(', ')}`);
+  assert.equal(
+    docsCheck.passed,
+    true,
+    `Hiányzó vagy hibás README parancsok: ${docsCheck.missingCommands.join(', ')}`
+  );
   assert.ok(docsCheck.checkedCommandsCount >= 10);
 
   // F300: Change-Impact Analyzer
@@ -474,8 +488,14 @@ test('Batch 10 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch10', createBatch10Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch10',
+    createBatch10Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -546,7 +566,10 @@ test('Batch 10 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
       }),
     });
     assert.equal(shareCreate.status, 200);
-    const shareJson = (await shareCreate.json()) as { ok: boolean; link: { id: string; token: string } };
+    const shareJson = (await shareCreate.json()) as {
+      ok: boolean;
+      link: { id: string; token: string };
+    };
     assert.equal(shareJson.ok, true);
 
     const badPwGet = await fetch(`${base}/api/batch10/share/${shareJson.link.token}`, {
@@ -563,7 +586,11 @@ test('Batch 10 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
     // 4. QA Registry + Overview endpoints
     const regRes = await fetch(`${base}/api/batch10/qa/registry?q=F300`);
     assert.equal(regRes.status, 200);
-    const regJson = (await regRes.json()) as { ok: boolean; totalCount: number; items: Array<{ featureId: string }> };
+    const regJson = (await regRes.json()) as {
+      ok: boolean;
+      totalCount: number;
+      items: Array<{ featureId: string }>;
+    };
     assert.equal(regJson.totalCount, 300);
     assert.ok(regJson.items.some((i) => i.featureId === 'F300'));
 
@@ -593,18 +620,34 @@ test('Batch 10 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
     NOVASWARM_AUDIT_JSONL_PATH: path.join(tmpRoot, 'audit-chain.jsonl'),
   };
 
-  const voiceCli = await execFileAsync(tsxBin, [cliScript, 'voice-brief'], { env: cliEnv, cwd: process.cwd() });
+  const voiceCli = await execFileAsync(tsxBin, [cliScript, 'voice-brief'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(voiceCli.stdout, /Hangos napi összefoglaló/);
 
-  const shareCli = await execFileAsync(tsxBin, [cliScript, 'share-file', 'cli-share.txt'], { env: cliEnv, cwd: process.cwd() });
+  const shareCli = await execFileAsync(tsxBin, [cliScript, 'share-file', 'cli-share.txt'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(shareCli.stdout, /Ideiglenes link létrehozva:/);
 
-  const regCli = await execFileAsync(tsxBin, [cliScript, 'qa-registry'], { env: cliEnv, cwd: process.cwd() });
+  const regCli = await execFileAsync(tsxBin, [cliScript, 'qa-registry'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(regCli.stdout, /300\/300 kész \(100%\)/);
 
-  const impactCli = await execFileAsync(tsxBin, [cliScript, 'qa-impact', 'server/voice/voiceSpeechSuite.ts'], { env: cliEnv, cwd: process.cwd() });
+  const impactCli = await execFileAsync(
+    tsxBin,
+    [cliScript, 'qa-impact', 'server/voice/voiceSpeechSuite.ts'],
+    { env: cliEnv, cwd: process.cwd() }
+  );
   assert.match(impactCli.stdout, /tests\/batch_10_voice_fileshare_qa\.test\.ts/);
 
-  const matrixCli = await execFileAsync(tsxBin, [cliScript, 'qa-matrix'], { env: cliEnv, cwd: process.cwd() });
+  const matrixCli = await execFileAsync(tsxBin, [cliScript, 'qa-matrix'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(matrixCli.stdout, /4\/4 sikeres/);
 });

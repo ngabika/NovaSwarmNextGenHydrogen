@@ -26,9 +26,18 @@ export interface DreamCandidate {
   conceptualRichness: number;
 }
 
-export function runLightDreamPhase(signals: ShortTermSignal[], recentChatExcerpts: string[]): DreamCandidate[] {
+export function runLightDreamPhase(
+  signals: ShortTermSignal[],
+  recentChatExcerpts: string[]
+): DreamCandidate[] {
   const seen = new Set<string>();
-  const combined: Array<{ content: string; source: string; tags: string[]; queryCount: number; createdAt: string }> = [];
+  const combined: Array<{
+    content: string;
+    source: string;
+    tags: string[];
+    queryCount: number;
+    createdAt: string;
+  }> = [];
 
   for (const sig of signals) {
     combined.push({
@@ -65,7 +74,10 @@ export function runLightDreamPhase(signals: ShortTermSignal[], recentChatExcerpt
     seen.add(key);
 
     const freqCount = freqMap.get(key) ?? 1;
-    const ageHours = Math.max(0, (Date.now() - Date.parse(item.createdAt || new Date().toISOString())) / 3_600_000);
+    const ageHours = Math.max(
+      0,
+      (Date.now() - Date.parse(item.createdAt || new Date().toISOString())) / 3_600_000
+    );
     const recency = Math.max(0.1, 1 - ageHours / 72);
     const frequency = Math.min(1, freqCount / 3);
     const queryDiversity = Math.min(1, (item.queryCount || 1) / 4);
@@ -199,7 +211,12 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   const state = getState();
 
   if (state.settings.killSwitchActive) {
-    return { executed: false, skippedReason: 'Kill switch aktív', lightCount: 0, deepPromotedCount: 0 };
+    return {
+      executed: false,
+      skippedReason: 'Kill switch aktív',
+      lightCount: 0,
+      deepPromotedCount: 0,
+    };
   }
 
   if (!opts.forceRun && opts.hardware) {
@@ -228,7 +245,10 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     }
   }
 
-  if (state.settings.dailyCostLimitEnabled && state.settings.dailySpendUsd >= state.settings.dailyCostLimitUsd) {
+  if (
+    state.settings.dailyCostLimitEnabled &&
+    state.settings.dailySpendUsd >= state.settings.dailyCostLimitUsd
+  ) {
     appendAuditLog({
       type: 'system',
       sourceAgentId: 'dreaming-engine',
@@ -292,7 +312,9 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   }
 
   // Ú22: Reflexion prompt check for agents with supervisor discrepancies or tool failures
-  const recentFailures = state.auditLogs.slice(-30).filter((l) => l.type === 'supervisor' || /\bHIBA\b/i.test(l.message));
+  const recentFailures = state.auditLogs
+    .slice(-30)
+    .filter((l) => l.type === 'supervisor' || /\bHIBA\b/i.test(l.message));
   const targetUserAgent = state.agents.find((a) => !a.isSupervisor && a.active);
   if (recentFailures.length > 0 && targetUserAgent) {
     const alreadyPending = getState().reflexionSuggestions.some(
@@ -342,7 +364,10 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   const morningDigest = [
     `Mit tanultam éjjel (${new Date().toLocaleDateString('hu-HU')}):`,
     promoted.length > 0
-      ? `• ${promoted.length} új tartós emlék elmentve (${promoted.slice(0, 3).map((p) => p.entity).join(', ')})`
+      ? `• ${promoted.length} új tartós emlék elmentve (${promoted
+          .slice(0, 3)
+          .map((p) => p.entity)
+          .join(', ')})`
       : '• Nem keletkezett új tartós emlék ebben a ciklusban',
     contradictionsResolved > 0
       ? `• ${contradictionsResolved} elavult információ felülírva frissebb ténnyel`
@@ -391,4 +416,3 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     decayStats,
   };
 }
-

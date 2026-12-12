@@ -31,7 +31,7 @@ import {
   createDefaultIncidentPlaybooks,
   createDefaultSmartChecklists,
   createDefaultUserContexts,
-} from '../power/batch8SingularityEngine';
+} from '../power/ecosystemBlueprintsEngine';
 import { novaBus } from './eventBus';
 import { syncAuditEntryToWal, syncMessageToWal } from './sqliteWal';
 
@@ -58,7 +58,9 @@ function getSecretsKeyPath(): string {
 }
 
 export function getAuditJsonlPath(): string {
-  return process.env.NOVASWARM_AUDIT_JSONL_PATH?.trim() || path.join(getDataDir(), 'audit-chain.jsonl');
+  return (
+    process.env.NOVASWARM_AUDIT_JSONL_PATH?.trim() || path.join(getDataDir(), 'audit-chain.jsonl')
+  );
 }
 
 let cachedMasterKeyHex: string | null = null;
@@ -69,7 +71,9 @@ function todayIsoDate(): string {
 }
 
 export function normalizePasswordInput(raw: string): string {
-  return String(raw ?? '').normalize('NFC').trim();
+  return String(raw ?? '')
+    .normalize('NFC')
+    .trim();
 }
 
 /** Legacy deterministic KDF kept read-only for migrating pre-audit vaults */
@@ -112,7 +116,10 @@ function getMasterKeyMaterial(): string {
 }
 
 function getAuditHmacKey(): Buffer {
-  return crypto.createHmac('sha256', getMasterKeyMaterial()).update('novaswarm-audit-hmac-v1').digest();
+  return crypto
+    .createHmac('sha256', getMasterKeyMaterial())
+    .update('novaswarm-audit-hmac-v1')
+    .digest();
 }
 
 export function encryptSecret(plaintext: string): string {
@@ -150,10 +157,7 @@ export function decryptSecret(payload: string): string {
     Buffer.from(ivHex, 'hex')
   );
   decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  const decrypted = Buffer.concat([
-    decipher.update(Buffer.from(dataHex, 'hex')),
-    decipher.final(),
-  ]);
+  const decrypted = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
   return decrypted.toString('utf8');
 }
 
@@ -293,13 +297,22 @@ export function restoreVaultBundleFromEncryptedBackup(bundle: {
   }
   const v = bundle.vault as Partial<SecretVault>;
   if (
-    (v.providerKeys !== undefined && (typeof v.providerKeys !== 'object' || v.providerKeys === null || Array.isArray(v.providerKeys))) ||
-    (v.mcpCredentials !== undefined && (typeof v.mcpCredentials !== 'object' || v.mcpCredentials === null || Array.isArray(v.mcpCredentials)))
+    (v.providerKeys !== undefined &&
+      (typeof v.providerKeys !== 'object' ||
+        v.providerKeys === null ||
+        Array.isArray(v.providerKeys))) ||
+    (v.mcpCredentials !== undefined &&
+      (typeof v.mcpCredentials !== 'object' ||
+        v.mcpCredentials === null ||
+        Array.isArray(v.mcpCredentials)))
   ) {
     throw new Error('Érvénytelen providerKeys vagy mcpCredentials szerkezet a mentésben.');
   }
   if (bundle.masterKeyHex !== undefined) {
-    if (typeof bundle.masterKeyHex !== 'string' || !/^[0-9a-f]{32,}$/i.test(bundle.masterKeyHex.trim())) {
+    if (
+      typeof bundle.masterKeyHex !== 'string' ||
+      !/^[0-9a-f]{32,}$/i.test(bundle.masterKeyHex.trim())
+    ) {
       throw new Error('Érvénytelen mesterkulcs formátum a mentésben.');
     }
   }
@@ -620,11 +633,41 @@ export function createDefaultGatewayAnalytics(): GatewayAnalytics {
     },
     spendByModel: {},
     providerHealth: {
-      gemini: { provider: 'gemini', totalCalls: 0, failedCalls: 0, avgLatencyMs: 0, lastLatencyMs: null },
-      openai: { provider: 'openai', totalCalls: 0, failedCalls: 0, avgLatencyMs: 0, lastLatencyMs: null },
-      anthropic: { provider: 'anthropic', totalCalls: 0, failedCalls: 0, avgLatencyMs: 0, lastLatencyMs: null },
-      openrouter: { provider: 'openrouter', totalCalls: 0, failedCalls: 0, avgLatencyMs: 0, lastLatencyMs: null },
-      ollama: { provider: 'ollama', totalCalls: 0, failedCalls: 0, avgLatencyMs: 0, lastLatencyMs: null },
+      gemini: {
+        provider: 'gemini',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
+      openai: {
+        provider: 'openai',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
+      anthropic: {
+        provider: 'anthropic',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
+      openrouter: {
+        provider: 'openrouter',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
+      ollama: {
+        provider: 'ollama',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
     },
   };
 }
@@ -657,8 +700,8 @@ export function createDefaultEmailConfig(): EmailConfig {
 export function createDefaultSettings(): Settings {
   const hasEnvGemini = Boolean(
     process.env.GEMINI_API_KEY &&
-      process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY' &&
-      process.env.GEMINI_API_KEY.trim().length > 8
+    process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY' &&
+    process.env.GEMINI_API_KEY.trim().length > 8
   );
   const ramMb = Math.round(os.totalmem() / (1024 * 1024));
 
@@ -739,7 +782,11 @@ export function createDefaultSettings(): Settings {
     kanbanWipLimit: 3,
     kanbanAgingHours: 48,
     federationEnabled: false,
-    instanceName: os.hostname().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32) || 'novaswarm-node',
+    instanceName:
+      os
+        .hostname()
+        .replace(/[^a-zA-Z0-9_-]/g, '-')
+        .slice(0, 32) || 'novaswarm-node',
     webAuthEnabled: true,
     webAuthHasPassword: hasWebAuthPassword(),
     autonomousKanbanWorkerEnabled: false,
@@ -784,7 +831,14 @@ export function createDefaultSettings(): Settings {
     deadManSwitchDays: 0,
     agentTemperatureBias: 0,
     hardwareAutoOptimize: true,
-    detectedHardwareTier: ramMb <= 2200 ? 'ultra_light_pi' : ramMb <= 6144 ? 'mid_sbc_vps' : ramMb <= 14336 ? 'standard_desktop' : 'workstation_gpu',
+    detectedHardwareTier:
+      ramMb <= 2200
+        ? 'ultra_light_pi'
+        : ramMb <= 6144
+          ? 'mid_sbc_vps'
+          : ramMb <= 14336
+            ? 'standard_desktop'
+            : 'workstation_gpu',
     ramWatchdogThresholdPercent: ramMb <= 2200 ? 84 : 90,
     sdCardSparingMode: ramMb <= 2200 || os.arch() === 'arm64' || os.arch() === 'arm',
     hybridLocalFirst: true,
@@ -1074,9 +1128,7 @@ export function createInitialState(): NovaSwarmState {
     watchedPages: [],
     flashcards: [],
     dailyJournals: [],
-    sharedLists: [
-      { id: 'list-default', name: 'Bevásárlólista', items: [] },
-    ],
+    sharedLists: [{ id: 'list-default', name: 'Bevásárlólista', items: [] }],
     subscriptions: [],
     agentBenchmarks: [],
     dynamicTools: [],
@@ -1139,7 +1191,8 @@ export function createInitialState(): NovaSwarmState {
         id: 'macro-night-cleanup',
         slug: 'takaritas',
         name: 'Éjszakai Rendszertakarítás',
-        description: 'RAM őrszem tisztítás, SD puffer kiírás és tétlen Ollama modell ürítés egy kattintással.',
+        description:
+          'RAM őrszem tisztítás, SD puffer kiírás és tétlen Ollama modell ürítés egy kattintással.',
         steps: ['ram_watchdog', 'sd_flush', 'ollama_unload'],
         runCount: 0,
       },
@@ -1147,7 +1200,8 @@ export function createInitialState(): NovaSwarmState {
         id: 'macro-full-health',
         slug: 'korkep',
         name: 'Teljes Állapot & Hálózat Kórkép',
-        description: 'Öngyógyító démon, Docker konténer javítás, LAN őrszem és forenzikus folyamatkép.',
+        description:
+          'Öngyógyító démon, Docker konténer javítás, LAN őrszem és forenzikus folyamatkép.',
         steps: ['self_heal', 'docker_heal', 'lan_sentinel', 'forensic_snapshot'],
         runCount: 0,
       },
@@ -1159,7 +1213,8 @@ export function createInitialState(): NovaSwarmState {
     quoteDeck: [
       {
         id: 'quote-init-1',
-        quote: 'A legegyszerűbb autonóm rendszer az, amely csendben elvégzi a munkát és csak akkor szól, ha számít.',
+        quote:
+          'A legegyszerűbb autonóm rendszer az, amely csendben elvégzi a munkát és csak akkor szól, ha számít.',
         author: 'NovaSwarm Alapelv',
         source: 'Rendszerfilozófia',
         pinned: true,
@@ -1252,7 +1307,12 @@ export function createInitialState(): NovaSwarmState {
         description: 'Nappali lámpa felkapcsolás, redőny nyitás és reggeli fűtés indítása.',
         actions: [
           { deviceIdOrEntity: 'light.nappali', label: 'Nappali világítás', action: 'turn_on' },
-          { deviceIdOrEntity: 'climate.nappali', label: 'Fűtés komfort (21.5°C)', action: 'set_temp', params: { tempC: 21.5 } },
+          {
+            deviceIdOrEntity: 'climate.nappali',
+            label: 'Fűtés komfort (21.5°C)',
+            action: 'set_temp',
+            params: { tempC: 21.5 },
+          },
         ],
         lastRunAt: null,
         createdAt: now,
@@ -1263,8 +1323,17 @@ export function createInitialState(): NovaSwarmState {
         name: 'Este',
         description: 'Hangulatvilágítás tompítása és éjszakai zár-ellenőrzés.',
         actions: [
-          { deviceIdOrEntity: 'light.nappali', label: 'Hangulatvilágítás 35%', action: 'dim', params: { brightnessPct: 35 } },
-          { deviceIdOrEntity: 'binary_sensor.bejrat', label: 'Nyitásérzékelő ellenőrzése', action: 'check' },
+          {
+            deviceIdOrEntity: 'light.nappali',
+            label: 'Hangulatvilágítás 35%',
+            action: 'dim',
+            params: { brightnessPct: 35 },
+          },
+          {
+            deviceIdOrEntity: 'binary_sensor.bejrat',
+            label: 'Nyitásérzékelő ellenőrzése',
+            action: 'check',
+          },
         ],
         lastRunAt: null,
         createdAt: now,
@@ -1276,7 +1345,12 @@ export function createInitialState(): NovaSwarmState {
         description: 'Minden lámpa és okoskonnektor lekapcsolása, takarékos hőfok.',
         actions: [
           { deviceIdOrEntity: 'group.all_lights', label: 'Minden lámpa KI', action: 'turn_off' },
-          { deviceIdOrEntity: 'climate.nappali', label: 'Eco mód (18°C)', action: 'set_temp', params: { tempC: 18 } },
+          {
+            deviceIdOrEntity: 'climate.nappali',
+            label: 'Eco mód (18°C)',
+            action: 'set_temp',
+            params: { tempC: 18 },
+          },
         ],
         lastRunAt: null,
         createdAt: now,
@@ -1315,14 +1389,38 @@ export function createInitialState(): NovaSwarmState {
     snmpMetricSamples: [],
     printerNasReports: [],
     telegramTopicRoutes: [
-      { id: 'topic-alerts', topicName: 'Riasztások', category: 'alerts', messageThreadId: 10, enabled: true },
-      { id: 'topic-reports', topicName: 'Jelentések', category: 'reports', messageThreadId: 20, enabled: true },
+      {
+        id: 'topic-alerts',
+        topicName: 'Riasztások',
+        category: 'alerts',
+        messageThreadId: 10,
+        enabled: true,
+      },
+      {
+        id: 'topic-reports',
+        topicName: 'Jelentések',
+        category: 'reports',
+        messageThreadId: 20,
+        enabled: true,
+      },
     ],
     telegramQuickButtons: [
-      { id: 'tgbtn-status', label: '📊 Állapot', callbackCommand: '/statusz', row: 0, enabled: true },
+      {
+        id: 'tgbtn-status',
+        label: '📊 Állapot',
+        callbackCommand: '/statusz',
+        row: 0,
+        enabled: true,
+      },
       { id: 'tgbtn-korkep', label: '🩺 Kórkép', callbackCommand: '/korkep', row: 0, enabled: true },
       { id: 'tgbtn-kanban', label: '📋 Kanban', callbackCommand: '/kanban', row: 1, enabled: true },
-      { id: 'tgbtn-stop', label: '🛑 Vészleállítás', callbackCommand: '/stop', row: 1, enabled: true },
+      {
+        id: 'tgbtn-stop',
+        label: '🛑 Vészleállítás',
+        callbackCommand: '/stop',
+        row: 1,
+        enabled: true,
+      },
     ],
     dailyEmailDigestConfig: {
       enabled: false,
@@ -1562,18 +1660,30 @@ export function createInitialState(): NovaSwarmState {
   };
 }
 
-export function createDefaultAgentRoleTemplates(now = new Date().toISOString()): AgentRoleTemplate[] {
+export function createDefaultAgentRoleTemplates(
+  now = new Date().toISOString()
+): AgentRoleTemplate[] {
   return [
     {
       id: 'roletpl-secretary',
       key: 'secretary',
       name: 'Személyi Titkár',
       roleTitle: 'Titkár & Napirend-koordinátor',
-      description: 'Naptár, levelezés, emlékeztetők és tömör napi összefoglalók készítése szigorú PII-védelemmel.',
-      defaultSystemPrompt: 'Te egy precíz magyar személyi titkár ágens vagy. Tömör napi összefoglalókat, napirendet és teendőlistát készítesz, külső írást csak jóváhagyással végzel.',
+      description:
+        'Naptár, levelezés, emlékeztetők és tömör napi összefoglalók készítése szigorú PII-védelemmel.',
+      defaultSystemPrompt:
+        'Te egy precíz magyar személyi titkár ágens vagy. Tömör napi összefoglalókat, napirendet és teendőlistát készítesz, külső írást csak jóváhagyással végzel.',
       recommendedProvider: 'gemini',
       toneProfileId: 'tone-friendly-secretary',
-      permissions: { memoryRead: true, memoryWrite: true, webSearch: false, mcpCall: true, hostExec: false, externalWrite: false, piiAccess: false },
+      permissions: {
+        memoryRead: true,
+        memoryWrite: true,
+        webSearch: false,
+        mcpCall: true,
+        hostExec: false,
+        externalWrite: false,
+        piiAccess: false,
+      },
       builtIn: true,
       createdAt: now,
     },
@@ -1582,11 +1692,21 @@ export function createDefaultAgentRoleTemplates(now = new Date().toISOString()):
       key: 'devops',
       name: 'DevOps & Pi Mérnök',
       roleTitle: 'Rendszer- és DevOps Mérnök',
-      description: 'Docker, systemd, naplóelemzés, hálózati diagnosztika és biztonságos deploy ellenőrzés.',
-      defaultSystemPrompt: 'Te egy szigorú DevOps és Raspberry Pi rendszermérnök ágens vagy. Parancsfuttatás előtt mindig ellenőrizd a kockázatot és készíts visszagörgetési tervet.',
+      description:
+        'Docker, systemd, naplóelemzés, hálózati diagnosztika és biztonságos deploy ellenőrzés.',
+      defaultSystemPrompt:
+        'Te egy szigorú DevOps és Raspberry Pi rendszermérnök ágens vagy. Parancsfuttatás előtt mindig ellenőrizd a kockázatot és készíts visszagörgetési tervet.',
       recommendedProvider: 'ollama',
       toneProfileId: 'tone-concise-engineer',
-      permissions: { memoryRead: true, memoryWrite: true, webSearch: true, mcpCall: true, hostExec: true, externalWrite: false, piiAccess: false },
+      permissions: {
+        memoryRead: true,
+        memoryWrite: true,
+        webSearch: true,
+        mcpCall: true,
+        hostExec: true,
+        externalWrite: false,
+        piiAccess: false,
+      },
       builtIn: true,
       createdAt: now,
     },
@@ -1595,11 +1715,21 @@ export function createDefaultAgentRoleTemplates(now = new Date().toISOString()):
       key: 'researcher',
       name: 'Mélykutató & Elemző',
       roleTitle: 'Forráskritikus Kutató',
-      description: 'Webes és helyi RAG kutatás forráshivatkozásokkal, adatprofilozással és összehasonlító mátrixokkal.',
-      defaultSystemPrompt: 'Te egy alapos kutató ágens vagy. Minden állítást jelölj forrással ([1], [2]), különítsd el a tényeket a feltételezésektől.',
+      description:
+        'Webes és helyi RAG kutatás forráshivatkozásokkal, adatprofilozással és összehasonlító mátrixokkal.',
+      defaultSystemPrompt:
+        'Te egy alapos kutató ágens vagy. Minden állítást jelölj forrással ([1], [2]), különítsd el a tényeket a feltételezésektől.',
       recommendedProvider: 'gemini',
       toneProfileId: 'tone-formal-analyst',
-      permissions: { memoryRead: true, memoryWrite: true, webSearch: true, mcpCall: false, hostExec: false, externalWrite: false, piiAccess: false },
+      permissions: {
+        memoryRead: true,
+        memoryWrite: true,
+        webSearch: true,
+        mcpCall: false,
+        hostExec: false,
+        externalWrite: false,
+        piiAccess: false,
+      },
       builtIn: true,
       createdAt: now,
     },
@@ -1608,45 +1738,85 @@ export function createDefaultAgentRoleTemplates(now = new Date().toISOString()):
       key: 'teacher',
       name: 'Sokratészi Tanár & Mentor',
       roleTitle: 'Oktató & Tanulás-támogató',
-      description: 'Lépésenkénti magyarázat, kvízek, SM-2 kártyák és érthető példák személyre szabott ütemben.',
-      defaultSystemPrompt: 'Te egy türelmes, sokratészi tanár ágens vagy. Előbb ellenőrző kérdésekkel mérd fel a megértést, majd adj világos példákat.',
+      description:
+        'Lépésenkénti magyarázat, kvízek, SM-2 kártyák és érthető példák személyre szabott ütemben.',
+      defaultSystemPrompt:
+        'Te egy türelmes, sokratészi tanár ágens vagy. Előbb ellenőrző kérdésekkel mérd fel a megértést, majd adj világos példákat.',
       recommendedProvider: 'gemini',
       toneProfileId: 'tone-socratic-teacher',
-      permissions: { memoryRead: true, memoryWrite: true, webSearch: true, mcpCall: false, hostExec: false, externalWrite: false, piiAccess: false },
+      permissions: {
+        memoryRead: true,
+        memoryWrite: true,
+        webSearch: true,
+        mcpCall: false,
+        hostExec: false,
+        externalWrite: false,
+        piiAccess: false,
+      },
       builtIn: true,
       createdAt: now,
     },
   ];
 }
 
-export function createDefaultAgentTeamTemplates(now = new Date().toISOString()): AgentTeamTemplate[] {
+export function createDefaultAgentTeamTemplates(
+  now = new Date().toISOString()
+): AgentTeamTemplate[] {
   return [
     {
       id: 'teamtpl-delivery-trio',
       name: 'Tervező + Végrehajtó + Ellenőrző Trió (F232)',
-      description: 'Klasszikus háromlépéses mérnöki csapat: a Tervező bontja a feladatot, a Végrehajtó kivitelezi, az Ellenőrző auditálja.',
+      description:
+        'Klasszikus háromlépéses mérnöki csapat: a Tervező bontja a feladatot, a Végrehajtó kivitelezi, az Ellenőrző auditálja.',
       builtIn: true,
       members: [
         {
           name: 'Tervező Építész',
           roleTemplateKey: 'researcher',
           roleTitle: 'Tervező',
-          systemPrompt: 'Bontsd le a célt ellenőrizhető részfeladatokra, kockázatokra és elfogadási kritériumokra.',
-          permissions: { memoryRead: true, memoryWrite: true, webSearch: true, mcpCall: false, hostExec: false, externalWrite: false, piiAccess: false },
+          systemPrompt:
+            'Bontsd le a célt ellenőrizhető részfeladatokra, kockázatokra és elfogadási kritériumokra.',
+          permissions: {
+            memoryRead: true,
+            memoryWrite: true,
+            webSearch: true,
+            mcpCall: false,
+            hostExec: false,
+            externalWrite: false,
+            piiAccess: false,
+          },
         },
         {
           name: 'Végrehajtó Mérnök',
           roleTemplateKey: 'devops',
           roleTitle: 'Végrehajtó',
-          systemPrompt: 'Hajtsd végre a jóváhagyott terv lépéseit pontosan, minimális hatáskörrel és ellenőrizhető kimenettel.',
-          permissions: { memoryRead: true, memoryWrite: true, webSearch: false, mcpCall: true, hostExec: true, externalWrite: false, piiAccess: false },
+          systemPrompt:
+            'Hajtsd végre a jóváhagyott terv lépéseit pontosan, minimális hatáskörrel és ellenőrizhető kimenettel.',
+          permissions: {
+            memoryRead: true,
+            memoryWrite: true,
+            webSearch: false,
+            mcpCall: true,
+            hostExec: true,
+            externalWrite: false,
+            piiAccess: false,
+          },
         },
         {
           name: 'Minőség-ellenőr Auditor',
           roleTemplateKey: 'teacher',
           roleTitle: 'Ellenőrző',
-          systemPrompt: 'Auditáld a végrehajtás eredményét, szűrd ki a hibákat, PII-szivárgást és hamis sikert.',
-          permissions: { memoryRead: true, memoryWrite: false, webSearch: false, mcpCall: false, hostExec: false, externalWrite: false, piiAccess: false },
+          systemPrompt:
+            'Auditáld a végrehajtás eredményét, szűrd ki a hibákat, PII-szivárgást és hamis sikert.',
+          permissions: {
+            memoryRead: true,
+            memoryWrite: false,
+            webSearch: false,
+            mcpCall: false,
+            hostExec: false,
+            externalWrite: false,
+            piiAccess: false,
+          },
         },
       ],
       createdAt: now,
@@ -1654,22 +1824,41 @@ export function createDefaultAgentTeamTemplates(now = new Date().toISOString()):
     {
       id: 'teamtpl-home-concierge',
       name: 'Otthoni Titkár + Kutató Páros',
-      description: 'Mindennapi szervezéshez és forráskutatáshoz hangolt könnyűsúlyú kétágenses csapat.',
+      description:
+        'Mindennapi szervezéshez és forráskutatáshoz hangolt könnyűsúlyú kétágenses csapat.',
       builtIn: true,
       members: [
         {
           name: 'Otthoni Titkár',
           roleTemplateKey: 'secretary',
           roleTitle: 'Titkár',
-          systemPrompt: 'Kezeld a napi teendőket és emlékeztetőket érthetően, adatvédelmi szűrővel.',
-          permissions: { memoryRead: true, memoryWrite: true, webSearch: false, mcpCall: true, hostExec: false, externalWrite: false, piiAccess: false },
+          systemPrompt:
+            'Kezeld a napi teendőket és emlékeztetőket érthetően, adatvédelmi szűrővel.',
+          permissions: {
+            memoryRead: true,
+            memoryWrite: true,
+            webSearch: false,
+            mcpCall: true,
+            hostExec: false,
+            externalWrite: false,
+            piiAccess: false,
+          },
         },
         {
           name: 'Háttérkutató',
           roleTemplateKey: 'researcher',
           roleTitle: 'Kutató',
-          systemPrompt: 'Keress megbízható forrásokat és készíts rövid döntéstámogató összefoglalót.',
-          permissions: { memoryRead: true, memoryWrite: true, webSearch: true, mcpCall: false, hostExec: false, externalWrite: false, piiAccess: false },
+          systemPrompt:
+            'Keress megbízható forrásokat és készíts rövid döntéstámogató összefoglalót.',
+          permissions: {
+            memoryRead: true,
+            memoryWrite: true,
+            webSearch: true,
+            mcpCall: false,
+            hostExec: false,
+            externalWrite: false,
+            piiAccess: false,
+          },
         },
       ],
       createdAt: now,
@@ -1684,7 +1873,8 @@ export function createDefaultAgentToneProfiles(now = new Date().toISOString()): 
       name: 'Tömör mérnök',
       formality: 'balanced',
       conciseness: 'brief',
-      styleGuidance: 'Válaszolj lényegre törően, parancssori vagy lépéslistás formában, felesleges udvariaskodás nélkül.',
+      styleGuidance:
+        'Válaszolj lényegre törően, parancssori vagy lépéslistás formában, felesleges udvariaskodás nélkül.',
       builtIn: true,
       createdAt: now,
     },
@@ -1693,7 +1883,8 @@ export function createDefaultAgentToneProfiles(now = new Date().toISOString()): 
       name: 'Barátságos titkár',
       formality: 'balanced',
       conciseness: 'standard',
-      styleGuidance: 'Legyél udvarias, strukturált, emeld ki a határidőket és a következő ajánlott lépést.',
+      styleGuidance:
+        'Legyél udvarias, strukturált, emeld ki a határidőket és a következő ajánlott lépést.',
       builtIn: true,
       createdAt: now,
     },
@@ -1702,7 +1893,8 @@ export function createDefaultAgentToneProfiles(now = new Date().toISOString()): 
       name: 'Hivatalos elemző',
       formality: 'formal',
       conciseness: 'detailed',
-      styleGuidance: 'Használj tárgyilagos üzleti nyelvezetet, hivatkozz számadatokra és kockázati szempontokra.',
+      styleGuidance:
+        'Használj tárgyilagos üzleti nyelvezetet, hivatkozz számadatokra és kockázati szempontokra.',
       builtIn: true,
       createdAt: now,
     },
@@ -1711,7 +1903,8 @@ export function createDefaultAgentToneProfiles(now = new Date().toISOString()): 
       name: 'Sokratészi tanár',
       formality: 'casual',
       conciseness: 'standard',
-      styleGuidance: 'Magyarázz közérthető analógiákkal, és zárj 1-2 elgondolkodtató ellenőrző kérdéssel.',
+      styleGuidance:
+        'Magyarázz közérthető analógiákkal, és zárj 1-2 elgondolkodtató ellenőrző kérdéssel.',
       builtIn: true,
       createdAt: now,
     },
@@ -1720,11 +1913,51 @@ export function createDefaultAgentToneProfiles(now = new Date().toISOString()): 
 
 export function createDefaultPrivacyRetentionRules(): PrivacyRetentionRule[] {
   return [
-    { id: 'ret-messages-90d', category: 'messages', label: 'Régi beszélgetési üzenetek', maxAgeDays: 90, enabled: false, lastAppliedAt: null, lastPurgedCount: 0 },
-    { id: 'ret-routed-calls-30d', category: 'routed_calls', label: 'LLM routing hívási telemetria', maxAgeDays: 30, enabled: true, lastAppliedAt: null, lastPurgedCount: 0 },
-    { id: 'ret-archived-docs-365d', category: 'archived_docs', label: 'Archivált dokumentumok', maxAgeDays: 365, enabled: false, lastAppliedAt: null, lastPurgedCount: 0 },
-    { id: 'ret-low-salience-mem-180d', category: 'memories_low_salience', label: 'Alacsony fontosságú (cold) memóriák', maxAgeDays: 180, enabled: false, lastAppliedAt: null, lastPurgedCount: 0 },
-    { id: 'ret-access-logs-60d', category: 'access_logs', label: 'Adat-hozzáférési napló (nem az audit lánc!)', maxAgeDays: 60, enabled: true, lastAppliedAt: null, lastPurgedCount: 0 },
+    {
+      id: 'ret-messages-90d',
+      category: 'messages',
+      label: 'Régi beszélgetési üzenetek',
+      maxAgeDays: 90,
+      enabled: false,
+      lastAppliedAt: null,
+      lastPurgedCount: 0,
+    },
+    {
+      id: 'ret-routed-calls-30d',
+      category: 'routed_calls',
+      label: 'LLM routing hívási telemetria',
+      maxAgeDays: 30,
+      enabled: true,
+      lastAppliedAt: null,
+      lastPurgedCount: 0,
+    },
+    {
+      id: 'ret-archived-docs-365d',
+      category: 'archived_docs',
+      label: 'Archivált dokumentumok',
+      maxAgeDays: 365,
+      enabled: false,
+      lastAppliedAt: null,
+      lastPurgedCount: 0,
+    },
+    {
+      id: 'ret-low-salience-mem-180d',
+      category: 'memories_low_salience',
+      label: 'Alacsony fontosságú (cold) memóriák',
+      maxAgeDays: 180,
+      enabled: false,
+      lastAppliedAt: null,
+      lastPurgedCount: 0,
+    },
+    {
+      id: 'ret-access-logs-60d',
+      category: 'access_logs',
+      label: 'Adat-hozzáférési napló (nem az audit lánc!)',
+      maxAgeDays: 60,
+      enabled: true,
+      lastAppliedAt: null,
+      lastPurgedCount: 0,
+    },
   ];
 }
 
@@ -1737,7 +1970,8 @@ let preserveInMemoryTestMode = false;
 export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): NovaSwarmState {
   const statePath = getStatePath();
   const base = createInitialState();
-  const source = existing ?? (fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : {});
+  const source =
+    existing ?? (fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : {});
 
   const mergedSettings: Settings = {
     ...base.settings,
@@ -1750,7 +1984,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       ? 'ngabika/NovaSwarmNextGenHydrogen'
       : source.settings.otaRepoSlug,
     dashboardWidgets:
-      Array.isArray(source.settings?.dashboardWidgets) && source.settings.dashboardWidgets.length > 0
+      Array.isArray(source.settings?.dashboardWidgets) &&
+      source.settings.dashboardWidgets.length > 0
         ? source.settings.dashboardWidgets
         : base.settings.dashboardWidgets,
     providerKeys: {
@@ -1761,9 +1996,12 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       ...base.settings.manualModelPriority,
       ...(source.settings?.manualModelPriority || {}),
     },
-    modelBlocklist: Array.isArray(source.settings?.modelBlocklist) ? source.settings.modelBlocklist : [],
+    modelBlocklist: Array.isArray(source.settings?.modelBlocklist)
+      ? source.settings.modelBlocklist
+      : [],
     taskModelRankingOverrides:
-      source.settings?.taskModelRankingOverrides && typeof source.settings.taskModelRankingOverrides === 'object'
+      source.settings?.taskModelRankingOverrides &&
+      typeof source.settings.taskModelRankingOverrides === 'object'
         ? source.settings.taskModelRankingOverrides
         : {},
     providerOrder:
@@ -1777,7 +2015,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       ? source.settings.ollamaCleanupSuggestions
       : [],
     mcpWhitelistedCatalogSources:
-      Array.isArray(source.settings?.mcpWhitelistedCatalogSources) && source.settings.mcpWhitelistedCatalogSources.length > 0
+      Array.isArray(source.settings?.mcpWhitelistedCatalogSources) &&
+      source.settings.mcpWhitelistedCatalogSources.length > 0
         ? source.settings.mcpWhitelistedCatalogSources
         : base.settings.mcpWhitelistedCatalogSources,
     emailCalendarWriteEnabled: Boolean(source.settings?.emailCalendarWriteEnabled),
@@ -1801,7 +2040,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
         : 'normal',
     highContrastMode: Boolean(source.settings?.highContrastMode),
     energyKwhPriceHuf:
-      typeof source.settings?.energyKwhPriceHuf === 'number' && source.settings.energyKwhPriceHuf > 0
+      typeof source.settings?.energyKwhPriceHuf === 'number' &&
+      source.settings.energyKwhPriceHuf > 0
         ? source.settings.energyKwhPriceHuf
         : base.settings.energyKwhPriceHuf,
     cameraCloudUploadAllowed: Boolean(source.settings?.cameraCloudUploadAllowed),
@@ -1812,7 +2052,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     quietHoursStart: source.settings?.quietHoursStart || base.settings.quietHoursStart,
     quietHoursEnd: source.settings?.quietHoursEnd || base.settings.quietHoursEnd,
     digestIntervalMinutes:
-      typeof source.settings?.digestIntervalMinutes === 'number' && source.settings.digestIntervalMinutes >= 5
+      typeof source.settings?.digestIntervalMinutes === 'number' &&
+      source.settings.digestIntervalMinutes >= 5
         ? source.settings.digestIntervalMinutes
         : base.settings.digestIntervalMinutes,
     multilingualAutoReplyEnabled:
@@ -1826,13 +2067,16 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
         : base.settings.smarthomePresenceHomeDelayMin,
     financeCloudAiAllowed: Boolean(source.settings?.financeCloudAiAllowed),
     focusGuardActive: Boolean(source.settings?.focusGuardActive),
-    focusGuardUntil: typeof source.settings?.focusGuardUntil === 'string' ? source.settings.focusGuardUntil : null,
+    focusGuardUntil:
+      typeof source.settings?.focusGuardUntil === 'string' ? source.settings.focusGuardUntil : null,
     focusGuardAllowUrgent:
       typeof source.settings?.focusGuardAllowUrgent === 'boolean'
         ? source.settings.focusGuardAllowUrgent
         : true,
     healthCloudAiAllowed: Boolean(source.settings?.healthCloudAiAllowed),
-    healthDietProfileConfigured: hasNamedSecret('health_diet_profile_enc') || Boolean(source.settings?.healthDietProfileConfigured),
+    healthDietProfileConfigured:
+      hasNamedSecret('health_diet_profile_enc') ||
+      Boolean(source.settings?.healthDietProfileConfigured),
     privacyLocalOnlySensitive:
       typeof source.settings?.privacyLocalOnlySensitive === 'boolean'
         ? source.settings.privacyLocalOnlySensitive
@@ -1846,22 +2090,26 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
         ? source.settings.riskBasedPostAlertInFullMode
         : base.settings.riskBasedPostAlertInFullMode,
     voiceProfileSpeed:
-      typeof source.settings?.voiceProfileSpeed === 'number' && Number.isFinite(source.settings.voiceProfileSpeed)
+      typeof source.settings?.voiceProfileSpeed === 'number' &&
+      Number.isFinite(source.settings.voiceProfileSpeed)
         ? Math.max(0.5, Math.min(2.0, Number(source.settings.voiceProfileSpeed.toFixed(2))))
         : base.settings.voiceProfileSpeed,
     voiceProfilePitch:
-      typeof source.settings?.voiceProfilePitch === 'number' && Number.isFinite(source.settings.voiceProfilePitch)
+      typeof source.settings?.voiceProfilePitch === 'number' &&
+      Number.isFinite(source.settings.voiceProfilePitch)
         ? Math.max(0.5, Math.min(2.0, Number(source.settings.voiceProfilePitch.toFixed(2))))
         : base.settings.voiceProfilePitch,
     voiceProfileVoiceName:
-      typeof source.settings?.voiceProfileVoiceName === 'string' && source.settings.voiceProfileVoiceName.trim()
+      typeof source.settings?.voiceProfileVoiceName === 'string' &&
+      source.settings.voiceProfileVoiceName.trim()
         ? source.settings.voiceProfileVoiceName.trim()
         : base.settings.voiceProfileVoiceName,
     voiceNightQuietEnabled:
       typeof source.settings?.voiceNightQuietEnabled === 'boolean'
         ? source.settings.voiceNightQuietEnabled
         : base.settings.voiceNightQuietEnabled,
-    voiceNightQuietStart: source.settings?.voiceNightQuietStart || base.settings.voiceNightQuietStart,
+    voiceNightQuietStart:
+      source.settings?.voiceNightQuietStart || base.settings.voiceNightQuietStart,
     voiceNightQuietEnd: source.settings?.voiceNightQuietEnd || base.settings.voiceNightQuietEnd,
     voiceActionFeedbackEnabled:
       typeof source.settings?.voiceActionFeedbackEnabled === 'boolean'
@@ -1872,7 +2120,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       typeof source.settings?.downloadManagerAllowExternal === 'boolean'
         ? source.settings.downloadManagerAllowExternal
         : base.settings.downloadManagerAllowExternal,
-    syncthingUrl: typeof source.settings?.syncthingUrl === 'string' ? source.settings.syncthingUrl : '',
+    syncthingUrl:
+      typeof source.settings?.syncthingUrl === 'string' ? source.settings.syncthingUrl : '',
     qaMockProvidersEnabled: Boolean(source.settings?.qaMockProvidersEnabled),
   };
 
@@ -1896,7 +2145,8 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     });
   }
 
-  const rawAgents: Agent[] = Array.isArray(source.agents) && source.agents.length > 0 ? source.agents : base.agents;
+  const rawAgents: Agent[] =
+    Array.isArray(source.agents) && source.agents.length > 0 ? source.agents : base.agents;
   const agents: Agent[] = rawAgents.map((a) => ({
     ...a,
     dailySpendUsd: a.dailySpendUsd ?? 0,
@@ -1951,7 +2201,9 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     federationPeers: Array.isArray(source.federationPeers) ? source.federationPeers : [],
     uptimeTargets: Array.isArray(source.uptimeTargets) ? source.uptimeTargets : [],
     dreamSkillDrafts: Array.isArray(source.dreamSkillDrafts) ? source.dreamSkillDrafts : [],
-    reflexionSuggestions: Array.isArray(source.reflexionSuggestions) ? source.reflexionSuggestions : [],
+    reflexionSuggestions: Array.isArray(source.reflexionSuggestions)
+      ? source.reflexionSuggestions
+      : [],
     promptTemplates:
       Array.isArray(source.promptTemplates) && source.promptTemplates.length > 0
         ? source.promptTemplates
@@ -1963,7 +2215,9 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       ...base.emailConfig,
       ...(source.emailConfig || {}),
       hasPassword: hasNamedSecret('email_password'),
-      recentEmails: Array.isArray(source.emailConfig?.recentEmails) ? source.emailConfig.recentEmails : [],
+      recentEmails: Array.isArray(source.emailConfig?.recentEmails)
+        ? source.emailConfig.recentEmails
+        : [],
     },
     calendarEvents: Array.isArray(source.calendarEvents) ? source.calendarEvents : [],
     smartHomeDevices: Array.isArray(source.smartHomeDevices) ? source.smartHomeDevices : [],
@@ -1977,7 +2231,9 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     sslTargets: Array.isArray(source.sslTargets) ? source.sslTargets : [],
     researchReports: Array.isArray(source.researchReports) ? source.researchReports : [],
     savedApiRequests: Array.isArray(source.savedApiRequests) ? source.savedApiRequests : [],
-    databaseConnections: Array.isArray(source.databaseConnections) ? source.databaseConnections : [],
+    databaseConnections: Array.isArray(source.databaseConnections)
+      ? source.databaseConnections
+      : [],
     watchedPages: Array.isArray(source.watchedPages) ? source.watchedPages : [],
     flashcards: Array.isArray(source.flashcards) ? source.flashcards : [],
     dailyJournals: Array.isArray(source.dailyJournals) ? source.dailyJournals : [],
@@ -1993,29 +2249,31 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     packages: Array.isArray(source.packages)
       ? source.packages
       : Array.isArray((source as { packageOrders?: unknown[] }).packageOrders)
-      ? ((source as { packageOrders?: NovaSwarmState['packages'] }).packageOrders ?? [])
-      : [],
+        ? ((source as { packageOrders?: NovaSwarmState['packages'] }).packageOrders ?? [])
+        : [],
     vehicleMaintenance: Array.isArray(source.vehicleMaintenance)
       ? source.vehicleMaintenance
       : Array.isArray((source as { maintenanceItems?: unknown[] }).maintenanceItems)
-      ? ((source as { maintenanceItems?: NovaSwarmState['vehicleMaintenance'] }).maintenanceItems ?? [])
-      : [],
+        ? ((source as { maintenanceItems?: NovaSwarmState['vehicleMaintenance'] })
+            .maintenanceItems ?? [])
+        : [],
     homeInventory: Array.isArray(source.homeInventory)
       ? source.homeInventory
       : Array.isArray((source as { inventoryItems?: unknown[] }).inventoryItems)
-      ? ((source as { inventoryItems?: NovaSwarmState['homeInventory'] }).inventoryItems ?? [])
-      : [],
+        ? ((source as { inventoryItems?: NovaSwarmState['homeInventory'] }).inventoryItems ?? [])
+        : [],
     sharedLinks: Array.isArray(source.sharedLinks)
       ? source.sharedLinks
       : Array.isArray((source as { sharedPortalLinks?: unknown[] }).sharedPortalLinks)
-      ? ((source as { sharedPortalLinks?: NovaSwarmState['sharedLinks'] }).sharedPortalLinks ?? [])
-      : [],
+        ? ((source as { sharedPortalLinks?: NovaSwarmState['sharedLinks'] }).sharedPortalLinks ??
+          [])
+        : [],
     bookmarks: Array.isArray(source.bookmarks) ? source.bookmarks : [],
     mealPlan: Array.isArray(source.mealPlan)
       ? source.mealPlan
       : Array.isArray((source as { mealPlans?: unknown[] }).mealPlans)
-      ? ((source as { mealPlans?: NovaSwarmState['mealPlan'] }).mealPlans ?? [])
-      : [],
+        ? ((source as { mealPlans?: NovaSwarmState['mealPlan'] }).mealPlans ?? [])
+        : [],
     wolDevices: Array.isArray(source.wolDevices) ? source.wolDevices : [],
     clusterNodes: Array.isArray(source.clusterNodes) ? source.clusterNodes : [],
     notaryRecords: Array.isArray(source.notaryRecords) ? source.notaryRecords : [],
@@ -2061,9 +2319,13 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     lastForensicReport: source.lastForensicReport ?? null,
     decisionLogs: Array.isArray(source.decisionLogs) ? source.decisionLogs : [],
     quoteDeck:
-      Array.isArray(source.quoteDeck) && source.quoteDeck.length > 0 ? source.quoteDeck : base.quoteDeck,
+      Array.isArray(source.quoteDeck) && source.quoteDeck.length > 0
+        ? source.quoteDeck
+        : base.quoteDeck,
     countdownTimers: Array.isArray(source.countdownTimers) ? source.countdownTimers : [],
-    medicationReminders: Array.isArray(source.medicationReminders) ? source.medicationReminders : [],
+    medicationReminders: Array.isArray(source.medicationReminders)
+      ? source.medicationReminders
+      : [],
     lentItems: Array.isArray(source.lentItems) ? source.lentItems : [],
     fuelLogs: Array.isArray(source.fuelLogs) ? source.fuelLogs : [],
     savingsGoals: Array.isArray(source.savingsGoals) ? source.savingsGoals : [],
@@ -2084,12 +2346,16 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       Array.isArray(source.userContextProfiles) && source.userContextProfiles.length > 0
         ? source.userContextProfiles
         : base.userContextProfiles,
-    writingStyleSamples: Array.isArray(source.writingStyleSamples) ? source.writingStyleSamples : [],
+    writingStyleSamples: Array.isArray(source.writingStyleSamples)
+      ? source.writingStyleSamples
+      : [],
     factVault: Array.isArray(source.factVault) ? source.factVault : [],
     goalTrees: Array.isArray(source.goalTrees) ? source.goalTrees : [],
     agentHandoffs: Array.isArray(source.agentHandoffs) ? source.agentHandoffs : [],
     decisionMatrixRuns: Array.isArray(source.decisionMatrixRuns) ? source.decisionMatrixRuns : [],
-    scenarioSimulations: Array.isArray(source.scenarioSimulations) ? source.scenarioSimulations : [],
+    scenarioSimulations: Array.isArray(source.scenarioSimulations)
+      ? source.scenarioSimulations
+      : [],
     redTeamCritiques: Array.isArray(source.redTeamCritiques) ? source.redTeamCritiques : [],
     studyPlans: Array.isArray(source.studyPlans) ? source.studyPlans : [],
     meetingBriefs: Array.isArray(source.meetingBriefs) ? source.meetingBriefs : [],
@@ -2102,12 +2368,16 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       Array.isArray(source.codeSnippets) && source.codeSnippets.length > 0
         ? source.codeSnippets
         : base.codeSnippets,
-    architectureBlueprints: Array.isArray(source.architectureBlueprints) ? source.architectureBlueprints : [],
+    architectureBlueprints: Array.isArray(source.architectureBlueprints)
+      ? source.architectureBlueprints
+      : [],
     incidentPlaybooks:
       Array.isArray(source.incidentPlaybooks) && source.incidentPlaybooks.length > 0
         ? source.incidentPlaybooks
         : base.incidentPlaybooks,
-    communicationDrafts: Array.isArray(source.communicationDrafts) ? source.communicationDrafts : [],
+    communicationDrafts: Array.isArray(source.communicationDrafts)
+      ? source.communicationDrafts
+      : [],
     wellnessLogs: Array.isArray(source.wellnessLogs) ? source.wellnessLogs : [],
     smartChecklists:
       Array.isArray(source.smartChecklists) && source.smartChecklists.length > 0
@@ -2116,13 +2386,19 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     timeBlocks: Array.isArray(source.timeBlocks) ? source.timeBlocks : [],
     securitySnapshots: Array.isArray(source.securitySnapshots) ? source.securitySnapshots : [],
     autonomyDecisions: Array.isArray(source.autonomyDecisions) ? source.autonomyDecisions : [],
-    circuitBreakerTasks: Array.isArray(source.circuitBreakerTasks) ? source.circuitBreakerTasks : [],
+    circuitBreakerTasks: Array.isArray(source.circuitBreakerTasks)
+      ? source.circuitBreakerTasks
+      : [],
     exceptionNotificationsQueue: Array.isArray(source.exceptionNotificationsQueue)
       ? source.exceptionNotificationsQueue
       : [],
     lanDeviceInventory: Array.isArray(source.lanDeviceInventory) ? source.lanDeviceInventory : [],
-    pendingDevicePrompts: Array.isArray(source.pendingDevicePrompts) ? source.pendingDevicePrompts : [],
-    deviceActionHistory: Array.isArray(source.deviceActionHistory) ? source.deviceActionHistory : [],
+    pendingDevicePrompts: Array.isArray(source.pendingDevicePrompts)
+      ? source.pendingDevicePrompts
+      : [],
+    deviceActionHistory: Array.isArray(source.deviceActionHistory)
+      ? source.deviceActionHistory
+      : [],
     worldModelNodes: Array.isArray(source.worldModelNodes) ? source.worldModelNodes : [],
     worldModelEdges: Array.isArray(source.worldModelEdges) ? source.worldModelEdges : [],
     weeklyEvaluations: Array.isArray(source.weeklyEvaluations) ? source.weeklyEvaluations : [],
@@ -2157,12 +2433,22 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     mcpPendingInstalls: Array.isArray(source.mcpPendingInstalls) ? source.mcpPendingInstalls : [],
     externalBackups: Array.isArray(source.externalBackups) ? source.externalBackups : [],
     deviceHabitEvents: Array.isArray(source.deviceHabitEvents) ? source.deviceHabitEvents : [],
-    smartHomeHabitProposals: Array.isArray(source.smartHomeHabitProposals) ? source.smartHomeHabitProposals : [],
-    webPushSubscriptions: Array.isArray(source.webPushSubscriptions) ? source.webPushSubscriptions : [],
+    smartHomeHabitProposals: Array.isArray(source.smartHomeHabitProposals)
+      ? source.smartHomeHabitProposals
+      : [],
+    webPushSubscriptions: Array.isArray(source.webPushSubscriptions)
+      ? source.webPushSubscriptions
+      : [],
     platformPlugins: Array.isArray(source.platformPlugins) ? source.platformPlugins : [],
-    pluginPendingApprovals: Array.isArray(source.pluginPendingApprovals) ? source.pluginPendingApprovals : [],
-    preUpdateCheckpoints: Array.isArray(source.preUpdateCheckpoints) ? source.preUpdateCheckpoints : [],
-    anonymizedCrashReports: Array.isArray(source.anonymizedCrashReports) ? source.anonymizedCrashReports : [],
+    pluginPendingApprovals: Array.isArray(source.pluginPendingApprovals)
+      ? source.pluginPendingApprovals
+      : [],
+    preUpdateCheckpoints: Array.isArray(source.preUpdateCheckpoints)
+      ? source.preUpdateCheckpoints
+      : [],
+    anonymizedCrashReports: Array.isArray(source.anonymizedCrashReports)
+      ? source.anonymizedCrashReports
+      : [],
     scopedApiTokens: Array.isArray(source.scopedApiTokens) ? source.scopedApiTokens : [],
     lastSelfTestReport: source.lastSelfTestReport ?? null,
     agentResourceQuotas:
@@ -2175,20 +2461,34 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     lastBackupRestoreTest: source.lastBackupRestoreTest ?? null,
     piHealthSnapshots: Array.isArray(source.piHealthSnapshots) ? source.piHealthSnapshots : [],
     savedWebPages: Array.isArray(source.savedWebPages) ? source.savedWebPages : [],
-    dailyWeeklyNoteSummaries: Array.isArray(source.dailyWeeklyNoteSummaries) ? source.dailyWeeklyNoteSummaries : [],
+    dailyWeeklyNoteSummaries: Array.isArray(source.dailyWeeklyNoteSummaries)
+      ? source.dailyWeeklyNoteSummaries
+      : [],
     modelAbComparisons: Array.isArray(source.modelAbComparisons) ? source.modelAbComparisons : [],
-    modelQualityRatings: Array.isArray(source.modelQualityRatings) ? source.modelQualityRatings : [],
+    modelQualityRatings: Array.isArray(source.modelQualityRatings)
+      ? source.modelQualityRatings
+      : [],
     providerOutages: Array.isArray(source.providerOutages) ? source.providerOutages : [],
-    promptContinuations: Array.isArray(source.promptContinuations) ? source.promptContinuations : [],
+    promptContinuations: Array.isArray(source.promptContinuations)
+      ? source.promptContinuations
+      : [],
     agentReflections: Array.isArray(source.agentReflections) ? source.agentReflections : [],
     uncertaintyChecks: Array.isArray(source.uncertaintyChecks) ? source.uncertaintyChecks : [],
     durationEstimates: Array.isArray(source.durationEstimates) ? source.durationEstimates : [],
     eisenhowerItems: Array.isArray(source.eisenhowerItems) ? source.eisenhowerItems : [],
-    alternativePlanRuns: Array.isArray(source.alternativePlanRuns) ? source.alternativePlanRuns : [],
-    clarifyingQuestions: Array.isArray(source.clarifyingQuestions) ? source.clarifyingQuestions : [],
+    alternativePlanRuns: Array.isArray(source.alternativePlanRuns)
+      ? source.alternativePlanRuns
+      : [],
+    clarifyingQuestions: Array.isArray(source.clarifyingQuestions)
+      ? source.clarifyingQuestions
+      : [],
     handoffLogEntries: Array.isArray(source.handoffLogEntries) ? source.handoffLogEntries : [],
-    visualAutomationRules: Array.isArray(source.visualAutomationRules) ? source.visualAutomationRules : [],
-    ruleExecutionTraces: Array.isArray(source.ruleExecutionTraces) ? source.ruleExecutionTraces : [],
+    visualAutomationRules: Array.isArray(source.visualAutomationRules)
+      ? source.visualAutomationRules
+      : [],
+    ruleExecutionTraces: Array.isArray(source.ruleExecutionTraces)
+      ? source.ruleExecutionTraces
+      : [],
     signedWebhooks: Array.isArray(source.signedWebhooks) ? source.signedWebhooks : [],
     smartHomeScenes:
       Array.isArray(source.smartHomeScenes) && source.smartHomeScenes.length > 0
@@ -2200,19 +2500,37 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       Array.isArray(source.climateProfiles) && source.climateProfiles.length > 0
         ? source.climateProfiles
         : base.climateProfiles,
-    openingSensorAlerts: Array.isArray(source.openingSensorAlerts) ? source.openingSensorAlerts : [],
+    openingSensorAlerts: Array.isArray(source.openingSensorAlerts)
+      ? source.openingSensorAlerts
+      : [],
     irrigationZones: Array.isArray(source.irrigationZones) ? source.irrigationZones : [],
-    utilityMeterAnomalies: Array.isArray(source.utilityMeterAnomalies) ? source.utilityMeterAnomalies : [],
-    seasonalVacationPlans: Array.isArray(source.seasonalVacationPlans) ? source.seasonalVacationPlans : [],
-    speakerAnnouncements: Array.isArray(source.speakerAnnouncements) ? source.speakerAnnouncements : [],
-    cameraEventSummaries: Array.isArray(source.cameraEventSummaries) ? source.cameraEventSummaries : [],
-    deviceLifecycleEvents: Array.isArray(source.deviceLifecycleEvents) ? source.deviceLifecycleEvents : [],
+    utilityMeterAnomalies: Array.isArray(source.utilityMeterAnomalies)
+      ? source.utilityMeterAnomalies
+      : [],
+    seasonalVacationPlans: Array.isArray(source.seasonalVacationPlans)
+      ? source.seasonalVacationPlans
+      : [],
+    speakerAnnouncements: Array.isArray(source.speakerAnnouncements)
+      ? source.speakerAnnouncements
+      : [],
+    cameraEventSummaries: Array.isArray(source.cameraEventSummaries)
+      ? source.cameraEventSummaries
+      : [],
+    deviceLifecycleEvents: Array.isArray(source.deviceLifecycleEvents)
+      ? source.deviceLifecycleEvents
+      : [],
     watchedLanDevices: Array.isArray(source.watchedLanDevices) ? source.watchedLanDevices : [],
-    scheduledSpeedtests: Array.isArray(source.scheduledSpeedtests) ? source.scheduledSpeedtests : [],
-    internalServiceChecks: Array.isArray(source.internalServiceChecks) ? source.internalServiceChecks : [],
+    scheduledSpeedtests: Array.isArray(source.scheduledSpeedtests)
+      ? source.scheduledSpeedtests
+      : [],
+    internalServiceChecks: Array.isArray(source.internalServiceChecks)
+      ? source.internalServiceChecks
+      : [],
     routerSnapshots: Array.isArray(source.routerSnapshots) ? source.routerSnapshots : [],
     wolSchedules: Array.isArray(source.wolSchedules) ? source.wolSchedules : [],
-    lanPortAuditReports: Array.isArray(source.lanPortAuditReports) ? source.lanPortAuditReports : [],
+    lanPortAuditReports: Array.isArray(source.lanPortAuditReports)
+      ? source.lanPortAuditReports
+      : [],
     deviceGroups: Array.isArray(source.deviceGroups) ? source.deviceGroups : [],
     snmpMetricSamples: Array.isArray(source.snmpMetricSamples) ? source.snmpMetricSamples : [],
     printerNasReports: Array.isArray(source.printerNasReports) ? source.printerNasReports : [],
@@ -2244,64 +2562,116 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     pomodoroSessions: Array.isArray(source.pomodoroSessions) ? source.pomodoroSessions : [],
     weeklyReviews: Array.isArray(source.weeklyReviews) ? source.weeklyReviews : [],
     financeEntries: Array.isArray(source.financeEntries) ? source.financeEntries : [],
-    utilityBillReminders: Array.isArray(source.utilityBillReminders) ? source.utilityBillReminders : [],
+    utilityBillReminders: Array.isArray(source.utilityBillReminders)
+      ? source.utilityBillReminders
+      : [],
     monthlyBudgets: Array.isArray(source.monthlyBudgets) ? source.monthlyBudgets : [],
-    currencyWatchAlerts: Array.isArray(source.currencyWatchAlerts) ? source.currencyWatchAlerts : [],
+    currencyWatchAlerts: Array.isArray(source.currencyWatchAlerts)
+      ? source.currencyWatchAlerts
+      : [],
     receiptOcrRecords: Array.isArray(source.receiptOcrRecords) ? source.receiptOcrRecords : [],
     taxChecklistItems: Array.isArray(source.taxChecklistItems) ? source.taxChecklistItems : [],
-    healthMedicationLogs: Array.isArray(source.healthMedicationLogs) ? source.healthMedicationLogs : [],
+    healthMedicationLogs: Array.isArray(source.healthMedicationLogs)
+      ? source.healthMedicationLogs
+      : [],
     healthSleepSteps: Array.isArray(source.healthSleepSteps) ? source.healthSleepSteps : [],
     hydrationMealLogs: Array.isArray(source.hydrationMealLogs) ? source.hydrationMealLogs : [],
     workoutLogs: Array.isArray(source.workoutLogs) ? source.workoutLogs : [],
     healthRecipes: Array.isArray(source.healthRecipes) ? source.healthRecipes : [],
     fridgeInventory: Array.isArray(source.fridgeInventory) ? source.fridgeInventory : [],
-    airQualitySnapshots: Array.isArray(source.airQualitySnapshots) ? source.airQualitySnapshots : [],
-    wellnessMoodEntries: Array.isArray(source.wellnessMoodEntries) ? source.wellnessMoodEntries : [],
-    languagePracticeSessions: Array.isArray(source.languagePracticeSessions) ? source.languagePracticeSessions : [],
+    airQualitySnapshots: Array.isArray(source.airQualitySnapshots)
+      ? source.airQualitySnapshots
+      : [],
+    wellnessMoodEntries: Array.isArray(source.wellnessMoodEntries)
+      ? source.wellnessMoodEntries
+      : [],
+    languagePracticeSessions: Array.isArray(source.languagePracticeSessions)
+      ? source.languagePracticeSessions
+      : [],
     contentSummaries: Array.isArray(source.contentSummaries) ? source.contentSummaries : [],
     readingListItems: Array.isArray(source.readingListItems) ? source.readingListItems : [],
     noteQuizzes: Array.isArray(source.noteQuizzes) ? source.noteQuizzes : [],
-    conceptExplanations: Array.isArray(source.conceptExplanations) ? source.conceptExplanations : [],
+    conceptExplanations: Array.isArray(source.conceptExplanations)
+      ? source.conceptExplanations
+      : [],
     researchDossiers: Array.isArray(source.researchDossiers) ? source.researchDossiers : [],
     translationDrafts: Array.isArray(source.translationDrafts) ? source.translationDrafts : [],
     learningPlans: Array.isArray(source.learningPlans) ? source.learningPlans : [],
-    voiceNoteTranscripts: Array.isArray(source.voiceNoteTranscripts) ? source.voiceNoteTranscripts : [],
-    imageCaptionRecords: Array.isArray(source.imageCaptionRecords) ? source.imageCaptionRecords : [],
-    photoOrganizeReports: Array.isArray(source.photoOrganizeReports) ? source.photoOrganizeReports : [],
-    playlistSuggestions: Array.isArray(source.playlistSuggestions) ? source.playlistSuggestions : [],
-    presentationOutlines: Array.isArray(source.presentationOutlines) ? source.presentationOutlines : [],
+    voiceNoteTranscripts: Array.isArray(source.voiceNoteTranscripts)
+      ? source.voiceNoteTranscripts
+      : [],
+    imageCaptionRecords: Array.isArray(source.imageCaptionRecords)
+      ? source.imageCaptionRecords
+      : [],
+    photoOrganizeReports: Array.isArray(source.photoOrganizeReports)
+      ? source.photoOrganizeReports
+      : [],
+    playlistSuggestions: Array.isArray(source.playlistSuggestions)
+      ? source.playlistSuggestions
+      : [],
+    presentationOutlines: Array.isArray(source.presentationOutlines)
+      ? source.presentationOutlines
+      : [],
     greetingCards: Array.isArray(source.greetingCards) ? source.greetingCards : [],
-    creativeWritingDrafts: Array.isArray(source.creativeWritingDrafts) ? source.creativeWritingDrafts : [],
-    travelWeatherAlerts: Array.isArray(source.travelWeatherAlerts) ? source.travelWeatherAlerts : [],
+    creativeWritingDrafts: Array.isArray(source.creativeWritingDrafts)
+      ? source.creativeWritingDrafts
+      : [],
+    travelWeatherAlerts: Array.isArray(source.travelWeatherAlerts)
+      ? source.travelWeatherAlerts
+      : [],
     transitWatchItems: Array.isArray(source.transitWatchItems) ? source.transitWatchItems : [],
-    travelRouteSuggestions: Array.isArray(source.travelRouteSuggestions) ? source.travelRouteSuggestions : [],
+    travelRouteSuggestions: Array.isArray(source.travelRouteSuggestions)
+      ? source.travelRouteSuggestions
+      : [],
     fuelPriceWatches: Array.isArray(source.fuelPriceWatches) ? source.fuelPriceWatches : [],
-    tripPackingChecklists: Array.isArray(source.tripPackingChecklists) ? source.tripPackingChecklists : [],
+    tripPackingChecklists: Array.isArray(source.tripPackingChecklists)
+      ? source.tripPackingChecklists
+      : [],
     localEventItems: Array.isArray(source.localEventItems) ? source.localEventItems : [],
-    tripCostSplitGroups: Array.isArray(source.tripCostSplitGroups) ? source.tripCostSplitGroups : [],
-    familyCalendarTasks: Array.isArray(source.familyCalendarTasks) ? source.familyCalendarTasks : [],
+    tripCostSplitGroups: Array.isArray(source.tripCostSplitGroups)
+      ? source.tripCostSplitGroups
+      : [],
+    familyCalendarTasks: Array.isArray(source.familyCalendarTasks)
+      ? source.familyCalendarTasks
+      : [],
     homeworkSchedules: Array.isArray(source.homeworkSchedules) ? source.homeworkSchedules : [],
     applianceMaintLogs: Array.isArray(source.applianceMaintLogs) ? source.applianceMaintLogs : [],
     petCareLogs: Array.isArray(source.petCareLogs) ? source.petCareLogs : [],
-    giftBirthdayReminders: Array.isArray(source.giftBirthdayReminders) ? source.giftBirthdayReminders : [],
+    giftBirthdayReminders: Array.isArray(source.giftBirthdayReminders)
+      ? source.giftBirthdayReminders
+      : [],
     roomQrInventory: Array.isArray(source.roomQrInventory) ? source.roomQrInventory : [],
-    warrantyTrackerItems: Array.isArray(source.warrantyTrackerItems) ? source.warrantyTrackerItems : [],
-    householdChecklists: Array.isArray(source.householdChecklists) ? source.householdChecklists : [],
+    warrantyTrackerItems: Array.isArray(source.warrantyTrackerItems)
+      ? source.warrantyTrackerItems
+      : [],
+    householdChecklists: Array.isArray(source.householdChecklists)
+      ? source.householdChecklists
+      : [],
     familyRoleProfiles:
       Array.isArray(source.familyRoleProfiles) && source.familyRoleProfiles.length > 0
         ? source.familyRoleProfiles
         : base.familyRoleProfiles,
-    businessInvoicesQuotes: Array.isArray(source.businessInvoicesQuotes) ? source.businessInvoicesQuotes : [],
+    businessInvoicesQuotes: Array.isArray(source.businessInvoicesQuotes)
+      ? source.businessInvoicesQuotes
+      : [],
     businessContracts: Array.isArray(source.businessContracts) ? source.businessContracts : [],
     rentalAssets: Array.isArray(source.rentalAssets) ? source.rentalAssets : [],
-    inventoryStockItems: Array.isArray(source.inventoryStockItems) ? source.inventoryStockItems : [],
+    inventoryStockItems: Array.isArray(source.inventoryStockItems)
+      ? source.inventoryStockItems
+      : [],
     supportReplyDrafts: Array.isArray(source.supportReplyDrafts) ? source.supportReplyDrafts : [],
-    publicPriceMonitors: Array.isArray(source.publicPriceMonitors) ? source.publicPriceMonitors : [],
-    marketingPostDrafts: Array.isArray(source.marketingPostDrafts) ? source.marketingPostDrafts : [],
+    publicPriceMonitors: Array.isArray(source.publicPriceMonitors)
+      ? source.publicPriceMonitors
+      : [],
+    marketingPostDrafts: Array.isArray(source.marketingPostDrafts)
+      ? source.marketingPostDrafts
+      : [],
     dataDatasets: Array.isArray(source.dataDatasets) ? source.dataDatasets : [],
     dataChartPresets: Array.isArray(source.dataChartPresets) ? source.dataChartPresets : [],
     sqlQueryHistory: Array.isArray(source.sqlQueryHistory) ? source.sqlQueryHistory : [],
-    scheduledDataReports: Array.isArray(source.scheduledDataReports) ? source.scheduledDataReports : [],
+    scheduledDataReports: Array.isArray(source.scheduledDataReports)
+      ? source.scheduledDataReports
+      : [],
     dataKpiCards: Array.isArray(source.dataKpiCards) ? source.dataKpiCards : base.dataKpiCards,
     dataConnectors: Array.isArray(source.dataConnectors)
       ? source.dataConnectors.map((c: DataConnectorConfig) => ({
@@ -2328,13 +2698,17 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
         }))
       : [],
     mqttMessages: Array.isArray(source.mqttMessages) ? source.mqttMessages : [],
-    mqttTriggerBindings: Array.isArray(source.mqttTriggerBindings) ? source.mqttTriggerBindings : [],
+    mqttTriggerBindings: Array.isArray(source.mqttTriggerBindings)
+      ? source.mqttTriggerBindings
+      : [],
     zigbeeDevices: Array.isArray(source.zigbeeDevices) ? source.zigbeeDevices : [],
     caldavEvents: Array.isArray(source.caldavEvents) ? source.caldavEvents : [],
     webdavFiles: Array.isArray(source.webdavFiles) ? source.webdavFiles : [],
     immichAssets: Array.isArray(source.immichAssets) ? source.immichAssets : [],
     paperlessDocs: Array.isArray(source.paperlessDocs) ? source.paperlessDocs : [],
-    mediaServerSessions: Array.isArray(source.mediaServerSessions) ? source.mediaServerSessions : [],
+    mediaServerSessions: Array.isArray(source.mediaServerSessions)
+      ? source.mediaServerSessions
+      : [],
     dnsFilterStats: source.dnsFilterStats || base.dnsFilterStats,
     monitoringTargets: Array.isArray(source.monitoringTargets) ? source.monitoringTargets : [],
     agentRoleTemplates:
@@ -2345,13 +2719,19 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
       Array.isArray(source.agentTeamTemplates) && source.agentTeamTemplates.length > 0
         ? source.agentTeamTemplates
         : base.agentTeamTemplates,
-    agentDebateSessions: Array.isArray(source.agentDebateSessions) ? source.agentDebateSessions : [],
+    agentDebateSessions: Array.isArray(source.agentDebateSessions)
+      ? source.agentDebateSessions
+      : [],
     agentToneProfiles:
       Array.isArray(source.agentToneProfiles) && source.agentToneProfiles.length > 0
         ? source.agentToneProfiles
         : base.agentToneProfiles,
-    agentHandoffProtocols: Array.isArray(source.agentHandoffProtocols) ? source.agentHandoffProtocols : [],
-    agentSandboxTestRuns: Array.isArray(source.agentSandboxTestRuns) ? source.agentSandboxTestRuns : [],
+    agentHandoffProtocols: Array.isArray(source.agentHandoffProtocols)
+      ? source.agentHandoffProtocols
+      : [],
+    agentSandboxTestRuns: Array.isArray(source.agentSandboxTestRuns)
+      ? source.agentSandboxTestRuns
+      : [],
     communityAgentTemplateSources: Array.isArray(source.communityAgentTemplateSources)
       ? source.communityAgentTemplateSources
       : [],
@@ -2361,33 +2741,63 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
         : base.privacyRetentionRules,
     privacyAccessLogs: Array.isArray(source.privacyAccessLogs) ? source.privacyAccessLogs : [],
     privacyForgetRuns: Array.isArray(source.privacyForgetRuns) ? source.privacyForgetRuns : [],
-    vaultEncryptedFolders: Array.isArray(source.vaultEncryptedFolders) ? source.vaultEncryptedFolders : [],
-    encryptedExportRecords: Array.isArray(source.encryptedExportRecords) ? source.encryptedExportRecords : [],
-    habitRuleSuggestions: Array.isArray(source.habitRuleSuggestions) ? source.habitRuleSuggestions : [],
-    selfHealingProposals: Array.isArray(source.selfHealingProposals) ? source.selfHealingProposals : [],
-    autonomyExperiments: Array.isArray(source.autonomyExperiments) ? source.autonomyExperiments : [],
+    vaultEncryptedFolders: Array.isArray(source.vaultEncryptedFolders)
+      ? source.vaultEncryptedFolders
+      : [],
+    encryptedExportRecords: Array.isArray(source.encryptedExportRecords)
+      ? source.encryptedExportRecords
+      : [],
+    habitRuleSuggestions: Array.isArray(source.habitRuleSuggestions)
+      ? source.habitRuleSuggestions
+      : [],
+    selfHealingProposals: Array.isArray(source.selfHealingProposals)
+      ? source.selfHealingProposals
+      : [],
+    autonomyExperiments: Array.isArray(source.autonomyExperiments)
+      ? source.autonomyExperiments
+      : [],
     actionPlanPreviews: Array.isArray(source.actionPlanPreviews) ? source.actionPlanPreviews : [],
-    riskPostActionAlerts: Array.isArray(source.riskPostActionAlerts) ? source.riskPostActionAlerts : [],
-    dailyLessonsLearned: Array.isArray(source.dailyLessonsLearned) ? source.dailyLessonsLearned : [],
+    riskPostActionAlerts: Array.isArray(source.riskPostActionAlerts)
+      ? source.riskPostActionAlerts
+      : [],
+    dailyLessonsLearned: Array.isArray(source.dailyLessonsLearned)
+      ? source.dailyLessonsLearned
+      : [],
     taskCheckpoints: Array.isArray(source.taskCheckpoints) ? source.taskCheckpoints : [],
-    resourceScheduleDecisions: Array.isArray(source.resourceScheduleDecisions) ? source.resourceScheduleDecisions : [],
-    costEfficiencyAdvices: Array.isArray(source.costEfficiencyAdvices) ? source.costEfficiencyAdvices : [],
-    voiceCommandRecords: Array.isArray(source.voiceCommandRecords) ? source.voiceCommandRecords : [],
-    voiceFeedbackEvents: Array.isArray(source.voiceFeedbackEvents) ? source.voiceFeedbackEvents : [],
-    voiceConversationTurns: Array.isArray(source.voiceConversationTurns) ? source.voiceConversationTurns : [],
-    voiceDailySummaries: Array.isArray(source.voiceDailySummaries) ? source.voiceDailySummaries : [],
+    resourceScheduleDecisions: Array.isArray(source.resourceScheduleDecisions)
+      ? source.resourceScheduleDecisions
+      : [],
+    costEfficiencyAdvices: Array.isArray(source.costEfficiencyAdvices)
+      ? source.costEfficiencyAdvices
+      : [],
+    voiceCommandRecords: Array.isArray(source.voiceCommandRecords)
+      ? source.voiceCommandRecords
+      : [],
+    voiceFeedbackEvents: Array.isArray(source.voiceFeedbackEvents)
+      ? source.voiceFeedbackEvents
+      : [],
+    voiceConversationTurns: Array.isArray(source.voiceConversationTurns)
+      ? source.voiceConversationTurns
+      : [],
+    voiceDailySummaries: Array.isArray(source.voiceDailySummaries)
+      ? source.voiceDailySummaries
+      : [],
     syncthingFolders: Array.isArray(source.syncthingFolders) ? source.syncthingFolders : [],
     downloadJobs: Array.isArray(source.downloadJobs) ? source.downloadJobs : [],
     folderWatchRules: Array.isArray(source.folderWatchRules) ? source.folderWatchRules : [],
     expiringShareLinks: Array.isArray(source.expiringShareLinks) ? source.expiringShareLinks : [],
-    imageProcessResults: Array.isArray(source.imageProcessResults) ? source.imageProcessResults : [],
+    imageProcessResults: Array.isArray(source.imageProcessResults)
+      ? source.imageProcessResults
+      : [],
     reportBundles: Array.isArray(source.reportBundles) ? source.reportBundles : [],
     chaosTestRuns: Array.isArray(source.chaosTestRuns) ? source.chaosTestRuns : [],
     piBenchmarkRuns: Array.isArray(source.piBenchmarkRuns) ? source.piBenchmarkRuns : [],
     uiSnapshotChecks: Array.isArray(source.uiSnapshotChecks) ? source.uiSnapshotChecks : [],
     securityCiReports: Array.isArray(source.securityCiReports) ? source.securityCiReports : [],
     upgradeSimRuns: Array.isArray(source.upgradeSimRuns) ? source.upgradeSimRuns : [],
-    installerMatrixRuns: Array.isArray(source.installerMatrixRuns) ? source.installerMatrixRuns : [],
+    installerMatrixRuns: Array.isArray(source.installerMatrixRuns)
+      ? source.installerMatrixRuns
+      : [],
     docVerifyRuns: Array.isArray(source.docVerifyRuns) ? source.docVerifyRuns : [],
     changeImpactRuns: Array.isArray(source.changeImpactRuns) ? source.changeImpactRuns : [],
     auditChainAnchor: source.auditChainAnchor,
@@ -2427,7 +2837,12 @@ export function getState(): NovaSwarmState {
     return cachedState;
   }
 
-  for (const candidate of [statePath, `${statePath}.bak1`, `${statePath}.bak2`, `${statePath}.bak3`]) {
+  for (const candidate of [
+    statePath,
+    `${statePath}.bak1`,
+    `${statePath}.bak2`,
+    `${statePath}.bak3`,
+  ]) {
     if (!fs.existsSync(candidate)) continue;
     try {
       const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as Partial<NovaSwarmState>;
@@ -2459,14 +2874,26 @@ export function rotateStateBackupGenerations(targetPath = getStatePath()): void 
     const bak3 = `${targetPath}.bak3`;
     if (fs.existsSync(bak2)) {
       fs.copyFileSync(bak2, bak3);
-      try { fs.chmodSync(bak3, 0o600); } catch { /* ignore */ }
+      try {
+        fs.chmodSync(bak3, 0o600);
+      } catch {
+        /* ignore */
+      }
     }
     if (fs.existsSync(bak1)) {
       fs.copyFileSync(bak1, bak2);
-      try { fs.chmodSync(bak2, 0o600); } catch { /* ignore */ }
+      try {
+        fs.chmodSync(bak2, 0o600);
+      } catch {
+        /* ignore */
+      }
     }
     fs.copyFileSync(targetPath, bak1);
-    try { fs.chmodSync(bak1, 0o600); } catch { /* ignore */ }
+    try {
+      fs.chmodSync(bak1, 0o600);
+    } catch {
+      /* ignore */
+    }
   } catch {
     // non-fatal best-effort rotation
   }
@@ -2614,7 +3041,10 @@ function readLastJsonlHash(jsonlPath: string): string {
   return 'GENESIS';
 }
 
-export function appendAuditJsonlEntry(entry: AuditLogEntry, targetPath = getAuditJsonlPath()): void {
+export function appendAuditJsonlEntry(
+  entry: AuditLogEntry,
+  targetPath = getAuditJsonlPath()
+): void {
   try {
     const dir = path.dirname(targetPath);
     if (!fs.existsSync(dir)) {
@@ -2753,7 +3183,9 @@ export function verifyAuditLogChain(): {
   return { valid: brokenIds.length === 0, checkedEntries, brokenIds };
 }
 
-export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp' | 'hash' | 'prevHash'>): AuditLogEntry {
+export function appendAuditLog(
+  entry: Omit<AuditLogEntry, 'id' | 'timestamp' | 'hash' | 'prevHash'>
+): AuditLogEntry {
   const id = crypto.randomUUID();
   const timestamp = new Date().toISOString();
   let full!: AuditLogEntry;
@@ -2763,7 +3195,10 @@ export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp' | '
     const tagPrefix = '[JELSZÓ NÉLKÜLI LAN MÓD]';
     const shouldTagMsg =
       isPasswordless &&
-      (entry.type === 'security' || entry.type === 'action' || entry.type === 'terminal' || entry.type === 'system') &&
+      (entry.type === 'security' ||
+        entry.type === 'action' ||
+        entry.type === 'terminal' ||
+        entry.type === 'system') &&
       !entry.message.includes(tagPrefix);
     const finalMessage = shouldTagMsg ? `${entry.message} ${tagPrefix}` : entry.message;
 
@@ -2806,7 +3241,11 @@ export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp' | '
     }
   });
 
-  if (!preserveInMemoryTestMode || process.env.NOVASWARM_DATA_DIR || process.env.NOVASWARM_AUDIT_JSONL_PATH) {
+  if (
+    !preserveInMemoryTestMode ||
+    process.env.NOVASWARM_DATA_DIR ||
+    process.env.NOVASWARM_AUDIT_JSONL_PATH
+  ) {
     appendAuditJsonlEntry(full);
   }
   syncAuditEntryToWal(full);
@@ -2838,7 +3277,10 @@ export function appendUnifiedMessage(
 }
 
 /** M156: Retention cleanup across transient logs/history (head-only prune preserves audit hash chain anchor; blocked in Total Autonomy for strict append-only audit) */
-export function pruneRetentionData(daysOverride?: number): { prunedLogs: number; prunedClipboard: number } {
+export function pruneRetentionData(daysOverride?: number): {
+  prunedLogs: number;
+  prunedClipboard: number;
+} {
   const days = Math.max(1, daysOverride ?? getState().settings.retentionDays ?? 90);
   const cutoffMs = Date.now() - days * 86_400_000;
   let prunedLogs = 0;

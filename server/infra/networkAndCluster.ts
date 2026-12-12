@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "networkAndCluster" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'networkAndCluster' });
 
 import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -16,7 +17,10 @@ import { generateQrSvg } from '../power/lifeAndFinanceStudio';
 import { appendAuditLog, getState, updateState } from '../state/store';
 
 /** Ú120: Real UDP Wake-on-LAN Magic Packet */
-export async function sendWakeOnLanPacket(macAddress: string, broadcastIp = '255.255.255.255'): Promise<{
+export async function sendWakeOnLanPacket(
+  macAddress: string,
+  broadcastIp = '255.255.255.255'
+): Promise<{
   ok: boolean;
   mac: string;
   broadcastIp: string;
@@ -24,7 +28,12 @@ export async function sendWakeOnLanPacket(macAddress: string, broadcastIp = '255
 }> {
   const cleanHex = macAddress.replace(/[^0-9a-fA-F]/g, '');
   if (cleanHex.length !== 12) {
-    return { ok: false, mac: macAddress, broadcastIp, message: 'Érvénytelen MAC cím (12 hex karakter szükséges).' };
+    return {
+      ok: false,
+      mac: macAddress,
+      broadcastIp,
+      message: 'Érvénytelen MAC cím (12 hex karakter szükséges).',
+    };
   }
   const targetIp = (broadcastIp || '255.255.255.255').trim();
   const isPrivateOrBroadcastIpv4 =
@@ -57,7 +66,12 @@ export async function sendWakeOnLanPacket(macAddress: string, broadcastIp = '255
       socket.send(magic, 9, broadcastIp, (err) => {
         socket.close();
         if (err) {
-          resolve({ ok: false, mac: macAddress, broadcastIp, message: `Küldési hiba: ${err.message}` });
+          resolve({
+            ok: false,
+            mac: macAddress,
+            broadcastIp,
+            message: `Küldési hiba: ${err.message}`,
+          });
         } else {
           appendAuditLog({
             type: 'system',
@@ -66,14 +80,23 @@ export async function sendWakeOnLanPacket(macAddress: string, broadcastIp = '255
             message: `Magic Packet elküldve: ${macAddress} -> ${broadcastIp}:9`,
             verifiedExecution: true,
           });
-          resolve({ ok: true, mac: macAddress, broadcastIp, message: `Magic Packet elküldve (${macAddress} -> ${broadcastIp})` });
+          resolve({
+            ok: true,
+            mac: macAddress,
+            broadcastIp,
+            message: `Magic Packet elküldve (${macAddress} -> ${broadcastIp})`,
+          });
         }
       });
     });
   });
 }
 
-export function addWolDevice(input: { name: string; mac: string; broadcastIp?: string }): WolDevice {
+export function addWolDevice(input: {
+  name: string;
+  mac: string;
+  broadcastIp?: string;
+}): WolDevice {
   const dev: WolDevice = {
     id: `wol-${crypto.randomUUID().slice(0, 6)}`,
     name: input.name.trim(),
@@ -136,7 +159,10 @@ export function scanLanArpTable(): {
 } {
   const devices: Array<{ ip: string; mac: string; iface: string; state: string }> = [];
   try {
-    const out = execSync('ip neigh show 2>/dev/null || arp -an 2>/dev/null', { encoding: 'utf8', timeout: 3000 });
+    const out = execSync('ip neigh show 2>/dev/null || arp -an 2>/dev/null', {
+      encoding: 'utf8',
+      timeout: 3000,
+    });
     for (const line of out.split('\n')) {
       const m = line.match(/^(\S+)\s+dev\s+(\S+)\s+lladdr\s+([0-9a-f:]{17})\s+(\S+)/i);
       if (m) {
@@ -154,7 +180,12 @@ export function scanLanArpTable(): {
       for (const l of lines) {
         const parts = l.trim().split(/\s+/);
         if (parts.length >= 6 && parts[3] !== '00:00:00:00:00:00') {
-          devices.push({ ip: parts[0], mac: parts[3], iface: parts[5], state: parts[2] === '0x2' ? 'REACHABLE' : 'STALE' });
+          devices.push({
+            ip: parts[0],
+            mac: parts[3],
+            iface: parts[5],
+            state: parts[2] === '0x2' ? 'REACHABLE' : 'STALE',
+          });
         }
       }
     }
@@ -215,7 +246,12 @@ export function inspectSshAuthLogs(): {
 }
 
 /** Ú126: Local Secret Hygiene & Permission Auditor */
-export function auditSecretFilePermissions(): Array<{ file: string; exists: boolean; modeOctal: string; risk: string }> {
+export function auditSecretFilePermissions(): Array<{
+  file: string;
+  exists: boolean;
+  modeOctal: string;
+  risk: string;
+}> {
   const targets = ['.novaswarm.secrets.json', '.env', 'novaswarm.config.json'];
   return targets.map((file) => {
     const full = path.join(process.cwd(), file);
@@ -227,7 +263,9 @@ export function auditSecretFilePermissions(): Array<{ file: string; exists: bool
       file,
       exists: true,
       modeOctal,
-      risk: worldReadable ? 'Magas (mások által olvasható — chmod 600 ajánlott)' : 'Rendben (privát)',
+      risk: worldReadable
+        ? 'Magas (mások által olvasható — chmod 600 ajánlott)'
+        : 'Rendben (privát)',
     };
   });
 }
@@ -250,7 +288,7 @@ export async function runNetworkSpeedtest(): Promise<{
     const res = await __sf(endpoint, { signal: AbortSignal.timeout(8000) });
     const buf = await res.arrayBuffer();
     const elapsedSec = Math.max(0.01, (Date.now() - dlT0) / 1000);
-    const downloadMbps = Number((((buf.byteLength * 8) / elapsedSec) / 1_000_000).toFixed(2));
+    const downloadMbps = Number(((buf.byteLength * 8) / elapsedSec / 1_000_000).toFixed(2));
     return { ok: true, pingMs, downloadMbps, testedEndpoint: endpoint };
   } catch (err) {
     return {
@@ -275,7 +313,10 @@ export async function inspectDomainOsint(domainInput: string): Promise<{
   tlsValidTo?: string;
   httpHeaders: Record<string, string>;
 }> {
-  const domain = domainInput.replace(/^https?:\/\//i, '').split('/')[0].trim();
+  const domain = domainInput
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .trim();
   const aRecords = await dns.resolve4(domain).catch(() => []);
   const mxRecords = await dns.resolveMx(domain).catch(() => []);
   const txtRoot = await dns.resolveTxt(domain).catch(() => []);
@@ -306,8 +347,16 @@ export async function inspectDomainOsint(domainInput: string): Promise<{
 
   const httpHeaders: Record<string, string> = {};
   try {
-    const res = await __sf(`https://${domain}`, { method: 'HEAD', signal: AbortSignal.timeout(4000) });
-    for (const k of ['server', 'strict-transport-security', 'x-frame-options', 'content-security-policy']) {
+    const res = await __sf(`https://${domain}`, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(4000),
+    });
+    for (const k of [
+      'server',
+      'strict-transport-security',
+      'x-frame-options',
+      'content-security-policy',
+    ]) {
       const val = res.headers.get(k);
       if (val) httpHeaders[k] = val;
     }
@@ -315,11 +364,25 @@ export async function inspectDomainOsint(domainInput: string): Promise<{
     // ignore
   }
 
-  return { domain, aRecords, mxRecords, spfRecord, dmarcRecord, tlsSubject, tlsIssuer, tlsValidTo, httpHeaders };
+  return {
+    domain,
+    aRecords,
+    mxRecords,
+    spfRecord,
+    dmarcRecord,
+    tlsSubject,
+    tlsIssuer,
+    tlsValidTo,
+    httpHeaders,
+  };
 }
 
 /** Ú152-Ú153: Multi-Node Cluster & GPU Ollama Offloading */
-export function registerClusterNode(input: { name: string; url: string; role: ClusterNode['role'] }): ClusterNode {
+export function registerClusterNode(input: {
+  name: string;
+  url: string;
+  role: ClusterNode['role'];
+}): ClusterNode {
   const node: ClusterNode = {
     id: `node-${crypto.randomUUID().slice(0, 6)}`,
     name: input.name.trim(),
@@ -374,7 +437,12 @@ export async function pingClusterNodes(): Promise<ClusterNode[]> {
 }
 
 /** Ú160: Phoenix Recovery Bundle (Export & Restore complete system snapshot) */
-export function createPhoenixSnapshot(): { fileName: string; sizeBytes: number; sha256: string; createdAt: string } {
+export function createPhoenixSnapshot(): {
+  fileName: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+} {
   const dir = path.join(process.cwd(), 'backups');
   fs.mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

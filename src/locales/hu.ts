@@ -19,21 +19,34 @@ const core: TranslationKeys = {
   navSystem: 'Rendszer & Költöztetés',
   navAutonomy: 'Autonómia Központ',
   navSettings: 'Beállítások',
-  navOverviewHint: 'Egy helyen mutatja a gép terhelését, a mai AI-költést, az aktív teendőket, az időjárást és a gyors keresőt.',
-  navSwarmHint: 'Itt tudsz beszélgetni a digitális segítőiddel, feladatot adni nekik és követni a táblán, mi készült el.',
-  navWorkbenchHint: 'Speciális műhely eszközök: kód-összehasonlító, API/adatbázis tesztelő, nyelvtanulás, kutatás és diagramok.',
-  navTerminalHint: 'Valódi Linux parancssor közvetlenül a böngészőben. Biztonsági okból csak akkor aktív, ha engedélyezed a Beállításokban.',
-  navAgentsHint: 'Itt hozhatsz létre új AI munkatársakat különböző szerepkörökre (pl. fejlesztő, rendszergazda), és szabályozhatod a jogaikat.',
-  navMemoryHint: 'Minden megjegyzett tudás rólad és a projektjeidről, plusz a saját jegyzet-tudástárad és az éjszakai összefoglalók.',
-  navModelsHint: 'AI kulcsok kezelése (Gemini, OpenAI, helyi Ollama), havi költségbecslés, virtuális kulcsok és tartalék modell-láncok.',
-  navMcpHint: 'Külső bővítmények (MCP), saját mini-skillek, Telegram/Discord összekapcsolás, böngészős kutatás és párosítás.',
-  navEcosystemHint: 'Napi szokások, e-mail, naptár, okosotthon, költségkövető, okmányszéf, árfigyelő, receptötletek és automatizmusok.',
-  navSystemHint: 'Biztonsági mentések, teljes gép-költöztetés másik gépre SSH-n, frissítések, szerver-diagnosztika és jóváhagyások.',
-  navAutonomyHint: 'Totális autonómia garanciák, LOCKDOWN vészleállítás, biztonsági visszaállítási pontok, LAN felderítés/eszközvezérlés és döntési napló.',
-  navSettingsHint: 'Nyelv, világos/sötét téma, jelszózár, Telegram engedélylista, költséghatárok, önállósági szint és vészleállító.',
+  navOverviewHint:
+    'Egy helyen mutatja a gép terhelését, a mai AI-költést, az aktív teendőket, az időjárást és a gyors keresőt.',
+  navSwarmHint:
+    'Itt tudsz beszélgetni a digitális segítőiddel, feladatot adni nekik és követni a táblán, mi készült el.',
+  navWorkbenchHint:
+    'Speciális műhely eszközök: kód-összehasonlító, API/adatbázis tesztelő, nyelvtanulás, kutatás és diagramok.',
+  navTerminalHint:
+    'Valódi Linux parancssor közvetlenül a böngészőben. Biztonsági okból csak akkor aktív, ha engedélyezed a Beállításokban.',
+  navAgentsHint:
+    'Itt hozhatsz létre új AI munkatársakat különböző szerepkörökre (pl. fejlesztő, rendszergazda), és szabályozhatod a jogaikat.',
+  navMemoryHint:
+    'Minden megjegyzett tudás rólad és a projektjeidről, plusz a saját jegyzet-tudástárad és az éjszakai összefoglalók.',
+  navModelsHint:
+    'AI kulcsok kezelése (Gemini, OpenAI, helyi Ollama), havi költségbecslés, virtuális kulcsok és tartalék modell-láncok.',
+  navMcpHint:
+    'Külső bővítmények (MCP), saját mini-skillek, Telegram/Discord összekapcsolás, böngészős kutatás és párosítás.',
+  navEcosystemHint:
+    'Napi szokások, e-mail, naptár, okosotthon, költségkövető, okmányszéf, árfigyelő, receptötletek és automatizmusok.',
+  navSystemHint:
+    'Biztonsági mentések, teljes gép-költöztetés másik gépre SSH-n, frissítések, szerver-diagnosztika és jóváhagyások.',
+  navAutonomyHint:
+    'Totális autonómia garanciák, LOCKDOWN vészleállítás, biztonsági visszaállítási pontok, LAN felderítés/eszközvezérlés és döntési napló.',
+  navSettingsHint:
+    'Nyelv, világos/sötét téma, jelszózár, Telegram engedélylista, költséghatárok, önállósági szint és vészleállító.',
 
   supervisorPanelTitle: 'Rendszerfelügyelő',
-  supervisorPanelDesc: 'A háttérben figyeli, hogy az adatok, a memória és a beépített védelmek rendben vannak-e.',
+  supervisorPanelDesc:
+    'A háttérben figyeli, hogy az adatok, a memória és a beépített védelmek rendben vannak-e.',
   supervisorNominal: 'Minden rendben',
   supervisorWarning: 'Eltérés észlelve',
   supervisorAlert: 'Riasztás aktív',
@@ -44,7 +57,8 @@ const core: TranslationKeys = {
   quickHealthCheck: 'Gyors állapot-ellenőrzés',
   quickSearch: 'Gyorskereső (Ctrl+K)',
   quickSearchHintTitle: 'Gyorskereső (Ctrl+K)',
-  quickSearchHintDesc: 'Bárhonnan megnyitható ugrómenü: egyetlen gombnyomással válthatsz oldalt, vagy indíthatsz gyors műveletet.',
+  quickSearchHintDesc:
+    'Bárhonnan megnyitható ugrómenü: egyetlen gombnyomással válthatsz oldalt, vagy indíthatsz gyors műveletet.',
   mainNavLabel: 'Fő navigáció',
   closeNavAria: 'Navigáció bezárása',
   openNavAria: 'Navigáció megnyitása',
@@ -70,14 +84,19 @@ const core: TranslationKeys = {
   mobileLife: 'Életvitel',
   mobileNavAria: 'Mobil gyorsnavigáció',
 
-  passwordlessBannerText: 'A felület jelszó nélkül elérhető a helyi hálózaton: bárki irányíthatja az ágenst.',
+  passwordlessBannerText:
+    'A felület jelszó nélkül elérhető a helyi hálózaton: bárki irányíthatja az ágenst.',
   setPasswordBtn: 'Jelszó beállítása',
   snooze7DaysBtn: 'Elrejtés 7 napra',
   snooze7DaysAria: 'Figyelmeztetés elrejtése 7 napra',
-  halfInstalledBannerText: 'Félbehagyott telepítés: a webes zár be van kapcsolva, de nincs beállított jelszó. Állíts be jelszót vagy futtasd a novaswarm set-password parancsot.',
-  lockdownBannerText: 'VÉSZLEÁLLÍTÁS (LOCKDOWN) AKTÍV — minden autonóm futtatás zárolva! Feloldás csak a tulajdonos jelszavával.',
-  totalAutonomyBannerText: 'TOTÁLIS AUTONÓMIA AKTÍV — teljes önálló végrehajtás · A 3 sérthetetlen garancia (append-only audit, /stop LOCKDOWN, visszaállítási pontok) védve van.',
-  fullAutonomyBannerText: 'TELJES AUTONÓMIA PROFIL AKTÍV — az ágensek jóváhagyás nélkül futtathatnak rendszerparancsokat! Telegram engedélylista, Web jelszó és a /stop vészleállító továbbra is aktív.',
+  halfInstalledBannerText:
+    'Félbehagyott telepítés: a webes zár be van kapcsolva, de nincs beállított jelszó. Állíts be jelszót vagy futtasd a novaswarm set-password parancsot.',
+  lockdownBannerText:
+    'VÉSZLEÁLLÍTÁS (LOCKDOWN) AKTÍV — minden autonóm futtatás zárolva! Feloldás csak a tulajdonos jelszavával.',
+  totalAutonomyBannerText:
+    'TOTÁLIS AUTONÓMIA AKTÍV — teljes önálló végrehajtás · A 3 sérthetetlen garancia (append-only audit, /stop LOCKDOWN, visszaállítási pontok) védve van.',
+  fullAutonomyBannerText:
+    'TELJES AUTONÓMIA PROFIL AKTÍV — az ágensek jóváhagyás nélkül futtathatnak rendszerparancsokat! Telegram engedélylista, Web jelszó és a /stop vészleállító továbbra is aktív.',
   phoenixSaveBtn: 'Phoenix Mentés (>24h!)',
   phoenixSavingBtn: 'Mentés...',
   emergencyStopBtn: 'Vészleállítás (/stop)',
@@ -86,9 +105,11 @@ const core: TranslationKeys = {
   bannerStopReason: 'Felső figyelmeztető sáv vészleállítás',
 
   lockHalfInstalledTitle: 'NovaSwarm LAN Operátori Zár',
-  lockHalfInstalledDesc: "Félbehagyott telepítés: nincs beállított operátori jelszó. Állíts be jelszót helyben vagy a 'novaswarm set-password' paranccsal.",
+  lockHalfInstalledDesc:
+    "Félbehagyott telepítés: nincs beállított operátori jelszó. Állíts be jelszót helyben vagy a 'novaswarm set-password' paranccsal.",
   lockTitle: 'NovaSwarm LAN Operátori Zár',
-  lockSetupDesc: 'Első indítás: még nincs beállítva operátori jelszó. Nyisd meg a vezérlőpultot helyi (localhost) címről a kezdő jelszó megadásához.',
+  lockSetupDesc:
+    'Első indítás: még nincs beállítva operátori jelszó. Nyisd meg a vezérlőpultot helyi (localhost) címről a kezdő jelszó megadásához.',
   lockPasswordDesc: 'Add meg a beállított operátori jelszót a vezérlőpult feloldásához.',
   lockSetupCodeLabel: 'Egyszeri szerver Setup-Kód',
   lockSetupCodePlaceholder: 'pl. A1B2-C3D4-E5F6',
@@ -101,7 +122,8 @@ const core: TranslationKeys = {
 
   scratchpadDrawerTitle: 'Jegyzetfiók (Scratchpad Drawer)',
   scratchpadInfoTitle: 'Jegyzetfiók (Scratchpad)',
-  scratchpadInfoDesc: 'Bárhonnan előhívható lebegő jegyzetfüzet (Alt+N). Ide dobhatsz vázlatokat vagy parancsokat, amíg másik fülön dolgozol.',
+  scratchpadInfoDesc:
+    'Bárhonnan előhívható lebegő jegyzetfüzet (Alt+N). Ide dobhatsz vázlatokat vagy parancsokat, amíg másik fülön dolgozol.',
   scratchpadPlaceholder: 'Gyors jegyzetek, prompt vázlatok, parancsok (automatikusan mentve)...',
   scratchpadAria: 'Jegyzetfiók tartalma',
   scratchpadClearBtn: 'Ürítés',
@@ -118,56 +140,76 @@ const core: TranslationKeys = {
   wizardFinish: 'NovaSwarm Indítása',
   wizardProgressAria: 'Varázsló előrehaladás',
   step1Title: 'Válaszd ki a felület nyelvét',
-  step1Desc: 'A választott nyelv ettől a pillanattól minden fülön, hibaüzenetben és hangkimenetben érvényes.',
+  step1Desc:
+    'A választott nyelv ettől a pillanattól minden fülön, hibaüzenetben és hangkimenetben érvényes.',
   step2Title: 'AI Szolgáltatói API Kulcsok',
-  step2Desc: 'Adj meg legalább egy felhős API kulcsot, vagy válaszd a kizárólag lokális Ollama indulást.',
+  step2Desc:
+    'Adj meg legalább egy felhős API kulcsot, vagy válaszd a kizárólag lokális Ollama indulást.',
   step2HintLabel: 'AI Szolgáltatók',
-  step2HintDesc: 'Az AI válaszokhoz kell egy felhős kulcs (pl. ingyenes Gemini API) vagy egy a gépeden futó helyi Ollama. Ezt bármikor módosíthatod.',
+  step2HintDesc:
+    'Az AI válaszokhoz kell egy felhős kulcs (pl. ingyenes Gemini API) vagy egy a gépeden futó helyi Ollama. Ezt bármikor módosíthatod.',
   step2EnvGemini: 'Környezeti GEMINI_API_KEY észlelve a szerveren — kész a Gemini hívásokhoz.',
   step2OllamaOnly: 'Indulás kizárólag lokális Ollama modellel',
-  step2MultiKeyNote: 'A Beállításokban később egy szolgáltatóhoz tetszőleges számú további kulcsot adhatsz hozzá körbeforgó (round-robin) rotációhoz.',
-  step2ValidationErr: 'Adj meg legalább egy API kulcsot, vagy jelöld be a csak lokális Ollama opciót.',
+  step2MultiKeyNote:
+    'A Beállításokban később egy szolgáltatóhoz tetszőleges számú további kulcsot adhatsz hozzá körbeforgó (round-robin) rotációhoz.',
+  step2ValidationErr:
+    'Adj meg legalább egy API kulcsot, vagy jelöld be a csak lokális Ollama opciót.',
   step2GeminiKey: 'Google Gemini API Kulcs',
   step2OpenRouterKey: 'OpenRouter API Kulcs',
   step2OpenAiKey: 'OpenAI API Kulcs',
   step2AnthropicKey: 'Anthropic API Kulcs',
   step3Title: 'Telegram Integráció (Opcionális)',
-  step3Desc: 'Kétirányú bot összekapcsolás parancsokhoz és egygombos jóváhagyásokhoz. Kihagyható és később pótolható.',
+  step3Desc:
+    'Kétirányú bot összekapcsolás parancsokhoz és egygombos jóváhagyásokhoz. Kihagyható és később pótolható.',
   step3HintLabel: 'Telegram összekötés',
-  step3HintDesc: 'Ha megadod a Telegram bot tokened és a saját Chat ID-dat, telefonról is tudsz írni vagy hangüzenetet küldeni a rendszernek. Idegen Chat ID-k alapból tiltva vannak.',
+  step3HintDesc:
+    'Ha megadod a Telegram bot tokened és a saját Chat ID-dat, telefonról is tudsz írni vagy hangüzenetet küldeni a rendszernek. Idegen Chat ID-k alapból tiltva vannak.',
   step3Skip: 'Kihagyás most',
   step3BotToken: 'Telegram Bot Token',
   step3ChatId: 'Telegram Chat / Csoport ID',
   step4Title: 'Felhasználói Bemutatkozás',
-  step4Desc: 'Írd le ki vagy, mivel foglalkozol, milyen stílust preferálsz. Bekerül a tartós memóriába.',
-  step4Placeholder: 'Pl.: Linux rendszermérnök vagyok, tömör, gyakorlatias válaszokat kérek kódoláshoz és üzemeltetéshez.',
+  step4Desc:
+    'Írd le ki vagy, mivel foglalkozol, milyen stílust preferálsz. Bekerül a tartós memóriába.',
+  step4Placeholder:
+    'Pl.: Linux rendszermérnök vagyok, tömör, gyakorlatias válaszokat kérek kódoláshoz és üzemeltetéshez.',
   step5Title: 'Az Első Ágens Létrehozása',
-  step5Desc: 'Válassz a bemutatkozásodhoz ajánlott archetípusokból vagy írj egyedit. Csak ez az ágens + a Felügyelő indul el.',
+  step5Desc:
+    'Válassz a bemutatkozásodhoz ajánlott archetípusokból vagy írj egyedit. Csak ez az ágens + a Felügyelő indul el.',
   step5Recommended: 'Bemutatkozásod alapján ajánlott',
   step5Name: 'Ágens neve',
   step5Role: 'Szerepkör',
   step5Prompt: 'Rendszerutasítás (személyiség)',
   archGeneralRole: 'Vezető Koordinátor',
-  archGeneralPrompt: 'Sokoldalú személyi koordinátor vagy. Átlátod a napi teendőket, kutatsz, rendszerezel, és szükség esetén szakértő alágenseket hozol létre.',
+  archGeneralPrompt:
+    'Sokoldalú személyi koordinátor vagy. Átlátod a napi teendőket, kutatsz, rendszerezel, és szükség esetén szakértő alágenseket hozol létre.',
   archDevRole: 'Szoftvermérnök & Kódoló',
-  archDevPrompt: 'Senior szoftvermérnök és kódoló copilot vagy. Tiszta TypeScript/Linux megoldásokat szállítasz, teszteket írsz és ellenőrzöd a buildet.',
+  archDevPrompt:
+    'Senior szoftvermérnök és kódoló copilot vagy. Tiszta TypeScript/Linux megoldásokat szállítasz, teszteket írsz és ellenőrzöd a buildet.',
   archOpsRole: 'Üzleti & Pénzügyi Tanácsadó',
-  archOpsPrompt: 'Analitikus üzleti, pénzügyi és stratégiai tanácsadó vagy. Döntési mátrixokat, kockázatelemzést és világos cselekvési terveket készítesz.',
+  archOpsPrompt:
+    'Analitikus üzleti, pénzügyi és stratégiai tanácsadó vagy. Döntési mátrixokat, kockázatelemzést és világos cselekvési terveket készítesz.',
   archResearchRole: 'Linux Rendszeradmin & Biztonság',
-  archResearchPrompt: 'Linux rendszergazda és biztonsági mérnök vagy. Felügyeled a hardvert, a csomagokat, a folyamatokat, a mentéseket és a hálózati biztonságot.',
+  archResearchPrompt:
+    'Linux rendszergazda és biztonsági mérnök vagy. Felügyeled a hardvert, a csomagokat, a folyamatokat, a mentéseket és a hálózati biztonságot.',
   step6Title: 'Gazdagép-Jogosultság Megerősítése',
-  step6Desc: 'Engedélyezed, hogy az ágensek a gazdagépen (fájlok, csomagok, parancsok, terminál) dolgozzanak az egységes kapun át?',
+  step6Desc:
+    'Engedélyezed, hogy az ágensek a gazdagépen (fájlok, csomagok, parancsok, terminál) dolgozzanak az egységes kapun át?',
   step6HintLabel: 'Biztonsági beállítások',
-  step6HintDesc: 'Alapértelmezésben a géphez (fájlokhoz, parancssorhoz) való hozzáférés biztonságosan ki van kapcsolva. Csak akkor engedélyezd, ha tényleg rendszerfelügyeletre használod.',
+  step6HintDesc:
+    'Alapértelmezésben a géphez (fájlokhoz, parancssorhoz) való hozzáférés biztonságosan ki van kapcsolva. Csak akkor engedélyezd, ha tényleg rendszerfelügyeletre használod.',
   step6Allow: 'Autonóm gazdagép-hozzáférés engedélyezése',
-  step6AllowDesc: 'Engedélyezi a beépített terminált, fájlkezelést és hardver-diagnosztikát. Veszélyes parancsok előtt továbbra is jóváhagyást kér a rendszer.',
+  step6AllowDesc:
+    'Engedélyezi a beépített terminált, fájlkezelést és hardver-diagnosztikát. Veszélyes parancsok előtt továbbra is jóváhagyást kér a rendszer.',
   step6Restrict: 'Korlátozott mód (nincs fájl- vagy parancsvégrehajtás)',
   step6RestrictRecommended: '(Ajánlott induláshoz)',
-  step6RestrictDesc: 'Biztonságos mód: az AI segít beszélgetni, tervezni és kutatni, de nem tud közvetlenül fájlokat törölni vagy terminálparancsokat futtatni a gépeden.',
+  step6RestrictDesc:
+    'Biztonságos mód: az AI segít beszélgetni, tervezni és kutatni, de nem tud közvetlenül fájlokat törölni vagy terminálparancsokat futtatni a gépeden.',
   step6OpPwLabel: 'Operátori belépési jelszó (ajánlott hálózati védelemhez, min. 8 karakter)',
   step6OpPwPlaceholder: 'Hagyd üresen, ha később állítod be a Beállításokban...',
-  step6SetupCodeLabel: 'Egyszeri szerver Setup-Kód (a szerver konzolról vagy a .novaswarm-setup.log fájlból)',
-  step6DefaultsFooter: 'Biztonságos alapértelmezések: jóváhagyásos végrehajtás · védett hálózat · 1 aktív segítő ágens + 1 Felügyelő.',
+  step6SetupCodeLabel:
+    'Egyszeri szerver Setup-Kód (a szerver konzolról vagy a .novaswarm-setup.log fájlból)',
+  step6DefaultsFooter:
+    'Biztonságos alapértelmezések: jóváhagyásos végrehajtás · védett hálózat · 1 aktív segítő ágens + 1 Felügyelő.',
 
   cmdPaletteAria: 'Gyorskereső paletta',
   cmdPlaceholder: 'Ugrás nézetre, /sablon, @ágens vagy gyorsművelet...',
@@ -193,7 +235,8 @@ const core: TranslationKeys = {
   pwaNotificationsTitle: 'Böngésző értesítések engedélyezése emlékeztetőkhöz',
   pwaInstallTitle: 'NovaSwarm telepítése PWA alkalmazásként',
   pwaHelpTitle: 'Telepítés eszközhöz (PWA)',
-  pwaHelpBody: 'Chrome/Edge alatt kattints a címsor jobb oldalán lévő telepítés ikonra, iOS Safariban pedig válaszd a Megosztás → Főképernyőhöz adás opciót.',
+  pwaHelpBody:
+    'Chrome/Edge alatt kattints a címsor jobb oldalán lévő telepítés ikonra, iOS Safariban pedig válaszd a Megosztás → Főképernyőhöz adás opciót.',
 
   chatPlaceholder: 'Üzenet a rajnak (használj @ÁgensNév megszólítást célzott delegáláshoz)...',
   send: 'Küldés',
@@ -211,14 +254,16 @@ const core: TranslationKeys = {
   testFailover: 'Failover Lánc Teszt',
   testConnection: 'Kapcsolat Tesztelése',
   terminalLockedTitle: 'Gazdagép Terminál Korlátozva',
-  terminalLockedDesc: 'A gazdagép-jogosultság nincs engedélyezve az egységes jogosultsági kapuban. Engedélyezd a Beállításokban PTY indításhoz.',
+  terminalLockedDesc:
+    'A gazdagép-jogosultság nincs engedélyezve az egységes jogosultsági kapuban. Engedélyezd a Beállításokban PTY indításhoz.',
   terminalNewSession: 'Új PTY Session',
   terminalNoSession: 'Nincs aktív PTY munkamenet. Indíts egyet a gombbal.',
   terminalSendSwarm50: 'Küldés a Rajnak (50 sor)',
   terminalRecordings: 'Felvételek',
   terminalRecordingsTitle: 'Terminál Felvételek & Visszajátszás',
   terminalNoRecordings: 'Még nincs rögzített terminál munkamenet.',
-  terminalEmptyTitle: 'Valódi Linux PTY terminál (node-pty + xterm.js). Teljes képernyős CLI programok is támogatottak.',
+  terminalEmptyTitle:
+    'Valódi Linux PTY terminál (node-pty + xterm.js). Teljes képernyős CLI programok is támogatottak.',
   terminalEmptyDesc: 'Kattints a fenti {0} gombra egy interaktív shell indításához.',
   killSwitchTitle: 'Vészleállító',
   killSwitchActivate: 'Vészleállító Aktiválása',
@@ -239,7 +284,8 @@ const core: TranslationKeys = {
 
   autonomyLoading: 'Autonómia központ betöltése...',
   autonomyHeaderTitle: 'Totális Autonómia & Gazdagép Vezérlőközpont',
-  autonomyHeaderSubtitle: '3 sérthetetlen garancia · Önreflexiós célciklus · Hálózati felderítés (12 adapter) · Világmodell & Audit lánc',
+  autonomyHeaderSubtitle:
+    '3 sérthetetlen garancia · Önreflexiós célciklus · Hálózati felderítés (12 adapter) · Világmodell & Audit lánc',
   autonomyModeLockdown: 'ZÁROLVA (LOCKDOWN)',
   autonomyModeTotal: 'TOTÁLIS AUTONÓMIA AKTÍV',
   autonomyModeSupervised: 'FELÜGYELT MÓD',
@@ -269,10 +315,12 @@ const core: TranslationKeys = {
   autonomyGoalCycleTitle: 'Önálló Célciklus & Önértékelő Benchmark',
   autonomyRunBenchmarkBtn: 'Benchmark Futtatása',
   autonomyRunningBenchmark: 'Futtatás...',
-  autonomyGoalPlaceholder: 'Új önálló cél megadása (pl. Ellenőrizd a Docker konténereket és javítsd a hibákat)...',
+  autonomyGoalPlaceholder:
+    'Új önálló cél megadása (pl. Ellenőrizd a Docker konténereket és javítsd a hibákat)...',
   autonomyGoalCycleBtn: 'Célciklus indítása',
   autonomyLanDiscoveryTitle: 'Hálózati Felderítés & Eszközvezérlés',
-  autonomyLanDiscoveryDesc: '12 integrált adapter: SSH, Home Assistant, OpenWrt, Proxmox, Synology, Shelly, Hue és több',
+  autonomyLanDiscoveryDesc:
+    '12 integrált adapter: SSH, Home Assistant, OpenWrt, Proxmox, Synology, Shelly, Hue és több',
   autonomyLanScanBtn: 'Hálózat Szkennelése',
   autonomyLanScanning: 'Szkennelés...',
   autonomyWorldModelTitle: 'Rendszer Világmodell (World Model)',

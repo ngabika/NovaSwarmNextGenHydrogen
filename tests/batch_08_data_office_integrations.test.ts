@@ -66,9 +66,14 @@ import {
 } from '../server/office/documentOfficeSuite';
 import { listFeatureFlags } from '../server/platform/pluginManager';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch08Router } from '../server/routes/batch08Router';
+import { createBatch08Router } from '../server/routes/dataDocsTestingRouter';
 import { closeWalDatabaseForTests, getWalDatabase } from '../server/state/sqliteWal';
-import { createInitialState, getState, resetInMemoryStateForTests, updateState } from '../server/state/store';
+import {
+  createInitialState,
+  getState,
+  resetInMemoryStateForTests,
+  updateState,
+} from '../server/state/store';
 
 const execFileAsync = promisify(execFile);
 
@@ -122,7 +127,8 @@ test('F181-F190 Data & Analytics: CSV/XML parse, safe SVG, read-only SQLite, cle
   const xmlDs = ingestAndProfileDataset({
     name: 'XML Tábla',
     format: 'spreadsheetml',
-    content: '<Workbook><Worksheet><Table><Row><Cell><Data>Nev</Data></Cell><Cell><Data>Ertek</Data></Cell></Row><Row><Cell><Data>Alpha</Data></Cell><Cell><Data>42</Data></Cell></Row></Table></Worksheet></Workbook>',
+    content:
+      '<Workbook><Worksheet><Table><Row><Cell><Data>Nev</Data></Cell><Cell><Data>Ertek</Data></Cell></Row><Row><Cell><Data>Alpha</Data></Cell><Cell><Data>42</Data></Cell></Row></Table></Worksheet></Workbook>',
   });
   assert.equal(xmlDs.rowCount, 1);
   assert.equal(xmlDs.columns[0], 'Nev');
@@ -167,7 +173,9 @@ test('F181-F190 Data & Analytics: CSV/XML parse, safe SVG, read-only SQLite, cle
   assert.equal(okSelect.blocked, false);
   assert.ok(okSelect.rowCount >= 1);
 
-  const okWith = executeSqlQuerySafe('WITH nums AS (SELECT 1 AS n UNION ALL SELECT 2) SELECT n FROM nums');
+  const okWith = executeSqlQuerySafe(
+    'WITH nums AS (SELECT 1 AS n UNION ALL SELECT 2) SELECT n FROM nums'
+  );
   assert.equal(okWith.blocked, false);
   assert.equal(okWith.rowCount, 2);
 
@@ -231,7 +239,7 @@ test('F181-F190 Data & Analytics: CSV/XML parse, safe SVG, read-only SQLite, cle
   assert.equal(deleteDataKpiCard(kpi.id), true);
 
   // F188: CSV formula-injekció elleni export védelem
-  assert.equal(sanitizeCsvFormulaCell('=CMD("calc")'), "'=CMD(\"calc\")");
+  assert.equal(sanitizeCsvFormulaCell('=CMD("calc")'), '\'=CMD("calc")');
   assert.equal(sanitizeCsvFormulaCell('+1+1'), "'+1+1");
   assert.equal(sanitizeCsvFormulaCell('-2+3'), "'-2+3");
   assert.equal(sanitizeCsvFormulaCell('@SUM(A1)'), "'@SUM(A1)");
@@ -296,7 +304,10 @@ test('F181-F190 Data & Analytics: CSV/XML parse, safe SVG, read-only SQLite, cle
 // ============================================================================
 test('F191-F200 Documents & Office: %PDF-1.4 build/merge/split/sign, templates, letters, summarizer, LCS diff, HU PII redaction, workspace folder organizer, SHA-256 archive, QR/EAN-13, notes', async () => {
   // F191: Tiszta Node %PDF-1.4 építés, összefűzés, vágás és aláírás-előkészítés
-  const longLines = Array.from({ length: 45 }, (_, i) => `Sor ${i + 1}: Hitelesitett irodai tartalom`).join('\n');
+  const longLines = Array.from(
+    { length: 45 },
+    (_, i) => `Sor ${i + 1}: Hitelesitett irodai tartalom`
+  ).join('\n');
   const pdf1 = buildPdfFromText('Szerződés 1', longLines);
   assert.equal(pdf1.pageCount, 2);
   assert.equal(Buffer.from(pdf1.pdfBase64, 'base64').subarray(0, 8).toString('utf8'), '%PDF-1.4');
@@ -305,7 +316,12 @@ test('F191-F200 Documents & Office: %PDF-1.4 build/merge/split/sign, templates, 
   const merged = mergePdfBase64List('Egyesített PDF', [pdf1.pdfBase64, pdf2.pdfBase64]);
   assert.equal(merged.pageCount, 3);
 
-  const split = splitPdfByPageRange({ title: 'Kivágott', pdfBase64: merged.pdfBase64, fromPage: 2, toPage: 3 });
+  const split = splitPdfByPageRange({
+    title: 'Kivágott',
+    pdfBase64: merged.pdfBase64,
+    fromPage: 2,
+    toPage: 3,
+  });
   assert.equal(split.pageCount, 2);
 
   const signed = preparePdfForSignature({
@@ -344,7 +360,10 @@ test('F191-F200 Documents & Office: %PDF-1.4 build/merge/split/sign, templates, 
   });
   assert.match(filled.renderedText, /Nagy Éva \(Alfa Kft\.\) adószám: 12345678-2-42/);
   assert.ok(filled.pdfJob);
-  assert.equal(Buffer.from(filled.pdfJob!.pdfBase64, 'base64').subarray(0, 8).toString('utf8'), '%PDF-1.4');
+  assert.equal(
+    Buffer.from(filled.pdfJob!.pdfBase64, 'base64').subarray(0, 8).toString('utf8'),
+    '%PDF-1.4'
+  );
 
   // F193: Levél-stílus átfogalmazó
   const draft = await rewriteLetterStyle({
@@ -459,7 +478,10 @@ test('F191-F200 Documents & Office: %PDF-1.4 build/merge/split/sign, templates, 
 
   // F199: QR / EAN-13 / Code128 SVG + EAN-13 mod-10 & WIFI/VCARD dekóder (zero <script>)
   assert.equal(computeEan13CheckDigit('599123456789'), '4');
-  const qr = generateBarcodeOrQr({ kind: 'qr', payload: 'WIFI:T:WPA;S:Otthon<script>;P:Titok123;;' });
+  const qr = generateBarcodeOrQr({
+    kind: 'qr',
+    payload: 'WIFI:T:WPA;S:Otthon<script>;P:Titok123;;',
+  });
   const qrSvg = Buffer.from(qr.svgBase64, 'base64').toString('utf8');
   assert.equal(/<script/i.test(qrSvg), false);
   assert.equal(qr.parsedKind, 'wifi');
@@ -469,7 +491,9 @@ test('F191-F200 Documents & Office: %PDF-1.4 build/merge/split/sign, templates, 
   assert.equal(ean.checksumValid, true);
   assert.equal(decodeBarcodeOrQrPayload('5991234567899').checksumValid, false);
 
-  const vc = decodeBarcodeOrQrPayload('BEGIN:VCARD\nFN:Teszt Elek\nTEL:+36201112233\nEMAIL:elek@hu.hu\nEND:VCARD');
+  const vc = decodeBarcodeOrQrPayload(
+    'BEGIN:VCARD\nFN:Teszt Elek\nTEL:+36201112233\nEMAIL:elek@hu.hu\nEND:VCARD'
+  );
   assert.equal(vc.parsedKind, 'vcard');
   assert.equal(vc.parsedFields.fn, 'Teszt Elek');
 
@@ -503,7 +527,11 @@ test('F221-F230 Integrations Hub: Vault secrets, SSRF guard, HA approval guard, 
   // Allowlist + Vault titokmentés
   updateState((st) => {
     st.settings.outboundToolAllowlistEnabled = true;
-    st.settings.outboundToolAllowlist = ['ha.example.com', 'webdav.example.com', 'prom.example.com'];
+    st.settings.outboundToolAllowlist = [
+      'ha.example.com',
+      'webdav.example.com',
+      'prom.example.com',
+    ];
   });
   const haEp = await upsertIntegrationEndpoint({
     kind: 'home_assistant',
@@ -517,14 +545,20 @@ test('F221-F230 Integrations Hub: Vault secrets, SSRF guard, HA approval guard, 
   assert.equal(JSON.stringify(getState()).includes('ha-long-lived-vault-token-8888'), false);
 
   // F221: Home Assistant lekérés + dry-run / írásvédelem jóváhagyási kérelem
-  const haEntities = await listHomeAssistantEntities({ endpointId: haEp.id, domainFilter: 'light' }, async () =>
-    new Response(
-      JSON.stringify([
-        { entity_id: 'light.nappali', state: 'on', attributes: { friendly_name: 'Nappali lámpa' } },
-        { entity_id: 'sensor.temp', state: '22.4', attributes: { friendly_name: 'Hőmérő' } },
-      ]),
-      { status: 200 }
-    )
+  const haEntities = await listHomeAssistantEntities(
+    { endpointId: haEp.id, domainFilter: 'light' },
+    async () =>
+      new Response(
+        JSON.stringify([
+          {
+            entity_id: 'light.nappali',
+            state: 'on',
+            attributes: { friendly_name: 'Nappali lámpa' },
+          },
+          { entity_id: 'sensor.temp', state: '22.4', attributes: { friendly_name: 'Hőmérő' } },
+        ]),
+        { status: 200 }
+      )
   );
   assert.equal(haEntities.entities.length, 1);
   assert.equal(haEntities.entities[0].entity_id, 'light.nappali');
@@ -567,14 +601,14 @@ test('F221-F230 Integrations Hub: Vault secrets, SSRF guard, HA approval guard, 
   assert.equal(mqttIn.triggeredBindings.length, 1);
 
   // F223: Zigbee2MQTT lista + 1..254s permit_join korlát
-  await assert.rejects(
-    () => requestZigbeePermitJoin({ seconds: 300, dryRun: true }),
-    /1–254/
-  );
+  await assert.rejects(() => requestZigbeePermitJoin({ seconds: 300, dryRun: true }), /1–254/);
   const zbOk = await requestZigbeePermitJoin({ seconds: 60, dryRun: true });
   assert.equal(zbOk.allowed, true);
   assert.equal(zbOk.dryRun, true);
-  const zbList = await syncOrListZigbeeDevices(undefined, async () => new Response('[]', { status: 503 }));
+  const zbList = await syncOrListZigbeeDevices(
+    undefined,
+    async () => new Response('[]', { status: 503 })
+  );
   assert.equal(zbList.offlineFallback, true);
 
   // F224: CalDAV / ICS parser (OAuth nélkül)
@@ -584,7 +618,8 @@ test('F221-F230 Integrations Hub: Vault secrets, SSRF guard, HA approval guard, 
   assert.equal(parsedIcs.length, 1);
   assert.equal(parsedIcs[0].untrustedExternal, true);
   const syncedIcs = await syncCaldavOrIcsFeed({
-    icsText: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Szerviz\nDTSTART:20260601T100000Z\nEND:VEVENT\nEND:VCALENDAR',
+    icsText:
+      'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Szerviz\nDTSTART:20260601T100000Z\nEND:VEVENT\nEND:VCALENDAR',
   });
   assert.equal(syncedIcs.events.length, 1);
 
@@ -602,7 +637,14 @@ test('F221-F230 Integrations Hub: Vault secrets, SSRF guard, HA approval guard, 
   // F226: Immich / Photoprism kereső (offline cache fallback)
   updateState((st) => {
     st.immichAssets = [
-      { id: 'img-1', fileName: 'balaton_2026.jpg', albumName: 'Nyár', smartTags: ['tó', 'naplemente'], takenAt: '2026-07-01', assetType: 'image' },
+      {
+        id: 'img-1',
+        fileName: 'balaton_2026.jpg',
+        albumName: 'Nyár',
+        smartTags: ['tó', 'naplemente'],
+        takenAt: '2026-07-01',
+        assetType: 'image',
+      },
     ];
   });
   const imm = await searchImmichAssets({ query: 'balaton' });
@@ -672,8 +714,14 @@ test('Batch 08 Feature Flags, HTTP API routes, settings tamper guards & CLI subc
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch08', createBatch08Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch08',
+    createBatch08Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -743,7 +791,12 @@ test('Batch 08 Feature Flags, HTTP API routes, settings tamper guards & CLI subc
 
     const ovRes = await fetch(`${base}/api/batch08/overview`);
     assert.equal(ovRes.status, 200);
-    const ovJson = (await ovRes.json()) as { ok: boolean; dataDatasets: unknown[]; pdfJobs: unknown[]; mqttMessages: unknown[] };
+    const ovJson = (await ovRes.json()) as {
+      ok: boolean;
+      dataDatasets: unknown[];
+      pdfJobs: unknown[];
+      mqttMessages: unknown[];
+    };
     assert.equal(ovJson.ok, true);
     assert.equal(ovJson.dataDatasets.length, 1);
     assert.equal(ovJson.pdfJobs.length, 1);
@@ -761,10 +814,14 @@ test('Batch 08 Feature Flags, HTTP API routes, settings tamper guards & CLI subc
     NOVASWARM_AUDIT_JSONL_PATH: path.join(tmpRoot, 'audit-chain.jsonl'),
   };
 
-  const dataCli = await execFileAsync(tsxBin, [cliScript, 'data-query', 'SELECT name FROM sqlite_master LIMIT 3'], {
-    env: cliEnv,
-    cwd: process.cwd(),
-  });
+  const dataCli = await execFileAsync(
+    tsxBin,
+    [cliScript, 'data-query', 'SELECT name FROM sqlite_master LIMIT 3'],
+    {
+      env: cliEnv,
+      cwd: process.cwd(),
+    }
+  );
   assert.match(dataCli.stdout, /SQL eredmény/i);
 
   const officeCli = await execFileAsync(tsxBin, [cliScript, 'office-tools'], {

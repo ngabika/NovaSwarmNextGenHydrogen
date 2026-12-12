@@ -50,7 +50,10 @@ async function startTestServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
   app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
-  app.use('/api', createApiRouter(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const addr = server.address() as { port: number };
@@ -98,7 +101,10 @@ test('0 & 6: passwordless LAN installer mode allows access without login and mar
       body: JSON.stringify({ password: 'UjLanJelszo!2026#Safe' }),
     });
     assert.equal(setPwRes.status, 200);
-    const setPwJson = (await setPwRes.json()) as { webAuthEnabled: boolean; webAuthHasPassword: boolean };
+    const setPwJson = (await setPwRes.json()) as {
+      webAuthEnabled: boolean;
+      webAuthHasPassword: boolean;
+    };
     assert.equal(setPwJson.webAuthEnabled, true);
     assert.equal(setPwJson.webAuthHasPassword, true);
 
@@ -175,7 +181,10 @@ test('2: half-installed state (webAuthEnabled=true without password hash) surfac
 
     const statusRes = await fetch(`${srv.baseUrl}/api/auth/status`);
     assert.equal(statusRes.status, 200);
-    const statusJson = (await statusRes.json()) as { missingPasswordState: boolean; setupCodeRequired: boolean };
+    const statusJson = (await statusRes.json()) as {
+      missingPasswordState: boolean;
+      setupCodeRequired: boolean;
+    };
     assert.equal(statusJson.missingPasswordState, true);
     assert.equal(statusJson.setupCodeRequired, true);
 
@@ -227,4 +236,3 @@ test('A1: installer / Ollama selector chooses qwen2.5:1.5b on 3GB 1-core host an
     env.restore();
   }
 });
-

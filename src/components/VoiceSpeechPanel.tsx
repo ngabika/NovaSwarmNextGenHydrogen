@@ -71,7 +71,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
   const [sttTranscript, setSttTranscript] = useState('');
   const [smartCmdInput, setSmartCmdInput] = useState('');
   const [smartCmdLive, setSmartCmdLive] = useState(false);
-  const [ttsSampleText, setTtsSampleText] = useState('Jó reggelt! A NovaSwarm rendszer minden modulja üzemkész.');
+  const [ttsSampleText, setTtsSampleText] = useState(
+    'Jó reggelt! A NovaSwarm rendszer minden modulja üzemkész.'
+  );
   const [convInput, setConvInput] = useState('');
   const [tgVoiceText, setTgVoiceText] = useState('');
   const [tgVoiceDryRun, setTgVoiceDryRun] = useState(true);
@@ -161,10 +163,19 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transcript: wakeTestInput, phrase: profile.wakeWordPhrase }),
       });
-      const d = (await r.json()) as { matched?: boolean; wakeWord?: string; strippedCommand?: string; confidence?: number };
+      const d = (await r.json()) as {
+        matched?: boolean;
+        wakeWord?: string;
+        strippedCommand?: string;
+        confidence?: number;
+      };
       setWakeTestOut(
         d.matched
-          ? tx('Ébresztőszó felismerve ({0}) -> Parancs: {1}', d.wakeWord || '', d.strippedCommand || '')
+          ? tx(
+              'Ébresztőszó felismerve ({0}) -> Parancs: {1}',
+              d.wakeWord || '',
+              d.strippedCommand || ''
+            )
           : tx('Nem tartalmazta az ébresztőszót ({0}).', d.wakeWord || '')
       );
     } finally {
@@ -192,7 +203,12 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
           simulatedTranscript: `${profile.wakeWordPhrase} ${file.name.replace(/\.[^.]+$/, '')}`,
         }),
       });
-      const d = (await r.json()) as { ok?: boolean; text?: string; engine?: string; error?: string };
+      const d = (await r.json()) as {
+        ok?: boolean;
+        text?: string;
+        engine?: string;
+        error?: string;
+      };
       if (!r.ok) throw new Error(d.error || 'Átírási hiba');
       setSttTranscript(`${d.text || ''} [${d.engine || ''}]`);
       setStatusMsg(tx('Hangfelvétel feldolgozva ({0}).', d.engine || ''));
@@ -356,7 +372,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
   };
 
   if (loading) {
-    return <div className="p-6 text-xs text-slate-500">{tx('Hang és beszéd központ betöltése...')}</div>;
+    return (
+      <div className="p-6 text-xs text-slate-500">{tx('Hang és beszéd központ betöltése...')}</div>
+    );
   }
 
   return (
@@ -368,7 +386,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
             {tx('Helyi Hang és Beszéd Központ (F261–F270)')}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            {tx('Offline ébresztőszó, Whisper/fallback beszédfelismerés, magyar Piper/espeak-ng TTS, okosotthon hangparancsok és éjszakai csendes mód.')}
+            {tx(
+              'Offline ébresztőszó, Whisper/fallback beszédfelismerés, magyar Piper/espeak-ng TTS, okosotthon hangparancsok és éjszakai csendes mód.'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -395,7 +415,11 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
       {statusMsg && (
         <div className="bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg flex items-center justify-between gap-2">
           <span>{statusMsg}</span>
-          <button type="button" onClick={() => setStatusMsg(null)} className="text-slate-300 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setStatusMsg(null)}
+            className="text-slate-300 hover:text-white"
+          >
             ×
           </button>
         </div>
@@ -499,7 +523,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
               <input
                 type="checkbox"
                 checked={profile.ttsHostSpeakerEnabled}
-                onChange={(e) => setProfile((p) => ({ ...p, ttsHostSpeakerEnabled: e.target.checked }))}
+                onChange={(e) =>
+                  setProfile((p) => ({ ...p, ttsHostSpeakerEnabled: e.target.checked }))
+                }
               />
               <span>{tx('Gazdagép hangszóró TTS (Piper/espeak)')}</span>
             </label>
@@ -515,14 +541,18 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
               <input
                 type="checkbox"
                 checked={profile.actionFeedbackEnabled}
-                onChange={(e) => setProfile((p) => ({ ...p, actionFeedbackEnabled: e.target.checked }))}
+                onChange={(e) =>
+                  setProfile((p) => ({ ...p, actionFeedbackEnabled: e.target.checked }))
+                }
               />
               <span>{tx('Hang-visszajelzés műveletekre (F270)')}</span>
             </label>
           </div>
 
           <div className="pt-2 border-t border-slate-100 space-y-2">
-            <div className="text-xs font-medium text-slate-700">{tx('Gyors ébresztőszó és felolvasás próba')}</div>
+            <div className="text-xs font-medium text-slate-700">
+              {tx('Gyors ébresztőszó és felolvasás próba')}
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -540,7 +570,11 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
                 {tx('Ébresztő Teszt')}
               </button>
             </div>
-            {wakeTestOut && <div className="text-xs font-mono text-slate-700 bg-slate-50 p-2 rounded">{wakeTestOut}</div>}
+            {wakeTestOut && (
+              <div className="text-xs font-mono text-slate-700 bg-slate-50 p-2 rounded">
+                {wakeTestOut}
+              </div>
+            )}
 
             <div className="flex gap-2 pt-1">
               <input
@@ -620,7 +654,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
               <div className="font-semibold text-slate-900 flex items-center justify-between">
                 <span>{summaries[0].headline}</span>
-                <span className="font-mono text-slate-500 tabular-nums">~{summaries[0].durationEstimateSec}s</span>
+                <span className="font-mono text-slate-500 tabular-nums">
+                  ~{summaries[0].durationEstimateSec}s
+                </span>
               </div>
               <p className="text-slate-700">{summaries[0].spokenText}</p>
             </div>
@@ -628,10 +664,15 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           <div className="space-y-1.5 max-h-44 overflow-y-auto">
             {commands.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Még nem érkezett okosotthon hangparancs.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Még nem érkezett okosotthon hangparancs.')}
+              </p>
             ) : (
               commands.slice(0, 6).map((c) => (
-                <div key={c.id} className="p-2.5 border border-slate-200 rounded-lg text-xs flex items-start justify-between gap-2">
+                <div
+                  key={c.id}
+                  className="p-2.5 border border-slate-200 rounded-lg text-xs flex items-start justify-between gap-2"
+                >
                   <div>
                     <div className="font-medium text-slate-900">"{c.transcript}"</div>
                     <div className="text-slate-600 font-mono text-[11px]">{c.actionTaken}</div>
@@ -676,7 +717,12 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label className="inline-flex items-center gap-2 px-3 py-1.5 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
               <span>{tx('Offline Hangfájl Feltöltése (WAV/OGG/WEBM)')}</span>
-              <input type="file" accept="audio/*" onChange={(e) => void handleAudioUpload(e)} className="hidden" />
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={(e) => void handleAudioUpload(e)}
+                className="hidden"
+              />
             </label>
             {sttTranscript && <span className="font-mono text-slate-700">{sttTranscript}</span>}
           </div>
@@ -701,9 +747,16 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {turns.slice(0, 5).map((t) => (
-              <div key={t.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1">
-                <div className="font-medium text-slate-900">{tx('Te:')} {t.userTranscript}</div>
-                <div className="text-slate-700">{tx('Nova:')} {t.assistantReply}</div>
+              <div
+                key={t.id}
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1"
+              >
+                <div className="font-medium text-slate-900">
+                  {tx('Te:')} {t.userTranscript}
+                </div>
+                <div className="text-slate-700">
+                  {tx('Nova:')} {t.assistantReply}
+                </div>
               </div>
             ))}
           </div>
@@ -743,7 +796,9 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
           </form>
 
           <div className="pt-2 border-t border-slate-100 space-y-2">
-            <div className="text-xs font-medium text-slate-700">{tx('Műveleti hang-visszajelzések (F270)')}</div>
+            <div className="text-xs font-medium text-slate-700">
+              {tx('Műveleti hang-visszajelzések (F270)')}
+            </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -773,8 +828,13 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
             </div>
             <div className="space-y-1 max-h-36 overflow-y-auto">
               {feedbacks.slice(0, 5).map((fb) => (
-                <div key={fb.id} className="text-[11px] font-mono text-slate-600 bg-slate-50 px-2.5 py-1 rounded flex justify-between gap-2">
-                  <span className="truncate">[{fb.cueKind}] {fb.actionLabel} ({fb.hostSpeakerEngine})</span>
+                <div
+                  key={fb.id}
+                  className="text-[11px] font-mono text-slate-600 bg-slate-50 px-2.5 py-1 rounded flex justify-between gap-2"
+                >
+                  <span className="truncate">
+                    [{fb.cueKind}] {fb.actionLabel} ({fb.hostSpeakerEngine})
+                  </span>
                   <span>{fb.suppressedByQuietMode ? tx('némítva') : tx('aktív')}</span>
                 </div>
               ))}

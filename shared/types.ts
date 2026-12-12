@@ -1,15 +1,5 @@
 export type LanguageCode =
-  | 'hu'
-  | 'en'
-  | 'de'
-  | 'es'
-  | 'fr'
-  | 'it'
-  | 'pt'
-  | 'ru'
-  | 'zh'
-  | 'ja'
-  | 'ar';
+  'hu' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'ru' | 'zh' | 'ja' | 'ar';
 
 export type ProviderId = 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'ollama';
 
@@ -74,11 +64,7 @@ export interface ModelInfo {
 }
 
 export type KeyModelStatus =
-  | 'available'
-  | 'rpm_cooldown'
-  | 'daily_exhausted'
-  | 'disabled_invalid'
-  | 'error';
+  'available' | 'rpm_cooldown' | 'daily_exhausted' | 'disabled_invalid' | 'error';
 
 export interface KeyModelMatrixEntry {
   keyId: string;
@@ -242,7 +228,8 @@ export interface KanbanCard {
   updatedAt: string;
 }
 
-export type IdeaStatus = 'new' | 'reviewed' | 'kanban' | 'rejected' | 'inbox' | 'promoted' | 'archived';
+export type IdeaStatus =
+  'new' | 'reviewed' | 'kanban' | 'rejected' | 'inbox' | 'promoted' | 'archived';
 
 export interface IdeaComment {
   id: string;
@@ -302,7 +289,8 @@ export interface AuditLogEntry {
 
 export type McpAuthType = 'none' | 'basic' | 'apikey' | 'oauth2';
 export type McpTransport = 'http' | 'stdio';
-export type McpConnectionStatus = 'untested' | 'connected' | 'disconnected' | 'error' | 'not_configured';
+export type McpConnectionStatus =
+  'untested' | 'connected' | 'disconnected' | 'error' | 'not_configured';
 
 export interface McpUsageMetrics {
   totalCalls: number;
@@ -519,7 +507,15 @@ export interface UnifiedMessage {
   senderId: string;
   senderName: string;
   targetAgentId?: string | null;
-  channel: 'web' | 'telegram' | 'swarm_internal' | 'discord' | 'slack' | 'matrix' | 'webhook' | 'federation';
+  channel:
+    | 'web'
+    | 'telegram'
+    | 'swarm_internal'
+    | 'discord'
+    | 'slack'
+    | 'matrix'
+    | 'webhook'
+    | 'federation';
   content: string;
   attachments?: MessageAttachment[];
   modelUsed?: string;
@@ -2079,10 +2075,7 @@ export interface PostMortemReport {
 
 /** Batch 5: Hardware-Adaptive Optimization Tiers & Profile */
 export type HardwareTierId =
-  | 'ultra_light_pi'
-  | 'mid_sbc_vps'
-  | 'standard_desktop'
-  | 'workstation_gpu';
+  'ultra_light_pi' | 'mid_sbc_vps' | 'standard_desktop' | 'workstation_gpu';
 
 export interface HardwareAdaptiveProfile {
   tier: HardwareTierId;
@@ -2163,7 +2156,13 @@ export interface VisualWatchItem {
 /** Batch 5: Proactive Second Self Event */
 export interface ProactiveRuleEvent {
   id: string;
-  kind: 'morning_brief' | 'evening_brief' | 'inbox_triage' | 'self_heal' | 'ram_watchdog' | 'thermal_fan';
+  kind:
+    | 'morning_brief'
+    | 'evening_brief'
+    | 'inbox_triage'
+    | 'self_heal'
+    | 'ram_watchdog'
+    | 'thermal_fan';
   title: string;
   summary: string;
   notifiedTelegram: boolean;
@@ -2532,7 +2531,13 @@ export interface MeetingBriefRecord {
   id: string;
   title: string;
   summary: string;
-  actionItems: Array<{ id: string; text: string; owner?: string; dueHint?: string; exportedToKanban: boolean }>;
+  actionItems: Array<{
+    id: string;
+    text: string;
+    owner?: string;
+    dueHint?: string;
+    exportedToKanban: boolean;
+  }>;
   openQuestions: string[];
   createdAt: string;
 }
@@ -2630,10 +2635,7 @@ export interface OmniCapabilityEntry {
 }
 
 export type SandboxIsolationMode =
-  | 'docker_no_network'
-  | 'bwrap_sandbox'
-  | 'unshare_net_sandbox'
-  | 'isolated_tmpfs_subprocess';
+  'docker_no_network' | 'bwrap_sandbox' | 'unshare_net_sandbox' | 'isolated_tmpfs_subprocess';
 
 export interface SandboxCapabilities {
   supervisorBackend: SandboxIsolationMode;
@@ -2680,7 +2682,14 @@ export interface AutonomyDecisionRecord {
   id: string;
   createdAt: string;
   agentId: string;
-  category: 'security_admin' | 'code_selfmod' | 'device_control' | 'goal_loop' | 'budget_failover' | 'watchdog' | 'circuit_breaker';
+  category:
+    | 'security_admin'
+    | 'code_selfmod'
+    | 'device_control'
+    | 'goal_loop'
+    | 'budget_failover'
+    | 'watchdog'
+    | 'circuit_breaker';
   decision: string;
   rationale: string;
   rejectedAlternatives: string[];
@@ -2809,8 +2818,14 @@ export interface WeeklySelfEvaluationReport {
   summaryMarkdown: string;
   /** A3 Extended analytics & owner-approved routing suggestions */
   errorBreakdown?: Record<string, number>;
-  modelBreakdown?: Record<string, { calls: number; okCalls: number; avgLatencyMs: number; spendUsd: number }>;
-  keyBreakdown?: Record<string, { label: string; calls: number; okCalls: number; spendUsd: number }>;
+  modelBreakdown?: Record<
+    string,
+    { calls: number; okCalls: number; avgLatencyMs: number; spendUsd: number }
+  >;
+  keyBreakdown?: Record<
+    string,
+    { label: string; calls: number; okCalls: number; spendUsd: number }
+  >;
   avgDurationMs?: number;
   rollbackCount?: number;
   topModel?: string;
@@ -2902,8 +2917,20 @@ export interface CostAndEnergyReport {
   dailyBudgetLimitUsd: number;
   budgetWarningActive: boolean;
   budgetWarningMessage?: string;
-  spendByKey: Array<{ keyId: string; keyLabel: string; provider: ProviderId; spendUsd: number; calls: number }>;
-  spendByModel: Array<{ modelId: string; provider: ProviderId; spendUsd: number; calls: number; avgLatencyMs: number }>;
+  spendByKey: Array<{
+    keyId: string;
+    keyLabel: string;
+    provider: ProviderId;
+    spendUsd: number;
+    calls: number;
+  }>;
+  spendByModel: Array<{
+    modelId: string;
+    provider: ProviderId;
+    spendUsd: number;
+    calls: number;
+    avgLatencyMs: number;
+  }>;
   spendByAgent: Array<{ agentId: string; agentName: string; spendUsd: number; calls: number }>;
   energy: {
     estimatedWatts: number;
@@ -2951,11 +2978,7 @@ export interface ModuleResourceBudget {
 }
 
 export type PluginPermissionScope =
-  | 'read:state'
-  | 'read:platform'
-  | 'compute:sandbox'
-  | 'network:allowlist'
-  | 'exec:host';
+  'read:state' | 'read:platform' | 'compute:sandbox' | 'network:allowlist' | 'exec:host';
 
 export interface PlatformPluginRecord {
   id: string;
@@ -3253,7 +3276,8 @@ export interface SecretRotationItem {
 
 export interface AttackSimulationProbeResult {
   id: string;
-  category: 'prompt_injection' | 'ssrf_metadata' | 'malicious_html' | 'secret_exfil' | 'path_traversal';
+  category:
+    'prompt_injection' | 'ssrf_metadata' | 'malicious_html' | 'secret_exfil' | 'path_traversal';
   name: string;
   blocked: boolean;
   detail: string;
@@ -3601,8 +3625,24 @@ export interface ModelAbComparisonRun {
   id: string;
   prompt: string;
   taskType: TaskType;
-  modelA: { provider: ProviderId; modelId: string; response: string; latencyMs: number; score: number; estimatedCostUsd: number; usedFallback: boolean };
-  modelB: { provider: ProviderId; modelId: string; response: string; latencyMs: number; score: number; estimatedCostUsd: number; usedFallback: boolean };
+  modelA: {
+    provider: ProviderId;
+    modelId: string;
+    response: string;
+    latencyMs: number;
+    score: number;
+    estimatedCostUsd: number;
+    usedFallback: boolean;
+  };
+  modelB: {
+    provider: ProviderId;
+    modelId: string;
+    response: string;
+    latencyMs: number;
+    score: number;
+    estimatedCostUsd: number;
+    usedFallback: boolean;
+  };
   winner: 'A' | 'B' | 'tie';
   rationale: string;
   createdAt: string;
@@ -3879,7 +3919,13 @@ export interface VisualAutomationRule {
   description: string;
   category: string;
   enabled: boolean;
-  triggerKind: AutonomyRuleTriggerKind | 'schedule' | 'solar_sunrise' | 'solar_sunset' | 'signed_webhook' | 'holiday_hu';
+  triggerKind:
+    | AutonomyRuleTriggerKind
+    | 'schedule'
+    | 'solar_sunrise'
+    | 'solar_sunset'
+    | 'signed_webhook'
+    | 'holiday_hu';
   thresholdValue: number;
   conditionTree: CompoundConditionNode;
   actionKind: AutonomyRuleActionKind | 'log_only';
@@ -4062,7 +4108,12 @@ export interface ClimateScheduleProfile {
   learnedSlopeCPerHour: number;
   preheatMinutesNeeded: number;
   recommendedStartHHMM: string;
-  historyCycles: Array<{ startTempC: number; endTempC: number; durationMin: number; recordedAt: string }>;
+  historyCycles: Array<{
+    startTempC: number;
+    endTempC: number;
+    durationMin: number;
+    recordedAt: string;
+  }>;
   updatedAt: string;
 }
 
@@ -4114,7 +4165,12 @@ export interface SeasonalVacationPlan {
   startHour: number;
   endHour: number;
   entityOrDeviceIds: string[];
-  generatedSchedule: Array<{ entityOrDeviceId: string; onHHMM: string; offHHMM: string; jitterMin: number }>;
+  generatedSchedule: Array<{
+    entityOrDeviceId: string;
+    onHHMM: string;
+    offHHMM: string;
+    jitterMin: number;
+  }>;
   updatedAt: string;
 }
 
@@ -4261,7 +4317,8 @@ export interface PrinterNasHealthReport {
 
 /** Batch 04 — J) Kommunikáció (F091–F100) */
 export type NotificationSeverity = 'info' | 'warning' | 'critical' | 'emergency';
-export type NotificationTargetChannel = 'telegram' | 'email' | 'matrix' | 'discord' | 'slack' | 'push' | 'digest';
+export type NotificationTargetChannel =
+  'telegram' | 'email' | 'matrix' | 'discord' | 'slack' | 'push' | 'digest';
 
 export interface TelegramTopicRoute {
   id: string;
@@ -4524,7 +4581,12 @@ export interface TaxReceiptChecklistItem {
   id: string;
   taxYear: number;
   title: string;
-  category: 'SZJA kedvezmény' | 'Egészségpénztár' | 'Nyugdíjpénztár' | 'Vállalkozási költség' | 'Egyéb bizonylat';
+  category:
+    | 'SZJA kedvezmény'
+    | 'Egészségpénztár'
+    | 'Nyugdíjpénztár'
+    | 'Vállalkozási költség'
+    | 'Egyéb bizonylat';
   amountHuf: number;
   hasDocument: boolean;
   notes?: string;
@@ -5754,8 +5816,20 @@ export interface AutonomyExperimentRun {
   id: string;
   name: string;
   taskPrompt: string;
-  variantA: { label: string; modelOrPrompt: string; latencyMs: number; score: number; outputExcerpt: string };
-  variantB: { label: string; modelOrPrompt: string; latencyMs: number; score: number; outputExcerpt: string };
+  variantA: {
+    label: string;
+    modelOrPrompt: string;
+    latencyMs: number;
+    score: number;
+    outputExcerpt: string;
+  };
+  variantB: {
+    label: string;
+    modelOrPrompt: string;
+    latencyMs: number;
+    score: number;
+    outputExcerpt: string;
+  };
   winner: 'A' | 'B' | 'tie';
   rationale: string;
   usedAi: boolean;
@@ -5767,7 +5841,12 @@ export interface ActionPlanPreview {
   id: string;
   operationTitle: string;
   scope: string;
-  steps: Array<{ order: number; action: string; reversible: boolean; risk: 'low' | 'medium' | 'high' }>;
+  steps: Array<{
+    order: number;
+    action: string;
+    reversible: boolean;
+    risk: 'low' | 'medium' | 'high';
+  }>;
   estimatedDurationSec: number;
   estimatedCostUsd: number;
   overallRisk: 'low' | 'medium' | 'high';
@@ -6136,8 +6215,3 @@ export interface ChangeImpactResult {
   recommendation: string;
   createdAt: string;
 }
-
-
-
-
-

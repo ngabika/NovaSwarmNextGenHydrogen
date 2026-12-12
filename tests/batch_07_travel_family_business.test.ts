@@ -56,7 +56,7 @@ import {
 } from '../server/family/familyHomeSuite';
 import { listFeatureFlags } from '../server/platform/pluginManager';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch07Router } from '../server/routes/batch07Router';
+import { createBatch07Router } from '../server/routes/travelFamilyBusinessRouter';
 import { closeWalDatabaseForTests } from '../server/state/sqliteWal';
 import { createInitialState, getState, resetInMemoryStateForTests } from '../server/state/store';
 import {
@@ -118,12 +118,9 @@ after(() => {
 
 test('F151–F155: HU Weather alerts (mock + offline fallback), MAV/BKK transit watch + SSRF block, route planner, HU long weekends, and fuel prices', async () => {
   // Offline fallback hálózati hiba esetén
-  const offline = await fetchHuWeatherForecast(
-    { city: 'Pécs' },
-    async () => {
-      throw new Error('offline');
-    }
-  );
+  const offline = await fetchHuWeatherForecast({ city: 'Pécs' }, async () => {
+    throw new Error('offline');
+  });
   assert.equal(offline.source, 'offline-cache');
   assert.equal(offline.forecast7d.length, 7);
 
@@ -209,8 +206,16 @@ test('F151–F155: HU Weather alerts (mock + offline fallback), MAV/BKK transit 
   assert.ok(hu2026.longWeekends.some((lw) => lw.daysCount >= 3));
 
   // F155: Üzemanyagár-figyelő előzmény + delta
-  const f1 = await recordOrFetchFuelPrices({ fuel95Huf: 600, dieselHuf: 615, stationLabel: 'M1 OMV' });
-  const f2 = await recordOrFetchFuelPrices({ fuel95Huf: 612, dieselHuf: 620, stationLabel: 'M1 OMV' });
+  const f1 = await recordOrFetchFuelPrices({
+    fuel95Huf: 600,
+    dieselHuf: 615,
+    stationLabel: 'M1 OMV',
+  });
+  const f2 = await recordOrFetchFuelPrices({
+    fuel95Huf: 612,
+    dieselHuf: 620,
+    stationLabel: 'M1 OMV',
+  });
   assert.equal(f1.trendDelta95Huf, 0);
   assert.equal(f2.trendDelta95Huf, 12);
 });
@@ -237,8 +242,16 @@ test('F156–F160: Trip packing checklist, vehicle alerts, RSS local events -> c
   // F157: Autós karbantartás figyelő
   const soonDate = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
   const oldDate = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
-  const v1 = addVehicleReminder({ vehicleOrAsset: 'ABC-123', task: 'Műszaki vizsga', dueAtDate: soonDate });
-  const v2 = addVehicleReminder({ vehicleOrAsset: 'ABC-123', task: 'Olajcsere', dueAtDate: oldDate });
+  const v1 = addVehicleReminder({
+    vehicleOrAsset: 'ABC-123',
+    task: 'Műszaki vizsga',
+    dueAtDate: soonDate,
+  });
+  const v2 = addVehicleReminder({
+    vehicleOrAsset: 'ABC-123',
+    task: 'Olajcsere',
+    dueAtDate: oldDate,
+  });
   const alerts = listVehicleMaintenanceWithAlerts();
   assert.equal(alerts.find((v) => v.id === v1.id)?.alertLevel, 'due_30d');
   assert.equal(alerts.find((v) => v.id === v2.id)?.alertLevel, 'overdue');
@@ -249,7 +262,8 @@ test('F156–F160: Trip packing checklist, vehicle alerts, RSS local events -> c
   const rssXml = `<rss><channel><item><title><![CDATA[Utcazene Fesztivál]]></title><pubDate>2026-07-20T18:00:00Z</pubDate></item></channel></rss>`;
   const evs = await fetchOrAddLocalEvents(
     { rssOrJsonUrl: 'https://example.org/events.xml', city: 'Veszprém' },
-    async () => new Response(rssXml, { status: 200, headers: { 'Content-Type': 'application/xml' } })
+    async () =>
+      new Response(rssXml, { status: 200, headers: { 'Content-Type': 'application/xml' } })
   );
   assert.equal(evs.length, 1);
   assert.equal(evs[0].title, 'Utcazene Fesztivál');
@@ -266,7 +280,11 @@ test('F156–F160: Trip packing checklist, vehicle alerts, RSS local events -> c
   assert.ok(astro.upcomingAstronomyEvents.some((e) => e.name.includes('napforduló')));
 
   // F160: Úti költség-osztó és elszámolási átutalások
-  const grp = createTripSplitGroup({ title: 'Balaton', currency: 'HUF', participants: ['Anna', 'Béla', 'Csaba'] });
+  const grp = createTripSplitGroup({
+    title: 'Balaton',
+    currency: 'HUF',
+    participants: ['Anna', 'Béla', 'Csaba'],
+  });
   addTripExpense({ groupId: grp.id, payer: 'Anna', amount: 30000, description: 'Szállás' });
   addTripExpense({ groupId: grp.id, payer: 'Béla', amount: 15000, description: 'Vacsora' });
   const settle = computeTripSettlements(grp.id);
@@ -306,28 +324,54 @@ test('F161–F170: Local-first privacy, chore rotation, shopping sync, appliance
   assert.equal(toggledTask?.assignedTo, 'Béla'); // Rotated!
 
   // F162: Házi feladat
-  const hw = addHomeworkScheduleItem({ studentName: 'Lili', subject: 'Matematika', title: '12. oldal feladatok' });
+  const hw = addHomeworkScheduleItem({
+    studentName: 'Lili',
+    subject: 'Matematika',
+    title: '12. oldal feladatok',
+  });
   assert.equal(toggleHomeworkDone(hw.id)?.done, true);
 
   // F163: Megosztott bevásárlólista szinkronban a sharedLists tömbbel
   const listAfterAdd = addFamilyShoppingItem('Teljes kiőrlésű kenyér', 'Anya');
   const addedItem = listAfterAdd.items.find((i) => i.text === 'Teljes kiőrlésű kenyér');
   assert.ok(addedItem);
-  assert.equal(toggleFamilyShoppingItem(addedItem!.id)?.items.find((i) => i.id === addedItem!.id)?.done, true);
+  assert.equal(
+    toggleFamilyShoppingItem(addedItem!.id)?.items.find((i) => i.id === addedItem!.id)?.done,
+    true
+  );
   removeFamilyShoppingItem(addedItem!.id);
 
   // F164: Háztartási gép karbantartás
-  const appLog = addApplianceMaintLog({ applianceName: 'Klíma', room: 'Nappali', intervalDays: 90, lastServicedAt: '2026-01-01' });
+  const appLog = addApplianceMaintLog({
+    applianceName: 'Klíma',
+    room: 'Nappali',
+    intervalDays: 90,
+    lastServicedAt: '2026-01-01',
+  });
   const serviced = markApplianceServicedToday(appLog.id);
   assert.equal(serviced?.lastServicedAt, new Date().toISOString().slice(0, 10));
 
   // F165: Háziállat-napló
-  const pet = addPetCareLog({ petName: 'Morzsi', species: 'Kutya', entryKind: 'vaccination', title: 'Veszettség elleni oltás', weightKg: 14.5 });
+  const pet = addPetCareLog({
+    petName: 'Morzsi',
+    species: 'Kutya',
+    entryKind: 'vaccination',
+    title: 'Veszettség elleni oltás',
+    weightKg: 14.5,
+  });
   assert.equal(pet.petName, 'Morzsi');
 
   // F166: Ajándék / születésnap
-  const gift = addGiftBirthdayReminder({ personName: 'Mama', occasion: 'birthday', eventDateMMdd: '09-14', initialIdea: 'Könyv' });
-  const giftUpd = toggleOrAddGiftIdea(gift.id, { toggleIdeaId: gift.ideas[0].id, ideaText: 'Teaválogatás' });
+  const gift = addGiftBirthdayReminder({
+    personName: 'Mama',
+    occasion: 'birthday',
+    eventDateMMdd: '09-14',
+    initialIdea: 'Könyv',
+  });
+  const giftUpd = toggleOrAddGiftIdea(gift.id, {
+    toggleIdeaId: gift.ideas[0].id,
+    ideaText: 'Teaválogatás',
+  });
   assert.equal(giftUpd?.ideas[0].bought, true);
   assert.equal(giftUpd?.ideas.length, 2);
 
@@ -338,7 +382,11 @@ test('F161–F170: Local-first privacy, chore rotation, shopping sync, appliance
   assert.match(safeQr.svg, /&amp;/);
   assert.equal(safeQr.dataUrl.startsWith('data:image/svg+xml;base64,'), true);
 
-  const invRes = addRoomQrInventoryItem({ room: 'Dolgozó', itemName: 'Synology NAS', estimatedValueHuf: 185000 });
+  const invRes = addRoomQrInventoryItem({
+    room: 'Dolgozó',
+    itemName: 'Synology NAS',
+    estimatedValueHuf: 185000,
+  });
   assert.ok(invRes.item.qrCodeId.startsWith('NS-QR-'));
   assert.ok(getState().homeInventory.some((h) => h.name.includes('Synology NAS')));
 
@@ -348,7 +396,11 @@ test('F161–F170: Local-first privacy, chore rotation, shopping sync, appliance
   assert.equal(listWarrantiesWithAlerts()[0].status, 'expiring_soon');
 
   // F169: Háztartási / költözés checklist
-  const cl = createHouseholdChecklist({ title: 'Nyári költözés', kind: 'moving', customItems: ['Kulcsátadás'] });
+  const cl = createHouseholdChecklist({
+    title: 'Nyári költözés',
+    kind: 'moving',
+    customItems: ['Kulcsátadás'],
+  });
   assert.ok(cl.items.some((i) => i.text === 'Kulcsátadás'));
   const clTog = toggleHouseholdChecklistItem(cl.id, cl.items[0].id);
   assert.equal(clTog?.items[0].done, true);
@@ -363,8 +415,14 @@ test('F161–F170: Local-first privacy, chore rotation, shopping sync, appliance
 
   const kidView = getFilteredFamilyOverviewForRole('kid');
   assert.equal(kidView.restrictedView, true);
-  assert.equal(kidView.calendarTasks.some((t) => t.id === ownerTask.id), false);
-  assert.equal(kidView.calendarTasks.some((t) => t.id === publicTask.id), true);
+  assert.equal(
+    kidView.calendarTasks.some((t) => t.id === ownerTask.id),
+    false
+  );
+  assert.equal(
+    kidView.calendarTasks.some((t) => t.id === publicTask.id),
+    true
+  );
   assert.equal(kidView.appliances.length, 0);
   assert.equal(kidView.gifts.length, 0);
   assert.equal(kidView.roomInventory.length, 0);
@@ -398,7 +456,9 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
     clientId: client.id,
     clientName: 'Kovács Építő <script>xss</script>',
     clientTaxId: '12345678-2-41',
-    items: [{ description: 'Lapvibrátor bérlés (2 nap)', qty: 2, unitPriceNetHuf: 10000, vatRatePct: 27 }],
+    items: [
+      { description: 'Lapvibrátor bérlés (2 nap)', qty: 2, unitPriceNetHuf: 10000, vatRatePct: 27 },
+    ],
   });
   assert.equal(doc.netTotalHuf, 20000);
   assert.equal(doc.vatTotalHuf, 5400);
@@ -415,16 +475,36 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
 
   // F173: Szerződés-határidő figyelő
   const ctrDue = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-  addBusinessContract({ title: 'Flotta bérleti keret', counterparty: 'Kovács Építő', endDate: ctrDue, noticeDaysBefore: 30 });
+  addBusinessContract({
+    title: 'Flotta bérleti keret',
+    counterparty: 'Kovács Építő',
+    endDate: ctrDue,
+    noticeDaysBefore: 30,
+  });
   const cList = listContractsWithDeadlines();
   assert.equal(cList[0].alertActive, true);
 
   // F174: NovaRent eszközbérlés kiadás / visszavétel + dupla kiadás tiltása
-  const asset = addRentalAsset({ assetName: 'Hilti bontókalapács', skuOrSerial: 'HLT-900', dailyRateHuf: 12000, depositHuf: 40000 });
-  const rented = checkoutRentalAsset({ assetId: asset.id, renterName: 'Nagy Béla', dueReturnAt: '2026-07-01', paidDepositHuf: 40000 });
+  const asset = addRentalAsset({
+    assetName: 'Hilti bontókalapács',
+    skuOrSerial: 'HLT-900',
+    dailyRateHuf: 12000,
+    depositHuf: 40000,
+  });
+  const rented = checkoutRentalAsset({
+    assetId: asset.id,
+    renterName: 'Nagy Béla',
+    dueReturnAt: '2026-07-01',
+    paidDepositHuf: 40000,
+  });
   assert.equal(rented.status, 'rented');
   assert.throws(
-    () => checkoutRentalAsset({ assetId: asset.id, renterName: 'Másik Bérlő', dueReturnAt: '2026-07-02' }),
+    () =>
+      checkoutRentalAsset({
+        assetId: asset.id,
+        renterName: 'Másik Bérlő',
+        dueReturnAt: '2026-07-02',
+      }),
     /már ki van adva/i
   );
   const returned = returnRentalAsset({ assetId: asset.id, conditionNote: 'Tiszta, hibátlan' });
@@ -432,7 +512,12 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
   assert.equal(returned.totalRentalsCount, 1);
 
   // F175: Készletküszöb figyelés
-  const stk = upsertInventoryStockItem({ sku: 'VAGO-230', name: 'Gyémánt vágókorong 230mm', quantity: 6, minThreshold: 4 });
+  const stk = upsertInventoryStockItem({
+    sku: 'VAGO-230',
+    name: 'Gyémánt vágókorong 230mm',
+    quantity: 6,
+    minThreshold: 4,
+  });
   const lowStk = adjustInventoryStockQuantity(stk.id, -3);
   assert.equal(lowStk?.quantity, 3);
 
@@ -469,7 +554,11 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
   assert.equal(evaluateRobotsTxtPermission(robTxt, '/private/public-sale'), true);
 
   await assert.rejects(
-    () => addOrCheckPublicPriceMonitor({ label: 'Titkos belső ár', productUrl: 'http://169.254.169.254/latest/meta-data' }),
+    () =>
+      addOrCheckPublicPriceMonitor({
+        label: 'Titkos belső ár',
+        productUrl: 'http://169.254.169.254/latest/meta-data',
+      }),
     /Tiltott|SSRF|privát|belső/i
   );
 
@@ -487,7 +576,11 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
   assert.equal(blockedPrice.robotsAllowed, false);
 
   const okPrice = await addOrCheckPublicPriceMonitor(
-    { label: 'Makita fúró', productUrl: 'https://shop.example.org/catalog/makita', targetPriceHuf: 65000 },
+    {
+      label: 'Makita fúró',
+      productUrl: 'https://shop.example.org/catalog/makita',
+      targetPriceHuf: 65000,
+    },
     async (inputUrl) => {
       const u = String(inputUrl);
       if (u.endsWith('/robots.txt')) {
@@ -500,7 +593,10 @@ test('F171–F180: CRM light, HUF/AFA PDF & HTML export, contracts, NovaRent ren
   assert.equal(okPrice.lastObservedPriceHuf, 58900);
 
   // F180: Üzleti Kanban sáv
-  const card = createBusinessKanbanCard({ title: 'Flotta éves szerviz egyeztetés', priority: 'high' });
+  const card = createBusinessKanbanCard({
+    title: 'Flotta éves szerviz egyeztetés',
+    priority: 'high',
+  });
   assert.equal(card.swimlane, 'business');
   const moved = moveBusinessKanbanCard(card.id, 'in_progress');
   assert.equal(moved?.status, 'in_progress');
@@ -519,8 +615,14 @@ test('Batch 07 Feature Flags, HTTP API endpoints, settings tamper guards & CLI s
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch07', createBatch07Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch07',
+    createBatch07Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -551,7 +653,10 @@ test('Batch 07 Feature Flags, HTTP API endpoints, settings tamper guards & CLI s
     assert.equal(routeRes.status, 200);
     const tOv = await fetch(`${base}/api/batch07/travel/overview`);
     assert.equal(tOv.status, 200);
-    const tJson = (await tOv.json()) as { routeSuggestions: unknown[]; astronomy: { sunriseLocalHHMM: string } };
+    const tJson = (await tOv.json()) as {
+      routeSuggestions: unknown[];
+      astronomy: { sunriseLocalHHMM: string };
+    };
     assert.equal(tJson.routeSuggestions.length, 1);
     assert.ok(tJson.astronomy.sunriseLocalHHMM);
 
@@ -602,12 +707,21 @@ test('Batch 07 Feature Flags, HTTP API endpoints, settings tamper guards & CLI s
     NOVASWARM_AUDIT_JSONL_PATH: path.join(tmpRoot, 'audit-chain.jsonl'),
   };
 
-  const trCli = await execFileAsync(tsxBin, [cliScript, 'travel-brief'], { env: cliEnv, cwd: process.cwd() });
+  const trCli = await execFileAsync(tsxBin, [cliScript, 'travel-brief'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(trCli.stdout, /Utazás & Helyi/i);
 
-  const famCli = await execFileAsync(tsxBin, [cliScript, 'family-overview', 'kid'], { env: cliEnv, cwd: process.cwd() });
+  const famCli = await execFileAsync(tsxBin, [cliScript, 'family-overview', 'kid'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(famCli.stdout, /\[kid, korlátozott\]/i);
 
-  const bizCli = await execFileAsync(tsxBin, [cliScript, 'business-summary'], { env: cliEnv, cwd: process.cwd() });
+  const bizCli = await execFileAsync(tsxBin, [cliScript, 'business-summary'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(bizCli.stdout, /NovaRent/i);
 });

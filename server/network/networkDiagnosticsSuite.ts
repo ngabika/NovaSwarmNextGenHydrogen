@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "networkDiagnosticsSuite" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'networkDiagnosticsSuite' });
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -58,7 +59,9 @@ export function recordDeviceLifecycleTransition(input: {
   return evt;
 }
 
-export function syncLifecycleWithInventory(currentDevices: LanDeviceInventoryItem[]): DeviceLifecycleEvent[] {
+export function syncLifecycleWithInventory(
+  currentDevices: LanDeviceInventoryItem[]
+): DeviceLifecycleEvent[] {
   const s = getState();
   const prevEvents = s.deviceLifecycleEvents || [];
   const lastByDevice = new Map<string, DeviceLifecycleEvent>();
@@ -229,9 +232,19 @@ export function applyApprovedRouterBlock(approval: ApprovalRequest): WatchedDevi
 
 /** F033: Scheduled speedtest + trend analysis */
 export async function runLanSpeedtestWithTrend(
-  probeOverride?: () => Promise<{ pingMs: number; downloadMbps: number; uploadMbps: number; source: LanSpeedtestTrendRecord['source'] }>
+  probeOverride?: () => Promise<{
+    pingMs: number;
+    downloadMbps: number;
+    uploadMbps: number;
+    source: LanSpeedtestTrendRecord['source'];
+  }>
 ): Promise<LanSpeedtestTrendRecord> {
-  let measured: { pingMs: number; downloadMbps: number; uploadMbps: number; source: LanSpeedtestTrendRecord['source'] };
+  let measured: {
+    pingMs: number;
+    downloadMbps: number;
+    uploadMbps: number;
+    source: LanSpeedtestTrendRecord['source'];
+  };
   if (probeOverride) {
     measured = await probeOverride();
   } else {
@@ -259,7 +272,8 @@ export async function runLanSpeedtestWithTrend(
   const prev = (getState().scheduledSpeedtests || [])[0];
   let trendDirection: LanSpeedtestTrendRecord['trendDirection'] = 'stable';
   if (prev) {
-    const diffPct = prev.downloadMbps > 0 ? (measured.downloadMbps - prev.downloadMbps) / prev.downloadMbps : 0;
+    const diffPct =
+      prev.downloadMbps > 0 ? (measured.downloadMbps - prev.downloadMbps) / prev.downloadMbps : 0;
     if (diffPct >= 0.08) trendDirection = 'up';
     else if (diffPct <= -0.08) trendDirection = 'down';
   }
@@ -309,7 +323,11 @@ export function upsertInternalServiceTarget(input: {
   return target;
 }
 
-function tcpProbeOnce(host: string, port: number, timeoutMs = 600): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
+function tcpProbeOnce(
+  host: string,
+  port: number,
+  timeoutMs = 600
+): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
   const t0 = Date.now();
   return new Promise((resolve) => {
     const sock = net.createConnection({ host, port, timeout: timeoutMs });
@@ -327,7 +345,9 @@ function tcpProbeOnce(host: string, port: number, timeoutMs = 600): Promise<{ ok
 }
 
 export async function runInternalServiceChecks(
-  probeOverride?: (target: InternalServiceCheckTarget) => Promise<{ ok: boolean; latencyMs: number; error?: string }>
+  probeOverride?: (
+    target: InternalServiceCheckTarget
+  ) => Promise<{ ok: boolean; latencyMs: number; error?: string }>
 ): Promise<InternalServiceCheckTarget[]> {
   const targets = [...(getState().internalServiceChecks || [])];
   const results: InternalServiceCheckTarget[] = [];
@@ -385,7 +405,9 @@ export async function fetchRouterClientsAndBandwidth(
   }) => Promise<RouterAdapterSnapshot['clients']>
 ): Promise<RouterAdapterSnapshot> {
   const ip = assertLanTargetOrThrow(input.routerIp);
-  const vaultCred = input.credentialDeviceId ? getDeviceCredentialSecret(input.credentialDeviceId) : null;
+  const vaultCred = input.credentialDeviceId
+    ? getDeviceCredentialSecret(input.credentialDeviceId)
+    : null;
   const vaultSecret = vaultCred?.apiToken || vaultCred?.password || '';
 
   let clients: RouterAdapterSnapshot['clients'] = [];
@@ -411,8 +433,8 @@ export async function fetchRouterClientsAndBandwidth(
         input.routerKind === 'openwrt'
           ? `https://${ip}/cgi-bin/luci/rpc/sys`
           : input.routerKind === 'unifi'
-          ? `https://${ip}/proxy/network/api/s/default/stat/sta`
-          : `https://${ip}/rest/interface`;
+            ? `https://${ip}/proxy/network/api/s/default/stat/sta`
+            : `https://${ip}/rest/interface`;
       const res = await __sf(endpoint, {
         headers: { Authorization: `Bearer ${vaultSecret}` },
         signal: AbortSignal.timeout(4000),
@@ -472,7 +494,10 @@ export function upsertWolSchedule(input: {
     machineState: input.machineState || 'sleeping',
   };
   updateState((s) => {
-    s.wolSchedules = [sched, ...(s.wolSchedules || []).filter((x) => x.id !== sched.id)].slice(0, 30);
+    s.wolSchedules = [sched, ...(s.wolSchedules || []).filter((x) => x.id !== sched.id)].slice(
+      0,
+      30
+    );
   });
   return sched;
 }
@@ -600,7 +625,9 @@ export function recordSnmpMetricReadOnly(input: {
   oidSource?: string;
 }): SnmpMetricSample {
   if (input.mode === 'write') {
-    throw new Error('Az SNMP figyelő biztonsági okból szigorúan csak olvasás (read-only) módban működik.');
+    throw new Error(
+      'Az SNMP figyelő biztonsági okból szigorúan csak olvasás (read-only) módban működik.'
+    );
   }
   const host = assertLanTargetOrThrow(input.host);
   const sample: SnmpMetricSample = {
@@ -664,7 +691,9 @@ export function inspectPrinterOrNasHealth(input: {
   const report: PrinterNasHealthReport = {
     id: `pnas-${crypto.randomUUID().slice(0, 8)}`,
     deviceKind: input.deviceKind,
-    deviceName: input.deviceName.trim() || (input.deviceKind === 'nas' ? 'Hálózati NAS' : 'Hálózati Nyomtató'),
+    deviceName:
+      input.deviceName.trim() ||
+      (input.deviceKind === 'nas' ? 'Hálózati NAS' : 'Hálózati Nyomtató'),
     host,
     status,
     tonerOrInkPct: input.tonerOrInkPct ?? null,
@@ -678,7 +707,9 @@ export function inspectPrinterOrNasHealth(input: {
   updateState((s) => {
     s.printerNasReports = [
       report,
-      ...(s.printerNasReports || []).filter((r) => !(r.host === host && r.deviceKind === input.deviceKind)),
+      ...(s.printerNasReports || []).filter(
+        (r) => !(r.host === host && r.deviceKind === input.deviceKind)
+      ),
     ].slice(0, 30);
   });
 

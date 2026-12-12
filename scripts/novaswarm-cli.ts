@@ -18,10 +18,7 @@
 import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { restoreEncryptedBackupArchive } from '../server/infra/externalBackup';
-import {
-  consumeOneTimeSetupCode,
-  resetAllLoginLocks,
-} from '../server/security/auth';
+import { consumeOneTimeSetupCode, resetAllLoginLocks } from '../server/security/auth';
 import {
   activateEmergencyLockdown,
   getTotalAutonomySummary,
@@ -41,7 +38,10 @@ import { reselectOllamaSuite } from '../server/system/ollamaSelector';
 import { listPlatformMigrationsStatus, runPlatformMigrations } from '../server/platform/migrations';
 import { buildExtendedOpenApiSpec } from '../server/platform/openapi';
 import { listFeatureFlags, updateFeatureFlag } from '../server/platform/pluginManager';
-import { exportVersionedConfiguration, runUnifiedDoctor } from '../server/platform/reliabilityAndDiagnostics';
+import {
+  exportVersionedConfiguration,
+  runUnifiedDoctor,
+} from '../server/platform/reliabilityAndDiagnostics';
 import {
   buildAnonymizedDiagnosticBundle,
   inspectStorageWear,
@@ -67,19 +67,16 @@ import {
   simulateLastWeekRules,
 } from '../server/automation/automationStudioSuite';
 import { runSmartHomeScene } from '../server/integrations/smartHomeStudioSuite';
-import { runLanPortAudit, runLanSpeedtestWithTrend } from '../server/network/networkDiagnosticsSuite';
+import {
+  runLanPortAudit,
+  runLanSpeedtestWithTrend,
+} from '../server/network/networkDiagnosticsSuite';
 import {
   flushNotificationDigestQueue,
   isWithinQuietHours,
 } from '../server/channels/communicationHubSuite';
-import {
-  detectConfigDrift,
-  scanSecretsSafely,
-} from '../server/devtools/devToolsSuite';
-import {
-  getDeadlineForecast,
-  upsertGtdTask,
-} from '../server/productivity/agendaSuite';
+import { detectConfigDrift, scanSecretsSafely } from '../server/devtools/devToolsSuite';
+import { getDeadlineForecast, upsertGtdTask } from '../server/productivity/agendaSuite';
 import {
   detectRecurringPriceHikes,
   evaluateMonthlyBudgets,
@@ -94,13 +91,22 @@ import {
 } from '../server/wellness/healthLifestyleSuite';
 import { getFlashcardStudyOverview } from '../server/learning/learningContentSuite';
 import { scanPhotoCollectionWorkspace } from '../server/media/mediaCreativeSuite';
-import { getHuHolidayAwareCalendar, getSolarAndAstronomyOverview } from '../server/travel/travelLocalSuite';
-import { FAMILY_PRIVACY_NOTICE_HU, getFilteredFamilyOverviewForRole } from '../server/family/familyHomeSuite';
+import {
+  getHuHolidayAwareCalendar,
+  getSolarAndAstronomyOverview,
+} from '../server/travel/travelLocalSuite';
+import {
+  FAMILY_PRIVACY_NOTICE_HU,
+  getFilteredFamilyOverviewForRole,
+} from '../server/family/familyHomeSuite';
 import { generateWeeklySalesReport } from '../server/business/businessSuite';
 import { executeSqlQuerySafe } from '../server/data/dataAnalyticsSuite';
 import { maskPersonalDataForExport } from '../server/office/documentOfficeSuite';
 import { getAgentPerformanceCards } from '../server/agents/agentRolesCollabSuite';
-import { buildPersonalDataInventory, detectAndMaskInboundPii } from '../server/security/privacyComplianceSuite';
+import {
+  buildPersonalDataInventory,
+  detectAndMaskInboundPii,
+} from '../server/security/privacyComplianceSuite';
 import { analyzeCostEfficiencyAutopilot } from '../server/agents/advancedAutonomyLearningSuite';
 import { buildSpokenDailySummary } from '../server/voice/voiceSpeechSuite';
 import { createExpiringShareLink } from '../server/fileshare/fileShareSuite';
@@ -113,7 +119,11 @@ import {
 const BASE_URL = (process.env.NOVASWARM_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const TOKEN = process.env.NOVASWARM_API_TOKEN || '';
 
-async function callApi<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+async function callApi<T>(
+  path: string,
+  method: 'GET' | 'POST' = 'GET',
+  body?: unknown
+): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -139,7 +149,10 @@ export function generateCliPassword(length = 18): string {
   return out;
 }
 
-export function cliSetOperatorPassword(rawPassword: string, actor = 'cli-set-password'): {
+export function cliSetOperatorPassword(
+  rawPassword: string,
+  actor = 'cli-set-password'
+): {
   webAuthEnabled: boolean;
   webAuthHasPassword: boolean;
 } {
@@ -183,7 +196,8 @@ export function cliRemoveOperatorPassword(actor = 'cli-remove-password'): {
     type: 'security',
     sourceAgentId: actor,
     sourceAgentName: 'Helyi CLI Jelszókezelő',
-    message: 'Operátori webes jelszó eltávolítva helyi CLI paranccsal — jelszó nélküli LAN mód AKTÍV.',
+    message:
+      'Operátori webes jelszó eltávolítva helyi CLI paranccsal — jelszó nélküli LAN mód AKTÍV.',
     verifiedExecution: true,
     passwordlessMode: true,
   });
@@ -202,7 +216,9 @@ export function cliResetLoginLocks(actor = 'cli-reset-login-lock'): { clearedCou
 function readHiddenLineFromTty(prompt: string): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!process.stdin.isTTY) {
-      reject(new Error('Nem interaktív terminál — használd a --generate vagy --password kapcsolót.'));
+      reject(
+        new Error('Nem interaktív terminál — használd a --generate vagy --password kapcsolót.')
+      );
       return;
     }
     process.stdout.write(prompt);
@@ -360,7 +376,9 @@ async function main() {
     const summary = getTotalAutonomySummary();
     console.log(`Totális autonómia: ${summary.totalAutonomyEnabled ? 'AKTÍV' : 'KI'}`);
     console.log(`Vészleállítás: ${summary.lockdownActive ? 'AKTÍV' : 'KI'}`);
-    console.log(`Audit lánc: ${summary.guarantees.appendOnlyAudit.chainValid ? 'ÉP' : 'SÉRÜLT'} (${summary.guarantees.appendOnlyAudit.entriesCount} sor)`);
+    console.log(
+      `Audit lánc: ${summary.guarantees.appendOnlyAudit.chainValid ? 'ÉP' : 'SÉRÜLT'} (${summary.guarantees.appendOnlyAudit.entriesCount} sor)`
+    );
     console.log(`Biztonsági mentések: ${summary.guarantees.securityRestore.snapshotsCount} db`);
     return;
   }
@@ -368,7 +386,13 @@ async function main() {
   if (cmd === 'status') {
     const data = await callApi<{
       state: {
-        settings: { instanceName: string; primaryProvider: string; ollamaModel: string; dailySpendUsd: number; killSwitchActive: boolean };
+        settings: {
+          instanceName: string;
+          primaryProvider: string;
+          ollamaModel: string;
+          dailySpendUsd: number;
+          killSwitchActive: boolean;
+        };
         agents: Array<{ active: boolean; isSupervisor?: boolean }>;
         kanban: Array<{ status: string; archived?: boolean }>;
         memories: Array<unknown>;
@@ -378,32 +402,43 @@ async function main() {
     const s = data.state;
     const hw = data.hardware;
     console.log(`NovaSwarm (${s.settings.instanceName})`);
-    console.log(`  Ágensek: ${s.agents.filter((a) => a.active && !a.isSupervisor).length} aktív (+1 Felügyelő)`);
+    console.log(
+      `  Ágensek: ${s.agents.filter((a) => a.active && !a.isSupervisor).length} aktív (+1 Felügyelő)`
+    );
     console.log(`  Szolgáltató: ${s.settings.primaryProvider} | Ollama: ${s.settings.ollamaModel}`);
-    console.log(`  CPU: ${hw.cpuLoadPercent}% | RAM: ${hw.ramPercent}% | Hőfok: ${hw.temperatureCelsius ?? 'N/A'}°C`);
-    console.log(`  Kanban: ${s.kanban.filter((c) => !c.archived).length} kártya | Memória: ${s.memories.length} db`);
-    console.log(`  Napi költés: $${s.settings.dailySpendUsd.toFixed(4)} | KillSwitch: ${s.settings.killSwitchActive ? 'AKTÍV' : 'Ki'}`);
+    console.log(
+      `  CPU: ${hw.cpuLoadPercent}% | RAM: ${hw.ramPercent}% | Hőfok: ${hw.temperatureCelsius ?? 'N/A'}°C`
+    );
+    console.log(
+      `  Kanban: ${s.kanban.filter((c) => !c.archived).length} kártya | Memória: ${s.memories.length} db`
+    );
+    console.log(
+      `  Napi költés: $${s.settings.dailySpendUsd.toFixed(4)} | KillSwitch: ${s.settings.killSwitchActive ? 'AKTÍV' : 'Ki'}`
+    );
     return;
   }
 
   if (cmd === 'ask') {
     if (!argText) throw new Error('Használat: novaswarm ask "<kérdés>"');
-    const out = await callApi<{ coordinatorReply: { senderName: string; content: string; modelUsed?: string } }>(
-      '/api/chat/send',
-      'POST',
-      { content: argText }
+    const out = await callApi<{
+      coordinatorReply: { senderName: string; content: string; modelUsed?: string };
+    }>('/api/chat/send', 'POST', { content: argText });
+    console.log(
+      `[${out.coordinatorReply.senderName} · ${out.coordinatorReply.modelUsed || 'auto'}]\n${out.coordinatorReply.content}`
     );
-    console.log(`[${out.coordinatorReply.senderName} · ${out.coordinatorReply.modelUsed || 'auto'}]\n${out.coordinatorReply.content}`);
     return;
   }
 
   if (cmd === 'mission') {
     if (!argText) throw new Error('Használat: novaswarm mission "<cél>"');
-    const out = await callApi<{ mission: { status: string; goal: string; steps: Array<{ title: string; status: string }>; finalSummary?: string } }>(
-      '/api/missions',
-      'POST',
-      { goal: argText }
-    );
+    const out = await callApi<{
+      mission: {
+        status: string;
+        goal: string;
+        steps: Array<{ title: string; status: string }>;
+        finalSummary?: string;
+      };
+    }>('/api/missions', 'POST', { goal: argText });
     console.log(`Küldetés (${out.mission.status}): ${out.mission.goal}`);
     for (const st of out.mission.steps) {
       console.log(`  - [${st.status}] ${st.title}`);
@@ -413,7 +448,17 @@ async function main() {
   }
 
   if (cmd === 'kanban') {
-    const data = await callApi<{ state: { kanban: Array<{ id: string; title: string; status: string; priority?: string; archived?: boolean }> } }>('/api/state');
+    const data = await callApi<{
+      state: {
+        kanban: Array<{
+          id: string;
+          title: string;
+          status: string;
+          priority?: string;
+          archived?: boolean;
+        }>;
+      };
+    }>('/api/state');
     const cards = data.state.kanban.filter((c) => !c.archived);
     if (cards.length === 0) {
       console.log('A Kanban tábla üres.');
@@ -427,9 +472,14 @@ async function main() {
 
   if (cmd === 'weather') {
     const q = argText ? `?location=${encodeURIComponent(argText)}` : '';
-    const w = await callApi<{ ok: boolean; location: string; temperatureC?: number; condition?: string; windKmh?: number; error?: string }>(
-      `/api/weather${q}`
-    );
+    const w = await callApi<{
+      ok: boolean;
+      location: string;
+      temperatureC?: number;
+      condition?: string;
+      windKmh?: number;
+      error?: string;
+    }>(`/api/weather${q}`);
     if (!w.ok) throw new Error(w.error || 'Időjárás hiba');
     console.log(`${w.location}: ${w.temperatureC}°C · ${w.condition} · Szél: ${w.windKmh} km/h`);
     return;
@@ -442,10 +492,16 @@ async function main() {
         uptimeSummary: string;
         healedActions: string[];
         warnings: string[];
-        selfTest?: { passedCount: number; totalCount: number; checks: Array<{ name: string; ok: boolean; detail: string }> };
+        selfTest?: {
+          passedCount: number;
+          totalCount: number;
+          checks: Array<{ name: string; ok: boolean; detail: string }>;
+        };
         recommendations?: string[];
       }>('/api/system/doctor', 'POST');
-      console.log(`NovaSwarm Doctor (${out.overallOk === false ? 'FIGYELEM' : 'RENDBEN'} · ${out.uptimeSummary})`);
+      console.log(
+        `NovaSwarm Doctor (${out.overallOk === false ? 'FIGYELEM' : 'RENDBEN'} · ${out.uptimeSummary})`
+      );
       if (out.selfTest) {
         console.log(`  Önteszt: ${out.selfTest.passedCount}/${out.selfTest.totalCount}`);
         for (const c of out.selfTest.checks) {
@@ -476,7 +532,9 @@ async function main() {
       const stage = stageArg === 'on' || stageArg === 'beta' ? stageArg : 'off';
       const pct = pctArg !== undefined ? Number(pctArg) : undefined;
       const updated = updateFeatureFlag(flagId, { stage, rolloutPct: pct });
-      console.log(`Feature flag frissítve: ${updated.id} -> ${updated.stage} (${updated.rolloutPct}%)`);
+      console.log(
+        `Feature flag frissítve: ${updated.id} -> ${updated.stage} (${updated.rolloutPct}%)`
+      );
       return;
     }
     for (const f of listFeatureFlags()) {
@@ -492,7 +550,9 @@ async function main() {
     const pending = s.pluginPendingApprovals || [];
     console.log(`Telepített modulok: ${installed.length} | Jóváhagyásra vár: ${pending.length}`);
     for (const p of installed) {
-      console.log(`  [${p.enabled ? 'BE' : 'KI'}] ${p.name} (${p.id} v${p.version}, ${p.riskLevel})`);
+      console.log(
+        `  [${p.enabled ? 'BE' : 'KI'}] ${p.name} (${p.id} v${p.version}, ${p.riskLevel})`
+      );
     }
     for (const p of pending) {
       console.log(`  [VÁR] ${p.name} (${p.id}, ${p.sourceOrigin})`);
@@ -503,7 +563,9 @@ async function main() {
   if (cmd === 'migrate') {
     const dryRun = rest.includes('--dry-run');
     const out = runPlatformMigrations({ dryRun });
-    console.log(`SQLite migrációk (${dryRun ? 'szimuláció' : 'alkalmazva'}): ${out.ok ? 'RENDBEN' : 'HIBA'}`);
+    console.log(
+      `SQLite migrációk (${dryRun ? 'szimuláció' : 'alkalmazva'}): ${out.ok ? 'RENDBEN' : 'HIBA'}`
+    );
     for (const r of listPlatformMigrationsStatus()) {
       console.log(`  v${r.version} ${r.name}: ${r.status} (${r.checksum})`);
     }
@@ -522,7 +584,10 @@ async function main() {
   }
 
   if (cmd === 'backup') {
-    const out = await callApi<{ backup: { id: string; fileName: string; sizeBytes: number } }>('/api/system/backup', 'POST');
+    const out = await callApi<{ backup: { id: string; fileName: string; sizeBytes: number } }>(
+      '/api/system/backup',
+      'POST'
+    );
     console.log(`Mentés elkészült: ${out.backup.fileName} (${out.backup.sizeBytes} byte)`);
     return;
   }
@@ -532,7 +597,15 @@ async function main() {
     const noBench = rest.includes('--no-benchmark');
     try {
       const out = await callApi<{
-        hardware: { arch: string; cpuCores: number; ramTotalMb: number; ramFreeMb: number; gpuName: string; gpuVramMb: number; storageKind: string };
+        hardware: {
+          arch: string;
+          cpuCores: number;
+          ramTotalMb: number;
+          ramFreeMb: number;
+          gpuName: string;
+          gpuVramMb: number;
+          storageKind: string;
+        };
         selection: {
           tierLabel: string;
           mainModel: string;
@@ -554,12 +627,25 @@ async function main() {
         runBenchmark: !noBench,
         checkRemoteRegistry: true,
       });
-      console.log(`Hardver tier: ${out.selection.tierLabel} (${out.hardware.arch}, ${out.hardware.cpuCores} mag, ${out.hardware.ramFreeMb}/${out.hardware.ramTotalMb} MB RAM, GPU=${out.hardware.gpuName} ${out.hardware.gpuVramMb} MB, tároló=${out.hardware.storageKind})`);
-      console.log(`Kiválasztott modellek -> Fő: ${out.selection.mainModel} | Gyors: ${out.selection.fastModel} | Kód: ${out.selection.codeModel} | Embed: ${out.selection.embeddingModel}${out.selection.visionModel ? ` | Látás: ${out.selection.visionModel}` : ''}`);
-      console.log(`Hangolás -> num_ctx=${out.selection.numCtx} | keep_alive=${out.selection.keepAlive} | egy-modell mutex=${out.selection.singleModelMutex ? 'BE' : 'KI'} | Pi SD-kímélő=${out.selection.sdCardSparingMode ? 'BE' : 'KI'}`);
-      if (out.pulledModels.length > 0) console.log(`Letöltött modellek: ${out.pulledModels.join(', ')}`);
-      if (out.pendingPullModels.length > 0) console.log(`Függőben lévő letöltések (offline/később): ${out.pendingPullModels.join(', ')}`);
-      if (out.benchmark) console.log(`Benchmark: ${out.benchmark.tokensPerSec} tok/s (${out.benchmark.latencyMs}ms)`);
+      console.log(
+        `Hardver tier: ${out.selection.tierLabel} (${out.hardware.arch}, ${out.hardware.cpuCores} mag, ${out.hardware.ramFreeMb}/${out.hardware.ramTotalMb} MB RAM, GPU=${out.hardware.gpuName} ${out.hardware.gpuVramMb} MB, tároló=${out.hardware.storageKind})`
+      );
+      console.log(
+        `Kiválasztott modellek -> Fő: ${out.selection.mainModel} | Gyors: ${out.selection.fastModel} | Kód: ${out.selection.codeModel} | Embed: ${out.selection.embeddingModel}${out.selection.visionModel ? ` | Látás: ${out.selection.visionModel}` : ''}`
+      );
+      console.log(
+        `Hangolás -> num_ctx=${out.selection.numCtx} | keep_alive=${out.selection.keepAlive} | egy-modell mutex=${out.selection.singleModelMutex ? 'BE' : 'KI'} | Pi SD-kímélő=${out.selection.sdCardSparingMode ? 'BE' : 'KI'}`
+      );
+      if (out.pulledModels.length > 0)
+        console.log(`Letöltött modellek: ${out.pulledModels.join(', ')}`);
+      if (out.pendingPullModels.length > 0)
+        console.log(
+          `Függőben lévő letöltések (offline/később): ${out.pendingPullModels.join(', ')}`
+        );
+      if (out.benchmark)
+        console.log(
+          `Benchmark: ${out.benchmark.tokensPerSec} tok/s (${out.benchmark.latencyMs}ms)`
+        );
       for (const s of out.cleanupSuggestions) console.log(`  [TAKARÍTÁS] ${s}`);
       return;
     } catch {
@@ -570,9 +656,15 @@ async function main() {
         checkRemoteRegistry: true,
       });
       console.log(`[Offline mód] Hardver tier: ${out.selection.tierLabel}`);
-      console.log(`Kiválasztott modellek -> Fő: ${out.selection.mainModel} | Gyors: ${out.selection.fastModel} | Kód: ${out.selection.codeModel} | Embed: ${out.selection.embeddingModel}`);
-      if (out.pendingPullModels.length > 0) console.log(`Függőben lévő letöltések: ${out.pendingPullModels.join(', ')}`);
-      if (out.benchmark) console.log(`Benchmark: ${out.benchmark.tokensPerSec} tok/s (${out.benchmark.latencyMs}ms)`);
+      console.log(
+        `Kiválasztott modellek -> Fő: ${out.selection.mainModel} | Gyors: ${out.selection.fastModel} | Kód: ${out.selection.codeModel} | Embed: ${out.selection.embeddingModel}`
+      );
+      if (out.pendingPullModels.length > 0)
+        console.log(`Függőben lévő letöltések: ${out.pendingPullModels.join(', ')}`);
+      if (out.benchmark)
+        console.log(
+          `Benchmark: ${out.benchmark.tokensPerSec} tok/s (${out.benchmark.latencyMs}ms)`
+        );
       for (const s of out.cleanupSuggestions) console.log(`  [TAKARÍTÁS] ${s}`);
       return;
     }
@@ -580,9 +672,11 @@ async function main() {
 
   if (cmd === 'restore-backup') {
     const fileFlagIdx = rest.indexOf('--file');
-    const filePath = fileFlagIdx >= 0 ? rest[fileFlagIdx + 1] : rest.find((r) => !r.startsWith('--'));
+    const filePath =
+      fileFlagIdx >= 0 ? rest[fileFlagIdx + 1] : rest.find((r) => !r.startsWith('--'));
     const pwFlagIdx = rest.indexOf('--password');
-    let pw = (pwFlagIdx >= 0 ? rest[pwFlagIdx + 1] : '') || process.env.NOVASWARM_BACKUP_PASSWORD || '';
+    let pw =
+      (pwFlagIdx >= 0 ? rest[pwFlagIdx + 1] : '') || process.env.NOVASWARM_BACKUP_PASSWORD || '';
     if (!filePath) {
       throw new Error('Használat: novaswarm restore-backup --file <útvonal> [--password <jelszó>]');
     }
@@ -599,9 +693,13 @@ async function main() {
   if (cmd === 'security-score') {
     getState();
     const out = computeDetailedSecurityScore();
-    console.log(`Biztonsági pontszám: ${out.score}/100 (${out.grade}) · Kockázat: ${out.overallRisk}`);
+    console.log(
+      `Biztonsági pontszám: ${out.score}/100 (${out.grade}) · Kockázat: ${out.overallRisk}`
+    );
     for (const it of out.items) {
-      console.log(`  [${it.enabled ? 'OK' : 'HIÁNYZIK'}][${it.riskLevel}] ${it.label} — ${it.detail}`);
+      console.log(
+        `  [${it.enabled ? 'OK' : 'HIÁNYZIK'}][${it.riskLevel}] ${it.label} — ${it.detail}`
+      );
     }
     return;
   }
@@ -631,9 +729,13 @@ async function main() {
     const storage = inspectStorageWear();
     const thermal = predictThermalAndUndervoltage();
     const clean = scanAndCleanDiskSpace({ applyCleanup: false });
-    console.log(`Tárhely állapot: ${storage.overallHealth} (smartctl=${storage.smartctlInstalled ? 'igen' : 'nem'})`);
+    console.log(
+      `Tárhely állapot: ${storage.overallHealth} (smartctl=${storage.smartctlInstalled ? 'igen' : 'nem'})`
+    );
     for (const d of storage.devices) {
-      console.log(`  ${d.mountpoint} (${d.device}): ${d.usedPct}% (${d.usedGb}/${d.totalGb} GB) — ${d.note}`);
+      console.log(
+        `  ${d.mountpoint} (${d.device}): ${d.usedPct}% (${d.usedGb}/${d.totalGb} GB) — ${d.note}`
+      );
     }
     console.log(`Hőmérséklet / Feszültség [${thermal.riskLevel}]: ${thermal.summary}`);
     console.log(`Lemez tisztítási javaslat: ${clean.message}`);
@@ -700,7 +802,9 @@ async function main() {
   if (cmd === 'rule-health') {
     getState();
     const diag = diagnoseRuleHealth();
-    console.log(`Szabály-egészség: ${diag.healthyCount}/${diag.totalRules} egészséges, ${diag.warningsCount} figyelmeztetés.`);
+    console.log(
+      `Szabály-egészség: ${diag.healthyCount}/${diag.totalRules} egészséges, ${diag.warningsCount} figyelmeztetés.`
+    );
     for (const item of diag.items) {
       console.log(`  [${item.status}] ${item.ruleName}: ${item.detail}`);
     }
@@ -710,7 +814,9 @@ async function main() {
   if (cmd === 'rule-sim') {
     getState();
     const sim = simulateLastWeekRules();
-    console.log(`7 napos szabály-szimuláció: ${sim.totalRulesEvaluated} szabály, ${sim.totalSimulatedTriggers} becsült indítás.`);
+    console.log(
+      `7 napos szabály-szimuláció: ${sim.totalRulesEvaluated} szabály, ${sim.totalSimulatedTriggers} becsült indítás.`
+    );
     for (const r of sim.perRule) {
       console.log(`  ${r.ruleName}: ${r.simulatedHits} találat — ${r.estimatedImpact}`);
     }
@@ -752,7 +858,9 @@ async function main() {
   if (cmd === 'digest-flush') {
     getState();
     const res = await flushNotificationDigestQueue();
-    console.log(`Digest ürítve (${res.flushedCount} tétel, Telegram=${res.deliveredToTelegram ? 'igen' : 'helyi'}):\n${res.digestSummary}`);
+    console.log(
+      `Digest ürítve (${res.flushedCount} tétel, Telegram=${res.deliveredToTelegram ? 'igen' : 'helyi'}):\n${res.digestSummary}`
+    );
     return;
   }
 
@@ -774,7 +882,9 @@ async function main() {
       `DevTools Audit: Konfig-eltérés=${drift.driftCount} kulcs (${drift.checkedKeysCount} vizsgálva) | Titokvizsgálat=${secrets.findingsCount} találat (${secrets.scannedFilesCount} fájl)`
     );
     for (const d of drift.items.slice(0, 10)) {
-      console.log(`  [DRIFT:${d.status}] ${d.key}: várt=${d.expectedPreview} vs. aktuális=${d.actualPreview}`);
+      console.log(
+        `  [DRIFT:${d.status}] ${d.key}: várt=${d.expectedPreview} vs. aktuális=${d.actualPreview}`
+      );
     }
     for (const f of secrets.findings.slice(0, 10)) {
       console.log(`  [${f.severity}] ${f.file}:${f.line} (${f.rule}) -> ${f.maskedPreview}`);
@@ -797,7 +907,9 @@ async function main() {
     const forecast = getDeadlineForecast();
     console.log(`GTD Napirend: ${open.length} nyitott feladat | ${forecast.riskSummary}`);
     for (const t of open.slice(0, 15)) {
-      console.log(`  [${t.priority} · ${t.bucket}] ${t.title}${t.dueAt ? ` (határidő: ${t.dueAt.slice(0, 10)})` : ''}`);
+      console.log(
+        `  [${t.priority} · ${t.bucket}] ${t.title}${t.dueAt ? ` (határidő: ${t.dueAt.slice(0, 10)})` : ''}`
+      );
     }
     return;
   }
@@ -811,7 +923,9 @@ async function main() {
     console.log(
       `Havi mérleg: Bevétel=${analytics.totalIncomeHuf} Ft | Kiadás=${analytics.totalExpenseHuf} Ft | Egyenleg=${analytics.netSavingsHuf} Ft (${analytics.savingsRatePct}%)`
     );
-    console.log(`Havi keretek (${budgets.length}): ${budgets.map((b) => `${b.category}=${b.usedPct}%`).join(', ') || 'nincs'}`);
+    console.log(
+      `Havi keretek (${budgets.length}): ${budgets.map((b) => `${b.category}=${b.usedPct}%`).join(', ') || 'nincs'}`
+    );
     console.log(`Áremelkedés jelzések: ${hikes.length} db`);
     return;
   }
@@ -851,7 +965,9 @@ async function main() {
       `Média duplikátum-ellenőrzés (${rep.scannedRoot}, dry-run): ${rep.totalFiles} képfájl | ${rep.duplicateGroups.length} duplikátum-csoport`
     );
     for (const grp of rep.duplicateGroups.slice(0, 10)) {
-      console.log(`  [SHA:${grp.sha256.slice(0, 10)}] (${grp.sizeBytes} B): ${grp.files.join(', ')}`);
+      console.log(
+        `  [SHA:${grp.sha256.slice(0, 10)}] (${grp.sizeBytes} B): ${grp.files.join(', ')}`
+      );
     }
     return;
   }
@@ -933,7 +1049,9 @@ async function main() {
       `Ágens-szerepkörök: Sablonok=${st.agentRoleTemplates?.length ?? 0} | Csapatok=${st.agentTeamTemplates?.length ?? 0} | Viták=${st.agentDebateSessions?.length ?? 0}`
     );
     for (const c of cards) {
-      console.log(`  - ${c.agentName} (${c.role}): ${c.totalRuns} futás · ${c.successRatePct}% siker · $${c.dailySpendUsd}`);
+      console.log(
+        `  - ${c.agentName} (${c.role}): ${c.totalRuns} futás · ${c.successRatePct}% siker · $${c.dailySpendUsd}`
+      );
     }
     return;
   }
@@ -946,9 +1064,13 @@ async function main() {
       console.log(`Bejövő PII szűrő (${masked.totalRedacted} találat): ${masked.maskedText}`);
     } else {
       const inv = buildPersonalDataInventory();
-      console.log(`Adatvédelmi leltár: ${inv.totalRecords} rekord (~${Math.round(inv.totalEstimatedBytes / 1024)} KB)`);
+      console.log(
+        `Adatvédelmi leltár: ${inv.totalRecords} rekord (~${Math.round(inv.totalEstimatedBytes / 1024)} KB)`
+      );
       for (const item of inv.items) {
-        console.log(`  - ${item.category}: ${item.recordCount} db (${item.encryptedAtRest ? 'titkosított' : 'normál'})`);
+        console.log(
+          `  - ${item.category}: ${item.recordCount} db (${item.encryptedAtRest ? 'titkosított' : 'normál'})`
+        );
       }
     }
     return;
@@ -961,7 +1083,9 @@ async function main() {
       `Haladó Autonómia: Szokás-javaslatok=${st.habitRuleSuggestions?.length ?? 0} | Öngyógyítás=${st.selfHealingProposals?.length ?? 0} | Checkpointok=${st.taskCheckpoints?.length ?? 0} | Költség-javaslatok=${advices.length}`
     );
     for (const adv of advices) {
-      console.log(`  - [${adv.status}] ${adv.taskCategory}: ${adv.currentModel} -> ${adv.recommendedModel} (~$${adv.estimatedDailySavingsUsd}/nap)`);
+      console.log(
+        `  - [${adv.status}] ${adv.taskCategory}: ${adv.currentModel} -> ${adv.recommendedModel} (~$${adv.estimatedDailySavingsUsd}/nap)`
+      );
     }
     return;
   }
@@ -969,7 +1093,9 @@ async function main() {
   if (cmd === 'voice-brief') {
     getState();
     const sum = buildSpokenDailySummary({ playHostSpeaker: rest.includes('--speak') });
-    console.log(`${sum.headline} (~${sum.durationEstimateSec} mp | quiet=${sum.suppressedByQuietHours ? 'BE' : 'KI'}):`);
+    console.log(
+      `${sum.headline} (~${sum.durationEstimateSec} mp | quiet=${sum.suppressedByQuietHours ? 'BE' : 'KI'}):`
+    );
     console.log(sum.spokenText);
     return;
   }
@@ -984,13 +1110,17 @@ async function main() {
       ttlMinutes: 60,
       maxDownloads: 5,
     });
-    console.log(`Ideiglenes link létrehozva: ${link.shareUrl} (lejár: ${link.expiresAt}, max=${link.maxDownloads})`);
+    console.log(
+      `Ideiglenes link létrehozva: ${link.shareUrl} (lejár: ${link.expiresAt}, max=${link.maxDownloads})`
+    );
     return;
   }
 
   if (cmd === 'qa-registry') {
     const reg = getFeatureTestRegistry();
-    console.log(`Funkció-önteszt jegyzék: ${reg.readyCount}/${reg.totalCount} kész (${reg.coveragePct}%)`);
+    console.log(
+      `Funkció-önteszt jegyzék: ${reg.readyCount}/${reg.totalCount} kész (${reg.coveragePct}%)`
+    );
     for (const item of reg.items.slice(-15)) {
       console.log(`  [${item.status}] ${item.featureId} (${item.testId}) -> ${item.testFile}`);
     }
@@ -1011,7 +1141,9 @@ async function main() {
     const matrix = runInstallerTestMatrix();
     console.log(`Telepítő tesztmátrix: ${matrix.passedCells}/${matrix.totalCells} sikeres`);
     for (const cell of matrix.cells) {
-      console.log(`  [${cell.passed ? 'OK' : 'HIBA'}] ${cell.authMode} x ${cell.archProfile} (port=${cell.port}): ${cell.checksSummary}`);
+      console.log(
+        `  [${cell.passed ? 'OK' : 'HIBA'}] ${cell.authMode} x ${cell.archProfile} (port=${cell.port}): ${cell.checksSummary}`
+      );
     }
     return;
   }
@@ -1030,8 +1162,14 @@ async function main() {
     }
     if (sub === 'set') {
       if (!key) throw new Error('Használat: novaswarm config set <kulcs> <érték>');
-      if (key === 'lockdownActive' || key === 'totalAutonomyEnabled' || key === 'operatorPasswordHash') {
-        throw new Error(`A(z) ${key} beállítás csak a dedikált biztonsági parancsokkal módosítható.`);
+      if (
+        key === 'lockdownActive' ||
+        key === 'totalAutonomyEnabled' ||
+        key === 'operatorPasswordHash'
+      ) {
+        throw new Error(
+          `A(z) ${key} beállítás csak a dedikált biztonsági parancsokkal módosítható.`
+        );
       }
       let parsed: unknown = rawVal;
       if (rawVal === 'true') parsed = true;

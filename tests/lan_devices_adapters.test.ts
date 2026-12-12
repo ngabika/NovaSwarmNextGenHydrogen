@@ -28,7 +28,10 @@ import {
 function startNetworkApiServer(): Promise<{ server: http.Server; baseUrl: string }> {
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
   return new Promise((resolve) => {
     const srv = app.listen(0, '127.0.0.1', () => {
       const addr = srv.address();
@@ -50,7 +53,11 @@ test('LAN Target Filter: csak privát RFC1918 + helyi hálózat engedélyezett, 
     'nas.lan',
     '[fd12:3456:789a::1]',
   ]) {
-    assert.equal(isPrivateLanTarget(okTarget).allowed, true, `${okTarget} engedélyezett kell legyen`);
+    assert.equal(
+      isPrivateLanTarget(okTarget).allowed,
+      true,
+      `${okTarget} engedélyezett kell legyen`
+    );
   }
 
   // Blocked public IPs, domains, link-local / cloud metadata, CGNAT
@@ -89,7 +96,9 @@ test('LAN Felderítés: mockolt ARP/mDNS/SSDP/TCP/HTTP próba, Telegram riasztá
           { ip: '192.168.1.60', mac: '00:11:32:44:55:66', iface: 'eth0', state: 'REACHABLE' },
         ],
       }),
-      mdnsProbe: () => [{ ip: '192.168.1.60', hostname: 'diskstation.local', service: 'Synology DSM' }],
+      mdnsProbe: () => [
+        { ip: '192.168.1.60', hostname: 'diskstation.local', service: 'Synology DSM' },
+      ],
       ssdpProbe: async () => [],
       tcpPortProbe: async (ip, port) => {
         if (ip === '192.168.1.50') return port === 80;
@@ -207,7 +216,11 @@ test('12 adapter regisztráció, hiányzó jelszónál NEM próbálkozik találg
         },
       },
     });
-    assert.equal(httpAttempts, 0, 'Hiányzó hitelesítésnél soha ne próbálkozzon alapértelmezett jelszóval/kéréssel!');
+    assert.equal(
+      httpAttempts,
+      0,
+      'Hiányzó hitelesítésnél soha ne próbálkozzon alapértelmezett jelszóval/kéréssel!'
+    );
     assert.equal(missingRes.ok, false);
     assert.equal(missingRes.needsCredentials, true);
     assert.ok(missingRes.prompt);
@@ -224,7 +237,10 @@ test('12 adapter regisztráció, hiányzó jelszónál NEM próbálkozik találg
     const apiRes = await fetch(`${baseUrl}/api/network/devices`);
     const apiBody = await apiRes.text();
     assert.equal(apiBody.includes(secretToken), false);
-    assert.equal(redactLeakedSecrets(`Bearer ${secretToken}`).redacted.includes(secretToken), false);
+    assert.equal(
+      redactLeakedSecrets(`Bearer ${secretToken}`).redacted.includes(secretToken),
+      false
+    );
 
     // Execute mocked act -> captures priorState -> Undo restores priorState
     const requestsMade: Array<{ url: string; method: string; body?: string }> = [];

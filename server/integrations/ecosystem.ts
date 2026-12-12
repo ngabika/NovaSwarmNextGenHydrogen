@@ -14,7 +14,13 @@ import { invokeWithFailover } from '../providers/router';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { requireDestructiveApproval } from '../security/permissionGate';
 import { evaluateUntrustedActionGuard, tagUntrustedContent } from '../security/totalAutonomy';
-import { appendAuditLog, getNamedSecret, getState, setNamedSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getNamedSecret,
+  getState,
+  setNamedSecret,
+  updateState,
+} from '../state/store';
 
 function decodeXml(s: string): string {
   return s
@@ -29,25 +35,23 @@ function decodeXml(s: string): string {
 }
 
 /** Ú6: RSS / Atom / GitHub Release Feed Parser & Daily Briefing */
-export function parseRssOrAtomXml(
-  xml: string,
-  feedId: string,
-  feedName: string
-): RssFeedItem[] {
+export function parseRssOrAtomXml(xml: string, feedId: string, feedName: string): RssFeedItem[] {
   const items: RssFeedItem[] = [];
   const itemMatches = xml.match(/<(?:item|entry)\b[^>]*>[\s\S]*?<\/(?:item|entry)>/gi) || [];
   for (const block of itemMatches.slice(0, 10)) {
-    const title = decodeXml((block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || 'Cím nélkül'));
+    const title = decodeXml(block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || 'Cím nélkül');
     const linkTag =
       block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i)?.[1] ||
       block.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] ||
       '';
     const pub =
-      block.match(/<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i)?.[1] ||
-      new Date().toISOString();
+      block.match(
+        /<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i
+      )?.[1] || new Date().toISOString();
     const desc =
-      block.match(/<(?:description|summary|content)[^>]*>([\s\S]*?)<\/(?:description|summary|content)>/i)?.[1] ||
-      '';
+      block.match(
+        /<(?:description|summary|content)[^>]*>([\s\S]*?)<\/(?:description|summary|content)>/i
+      )?.[1] || '';
     items.push({
       id: `rss-${crypto.createHash('md5').update(`${feedId}:${title}:${linkTag}`).digest('hex').slice(0, 10)}`,
       feedId,
@@ -70,7 +74,10 @@ export async function refreshAllRssFeeds(fetchImpl: typeof fetch = fetch): Promi
       const urlCheck = validateSafeOutboundUrl(feed.url);
       if (!urlCheck.ok) throw new Error(urlCheck.reason || 'Tiltott RSS URL.');
       const res = await fetchImpl(feed.url, {
-        headers: { 'User-Agent': 'NovaSwarm-RSS/2.0', Accept: 'application/xml, application/atom+xml, text/xml' },
+        headers: {
+          'User-Agent': 'NovaSwarm-RSS/2.0',
+          Accept: 'application/xml, application/atom+xml, text/xml',
+        },
         signal: AbortSignal.timeout(6000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -201,7 +208,9 @@ function imapCommandSession(
           return;
         }
         const fromIdx = Math.max(1, total - 4);
-        socket.write(`A3 FETCH ${fromIdx}:${total} (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])\r\n`);
+        socket.write(
+          `A3 FETCH ${fromIdx}:${total} (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])\r\n`
+        );
       } else if (step === 3 && buffer.includes('A3 OK')) {
         step = 4;
         socket.write(`A4 LOGOUT\r\n`);
@@ -273,7 +282,9 @@ export async function syncRecentEmailsViaImap(): Promise<{
 }
 
 /** M50: Fetch full plain-text body for a specific IMAP message sequence/UID */
-export async function fetchEmailBodyByUid(uid: number): Promise<{ ok: boolean; body: string; error?: string }> {
+export async function fetchEmailBodyByUid(
+  uid: number
+): Promise<{ ok: boolean; body: string; error?: string }> {
   const cfg = getState().emailConfig;
   const pass = getNamedSecret('email_password');
   if (!cfg.imapHost || !cfg.username || !pass) {
@@ -281,13 +292,20 @@ export async function fetchEmailBodyByUid(uid: number): Promise<{ ok: boolean; b
   }
   try {
     const raw = await new Promise<string>((resolve, reject) => {
-      const socket = tls.connect({ host: cfg.imapHost, port: cfg.imapPort || 993, rejectUnauthorized: false, timeout: 8000 });
+      const socket = tls.connect({
+        host: cfg.imapHost,
+        port: cfg.imapPort || 993,
+        rejectUnauthorized: false,
+        timeout: 8000,
+      });
       let buffer = '';
       let step = 0;
       const advance = () => {
         if (step === 0) {
           step = 1;
-          socket.write(`B1 LOGIN "${cfg.username.replace(/"/g, '')}" "${pass.replace(/"/g, '')}"\r\n`);
+          socket.write(
+            `B1 LOGIN "${cfg.username.replace(/"/g, '')}" "${pass.replace(/"/g, '')}"\r\n`
+          );
         } else if (step === 1 && buffer.includes('B1 OK')) {
           step = 2;
           socket.write(`B2 EXAMINE INBOX\r\n`);
@@ -317,7 +335,11 @@ export async function fetchEmailBodyByUid(uid: number): Promise<{ ok: boolean; b
       socket.on('error', reject);
     });
     const bodyMatch = raw.match(/BODY\[TEXT\][^\r\n]*\r\n([\s\S]*?)\r\n\)\r\nB3 OK/i);
-    const cleaned = (bodyMatch?.[1] || raw).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
+    const cleaned = (bodyMatch?.[1] || raw)
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 6000);
     const tagged = cleaned ? tagUntrustedContent('imap-email-body', cleaned) : '(üres levéltörzs)';
     return { ok: true, body: tagged };
   } catch (err) {
@@ -332,10 +354,19 @@ export async function sendEmailViaSmtp(params: {
   inReplyTo?: string;
   requireApproval?: boolean;
   hasUntrustedContext?: boolean;
-}): Promise<{ sent: boolean; blockedReadOnly?: boolean; pendingApproval?: boolean; approvalId?: string; message: string }> {
+}): Promise<{
+  sent: boolean;
+  blockedReadOnly?: boolean;
+  pendingApproval?: boolean;
+  approvalId?: string;
+  message: string;
+}> {
   const settings = getState().settings;
   if (settings.calendarEmailIntegrationEnabled === false) {
-    return { sent: false, message: 'A naptár és e-mail integráció ki van kapcsolva a Beállításokban.' };
+    return {
+      sent: false,
+      message: 'A naptár és e-mail integráció ki van kapcsolva a Beállításokban.',
+    };
   }
   if (settings.emailCalendarWriteEnabled !== true) {
     const msg =
@@ -357,7 +388,10 @@ export async function sendEmailViaSmtp(params: {
     sourcePromptOrContext: params.text,
   });
   if (!guard.allowed) {
-    return { sent: false, message: guard.reason || 'Kritikus Felülvizsgáló blokkolta az e-mail küldést.' };
+    return {
+      sent: false,
+      message: guard.reason || 'Kritikus Felülvizsgáló blokkolta az e-mail küldést.',
+    };
   }
 
   const { shouldRequireApproval } = await import('../security/permissionGate');
@@ -433,7 +467,10 @@ export function parseIcsCalendarText(icsText: string): CalendarEvent[] {
       title: summary,
       startAt: startIso,
       location: location || undefined,
-      notes: tagUntrustedContent('ics-calendar', [summary, location, description].filter(Boolean).join(' — ')),
+      notes: tagUntrustedContent(
+        'ics-calendar',
+        [summary, location, description].filter(Boolean).join(' — ')
+      ),
       reminderMinutes: 15,
       createdAt: new Date().toISOString(),
     });
@@ -465,7 +502,8 @@ export function createCalendarEventGuarded(input: {
     return {
       ok: false,
       blockedReadOnly: true,
-      message: 'Írásvédett (read-only) mód aktív: naptár írásához engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
+      message:
+        'Írásvédett (read-only) mód aktív: naptár írásához engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
     };
   }
   const guard = evaluateUntrustedActionGuard({
@@ -474,7 +512,10 @@ export function createCalendarEventGuarded(input: {
     actionArgsText: `${input.title} ${input.notes || ''}`,
   });
   if (!guard.allowed) {
-    return { ok: false, message: guard.reason || 'Kritikus Felülvizsgáló blokkolta a naptáresemény létrehozását.' };
+    return {
+      ok: false,
+      message: guard.reason || 'Kritikus Felülvizsgáló blokkolta a naptáresemény létrehozását.',
+    };
   }
 
   const event: CalendarEvent = {
@@ -515,10 +556,10 @@ export function deleteCalendarEventGuarded(eventId: string): {
   });
   return {
     ok: getState().calendarEvents.length < before,
-    message: getState().calendarEvents.length < before ? 'Esemény törölve.' : 'Esemény nem található.',
+    message:
+      getState().calendarEvents.length < before ? 'Esemény törölve.' : 'Esemény nem található.',
   };
 }
-
 
 export function getScheduleAwareness(now = new Date()): ScheduleAwareness {
   const s = getState();
@@ -535,7 +576,9 @@ export function getScheduleAwareness(now = new Date()): ScheduleAwareness {
 
   const nowMs = now.getTime();
   const todayStr = now.toISOString().slice(0, 10);
-  const events = [...(s.calendarEvents || [])].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  const events = [...(s.calendarEvents || [])].sort(
+    (a, b) => Date.parse(a.startAt) - Date.parse(b.startAt)
+  );
 
   let currentEvent: CalendarEvent | null = null;
   let upcomingEvent: CalendarEvent | null = null;
@@ -544,7 +587,10 @@ export function getScheduleAwareness(now = new Date()): ScheduleAwareness {
   for (const ev of events) {
     const startMs = Date.parse(ev.startAt);
     if (!Number.isFinite(startMs)) continue;
-    const endMs = ev.endAt && Number.isFinite(Date.parse(ev.endAt)) ? Date.parse(ev.endAt) : startMs + 60 * 60_000;
+    const endMs =
+      ev.endAt && Number.isFinite(Date.parse(ev.endAt))
+        ? Date.parse(ev.endAt)
+        : startMs + 60 * 60_000;
     if (ev.startAt.slice(0, 10) === todayStr || (startMs <= nowMs && endMs >= nowMs)) {
       todaysEvents.push(ev);
     }
@@ -596,7 +642,11 @@ export async function queryHomeAssistantStates(fetchImpl: typeof fetch = fetch):
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return { ok: false, states: [], error: `HTTP ${res.status}` };
-    const data = (await res.json()) as Array<{ entity_id: string; state: string; attributes?: Record<string, unknown> }>;
+    const data = (await res.json()) as Array<{
+      entity_id: string;
+      state: string;
+      attributes?: Record<string, unknown>;
+    }>;
     return { ok: true, states: Array.isArray(data) ? data.slice(0, 40) : [] };
   } catch (err) {
     return { ok: false, states: [], error: err instanceof Error ? err.message : String(err) };
@@ -615,13 +665,21 @@ export async function callHomeAssistantService(
     return { ok: false, message: 'Home Assistant nincs konfigurálva.' };
   }
   const base = s.homeAssistantUrl.trim().replace(/\/+$/, '');
-  const res = await fetchImpl(`${base}/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(service)}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entity_id: entityId }),
-    signal: AbortSignal.timeout(5000),
-  });
-  return { ok: res.ok, message: res.ok ? `Home Assistant ${domain}.${service} -> ${entityId} OK` : `HTTP ${res.status}` };
+  const res = await fetchImpl(
+    `${base}/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(service)}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entity_id: entityId }),
+      signal: AbortSignal.timeout(5000),
+    }
+  );
+  return {
+    ok: res.ok,
+    message: res.ok
+      ? `Home Assistant ${domain}.${service} -> ${entityId} OK`
+      : `HTTP ${res.status}`,
+  };
 }
 
 function encodeMqttString(str: string): Buffer {
@@ -651,27 +709,35 @@ export function publishMqttMessage(
   payload: string
 ): Promise<{ ok: boolean; message: string }> {
   return new Promise((resolve) => {
-    const client = net.createConnection({ host: host.trim(), port: port || 1883, timeout: 4000 }, () => {
-      const clientId = `novaswarm-${crypto.randomUUID().slice(0, 6)}`;
-      const varHeader = Buffer.concat([
-        encodeMqttString('MQTT'),
-        Buffer.from([0x04, 0x02, 0x00, 0x1e]), // v3.1.1, clean session, keepalive 30s
-      ]);
-      const connectPayload = encodeMqttString(clientId);
-      const remConnect = encodeRemainingLength(varHeader.length + connectPayload.length);
-      const connectPkt = Buffer.concat([Buffer.from([0x10]), remConnect, varHeader, connectPayload]);
+    const client = net.createConnection(
+      { host: host.trim(), port: port || 1883, timeout: 4000 },
+      () => {
+        const clientId = `novaswarm-${crypto.randomUUID().slice(0, 6)}`;
+        const varHeader = Buffer.concat([
+          encodeMqttString('MQTT'),
+          Buffer.from([0x04, 0x02, 0x00, 0x1e]), // v3.1.1, clean session, keepalive 30s
+        ]);
+        const connectPayload = encodeMqttString(clientId);
+        const remConnect = encodeRemainingLength(varHeader.length + connectPayload.length);
+        const connectPkt = Buffer.concat([
+          Buffer.from([0x10]),
+          remConnect,
+          varHeader,
+          connectPayload,
+        ]);
 
-      const topicBuf = encodeMqttString(topic);
-      const msgBuf = Buffer.from(payload, 'utf8');
-      const remPub = encodeRemainingLength(topicBuf.length + msgBuf.length);
-      const publishPkt = Buffer.concat([Buffer.from([0x30]), remPub, topicBuf, msgBuf]);
-      const disconnectPkt = Buffer.from([0xe0, 0x00]);
+        const topicBuf = encodeMqttString(topic);
+        const msgBuf = Buffer.from(payload, 'utf8');
+        const remPub = encodeRemainingLength(topicBuf.length + msgBuf.length);
+        const publishPkt = Buffer.concat([Buffer.from([0x30]), remPub, topicBuf, msgBuf]);
+        const disconnectPkt = Buffer.from([0xe0, 0x00]);
 
-      client.write(Buffer.concat([connectPkt, publishPkt, disconnectPkt]), () => {
-        client.end();
-        resolve({ ok: true, message: `MQTT üzenet közzétéve -> ${topic}` });
-      });
-    });
+        client.write(Buffer.concat([connectPkt, publishPkt, disconnectPkt]), () => {
+          client.end();
+          resolve({ ok: true, message: `MQTT üzenet közzétéve -> ${topic}` });
+        });
+      }
+    );
     client.on('timeout', () => {
       client.destroy();
       resolve({ ok: false, message: 'MQTT időtúllépés' });
@@ -683,10 +749,7 @@ export function publishMqttMessage(
 }
 
 /** Ú16: GitHub Repo Watcher */
-export async function syncWatchedGithubRepo(
-  repoId: string,
-  fetchImpl: typeof fetch = fetch
-) {
+export async function syncWatchedGithubRepo(repoId: string, fetchImpl: typeof fetch = fetch) {
   const repo = getState().watchedRepos.find((r) => r.id === repoId);
   if (!repo) throw new Error('Figyelt GitHub repo nem található.');
 
@@ -714,7 +777,12 @@ export async function syncWatchedGithubRepo(
       ? ((await commitRes.json()) as { sha?: string; commit?: { message?: string } })
       : null;
     const issuesData = issuesRes.ok
-      ? ((await issuesRes.json()) as Array<{ number: number; title: string; html_url: string; pull_request?: unknown }>)
+      ? ((await issuesRes.json()) as Array<{
+          number: number;
+          title: string;
+          html_url: string;
+          pull_request?: unknown;
+        }>)
       : [];
     const realIssues = Array.isArray(issuesData) ? issuesData.filter((i) => !i.pull_request) : [];
 

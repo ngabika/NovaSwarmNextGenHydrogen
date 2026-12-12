@@ -54,7 +54,10 @@ test('Static architectural boundary: ONLY server/providers/router.ts may call AI
     { name: 'anthropic endpoint', re: /api\.anthropic\.com/ },
     { name: 'openrouter endpoint', re: /openrouter\.ai/ },
     { name: 'groq/mistral endpoint', re: /api\.(groq|mistral)\.com|api\.mistral\.ai/ },
-    { name: 'direct Ollama HTTP path', re: /\/api\/(?:chat|generate|embed|embeddings|tags|pull)\b/ },
+    {
+      name: 'direct Ollama HTTP path',
+      re: /\/api\/(?:chat|generate|embed|embeddings|tags|pull)\b/,
+    },
     { name: 'hardcoded gemini-4-* literal', re: /gemini-4-(?:hydrogen|argon|helium)/i },
   ];
 
@@ -69,7 +72,11 @@ test('Static architectural boundary: ONLY server/providers/router.ts may call AI
     }
   }
 
-  assert.deepEqual(violations, [], `Közvetlen szolgáltatói hívások találhatók a router.ts-en kívül: ${violations.join('; ')}`);
+  assert.deepEqual(
+    violations,
+    [],
+    `Közvetlen szolgáltatói hívások találhatók a router.ts-en kívül: ${violations.join('; ')}`
+  );
 });
 
 test('Model -> Least-loaded Key1 -> Key2 -> Model2 -> Local Ollama -> Queue & auto-resume', async () => {
@@ -160,7 +167,8 @@ test('Model -> Least-loaded Key1 -> Key2 -> Model2 -> Local Ollama -> Queue & au
       callProvider: async ({ provider, model, apiKey }) => {
         calls1.push(`${provider}/${model}:${apiKey || 'local'}`);
         if (provider === 'gemini') throw new Error('HTTP 429 Retry-After: 5 rate limit');
-        if (provider === 'openrouter') return { text: 'Model2 succeeded', inputTokens: 12, outputTokens: 8 };
+        if (provider === 'openrouter')
+          return { text: 'Model2 succeeded', inputTokens: 12, outputTokens: 8 };
         return { text: 'Ollama backup', inputTokens: 10, outputTokens: 5 };
       },
     }
@@ -215,7 +223,8 @@ test('Model -> Least-loaded Key1 -> Key2 -> Model2 -> Local Ollama -> Queue & au
     resolveSecret: (id) => secretMap[id] || '',
     sleep: async () => {},
     callProvider: async ({ provider }) => {
-      if (provider === 'gemini') return { text: 'Resumed cleanly after cooldown', inputTokens: 10, outputTokens: 10 };
+      if (provider === 'gemini')
+        return { text: 'Resumed cleanly after cooldown', inputTokens: 10, outputTokens: 10 };
       throw new Error('not needed');
     },
   });
@@ -226,7 +235,10 @@ test('Model -> Least-loaded Key1 -> Key2 -> Model2 -> Local Ollama -> Queue & au
 
 test('Smart error handling: Retry-After, daily_exhausted vs rpm_cooldown, 401 auto-disable, 5xx short retry, 80% preemptive load spread', async () => {
   assert.equal(parseRetryAfterMs('Retry-After: 42 seconds'), 42000);
-  const daily = classifyProviderError('429 Quota exceeded for requests per day (RPD daily limit)', 429);
+  const daily = classifyProviderError(
+    '429 Quota exceeded for requests per day (RPD daily limit)',
+    429
+  );
   assert.equal(daily.kind, 'daily_exhausted');
   const rpm = classifyProviderError('429 too many requests per minute', 429);
   assert.equal(rpm.kind, 'rpm_cooldown');
@@ -294,7 +306,11 @@ test('Smart error handling: Retry-After, daily_exhausted vs rpm_cooldown, 401 au
       resolveSecret: (id) => `sec-${id}`,
       sleep: async () => {},
       callProvider: async ({ apiKey }) => {
-        assert.equal(apiKey, 'sec-gem-free', 'Router should preemptively pick least-loaded key (<80% RPM)');
+        assert.equal(
+          apiKey,
+          'sec-gem-free',
+          'Router should preemptively pick least-loaded key (<80% RPM)'
+        );
         attemptsOnFree += 1;
         if (attemptsOnFree === 1) throw new Error('HTTP 503 Temporary outage');
         return { text: 'Recovered on retry', inputTokens: 10, outputTokens: 6 };
@@ -308,15 +324,27 @@ test('Smart error handling: Retry-After, daily_exhausted vs rpm_cooldown, 401 au
 
 test('Task-based classification, cross-provider ranking, user blocklist & verification learning', () => {
   assert.equal(classifyTaskType({ prompt: 'Hello' }), 'simple_fast');
-  assert.equal(classifyTaskType({ prompt: 'Refactor TypeScript architecture and fix concurrency bug in stack trace' }), 'code_hard');
+  assert.equal(
+    classifyTaskType({
+      prompt: 'Refactor TypeScript architecture and fix concurrency bug in stack trace',
+    }),
+    'code_hard'
+  );
   assert.equal(classifyTaskType({ prompt: 'Analyze image', hasImages: true }), 'vision');
-  assert.equal(classifyTaskType({ prompt: 'Long doc', estimatedPromptTokens: 60000 }), 'long_context');
+  assert.equal(
+    classifyTaskType({ prompt: 'Long doc', estimatedPromptTokens: 60000 }),
+    'long_context'
+  );
 
   const state = createInitialState();
   state.settings.primaryProvider = 'gemini';
   state.settings.secondaryProvider = 'openrouter';
-  state.settings.providerKeys.gemini = [{ id: 'g1', label: 'G1', maskedKey: 'AIza...g1', enabled: true, failureCount: 0 }];
-  state.settings.providerKeys.openrouter = [{ id: 'o1', label: 'O1', maskedKey: 'sk-o...o1', enabled: true, failureCount: 0 }];
+  state.settings.providerKeys.gemini = [
+    { id: 'g1', label: 'G1', maskedKey: 'AIza...g1', enabled: true, failureCount: 0 },
+  ];
+  state.settings.providerKeys.openrouter = [
+    { id: 'o1', label: 'O1', maskedKey: 'sk-o...o1', enabled: true, failureCount: 0 },
+  ];
   state.settings.modelBlocklist = ['banned-model'];
   state.discoveredModels = [
     {
@@ -340,7 +368,14 @@ test('Task-based classification, cross-provider ranking, user blocklist & verifi
       isFree: true,
       tier: 'free',
       source: 'api',
-      capabilities: { text: true, vision: false, audio: false, tools: true, reasoning: false, embedding: false },
+      capabilities: {
+        text: true,
+        vision: false,
+        audio: false,
+        tools: true,
+        reasoning: false,
+        embedding: false,
+      },
       qualityScore: 72,
       speedScore: 95,
     },
@@ -354,22 +389,50 @@ test('Task-based classification, cross-provider ranking, user blocklist & verifi
       isFree: false,
       tier: 'flagship',
       source: 'api',
-      capabilities: { text: true, vision: true, audio: false, tools: true, reasoning: true, embedding: false },
+      capabilities: {
+        text: true,
+        vision: true,
+        audio: false,
+        tools: true,
+        reasoning: true,
+        embedding: false,
+      },
       qualityScore: 96,
       speedScore: 65,
     },
   ];
   resetInMemoryStateForTests(state);
 
-  const simpleRank = rankModelsForTask({ state: getState(), taskType: 'simple_fast', estimatedPromptTokens: 50 });
-  assert.equal(simpleRank.some((m) => m.modelId === 'banned-model'), false, 'User blocklist must exclude model');
+  const simpleRank = rankModelsForTask({
+    state: getState(),
+    taskType: 'simple_fast',
+    estimatedPromptTokens: 50,
+  });
+  assert.equal(
+    simpleRank.some((m) => m.modelId === 'banned-model'),
+    false,
+    'User blocklist must exclude model'
+  );
   assert.equal(simpleRank[0].modelId, 'fast-flash');
 
-  const codeHardRank = rankModelsForTask({ state: getState(), taskType: 'code_hard', estimatedPromptTokens: 2000 });
+  const codeHardRank = rankModelsForTask({
+    state: getState(),
+    taskType: 'code_hard',
+    estimatedPromptTokens: 2000,
+  });
   assert.equal(codeHardRank[0].modelId, 'deep-coder-pro');
 
-  const visionRank = rankModelsForTask({ state: getState(), taskType: 'vision', estimatedPromptTokens: 500, requiresVision: true });
-  assert.equal(visionRank.some((m) => m.modelId === 'fast-flash'), false, 'Vision task filters non-vision models');
+  const visionRank = rankModelsForTask({
+    state: getState(),
+    taskType: 'vision',
+    estimatedPromptTokens: 500,
+    requiresVision: true,
+  });
+  assert.equal(
+    visionRank.some((m) => m.modelId === 'fast-flash'),
+    false,
+    'Vision task filters non-vision models'
+  );
 
   // Record verification failures on deep-coder-pro and passes on fast-flash -> feedback updates matrix
   const stForMatrix = getState();
@@ -382,7 +445,14 @@ test('Task-based classification, cross-provider ranking, user blocklist & verifi
       provider: 'openrouter',
       modelId: 'deep-coder-pro',
       contextWindow: 200000,
-      capabilities: { text: true, vision: true, audio: false, tools: true, reasoning: true, embedding: false },
+      capabilities: {
+        text: true,
+        vision: true,
+        audio: false,
+        tools: true,
+        reasoning: true,
+        embedding: false,
+      },
       inputCostPer1M: 1.5,
       outputCostPer1M: 4.5,
       isFree: false,
@@ -405,7 +475,14 @@ test('Task-based classification, cross-provider ranking, user blocklist & verifi
       provider: 'gemini',
       modelId: 'fast-flash',
       contextWindow: 128000,
-      capabilities: { text: true, vision: false, audio: false, tools: true, reasoning: false, embedding: false },
+      capabilities: {
+        text: true,
+        vision: false,
+        audio: false,
+        tools: true,
+        reasoning: false,
+        embedding: false,
+      },
       inputCostPer1M: 0,
       outputCostPer1M: 0,
       isFree: true,
@@ -425,8 +502,16 @@ test('Task-based classification, cross-provider ranking, user blocklist & verifi
   reportModelVerificationOutcome('openrouter', 'deep-coder-pro', 'o1', false);
   reportModelVerificationOutcome('openrouter', 'deep-coder-pro', 'o1', false);
   reportModelVerificationOutcome('gemini', 'fast-flash', 'g1', true);
-  assert.ok((getState().keyModelMatrix || []).some((m) => m.modelId === 'deep-coder-pro' && m.verificationFailCount >= 2));
-  assert.ok((getState().keyModelMatrix || []).some((m) => m.modelId === 'fast-flash' && m.verificationPassCount >= 1));
+  assert.ok(
+    (getState().keyModelMatrix || []).some(
+      (m) => m.modelId === 'deep-coder-pro' && m.verificationFailCount >= 2
+    )
+  );
+  assert.ok(
+    (getState().keyModelMatrix || []).some(
+      (m) => m.modelId === 'fast-flash' && m.verificationPassCount >= 1
+    )
+  );
 });
 
 test('Strict degraded-mode verification triggers deterministic warning on unverified local Ollama claim', async () => {
@@ -475,7 +560,13 @@ test('Bulk key import, Gemini project sharing warning & zero raw-secret leakage 
     fetchFn: async () =>
       new Response(
         JSON.stringify({
-          models: [{ name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', inputTokenLimit: 1000000 }],
+          models: [
+            {
+              name: 'models/gemini-2.5-flash',
+              displayName: 'Gemini 2.5 Flash',
+              inputTokenLimit: 1000000,
+            },
+          ],
         }),
         { status: 200 }
       ),

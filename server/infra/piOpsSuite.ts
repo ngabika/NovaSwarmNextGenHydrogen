@@ -30,7 +30,13 @@ import { resolveServiceDependencyGraph } from '../platform/serviceGraph';
 import { maskSecretsInLogsAndText } from '../security/defensiveSuite';
 import { assertHostPermission } from '../security/permissionGate';
 import { notifyExceptionToTelegram } from '../security/totalAutonomy';
-import { appendAuditLog, createApprovalRequest, getState, getStatePaths, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  createApprovalRequest,
+  getState,
+  getStatePaths,
+  updateState,
+} from '../state/store';
 import { collectPiHardwareDeepStatus } from './batch4PiHardwareAndNet';
 
 function tryExec(cmd: string, args: string[], timeout = 3000): string | null {
@@ -105,7 +111,8 @@ export function inspectStorageWear(opts?: {
       let smartAvailable = false;
       let wearPct: number | null = null;
       let healthStatus: StorageWearDevice['healthStatus'] = usedPct >= 92 ? 'warning' : 'ok';
-      let note = usedPct >= 92 ? 'Kevés szabad tárhely (>92% telítettség).' : 'Normál tárhelyhasználat.';
+      let note =
+        usedPct >= 92 ? 'Kevés szabad tárhely (>92% telítettség).' : 'Normál tárhelyhasználat.';
 
       const rawSmart =
         opts?._mockSmartOutput ||
@@ -118,11 +125,16 @@ export function inspectStorageWear(opts?: {
           const parsed = JSON.parse(rawSmart) as {
             smart_status?: { passed?: boolean };
             nvme_smart_health_information_log?: { percentage_used?: number };
-            ata_smart_attributes?: { table?: Array<{ name?: string; raw?: { value?: number }; value?: number }> };
+            ata_smart_attributes?: {
+              table?: Array<{ name?: string; raw?: { value?: number }; value?: number }>;
+            };
           };
           smartAvailable = true;
           if (parsed.nvme_smart_health_information_log?.percentage_used !== undefined) {
-            wearPct = Math.min(100, Math.max(0, parsed.nvme_smart_health_information_log.percentage_used));
+            wearPct = Math.min(
+              100,
+              Math.max(0, parsed.nvme_smart_health_information_log.percentage_used)
+            );
           } else {
             const wearAttr = (parsed.ata_smart_attributes?.table || []).find((a) =>
               /wear|life_left|media_wearout/i.test(a.name || '')
@@ -167,8 +179,8 @@ export function inspectStorageWear(opts?: {
     devices.length === 0
       ? 'unavailable'
       : devices.some((d) => d.healthStatus === 'critical' || d.healthStatus === 'warning')
-      ? 'warning'
-      : 'ok';
+        ? 'warning'
+        : 'ok';
 
   return {
     collectedAt: new Date().toISOString(),
@@ -217,8 +229,8 @@ export function predictThermalAndUndervoltage(opts?: {
     opts?._mockCurrentTempC !== undefined
       ? opts._mockCurrentTempC
       : deep.thermalZones.length > 0
-      ? Math.max(...deep.thermalZones.map((z) => z.tempC))
-      : null;
+        ? Math.max(...deep.thermalZones.map((z) => z.tempC))
+        : null;
 
   const vcgRaw = opts?._mockThrottledHex ?? tryExec('vcgencmd', ['get_throttled']);
   const decoded = vcgRaw
@@ -238,7 +250,10 @@ export function predictThermalAndUndervoltage(opts?: {
   if (hist.length >= 2) {
     const first = hist[0];
     const last = hist[hist.length - 1];
-    const dtHours = Math.max(0.05, (Date.parse(last.timestamp) - Date.parse(first.timestamp)) / 3_600_000);
+    const dtHours = Math.max(
+      0.05,
+      (Date.parse(last.timestamp) - Date.parse(first.timestamp)) / 3_600_000
+    );
     tempTrendPerHour = Number(((last.tempC - first.tempC) / dtHours).toFixed(2));
     const refTemp = currentTempC ?? last.tempC;
     const targetLimit = 80;
@@ -322,7 +337,11 @@ export function isTimeInMaintenanceWindow(windowSpec: string, now = new Date()):
 export function runSecurityUpdatesInMaintenanceWindow(opts?: {
   now?: Date;
   dryRun?: boolean;
-  _mockAptRunner?: (mode: 'check' | 'upgrade') => { ok: boolean; updates: string[]; error?: string };
+  _mockAptRunner?: (mode: 'check' | 'upgrade') => {
+    ok: boolean;
+    updates: string[];
+    error?: string;
+  };
 }): SecurityUpdatePlanResult {
   const s = getState();
   const maintenanceWindow = s.settings.maintenanceWindow || '03:00-04:00';
@@ -557,9 +576,8 @@ export function scanAndCleanDiskSpace(opts?: {
   const fileBuckets = new Map<string, string[]>();
 
   // 1. Rotated audit archives
-  const rotatedAudits = collectFilesMatching(
-    dataDir,
-    (name) => /^audit-chain\..+\.jsonl$/i.test(name)
+  const rotatedAudits = collectFilesMatching(dataDir, (name) =>
+    /^audit-chain\..+\.jsonl$/i.test(name)
   );
   if (rotatedAudits.length > 0) {
     const bytes = rotatedAudits.reduce((sum, f) => sum + fs.statSync(f).size, 0);
@@ -606,7 +624,10 @@ export function scanAndCleanDiskSpace(opts?: {
     const oldOnes = backupFiles.slice(5);
     const bytes = oldOnes.reduce((sum, x) => sum + x.size, 0);
     const id = 'clean-old-backups';
-    fileBuckets.set(id, oldOnes.map((x) => x.f));
+    fileBuckets.set(
+      id,
+      oldOnes.map((x) => x.f)
+    );
     suggestions.push({
       id,
       category: 'backups',
@@ -619,7 +640,9 @@ export function scanAndCleanDiskSpace(opts?: {
   }
 
   // 4. Optional Docker system df probe (suggestion only; destructive prune requires approval)
-  const dockerDf = opts?._mockDockerDf ?? tryExec('docker', ['system', 'df', '--format', '{{.Type}}:{{.Reclaimable}}']);
+  const dockerDf =
+    opts?._mockDockerDf ??
+    tryExec('docker', ['system', 'df', '--format', '{{.Type}}:{{.Reclaimable}}']);
   if (dockerDf) {
     let dockerMb = 0;
     for (const line of dockerDf.split(/\r?\n/)) {
@@ -646,7 +669,11 @@ export function scanAndCleanDiskSpace(opts?: {
   let freedMb = 0;
   const applied = Boolean(opts?.applyCleanup);
   if (applied) {
-    const selected = new Set(opts?.selectedIds && opts.selectedIds.length > 0 ? opts.selectedIds : Array.from(fileBuckets.keys()));
+    const selected = new Set(
+      opts?.selectedIds && opts.selectedIds.length > 0
+        ? opts.selectedIds
+        : Array.from(fileBuckets.keys())
+    );
     for (const sug of suggestions) {
       if (!sug.safeToClean || !selected.has(sug.id)) continue;
       const files = fileBuckets.get(sug.id) || [];
@@ -683,8 +710,8 @@ export function scanAndCleanDiskSpace(opts?: {
     message: applied
       ? `${freedMb} MB felszabadítva.`
       : suggestions.length > 0
-      ? `${suggestions.length} takarítási javaslat (~${totalReclaimableMb} MB felszabadítható).`
-      : 'Nem található biztonságosan törölhető ideiglenes vagy elavult adatfájl.',
+        ? `${suggestions.length} takarítási javaslat (~${totalReclaimableMb} MB felszabadítható).`
+        : 'Nem található biztonságosan törölhető ideiglenes vagy elavult adatfájl.',
   };
 }
 
@@ -717,7 +744,9 @@ export function manageBootSelfTestAndReboot(opts?: {
     });
   }
 
-  const selfTestReport = opts?.runSelfTestNow ? runCoreSelfTests('scheduled') : getState().lastSelfTestReport || null;
+  const selfTestReport = opts?.runSelfTestNow
+    ? runCoreSelfTests('scheduled')
+    : getState().lastSelfTestReport || null;
   let approvalCreatedId: string | undefined;
   let message = 'Indulás utáni önteszt és ütemezett újraindítás konfiguráció naprakész.';
 
@@ -836,7 +865,11 @@ export function pollNutUpsStatusAndHandlePowerLoss(opts?: {
   let approvalId: string | undefined;
   let message = `UPS állapot: ${parsed.statusText}${parsed.batteryChargePct !== null ? ` · Akku: ${parsed.batteryChargePct}%` : ''}`;
 
-  if (parsed.onBattery && parsed.batteryChargePct !== null && parsed.batteryChargePct <= cfg.lowBatteryPct) {
+  if (
+    parsed.onBattery &&
+    parsed.batteryChargePct !== null &&
+    parsed.batteryChargePct <= cfg.lowBatteryPct
+  ) {
     shutdownInitiated = true;
     void notifyExceptionToTelegram(
       `ÁRAMKIMARADÁS: UPS akkumulátor ${parsed.batteryChargePct}% (<= ${cfg.lowBatteryPct}%), biztonságos leállítás előkészítve!`,
@@ -888,8 +921,7 @@ export function evaluateAndApplyPerformanceProfile(opts?: {
   const ramTotalMb = Math.round(os.totalmem() / 1_048_576);
   const isLowRamPi = ramTotalMb <= 2200;
   const mode: PiPerformanceProfileMode = opts?.mode || s.settings.performanceProfileMode || 'auto';
-  const recommendedGovernor =
-    mode === 'auto' ? (isLowRamPi ? 'ondemand' : 'ondemand') : mode;
+  const recommendedGovernor = mode === 'auto' ? (isLowRamPi ? 'ondemand' : 'ondemand') : mode;
   const recommendedZramMb =
     opts?.zramTargetMb ?? s.settings.zramTargetMb ?? (isLowRamPi ? 768 : 512);
 
@@ -910,7 +942,9 @@ export function evaluateAndApplyPerformanceProfile(opts?: {
     try {
       const zramSizePath = '/sys/block/zram0/disksize';
       if (fs.existsSync(zramSizePath)) {
-        currentZramMb = Math.round(Number(fs.readFileSync(zramSizePath, 'utf8').trim()) / 1_048_576);
+        currentZramMb = Math.round(
+          Number(fs.readFileSync(zramSizePath, 'utf8').trim()) / 1_048_576
+        );
       }
     } catch {
       currentZramMb = 0;
@@ -967,7 +1001,9 @@ export function evaluateAndApplyPerformanceProfile(opts?: {
 // F079: 30-Day System Health History Log + Summary Stats
 // ============================================================================
 
-export function recordHealthHistorySnapshot(overridePoint?: Partial<PiHealthHistoryPoint>): PiHealthHistoryPoint {
+export function recordHealthHistorySnapshot(
+  overridePoint?: Partial<PiHealthHistoryPoint>
+): PiHealthHistoryPoint {
   const deep = collectPiHardwareDeepStatus();
   const totalMem = os.totalmem() || 1;
   const freeMem = os.freemem();
@@ -1067,10 +1103,13 @@ function anonymizeStringDeep(text: string): { clean: string; redactions: number 
     return `***@${dom}`;
   });
   // Mask private LAN IPs while keeping subnet shape
-  clean = clean.replace(/\b(192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.(\d{1,3})\.(\d{1,3})\b/g, (_m, p1: string) => {
-    redactions += 1;
-    return `${p1}.X.X`;
-  });
+  clean = clean.replace(
+    /\b(192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.(\d{1,3})\.(\d{1,3})\b/g,
+    (_m, p1: string) => {
+      redactions += 1;
+      return `${p1}.X.X`;
+    }
+  );
   // Mask home user path
   clean = clean.replace(/\/(home|Users)\/[a-zA-Z0-9._-]+/g, (_m, root: string) => {
     redactions += 1;
@@ -1121,7 +1160,9 @@ export async function buildAnonymizedDiagnosticBundle(): Promise<AnonymizedDiagn
 
   let appVersion = '1.0.0';
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as { version?: string };
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+    ) as { version?: string };
     if (pkg.version) appVersion = pkg.version;
   } catch {
     // ignore
@@ -1129,7 +1170,12 @@ export async function buildAnonymizedDiagnosticBundle(): Promise<AnonymizedDiagn
 
   const rawPayload = {
     schemaVersion: s.settings.schemaVersion,
-    os: { platform: os.platform(), arch: os.arch(), release: os.release(), totalMemMb: Math.round(os.totalmem() / 1_048_576) },
+    os: {
+      platform: os.platform(),
+      arch: os.arch(),
+      release: os.release(),
+      totalMemMb: Math.round(os.totalmem() / 1_048_576),
+    },
     settingsFlags: {
       language: s.settings.language,
       webAuthEnabled: s.settings.webAuthEnabled,
@@ -1150,7 +1196,12 @@ export async function buildAnonymizedDiagnosticBundle(): Promise<AnonymizedDiagn
       startupOrder: dag.startupOrder,
       totalEstimatedRamMb: dag.totalEstimatedRamMb,
     },
-    storageSummary: storage.devices.map((d) => ({ mount: d.mountpoint, usedPct: d.usedPct, health: d.healthStatus, wearPct: d.wearPct })),
+    storageSummary: storage.devices.map((d) => ({
+      mount: d.mountpoint,
+      usedPct: d.usedPct,
+      health: d.healthStatus,
+      wearPct: d.wearPct,
+    })),
     thermalSummary: thermal.summary,
     recentCrashes: (s.anonymizedCrashReports || []).slice(0, 15),
   };

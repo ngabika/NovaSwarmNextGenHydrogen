@@ -45,7 +45,7 @@ import {
 } from '../server/agents/agentRolesCollabSuite';
 import { listFeatureFlags } from '../server/platform/pluginManager';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch09Router } from '../server/routes/batch09Router';
+import { createBatch09Router } from '../server/routes/autonomyCollabRouter';
 import {
   applyPrivacyRetentionRules,
   buildOutboundDataAudit,
@@ -317,14 +317,20 @@ test('F241-F250 Privacy & Compliance: inventory, Right-to-be-Forgotten preservin
   assert.equal(dryForget.matchedFacts, 1);
   assert.equal(dryForget.matchedArchivedDocs, 1);
   assert.equal(dryForget.removedTotal, 0);
-  assert.equal(getState().memories.some((m) => m.id === 'mem-kj-1'), true);
+  assert.equal(
+    getState().memories.some((m) => m.id === 'mem-kj-1'),
+    true
+  );
 
   const realForget = runRightToBeForgottenWizard({ subjectQuery: 'Kovács János', dryRun: false });
   assert.equal(realForget.dryRun, false);
   assert.equal(realForget.removedTotal, 3);
   assert.equal(realForget.auditChainPreserved, true);
   assert.equal(realForget.auditChainValidAfter, true);
-  assert.equal(getState().memories.some((m) => m.id === 'mem-kj-1'), false);
+  assert.equal(
+    getState().memories.some((m) => m.id === 'mem-kj-1'),
+    false
+  );
   assert.equal((getState().factVault || []).length, 0);
   assert.equal((getState().archivedDocuments || []).length, 0);
   assert.ok(getState().auditLogs.length > baselineAuditLen);
@@ -364,10 +370,15 @@ test('F241-F250 Privacy & Compliance: inventory, Right-to-be-Forgotten preservin
   upsertPrivacyRetentionRule({ id: memRule.id, maxAgeDays: 90, enabled: true });
   const dryRet = applyPrivacyRetentionRules({ dryRun: true });
   assert.equal(dryRet.totalPurged, 0);
-  assert.ok(dryRet.perRule.some((p) => p.category === 'memories_low_salience' && p.matchedCount >= 1));
+  assert.ok(
+    dryRet.perRule.some((p) => p.category === 'memories_low_salience' && p.matchedCount >= 1)
+  );
   const execRet = applyPrivacyRetentionRules({ dryRun: false });
   assert.ok(execRet.totalPurged >= 1);
-  assert.equal(getState().memories.some((m) => m.id === 'mem-cold-old'), false);
+  assert.equal(
+    getState().memories.some((m) => m.id === 'mem-cold-old'),
+    false
+  );
 
   // F245: Privacy Access Logs & F246: Outbound Data Audit
   assert.ok(listPrivacyAccessLogs().length >= 2);
@@ -495,7 +506,11 @@ test('F251-F260 Advanced Autonomy & Learning: habit rules, self-heal, A/B experi
   // F254: Action Plan Preview before large ops + approval
   const plan = createActionPlanPreview({
     operationTitle: 'Éjszakai adatbázis migráció',
-    stepsText: ['Biztonsági snapshot mentés', 'Séma módosítás futtatása', 'Régi rekordok végleges törlése'],
+    stepsText: [
+      'Biztonsági snapshot mentés',
+      'Séma módosítás futtatása',
+      'Régi rekordok végleges törlése',
+    ],
   });
   assert.equal(plan.overallRisk, 'high');
   assert.equal(plan.approvedToExecute, false);
@@ -514,7 +529,9 @@ test('F251-F260 Advanced Autonomy & Learning: habit rules, self-heal, A/B experi
   });
   assert.equal(safeAlert.autonomyModeAtExecution, 'safe');
   assert.equal(safeAlert.executionDecision, 'pre_approval_required');
-  assert.ok(getState().approvals.some((a) => a.requestedBy === 'risk-gate' && a.status === 'pending'));
+  assert.ok(
+    getState().approvals.some((a) => a.requestedBy === 'risk-gate' && a.status === 'pending')
+  );
 
   updateState((st) => {
     st.settings.fullAutonomousMode = true;
@@ -615,8 +632,14 @@ test('Batch 09 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch09', createBatch09Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch09',
+    createBatch09Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -660,7 +683,10 @@ test('Batch 09 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
     const debateRes = await fetch(`${base}/api/batch09/agents/debate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: 'Helyi Ollama előnyben részesítése egyszerű kéréseknél', useAi: false }),
+      body: JSON.stringify({
+        topic: 'Helyi Ollama előnyben részesítése egyszerű kéréseknél',
+        useAi: false,
+      }),
     });
     assert.equal(debateRes.status, 201);
 
@@ -676,7 +702,12 @@ test('Batch 09 Feature Flags, HTTP API routes, x-novaswarm-tool tamper guards & 
     const schedRes = await fetch(`${base}/api/batch09/autonomy/resource-schedule`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobName: 'HTTP Teszt Munka', estimatedRamMb: 128, freeRamOverrideMb: 1024, cpuLoadOverridePct: 20 }),
+      body: JSON.stringify({
+        jobName: 'HTTP Teszt Munka',
+        estimatedRamMb: 128,
+        freeRamOverrideMb: 1024,
+        cpuLoadOverridePct: 20,
+      }),
     });
     assert.equal(schedRes.status, 200);
 

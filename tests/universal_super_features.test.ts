@@ -4,8 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { triggerCustomWebhook, createCustomWebhook } from '../server/automation/workflowsAndProductivity';
-import { authenticateVirtualKey, createVirtualKey, isIpAllowedByList } from '../server/gateway/openaiProxy';
+import {
+  triggerCustomWebhook,
+  createCustomWebhook,
+} from '../server/automation/workflowsAndProductivity';
+import {
+  authenticateVirtualKey,
+  createVirtualKey,
+  isIpAllowedByList,
+} from '../server/gateway/openaiProxy';
 import {
   computeSecurityHardeningScore,
   decryptFileAes256,
@@ -65,11 +72,17 @@ test('M38 & M39: Normalized prompt cache key & providerHealth latency/error trac
     },
   };
 
-  const r1 = await invokeWithFailover({ prompt: '  Analyze   Node.js  Logs  ', complexity: 'simple' }, deps);
+  const r1 = await invokeWithFailover(
+    { prompt: '  Analyze   Node.js  Logs  ', complexity: 'simple' },
+    deps
+  );
   assert.equal(Boolean(r1.cached), false);
   assert.equal(getResponseCacheSize(), 1);
 
-  const r2 = await invokeWithFailover({ prompt: 'analyze node.js logs', complexity: 'simple' }, deps);
+  const r2 = await invokeWithFailover(
+    { prompt: 'analyze node.js logs', complexity: 'simple' },
+    deps
+  );
   assert.equal(Boolean(r2.cached), true);
   assert.equal(calls, 1);
 
@@ -101,7 +114,10 @@ test('M42: Virtual key expiry & CIDR IP allowlist enforcement', () => {
     expiresAt: '2099-01-01T00:00:00Z',
     allowedIps: ['192.168.1.0/24'],
   });
-  assert.equal(authenticateVirtualKey(`Bearer ${active.rawKey}`, undefined, '192.168.1.20').ok, true);
+  assert.equal(
+    authenticateVirtualKey(`Bearer ${active.rawKey}`, undefined, '192.168.1.20').ok,
+    true
+  );
   assert.equal(authenticateVirtualKey(`Bearer ${active.rawKey}`, undefined, '8.8.8.8').ok, false);
 });
 
@@ -211,15 +227,25 @@ test('Ú33: Native node:sqlite read-only exploreDatabase & write rejection', asy
       DatabaseSync: new (p: string) => { exec: (q: string) => void; close: () => void };
     };
     const db = new sqliteMod.DatabaseSync(absDb);
-    db.exec('CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO items (name) VALUES (\'alpha\'), (\'beta\');');
+    db.exec(
+      "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO items (name) VALUES ('alpha'), ('beta');"
+    );
     db.close();
 
-    const readRes = await exploreDatabase({ engine: 'sqlite', target: relDb, sql: 'SELECT id, name FROM items ORDER BY id' });
+    const readRes = await exploreDatabase({
+      engine: 'sqlite',
+      target: relDb,
+      sql: 'SELECT id, name FROM items ORDER BY id',
+    });
     assert.equal(readRes.ok, true);
     assert.equal(readRes.rowCount, 2);
     assert.deepEqual(readRes.columns, ['id', 'name']);
 
-    const writeRes = await exploreDatabase({ engine: 'sqlite', target: relDb, sql: 'DELETE FROM items' });
+    const writeRes = await exploreDatabase({
+      engine: 'sqlite',
+      target: relDb,
+      sql: 'DELETE FROM items',
+    });
     assert.equal(writeRes.ok, false);
     assert.match(writeRes.error || '', /írásvédett/i);
   } finally {
@@ -264,7 +290,11 @@ test('Ú48, Ú51, Ú52: SM-2 flashcards, Shared Lists, and Subscription summary'
   const state = createInitialState();
   resetInMemoryStateForTests(state);
 
-  const card = addFlashcard({ front: 'Mi a CORS?', back: 'Cross-Origin Resource Sharing', tags: ['web'] });
+  const card = addFlashcard({
+    front: 'Mi a CORS?',
+    back: 'Cross-Origin Resource Sharing',
+    tags: ['web'],
+  });
   const r1 = reviewFlashcardSM2(card.id, 5);
   assert.equal(r1?.repetitions, 1);
   assert.equal(r1?.intervalDays, 1);
@@ -366,7 +396,9 @@ test('B2: Dynamic sandbox_js tool executes in Docker/bwrap or refuses cleanly wh
     const refused = await executeDynamicTool(dyn, { a: 17, b: 25 });
     assert.equal(refused.ok, false);
     assert.match(refused.output, /Docker vagy Bubblewrap/);
-    t.skip('SKIPPED: Docker vagy bwrap nincs telepítve — a valós sandbox_js konténerfuttatás átugorva.');
+    t.skip(
+      'SKIPPED: Docker vagy bwrap nincs telepítve — a valós sandbox_js konténerfuttatás átugorva.'
+    );
     return;
   }
   const dynOut = await executeDynamicTool(dyn, { a: 17, b: 25 });

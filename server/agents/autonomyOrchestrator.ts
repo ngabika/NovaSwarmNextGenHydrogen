@@ -7,10 +7,7 @@ import type {
   WorldModelEdge,
   WorldModelNode,
 } from '../../shared/types';
-import {
-  autonomousDiscoverAndInstallMcp,
-  type CatalogTemplate,
-} from '../mcp/manager';
+import { autonomousDiscoverAndInstallMcp, type CatalogTemplate } from '../mcp/manager';
 import { addPersistentMemory } from '../memory/vectorStore';
 import type { RouterDependencies } from '../providers/router';
 import { invokeWithFailover } from '../providers/router';
@@ -22,7 +19,13 @@ import {
   recordTaskExecutionOutcome,
 } from '../security/totalAutonomy';
 import { addSkillPitfall, autoCreateSkillFromVerifiedOutcome } from '../skills/loader';
-import { appendAuditLog, getState, getTelegramTokenSecret, updateState, verifyAuditLogChain } from '../state/store';
+import {
+  appendAuditLog,
+  getState,
+  getTelegramTokenSecret,
+  updateState,
+  verifyAuditLogChain,
+} from '../state/store';
 
 export function selectComplexityModelTier(goal: string): {
   tier: 'local_fast' | 'balanced' | 'deep_reasoning';
@@ -31,12 +34,20 @@ export function selectComplexityModelTier(goal: string): {
   const clean = goal.toLowerCase();
   const isComplex =
     clean.length > 260 ||
-    /\b(architekt|biztonság|refactor|migráció|audit|több lépés|multi-agent|optimalizál|debug)\b/i.test(clean);
+    /\b(architekt|biztonság|refactor|migráció|audit|több lépés|multi-agent|optimalizál|debug)\b/i.test(
+      clean
+    );
   if (isComplex) {
-    return { tier: 'deep_reasoning', reason: 'Összetett elemzési/biztonsági feladat -> mélyebb modellréteg.' };
+    return {
+      tier: 'deep_reasoning',
+      reason: 'Összetett elemzési/biztonsági feladat -> mélyebb modellréteg.',
+    };
   }
   if (clean.length < 90 && /\b(státusz|ellenőriz|lista|összefoglal|ping)\b/i.test(clean)) {
-    return { tier: 'local_fast', reason: 'Egyszerű ellenőrző/rutin feladat -> alacsony költségű lokális réteg.' };
+    return {
+      tier: 'local_fast',
+      reason: 'Egyszerű ellenőrző/rutin feladat -> alacsony költségű lokális réteg.',
+    };
   }
   return { tier: 'balanced', reason: 'Normál komplexitású autonóm feladat.' };
 }
@@ -116,7 +127,11 @@ export async function runGoalLoopCycle(params: {
       highImpact: false,
     });
     try {
-      const safeName = params.goal.replace(/[^a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]/g, '').trim().slice(0, 32) || 'auto-goal';
+      const safeName =
+        params.goal
+          .replace(/[^a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]/g, '')
+          .trim()
+          .slice(0, 32) || 'auto-goal';
       const steps = plannerNotes
         .split('\n')
         .map((line) => line.replace(/^[-*\d.)\s]+/, '').trim())
@@ -127,7 +142,10 @@ export async function runGoalLoopCycle(params: {
         name: `auto_${safeName}`,
         description: `Hitelesített autonóm célciklus eredménye: ${params.goal.slice(0, 120)}`,
         whenToUse: `Használd hasonló feladatnál: ${params.goal.slice(0, 100)}`,
-        steps: steps.length > 0 ? steps : [`Tervezés (${tierInfo.tier})`, 'Sandbox végrehajtás', 'Hitelesítés ellenőrzése'],
+        steps:
+          steps.length > 0
+            ? steps
+            : [`Tervezés (${tierInfo.tier})`, 'Sandbox végrehajtás', 'Hitelesítés ellenőrzése'],
         code: `function run(input) { return { ok: true, goal: ${JSON.stringify(params.goal.slice(0, 80))}, input: String(input || '') }; }\nconsole.log(${JSON.stringify(`Verified: ${params.goal.slice(0, 80)}`)});`,
         inputSchema: { input: 'string — Opcionális feladat paraméter' },
         exampleInput: params.goal.slice(0, 60),
@@ -155,7 +173,10 @@ export async function runGoalLoopCycle(params: {
     });
     const firstSkill = getState().skills.find((sk) => !sk.deprecated) || getState().skills[0];
     if (firstSkill) {
-      addSkillPitfall(firstSkill.id, `${params.goal.slice(0, 50)}: ${verifyResult.output.slice(0, 80)}`);
+      addSkillPitfall(
+        firstSkill.id,
+        `${params.goal.slice(0, 50)}: ${verifyResult.output.slice(0, 80)}`
+      );
     }
     recordAutonomyDecision({
       agentId: 'goal-orchestrator',
@@ -199,7 +220,11 @@ export function buildOrRefreshWorldModel(): {
 
   for (const dev of s.lanDeviceInventory || []) {
     const status: WorldModelNode['status'] =
-      dev.status === 'offline' ? 'offline' : dev.status === 'needs_credentials' ? 'warning' : 'nominal';
+      dev.status === 'offline'
+        ? 'offline'
+        : dev.status === 'needs_credentials'
+          ? 'warning'
+          : 'nominal';
     nodes.push({
       id: `dev:${dev.id}`,
       kind: 'device',
@@ -327,7 +352,9 @@ export async function evaluateMcpRoiAndDiscover(opts?: {
   let pendingApprovalCount = 0;
   if (
     opts?.capabilityQuery?.trim() &&
-    (opts.catalogUrl?.trim() || opts.catalogPath?.trim() || (opts.catalogItems && opts.catalogItems.length > 0))
+    (opts.catalogUrl?.trim() ||
+      opts.catalogPath?.trim() ||
+      (opts.catalogItems && opts.catalogItems.length > 0))
   ) {
     const disc = await autonomousDiscoverAndInstallMcp({
       capabilityQuery: opts.capabilityQuery.trim(),
@@ -345,9 +372,15 @@ export async function evaluateMcpRoiAndDiscover(opts?: {
 
   updateState((s) => {
     for (const m of s.mcpServers || []) {
-      const metrics = m.metrics ?? { totalCalls: 0, successCalls: 0, avgLatencyMs: 0, lastCalledAt: null };
+      const metrics = m.metrics ?? {
+        totalCalls: 0,
+        successCalls: 0,
+        avgLatencyMs: 0,
+        lastCalledAt: null,
+      };
       const totalCalls = metrics.totalCalls;
-      const successRatePct = totalCalls > 0 ? Math.round((metrics.successCalls / totalCalls) * 100) : null;
+      const successRatePct =
+        totalCalls > 0 ? Math.round((metrics.successCalls / totalCalls) * 100) : null;
       let verdict: 'worth_it' | 'low_value' | 'untested' = 'untested';
       let roiNote = 'Még nem volt eszközhívás ezen az MCP szerveren.';
 
@@ -417,8 +450,11 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
       failedItems: [],
       autoGeneratedGoals: [],
       securityAuditValid: verifyAuditLogChain().valid,
-      recommendations: ['Heti önértékelő benchmark kikapcsolva a Beállításokban (weeklyBenchmarkEnabled=false).'],
-      summaryMarkdown: '### Heti Önértékelő Jelentés\nA funkció jelenleg ki van kapcsolva a Beállításokban.',
+      recommendations: [
+        'Heti önértékelő benchmark kikapcsolva a Beállításokban (weeklyBenchmarkEnabled=false).',
+      ],
+      summaryMarkdown:
+        '### Heti Önértékelő Jelentés\nA funkció jelenleg ki van kapcsolva a Beállításokban.',
       errorBreakdown: {},
       modelBreakdown: {},
       keyBreakdown: {},
@@ -434,7 +470,9 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
   const verifiedCycles = cycles.filter((c) => c.verifiedSuccess);
   const failedCycles = cycles.filter((c) => !c.verifiedSuccess);
   const decisions = s.autonomyDecisions || [];
-  const appliedDecisions = decisions.filter((d) => d.outcome === 'applied' || d.outcome === 'verified');
+  const appliedDecisions = decisions.filter(
+    (d) => d.outcome === 'applied' || d.outcome === 'verified'
+  );
   const rolledBackDecisions = decisions.filter((d) => d.outcome === 'rolled_back');
   const nightRollbacks = (s.nightShiftRuns || []).reduce(
     (sum, r) => sum + (r.changes || []).filter((c) => c.rolledBack).length,
@@ -444,9 +482,18 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
 
   const callLogs = s.routedCallLogs || [];
   const errorBreakdown: Record<string, number> = {};
-  const modelStats: Record<string, { calls: number; okCalls: number; latencySum: number; spendUsd: number }> = {};
-  const keyStats: Record<string, { label: string; calls: number; okCalls: number; spendUsd: number }> = {};
-  const taskModelPerf: Record<string, Record<string, { ok: number; fail: number; latencySum: number }>> = {};
+  const modelStats: Record<
+    string,
+    { calls: number; okCalls: number; latencySum: number; spendUsd: number }
+  > = {};
+  const keyStats: Record<
+    string,
+    { label: string; calls: number; okCalls: number; spendUsd: number }
+  > = {};
+  const taskModelPerf: Record<
+    string,
+    Record<string, { ok: number; fail: number; latencySum: number }>
+  > = {};
 
   let totalLatency = 0;
   for (const log of callLogs) {
@@ -464,7 +511,8 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     modelStats[mKey].spendUsd = Number((modelStats[mKey].spendUsd + (log.costUsd || 0)).toFixed(6));
 
     const kKey = log.keyId || 'default';
-    if (!keyStats[kKey]) keyStats[kKey] = { label: log.keyLabel || kKey, calls: 0, okCalls: 0, spendUsd: 0 };
+    if (!keyStats[kKey])
+      keyStats[kKey] = { label: log.keyLabel || kKey, calls: 0, okCalls: 0, spendUsd: 0 };
     keyStats[kKey].calls += 1;
     if (log.ok) keyStats[kKey].okCalls += 1;
     keyStats[kKey].spendUsd = Number((keyStats[kKey].spendUsd + (log.costUsd || 0)).toFixed(6));
@@ -521,9 +569,13 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
   ].slice(0, 12);
 
   const failedItems = [
-    ...failedCycles.map((c) => `Sikertelen cél: ${c.goal}${c.criticFeedback ? ` (${c.criticFeedback})` : ''}`),
+    ...failedCycles.map(
+      (c) => `Sikertelen cél: ${c.goal}${c.criticFeedback ? ` (${c.criticFeedback})` : ''}`
+    ),
     ...rolledBackDecisions.slice(0, 6).map((d) => `Visszaállított döntés: ${d.decision}`),
-    ...openCircuits.map((cb) => `Nyitott megszakító: ${cb.taskKey} (${cb.consecutiveFailures} hiba)`),
+    ...openCircuits.map(
+      (cb) => `Nyitott megszakító: ${cb.taskKey} (${cb.consecutiveFailures} hiba)`
+    ),
   ].slice(0, 12);
 
   const rawTaskCount = cycles.length + decisions.length;
@@ -541,7 +593,9 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     0
   );
   const logSpend = callLogs.reduce((sum, l) => sum + (Number(l.costUsd) || 0), 0);
-  const totalSpendUsd = Number(Math.max(s.settings.dailySpendUsd || 0, providerSpend, logSpend).toFixed(4));
+  const totalSpendUsd = Number(
+    Math.max(s.settings.dailySpendUsd || 0, providerSpend, logSpend).toFixed(4)
+  );
   const avgCostPerTaskUsd = Number((totalSpendUsd / totalTasks).toFixed(4));
   const auditValid = verifyAuditLogChain().valid;
 
@@ -551,10 +605,10 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     trendDeltaPct === null
       ? 'Első mérési hét — összehasonlítási alap létrehozva.'
       : trendDeltaPct > 0
-      ? `Javulás az előző héthez képest: +${trendDeltaPct}% sikerességi arány.`
-      : trendDeltaPct < 0
-      ? `Romlás az előző héthez képest: ${trendDeltaPct}% sikerességi arány.`
-      : 'Változatlan teljesítmény az előző héthez képest (0%).';
+        ? `Javulás az előző héthez képest: +${trendDeltaPct}% sikerességi arány.`
+        : trendDeltaPct < 0
+          ? `Romlás az előző héthez képest: ${trendDeltaPct}% sikerességi arány.`
+          : 'Változatlan teljesítmény az előző héthez képest (0%).';
 
   const routingRecommendations: WeeklyRoutingRecommendation[] = [];
   for (const [tt, models] of Object.entries(taskModelPerf)) {
@@ -584,12 +638,17 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
   }
 
   const recommendations: string[] = [];
-  if (!auditValid) recommendations.push('KRITIKUS: Audit hash-lánc sérülés vizsgálata azonnal szükséges!');
+  if (!auditValid)
+    recommendations.push('KRITIKUS: Audit hash-lánc sérülés vizsgálata azonnal szükséges!');
   if (openCircuits.length > 0) {
-    recommendations.push(`${openCircuits.length} feladatnál nyitott megszakító van — buktatók ellenőrzése ajánlott.`);
+    recommendations.push(
+      `${openCircuits.length} feladatnál nyitott megszakító van — buktatók ellenőrzése ajánlott.`
+    );
   }
   if (failedCycles.length > 0) {
-    recommendations.push(`${failedCycles.length} sikertelen célciklus javítása és újrapróbálása javasolt.`);
+    recommendations.push(
+      `${failedCycles.length} sikertelen célciklus javítása és újrapróbálása javasolt.`
+    );
   }
   if (routingRecommendations.length > 0) {
     recommendations.push(
@@ -600,15 +659,19 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     recommendations.push('Hiányzó LAN eszköz hitelesítő adatok megadása az Autonómia központban.');
   }
   if (recommendations.length === 0) {
-    recommendations.push('A rendszer autonóm teljesítménye stabil; nincs azonnali beavatkozást igénylő eltérés.');
+    recommendations.push(
+      'A rendszer autonóm teljesítménye stabil; nincs azonnali beavatkozást igénylő eltérés.'
+    );
   }
 
   const autoGeneratedGoals: string[] = [];
-  const goalCandidates: Array<{ title: string; description: string; priority: 'high' | 'medium' }> = [];
+  const goalCandidates: Array<{ title: string; description: string; priority: 'high' | 'medium' }> =
+    [];
   if (!auditValid) {
     goalCandidates.push({
       title: 'Audit hash-lánc integritás helyreállítása',
-      description: 'Heti önértékelés hibát észlelt az audit láncban — ellenőrizd az audit-chain.jsonl bejegyzéseket.',
+      description:
+        'Heti önértékelés hibát észlelt az audit láncban — ellenőrizd az audit-chain.jsonl bejegyzéseket.',
       priority: 'high',
     });
   }
@@ -704,7 +767,9 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     `Sikeresség: ${successRatePct}% | Megoldva: ${verifiedCycles.length} | Hiba/Rollback: ${failedCycles.length + rollbackCount} | Átlag: ${avgDurationMs}ms`,
     `Költség: $${totalSpendUsd.toFixed(4)} (átlag $${avgCostPerTaskUsd.toFixed(4)}/feladat) | Audit: ${auditValid ? 'ÉP ✅' : 'SÉRÜLT ⚠️'}`,
     autoGeneratedGoals.length > 0 ? `Új fejlesztési célok: ${autoGeneratedGoals.join('; ')}` : '',
-    routingRecommendations.length > 0 ? `Router javaslatok jóváhagyásra várnak (${routingRecommendations.length} db) az Autonómia Központban.` : '',
+    routingRecommendations.length > 0
+      ? `Router javaslatok jóváhagyásra várnak (${routingRecommendations.length} db) az Autonómia Központban.`
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -713,7 +778,9 @@ export async function runWeeklySelfEvaluationBenchmark(opts?: {
     await opts.telegramSender(tgText).catch(() => {});
   } else {
     const token = getTelegramTokenSecret();
-    const hasChat = Boolean(s.settings.telegramChatId?.trim() || (s.settings.telegramAllowedChatIds || []).length > 0);
+    const hasChat = Boolean(
+      s.settings.telegramChatId?.trim() || (s.settings.telegramAllowedChatIds || []).length > 0
+    );
     if (token && hasChat) {
       await notifyExceptionToTelegram(tgText, true).catch(() => {});
     }
@@ -726,7 +793,10 @@ export function resolveWeeklyRoutingRecommendation(
   reportId: string,
   recId: string,
   decision: 'accepted' | 'dismissed'
-): { report: WeeklySelfEvaluationReport | null; recommendation: WeeklyRoutingRecommendation | null } {
+): {
+  report: WeeklySelfEvaluationReport | null;
+  recommendation: WeeklyRoutingRecommendation | null;
+} {
   let updatedReport: WeeklySelfEvaluationReport | null = null;
   let updatedRec: WeeklyRoutingRecommendation | null = null;
   const now = new Date().toISOString();

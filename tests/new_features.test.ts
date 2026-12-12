@@ -4,14 +4,29 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { parseAllToolCallsFromResponse } from '../server/agents/tools';
-import { buildSvgChartArtifact, exportSanitizedBundle, importSanitizedBundle } from '../server/automation/workflowsAndProductivity';
+import {
+  buildSvgChartArtifact,
+  exportSanitizedBundle,
+  importSanitizedBundle,
+} from '../server/automation/workflowsAndProductivity';
 import { runHostSelfDiagnostics } from '../server/infra/hostAdmin';
-import { importExpensesFromCsv, parseIcsCalendarText, parseRssOrAtomXml } from '../server/integrations/ecosystem';
+import {
+  importExpensesFromCsv,
+  parseIcsCalendarText,
+  parseRssOrAtomXml,
+} from '../server/integrations/ecosystem';
 import { addPersistentMemory, extractRelationsFromMemory } from '../server/memory/vectorStore';
 import { applyContextDiet, computeMonthlyProjection } from '../server/providers/router';
 import { chunkText, extractTextFromPdfBuffer } from '../server/rag/documents';
-import { expireStaleApprovals, requireDestructiveApproval } from '../server/security/permissionGate';
-import { createInitialState, resetInMemoryStateForTests, setNamedSecret } from '../server/state/store';
+import {
+  expireStaleApprovals,
+  requireDestructiveApproval,
+} from '../server/security/permissionGate';
+import {
+  createInitialState,
+  resetInMemoryStateForTests,
+  setNamedSecret,
+} from '../server/state/store';
 import { cleanHtmlToMarkdown } from '../server/web/searchAndBrowser';
 
 test('Web Cleaner (M7) & RAG PDF/Chunking (Ú3)', () => {
@@ -24,11 +39,17 @@ test('Web Cleaner (M7) & RAG PDF/Chunking (Ú3)', () => {
   assert.equal(cleaned.links[0]?.url, 'https://example.com');
   assert.doesNotMatch(cleaned.text, /alert\(1\)/);
 
-  const fakePdf = Buffer.from('%PDF-1.4\nBT (NovaSwarm helyi RAG dokumentum teszt szoveg.) Tj ET\n%%EOF', 'latin1');
+  const fakePdf = Buffer.from(
+    '%PDF-1.4\nBT (NovaSwarm helyi RAG dokumentum teszt szoveg.) Tj ET\n%%EOF',
+    'latin1'
+  );
   const extracted = extractTextFromPdfBuffer(fakePdf);
   assert.match(extracted, /NovaSwarm helyi RAG dokumentum teszt szoveg/);
 
-  const longText = Array.from({ length: 40 }, (_, i) => `Bekezdés #${i} fontos architekturális leírás.`).join(' ');
+  const longText = Array.from(
+    { length: 40 },
+    (_, i) => `Bekezdés #${i} fontos architekturális leírás.`
+  ).join(' ');
   const chunks = chunkText(longText, 240, 40);
   assert.ok(chunks.length >= 3);
   assert.ok(chunks.every((c) => c.length <= 240));
@@ -61,7 +82,11 @@ test('Memory Contradiction Resolution (M11), Relations (M12), Context Diet (M5) 
     assert.equal(oldInState?.supersededBy, newMem.id);
     assert.equal(oldInState?.tier, 'cold');
 
-    const rels = extractRelationsFromMemory('Szerver Port', 'A szolgáltatás használja a Nginx Proxy réteget.', ['Nginx Proxy']);
+    const rels = extractRelationsFromMemory(
+      'Szerver Port',
+      'A szolgáltatás használja a Nginx Proxy réteget.',
+      ['Nginx Proxy']
+    );
     assert.ok(rels.length >= 1);
 
     const hugePrompt = 'A'.repeat(20000);
@@ -100,7 +125,12 @@ test('Multi-Tool Parsing (M3), SVG Chart (Ú18), Approval Expiry (M21), Calendar
   assert.match(chart.urlOrContent, /CPU Terhelés/);
 
   // Approval auto-expiry
-  const req = requireDestructiveApproval('docker_control', 'Veszélyes törlés', 'docker stop db', 'Teszt');
+  const req = requireDestructiveApproval(
+    'docker_control',
+    'Veszélyes törlés',
+    'docker stop db',
+    'Teszt'
+  );
   req.expiresAt = new Date(Date.now() - 5000).toISOString();
   const expiredCount = expireStaleApprovals(Date.now());
   assert.equal(expiredCount, 1);
@@ -122,7 +152,8 @@ test('Multi-Tool Parsing (M3), SVG Chart (Ú18), Approval Expiry (M21), Calendar
   assert.equal(events[0].startAt, '2026-12-01T10:00:00Z');
 
   // RSS parsing
-  const rss = '<rss><channel><item><title>NovaSwarm v2</title><link>https://github.com/ngabika/NovaSwarmNextGenHydrogen</link><description>Új kiadás</description></item></channel></rss>';
+  const rss =
+    '<rss><channel><item><title>NovaSwarm v2</title><link>https://github.com/ngabika/NovaSwarmNextGenHydrogen</link><description>Új kiadás</description></item></channel></rss>';
   const rssItems = parseRssOrAtomXml(rss, 'feed-1', 'GitHub');
   assert.equal(rssItems.length, 1);
   assert.equal(rssItems[0].title, 'NovaSwarm v2');

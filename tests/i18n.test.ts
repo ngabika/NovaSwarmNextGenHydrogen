@@ -29,7 +29,10 @@ test('i18n: all 11 supported languages have complete, non-empty core keys and ph
   assert.equal(SUPPORTED_LANGUAGES.length, 11);
   const huCoreKeys = Object.keys(LOCALES.hu.core) as Array<keyof typeof LOCALES.hu.core>;
   assert.ok(huCoreKeys.length >= 300, `Expected 300+ core keys, got ${huCoreKeys.length}`);
-  assert.ok(HU_PHRASE_LIST.length >= 2400, `Expected 2400+ phrase keys, got ${HU_PHRASE_LIST.length}`);
+  assert.ok(
+    HU_PHRASE_LIST.length >= 2400,
+    `Expected 2400+ phrase keys, got ${HU_PHRASE_LIST.length}`
+  );
 
   for (const { code } of SUPPORTED_LANGUAGES) {
     const bundle = LOCALES[code];
@@ -50,16 +53,32 @@ test('i18n: all 11 supported languages have complete, non-empty core keys and ph
 });
 
 test('i18n: positional {N} and {{var}} placeholders match Hungarian source across all 11 languages', () => {
-  const getPos = (s: string) => [...s.matchAll(/\{(\d+)\}/g)].map((m) => m[1]).sort().join(',');
-  const getMustache = (s: string) => [...s.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((m) => m[1]).sort().join(',');
+  const getPos = (s: string) =>
+    [...s.matchAll(/\{(\d+)\}/g)]
+      .map((m) => m[1])
+      .sort()
+      .join(',');
+  const getMustache = (s: string) =>
+    [...s.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)]
+      .map((m) => m[1])
+      .sort()
+      .join(',');
 
   const huCoreEntries = Object.entries(LOCALES.hu.core);
   for (const { code } of SUPPORTED_LANGUAGES) {
     const bundle = LOCALES[code];
     for (const [k, huVal] of huCoreEntries) {
       const targetVal = bundle.core[k as keyof typeof bundle.core];
-      assert.equal(getPos(targetVal), getPos(huVal), `Positional placeholder mismatch in ${code}.core.${k}`);
-      assert.equal(getMustache(targetVal), getMustache(huVal), `Mustache placeholder mismatch in ${code}.core.${k}`);
+      assert.equal(
+        getPos(targetVal),
+        getPos(huVal),
+        `Positional placeholder mismatch in ${code}.core.${k}`
+      );
+      assert.equal(
+        getMustache(targetVal),
+        getMustache(huVal),
+        `Mustache placeholder mismatch in ${code}.core.${k}`
+      );
     }
 
     for (const phrase of HU_PHRASE_LIST) {
@@ -85,12 +104,20 @@ test('i18n: non-Hungarian locales do not contain leaked Hungarian-only character
     const bundle = LOCALES[code];
 
     for (const [k, val] of Object.entries(bundle.core)) {
-      assert.equal(huOnlyChars.test(val), false, `Hungarian char leaked into ${code}.core.${k}: ${val}`);
+      assert.equal(
+        huOnlyChars.test(val),
+        false,
+        `Hungarian char leaked into ${code}.core.${k}: ${val}`
+      );
     }
 
     for (const phrase of HU_PHRASE_LIST) {
       const val = bundle.phrases[phrase];
-      assert.equal(huOnlyChars.test(val), false, `Hungarian char leaked into ${code}.phrases[${JSON.stringify(phrase)}]: ${val}`);
+      assert.equal(
+        huOnlyChars.test(val),
+        false,
+        `Hungarian char leaked into ${code}.phrases[${JSON.stringify(phrase)}]: ${val}`
+      );
       if (/[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/.test(phrase) && !/^Memória:?$/i.test(phrase)) {
         assert.notEqual(
           val,

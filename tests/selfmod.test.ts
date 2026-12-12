@@ -32,7 +32,10 @@ test('Forbidden modification zone strictly blocks git-rollback code, secret file
   }
 
   // Allowed feature file does not throw
-  assert.equal(assertNotForbiddenModificationZone('src/components/SampleWidget.tsx'), 'src/components/SampleWidget.tsx');
+  assert.equal(
+    assertNotForbiddenModificationZone('src/components/SampleWidget.tsx'),
+    'src/components/SampleWidget.tsx'
+  );
 });
 
 test('Secret-pattern scanner detects leaked API keys before commit', () => {

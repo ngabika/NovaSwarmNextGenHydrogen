@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import type { WebPushSubscriptionRecord } from '../../shared/types';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
-import { appendAuditLog, getNamedSecret, getState, setNamedSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getNamedSecret,
+  getState,
+  setNamedSecret,
+  updateState,
+} from '../state/store';
 
 function toBase64Url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
@@ -27,7 +33,11 @@ export function ensureVapidKeys(): { publicKey: string; privateKeyPem: string } 
   return { publicKey: pubB64Url, privateKeyPem: privPem };
 }
 
-function buildVapidAuthHeader(endpoint: string, privateKeyPem: string, publicKeyB64: string): string {
+function buildVapidAuthHeader(
+  endpoint: string,
+  privateKeyPem: string,
+  publicKeyB64: string
+): string {
   const origin = new URL(endpoint).origin;
   const header = toBase64Url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const payload = toBase64Url(
@@ -40,7 +50,10 @@ function buildVapidAuthHeader(endpoint: string, privateKeyPem: string, publicKey
     )
   );
   const unsigned = `${header}.${payload}`;
-  const sig = crypto.sign('sha256', Buffer.from(unsigned), { key: privateKeyPem, dsaEncoding: 'ieee-p1363' });
+  const sig = crypto.sign('sha256', Buffer.from(unsigned), {
+    key: privateKeyPem,
+    dsaEncoding: 'ieee-p1363',
+  });
   return `vapid t=${unsigned}.${toBase64Url(sig)}, k=${publicKeyB64}`;
 }
 
@@ -99,7 +112,12 @@ export function removeWebPushSubscription(endpointOrId: string): boolean {
 export async function dispatchWebPushNotification(
   payload: { title: string; body: string; tag?: string },
   opts?: { fetchFn?: typeof fetch; broadcastEvent?: (type: string, payload?: unknown) => void }
-): Promise<{ attempted: number; delivered: number; failedEndpoints: string[]; disabled?: boolean }> {
+): Promise<{
+  attempted: number;
+  delivered: number;
+  failedEndpoints: string[];
+  disabled?: boolean;
+}> {
   const s = getState();
   if (s.settings.webPushEnabled === false) {
     return { attempted: 0, delivered: 0, failedEndpoints: [], disabled: true };
@@ -151,7 +169,9 @@ export async function dispatchWebPushNotification(
 
   if (staleIds.length > 0) {
     updateState((draft) => {
-      draft.webPushSubscriptions = (draft.webPushSubscriptions || []).filter((x) => !staleIds.includes(x.id));
+      draft.webPushSubscriptions = (draft.webPushSubscriptions || []).filter(
+        (x) => !staleIds.includes(x.id)
+      );
     });
   }
 

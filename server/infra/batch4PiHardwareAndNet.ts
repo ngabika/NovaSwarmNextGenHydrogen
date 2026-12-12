@@ -1,17 +1,14 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "batch4PiHardwareAndNet" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'batch4PiHardwareAndNet' });
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type {
-  CustomDashboardWidget,
-  KnownLanMac,
-  PostMortemReport,
-} from '../../shared/types';
+import type { CustomDashboardWidget, KnownLanMac, PostMortemReport } from '../../shared/types';
 import { invokeWithFailover } from '../providers/router';
 import {
   getExecTimeoutForCommand,
@@ -31,7 +28,11 @@ import { scanLanArpTable } from './networkAndCluster';
 
 function tryRunBin(cmd: string, args: string[], timeout = 2500): string | null {
   try {
-    return execFileSync(cmd, args, { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    return execFileSync(cmd, args, {
+      encoding: 'utf8',
+      timeout,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
   } catch {
     return null;
   }
@@ -88,7 +89,8 @@ export function collectPiHardwareDeepStatus(): PiHardwareDeepStatus {
 
   let zramPresent = false;
   try {
-    zramPresent = fs.existsSync('/sys/block') && fs.readdirSync('/sys/block').some((b) => b.startsWith('zram'));
+    zramPresent =
+      fs.existsSync('/sys/block') && fs.readdirSync('/sys/block').some((b) => b.startsWith('zram'));
   } catch {
     zramPresent = false;
   }
@@ -139,8 +141,12 @@ export function collectPiHardwareDeepStatus(): PiHardwareDeepStatus {
       for (const ps of fs.readdirSync('/sys/class/power_supply')) {
         const stPath = path.join('/sys/class/power_supply', ps, 'status');
         const capPath = path.join('/sys/class/power_supply', ps, 'capacity');
-        const status = fs.existsSync(stPath) ? fs.readFileSync(stPath, 'utf8').trim() : 'ismeretlen';
-        const cap = fs.existsSync(capPath) ? Number(fs.readFileSync(capPath, 'utf8').trim()) : undefined;
+        const status = fs.existsSync(stPath)
+          ? fs.readFileSync(stPath, 'utf8').trim()
+          : 'ismeretlen';
+        const cap = fs.existsSync(capPath)
+          ? Number(fs.readFileSync(capPath, 'utf8').trim())
+          : undefined;
         powerSupplies.push({ name: ps, status, capacity: Number.isFinite(cap) ? cap : undefined });
       }
     }
@@ -148,12 +154,18 @@ export function collectPiHardwareDeepStatus(): PiHardwareDeepStatus {
     // ignore
   }
 
-  const blockDevices: Array<{ name: string; size: string; mountpoint?: string; model?: string }> = [];
+  const blockDevices: Array<{ name: string; size: string; mountpoint?: string; model?: string }> =
+    [];
   const lsblkOut = tryRunBin('lsblk', ['-J', '-o', 'NAME,SIZE,MOUNTPOINT,MODEL']);
   if (lsblkOut) {
     try {
       const parsed = JSON.parse(lsblkOut) as {
-        blockdevices?: Array<{ name: string; size: string; mountpoint?: string | null; model?: string | null }>;
+        blockdevices?: Array<{
+          name: string;
+          size: string;
+          mountpoint?: string | null;
+          model?: string | null;
+        }>;
       };
       for (const b of parsed.blockdevices || []) {
         blockDevices.push({
@@ -172,7 +184,9 @@ export function collectPiHardwareDeepStatus(): PiHardwareDeepStatus {
   const bluetoothDevices = btOut ? btOut.split('\n').filter(Boolean).slice(0, 12) : [];
 
   const ffmpegAvailable = Boolean(tryRunBin('which', ['ffmpeg']));
-  const whisperAvailable = Boolean(tryRunBin('which', ['whisper-cli']) || tryRunBin('which', ['whisper']));
+  const whisperAvailable = Boolean(
+    tryRunBin('which', ['whisper-cli']) || tryRunBin('which', ['whisper'])
+  );
   const lpOut = tryRunBin('lpstat', ['-p']);
   const cupsPrinters = lpOut ? lpOut.split('\n').filter(Boolean).slice(0, 8) : [];
 
@@ -227,8 +241,8 @@ export async function querySmartMeterEnergy(
     typeof data.power === 'number'
       ? data.power
       : typeof data.total_power === 'number'
-      ? data.total_power
-      : emeters.reduce((sum, e) => sum + (Number(e.power) || 0), 0);
+        ? data.total_power
+        : emeters.reduce((sum, e) => sum + (Number(e.power) || 0), 0);
   const estimatedDailyKwh = Number(((watts * 24) / 1000).toFixed(2));
   const estimatedDailyCost = Number((estimatedDailyKwh * pricePerKwh).toFixed(1));
   return {
@@ -317,7 +331,8 @@ const PROTECTED_SECRET_BASENAMES = new Set([
 function isProtectedPath(targetPath: string): boolean {
   const base = path.basename(targetPath);
   if (PROTECTED_SECRET_BASENAMES.has(base)) return true;
-  if (base.startsWith('.env.') || base.startsWith('.secrets') || base.startsWith('.state.json')) return true;
+  if (base.startsWith('.env.') || base.startsWith('.secrets') || base.startsWith('.state.json'))
+    return true;
   if (/^audit-chain(\..+)?\.jsonl$/i.test(base)) return true;
   if (base.endsWith('.pem') || base.endsWith('.key')) return true;
   return false;
@@ -379,7 +394,11 @@ export function listHostDirectory(dirPath?: string): {
   };
 }
 
-export function readHostTextFile(filePath: string): { path: string; content: string; sizeBytes: number } {
+export function readHostTextFile(filePath: string): {
+  path: string;
+  content: string;
+  sizeBytes: number;
+} {
   assertHostPermission(`file_commander:read(${filePath})`);
   const resolved = resolveSafeCommanderPath(filePath);
   if (isProtectedPath(resolved)) {
@@ -395,7 +414,10 @@ export function readHostTextFile(filePath: string): { path: string; content: str
   };
 }
 
-export function writeHostTextFile(filePath: string, content: string): { path: string; sizeBytes: number } {
+export function writeHostTextFile(
+  filePath: string,
+  content: string
+): { path: string; sizeBytes: number } {
   assertHostPermission(`file_commander:write(${filePath})`);
   const resolved = resolveSafeCommanderPath(filePath);
   if (isProtectedPath(resolved)) {
@@ -422,7 +444,10 @@ function getLanDropDir(): string {
   return dir;
 }
 
-export function saveLanDropFile(fileName: string, contentBase64: string): {
+export function saveLanDropFile(
+  fileName: string,
+  contentBase64: string
+): {
   id: string;
   fileName: string;
   sizeBytes: number;
@@ -541,7 +566,8 @@ export async function runBashCopilot(
       const destructive = detectDestructiveOperation(command);
       if (shouldRequireDangerousExecApproval()) {
         const actionType = destructive.type || 'destructive_shell';
-        const actionTitle = destructive.title || `Nem engedélylistás Bash Copilot parancs (${safeCmd.reason})`;
+        const actionTitle =
+          destructive.title || `Nem engedélylistás Bash Copilot parancs (${safeCmd.reason})`;
         const req = requireDestructiveApproval(actionType, actionTitle, command, 'bash-copilot');
         return {
           command,
@@ -612,14 +638,19 @@ export function checkSystemPackageUpdates(): {
 export function generatePostMortemReport(): PostMortemReport {
   const logs = getState().auditLogs.slice(-120);
   const errorLogs = logs.filter(
-    (l) => l.verifiedExecution === false || /hiba|failed|error|crash|elutasítva|blokkolt/i.test(l.message)
+    (l) =>
+      l.verifiedExecution === false ||
+      /hiba|failed|error|crash|elutasítva|blokkolt/i.test(l.message)
   );
 
   const remediationSteps: string[] = [];
   let rootCause = 'Nem történt kritikus rendszerhiba a legutóbbi 120 naplóbejegyzésben.';
 
   if (errorLogs.length > 0) {
-    const sample = errorLogs.slice(-5).map((e) => e.message).join(' | ');
+    const sample = errorLogs
+      .slice(-5)
+      .map((e) => e.message)
+      .join(' | ');
     if (/429|quota|rate limit/i.test(sample)) {
       rootCause = 'Külső AI provider kvóta / sebességkorlát (HTTP 429) telítődés.';
       remediationSteps.push('Kapcsold be a többkulcsos rotációt vagy a lokális Ollama tartalékot.');
@@ -698,7 +729,9 @@ export async function evaluateCustomWidgets(): Promise<CustomDashboardWidget[]> 
             encoding: 'utf8',
             timeout: 3000,
             shell: false,
-          }).trim().slice(0, 140);
+          })
+            .trim()
+            .slice(0, 140);
         } else if (!shouldRequireDangerousExecApproval()) {
           appendAuditLog({
             type: 'security',
@@ -707,7 +740,13 @@ export async function evaluateCustomWidgets(): Promise<CustomDashboardWidget[]> 
             message: `[VESZÉLYES ZÓNA] Nem engedélylistás widget parancs futtatva: ${w.source}`,
             verifiedExecution: true,
           });
-          val = execFileSync('sh', ['-c', w.source], { encoding: 'utf8', timeout: 3000, shell: false }).trim().slice(0, 140);
+          val = execFileSync('sh', ['-c', w.source], {
+            encoding: 'utf8',
+            timeout: 3000,
+            shell: false,
+          })
+            .trim()
+            .slice(0, 140);
         } else {
           throw new Error(`Widget parancs elutasítva: ${safeCmd.reason}`);
         }

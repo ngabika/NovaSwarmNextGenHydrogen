@@ -41,7 +41,7 @@ export function measureOperationSync<T>(
     ok = false;
     throw err;
   } finally {
-    const elapsed = overrideDurationMs ?? (performance.now() - t0);
+    const elapsed = overrideDurationMs ?? performance.now() - t0;
     recordProfilerSample(operation, category, elapsed, ok);
   }
 }
@@ -78,7 +78,10 @@ export function getProfilerSummary(limitRecent = 25): ProfilerSummary {
   const p50Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.5));
   const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
 
-  const byOp = new Map<string, { category: string; count: number; totalMs: number; maxMs: number }>();
+  const byOp = new Map<
+    string,
+    { category: string; count: number; totalMs: number; maxMs: number }
+  >();
   for (const s of samples) {
     const prev = byOp.get(s.operation) || { category: s.category, count: 0, totalMs: 0, maxMs: 0 };
     prev.count += 1;
@@ -141,7 +144,9 @@ export function listAgentQuotas(): AgentResourceQuota[] {
 
 export function updateAgentQuotaLimits(
   agentId: string,
-  limits: Partial<Pick<AgentResourceQuota, 'maxCpuMs' | 'maxRamMb' | 'maxExecutionSec' | 'maxDailyTokens'>>
+  limits: Partial<
+    Pick<AgentResourceQuota, 'maxCpuMs' | 'maxRamMb' | 'maxExecutionSec' | 'maxDailyTokens'>
+  >
 ): AgentResourceQuota {
   let updated!: AgentResourceQuota;
   updateState((s) => {
@@ -149,8 +154,14 @@ export function updateAgentQuotaLimits(
     const current = { ...getDefaultAgentQuota(agentId), ...(s.agentResourceQuotas[agentId] || {}) };
     updated = {
       ...current,
-      maxCpuMs: typeof limits.maxCpuMs === 'number' ? Math.max(500, Math.round(limits.maxCpuMs)) : current.maxCpuMs,
-      maxRamMb: typeof limits.maxRamMb === 'number' ? Math.max(32, Math.round(limits.maxRamMb)) : current.maxRamMb,
+      maxCpuMs:
+        typeof limits.maxCpuMs === 'number'
+          ? Math.max(500, Math.round(limits.maxCpuMs))
+          : current.maxCpuMs,
+      maxRamMb:
+        typeof limits.maxRamMb === 'number'
+          ? Math.max(32, Math.round(limits.maxRamMb))
+          : current.maxRamMb,
       maxExecutionSec:
         typeof limits.maxExecutionSec === 'number'
           ? Math.max(1, Math.round(limits.maxExecutionSec))
@@ -183,10 +194,14 @@ export function evaluateAndRecordAgentQuotaUsage(
       violations.push(`Futási idő limit túllépve (${usage.executionSec}s > ${q.maxExecutionSec}s)`);
     }
     if (q.usedCpuMs + (usage.cpuMs ?? 0) > q.maxCpuMs) {
-      violations.push(`CPU keret kimerült (${q.usedCpuMs + (usage.cpuMs ?? 0)} ms > ${q.maxCpuMs} ms)`);
+      violations.push(
+        `CPU keret kimerült (${q.usedCpuMs + (usage.cpuMs ?? 0)} ms > ${q.maxCpuMs} ms)`
+      );
     }
     if (q.usedDailyTokens + (usage.tokens ?? 0) > q.maxDailyTokens) {
-      violations.push(`Napi token kvóta kimerült (${q.usedDailyTokens + (usage.tokens ?? 0)} > ${q.maxDailyTokens})`);
+      violations.push(
+        `Napi token kvóta kimerült (${q.usedDailyTokens + (usage.tokens ?? 0)} > ${q.maxDailyTokens})`
+      );
     }
 
     if (violations.length === 0) {

@@ -54,7 +54,9 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
   const [docRuns, setDocRuns] = useState<DocVerifyResult[]>([]);
   const [impactRuns, setImpactRuns] = useState<ChangeImpactResult[]>([]);
 
-  const [impactFilesText, setImpactFilesText] = useState('server/qa/testingQualitySuite.ts, src/components/TestingQualityPanel.tsx');
+  const [impactFilesText, setImpactFilesText] = useState(
+    'server/qa/testingQualitySuite.ts, src/components/TestingQualityPanel.tsx'
+  );
   const [mockPrompt, setMockPrompt] = useState('Ellenőrizd a napi állapotot offline módban.');
   const [mockReplyOut, setMockReplyOut] = useState<string | null>(null);
 
@@ -136,7 +138,11 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
   };
 
   const handleToggleMockPack = async (next: boolean) => {
-    await runAction('/api/batch10/qa/mock-pack', { enabled: next }, tx('Mock szolgáltató mód frissítve.'));
+    await runAction(
+      '/api/batch10/qa/mock-pack',
+      { enabled: next },
+      tx('Mock szolgáltató mód frissítve.')
+    );
   };
 
   const handleTestMockResponse = async () => {
@@ -184,7 +190,11 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
   });
 
   if (loading) {
-    return <div className="p-6 text-xs text-slate-500">{tx('Tesztelés és minőségstúdió betöltése...')}</div>;
+    return (
+      <div className="p-6 text-xs text-slate-500">
+        {tx('Tesztelés és minőségstúdió betöltése...')}
+      </div>
+    );
   }
 
   return (
@@ -196,7 +206,9 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             {tx('Tesztelés és Minőségbiztosítás Stúdió (F291–F300)')}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            {tx('300 funkció önteszt-jegyzék, kaosz-tesztek, Pi terhelés-benchmark, UI regressziós ellenőrzés, CI biztonság, frissítés-szimuláció és hatáselemző.')}
+            {tx(
+              '300 funkció önteszt-jegyzék, kaosz-tesztek, Pi terhelés-benchmark, UI regressziós ellenőrzés, CI biztonság, frissítés-szimuláció és hatáselemző.'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -217,7 +229,11 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
       {statusMsg && (
         <div className="bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg flex items-center justify-between gap-2">
           <span>{statusMsg}</span>
-          <button type="button" onClick={() => setStatusMsg(null)} className="text-slate-300 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setStatusMsg(null)}
+            className="text-slate-300 hover:text-white"
+          >
             ×
           </button>
         </div>
@@ -234,7 +250,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/chaos', { faultKind: 'all' }, tx('Kaosz-teszt sorozat lefutott.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/chaos',
+                  { faultKind: 'all' },
+                  tx('Kaosz-teszt sorozat lefutott.')
+                )
+              }
               className="px-2.5 py-1 text-xs bg-slate-900 text-white rounded disabled:opacity-50"
             >
               {tx('Futtatás')}
@@ -242,10 +264,16 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           </div>
           {chaosRuns[0] ? (
             <div className="text-xs font-mono text-slate-700 tabular-nums">
-              {tx('{0}/{1} forgatókönyv sikeres', chaosRuns[0].passedScenarios, chaosRuns[0].totalScenarios)}
+              {tx(
+                '{0}/{1} forgatókönyv sikeres',
+                chaosRuns[0].passedScenarios,
+                chaosRuns[0].totalScenarios
+              )}
             </div>
           ) : (
-            <div className="text-xs text-slate-500">{tx('Hálózat, kulcs és modell-kimaradás szimuláció.')}</div>
+            <div className="text-xs text-slate-500">
+              {tx('Hálózat, kulcs és modell-kimaradás szimuláció.')}
+            </div>
           )}
         </div>
 
@@ -258,7 +286,9 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/benchmark', {}, tx('Benchmark elkészült.'))}
+              onClick={() =>
+                void runAction('/api/batch10/qa/benchmark', {}, tx('Benchmark elkészült.'))
+              }
               className="px-2.5 py-1 text-xs bg-slate-900 text-white rounded disabled:opacity-50"
             >
               {tx('Mérés')}
@@ -266,10 +296,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           </div>
           {benchRuns[0] ? (
             <div className="text-xs font-mono text-slate-700 tabular-nums">
-              {benchRuns[0].sha256ThroughputMbSec} MB/s · {benchRuns[0].stateLookupMicros} µs · {benchRuns[0].passedBudgetGate ? 'OK' : 'WARN'}
+              {benchRuns[0].sha256ThroughputMbSec} MB/s · {benchRuns[0].stateLookupMicros} µs ·{' '}
+              {benchRuns[0].passedBudgetGate ? 'OK' : 'WARN'}
             </div>
           ) : (
-            <div className="text-xs text-slate-500">{tx('CPU, SHA-256 és állapot-késleltetés mérése.')}</div>
+            <div className="text-xs text-slate-500">
+              {tx('CPU, SHA-256 és állapot-késleltetés mérése.')}
+            </div>
           )}
         </div>
 
@@ -282,7 +315,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/ui-snapshot', undefined, tx('UI pillanatkép ellenőrizve.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/ui-snapshot',
+                  undefined,
+                  tx('UI pillanatkép ellenőrizve.')
+                )
+              }
               className="px-2.5 py-1 text-xs bg-slate-900 text-white rounded disabled:opacity-50"
             >
               {tx('Ellenőrzés')}
@@ -290,10 +329,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           </div>
           {uiChecks[0] ? (
             <div className="text-xs font-mono text-slate-700 tabular-nums">
-              {uiChecks[0].manifestCount} manifest · maxDepth={uiChecks[0].maxClickDepth} · {uiChecks[0].passed ? 'PASS' : 'FAIL'}
+              {uiChecks[0].manifestCount} manifest · maxDepth={uiChecks[0].maxClickDepth} ·{' '}
+              {uiChecks[0].passed ? 'PASS' : 'FAIL'}
             </div>
           ) : (
-            <div className="text-xs text-slate-500">{tx('Komponens-lefedettség és XSS sértetlenség.')}</div>
+            <div className="text-xs text-slate-500">
+              {tx('Komponens-lefedettség és XSS sértetlenség.')}
+            </div>
           )}
         </div>
 
@@ -306,7 +348,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/security-ci', undefined, tx('Biztonsági CI csomag lefutott.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/security-ci',
+                  undefined,
+                  tx('Biztonsági CI csomag lefutott.')
+                )
+              }
               className="px-2.5 py-1 text-xs bg-slate-900 text-white rounded disabled:opacity-50"
             >
               {tx('Audit')}
@@ -314,10 +362,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           </div>
           {secReports[0] ? (
             <div className="text-xs font-mono text-slate-700 tabular-nums">
-              {secReports[0].passedChecks}/{secReports[0].totalChecks} OK · Chain={secReports[0].auditChainValid ? 'VALID' : 'ERR'}
+              {secReports[0].passedChecks}/{secReports[0].totalChecks} OK · Chain=
+              {secReports[0].auditChainValid ? 'VALID' : 'ERR'}
             </div>
           ) : (
-            <div className="text-xs text-slate-500">{tx('SSRF, traversal, injection, PII és auditlánc.')}</div>
+            <div className="text-xs text-slate-500">
+              {tx('SSRF, traversal, injection, PII és auditlánc.')}
+            </div>
           )}
         </div>
       </div>
@@ -333,7 +384,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/upgrade-sim', undefined, tx('Frissítés-szimuláció kész.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/upgrade-sim',
+                  undefined,
+                  tx('Frissítés-szimuláció kész.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg disabled:opacity-50"
             >
               {tx('Frissítés-szimuláció (v1 -> Aktuális)')}
@@ -341,7 +398,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/installer-matrix', undefined, tx('Telepítő mátrix ellenőrizve.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/installer-matrix',
+                  undefined,
+                  tx('Telepítő mátrix ellenőrizve.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
             >
               {tx('Telepítő Tesztmátrix (Pi/x64)')}
@@ -349,7 +412,13 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runAction('/api/batch10/qa/docs-verify', undefined, tx('README és CLI parancsok ellenőrizve.'))}
+              onClick={() =>
+                void runAction(
+                  '/api/batch10/qa/docs-verify',
+                  undefined,
+                  tx('README és CLI parancsok ellenőrizve.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
             >
               {tx('Dokumentáció Parancs-teszt')}
@@ -359,18 +428,28 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           {upgradeRuns[0] && (
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1">
               <div className="font-semibold">
-                {tx('Frissítés-szimuláció:')} v{upgradeRuns[0].sourceSchemaVersion} → v{upgradeRuns[0].targetSchemaVersion} ({upgradeRuns[0].ok ? 'OK' : 'HIBA'})
+                {tx('Frissítés-szimuláció:')} v{upgradeRuns[0].sourceSchemaVersion} → v
+                {upgradeRuns[0].targetSchemaVersion} ({upgradeRuns[0].ok ? 'OK' : 'HIBA'})
               </div>
-              <div className="font-mono text-[11px] text-slate-600">{upgradeRuns[0].notes.join(' | ')}</div>
+              <div className="font-mono text-[11px] text-slate-600">
+                {upgradeRuns[0].notes.join(' | ')}
+              </div>
             </div>
           )}
 
           {matrixRuns[0] && (
             <div className="space-y-1">
               {matrixRuns[0].cells.map((c, idx) => (
-                <div key={idx} className="text-[11px] font-mono bg-slate-50 px-2.5 py-1 rounded flex justify-between gap-2">
-                  <span>{c.authMode} × {c.archProfile}</span>
-                  <span>{c.passed ? 'PASS' : 'FAIL'} (:{c.port})</span>
+                <div
+                  key={idx}
+                  className="text-[11px] font-mono bg-slate-50 px-2.5 py-1 rounded flex justify-between gap-2"
+                >
+                  <span>
+                    {c.authMode} × {c.archProfile}
+                  </span>
+                  <span>
+                    {c.passed ? 'PASS' : 'FAIL'} (:{c.port})
+                  </span>
                 </div>
               ))}
             </div>
@@ -378,7 +457,11 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           {docRuns[0] && (
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono tabular-nums">
-              {tx('Ellenőrzött parancsok: {0}/{1} érvényes', docRuns[0].validCommandsCount, docRuns[0].checkedCommandsCount)}
+              {tx(
+                'Ellenőrzött parancsok: {0}/{1} érvényes',
+                docRuns[0].validCommandsCount,
+                docRuns[0].checkedCommandsCount
+              )}
             </div>
           )}
         </div>
@@ -416,9 +499,14 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
               {tx('Mock Próba')}
             </button>
           </div>
-          {mockReplyOut && <div className="text-xs font-mono bg-slate-50 p-2 rounded">{mockReplyOut}</div>}
+          {mockReplyOut && (
+            <div className="text-xs font-mono bg-slate-50 p-2 rounded">{mockReplyOut}</div>
+          )}
 
-          <form onSubmit={handleAnalyzeImpact} className="pt-2 border-t border-slate-100 space-y-2 text-xs">
+          <form
+            onSubmit={handleAnalyzeImpact}
+            className="pt-2 border-t border-slate-100 space-y-2 text-xs"
+          >
             <div className="font-semibold text-slate-900 flex items-center gap-1.5">
               <FileDiff className="h-4 w-4 text-slate-600" />
               {tx('Változás-hatás Elemző (F300)')}
@@ -442,7 +530,9 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
           </form>
           {impactRuns[0] && (
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1">
-              <div className="font-mono text-[11px] text-slate-800">{impactRuns[0].recommendation}</div>
+              <div className="font-mono text-[11px] text-slate-800">
+                {impactRuns[0].recommendation}
+              </div>
               <div className="text-[11px] text-slate-600">
                 {tx('Érintett funkciók:')} {impactRuns[0].impactedFeatureIds.join(', ') || '—'}
               </div>
@@ -466,7 +556,9 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             >
               <option value="">{tx('Minden kategória')}</option>
               {registryCategories.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>
+                  {c}
+                </option>
               ))}
             </select>
             <input
@@ -494,11 +586,17 @@ export const TestingQualityPanel: React.FC<Props> = ({ onRefreshState }) => {
             <tbody className="divide-y divide-slate-100">
               {filteredRegistry.map((item) => (
                 <tr key={item.featureId} className="hover:bg-slate-50">
-                  <td className="py-1.5 px-3 font-mono font-semibold text-slate-900 tabular-nums">{item.featureId}</td>
-                  <td className="py-1.5 px-3 font-mono text-slate-600 tabular-nums">{item.testId}</td>
+                  <td className="py-1.5 px-3 font-mono font-semibold text-slate-900 tabular-nums">
+                    {item.featureId}
+                  </td>
+                  <td className="py-1.5 px-3 font-mono text-slate-600 tabular-nums">
+                    {item.testId}
+                  </td>
                   <td className="py-1.5 px-3 text-slate-600 whitespace-nowrap">{item.category}</td>
                   <td className="py-1.5 px-3 text-slate-800">{item.title}</td>
-                  <td className="py-1.5 px-3 font-mono text-[11px] text-slate-600">{item.testFile}</td>
+                  <td className="py-1.5 px-3 font-mono text-[11px] text-slate-600">
+                    {item.testFile}
+                  </td>
                   <td className="py-1.5 px-3 font-mono">
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] ${

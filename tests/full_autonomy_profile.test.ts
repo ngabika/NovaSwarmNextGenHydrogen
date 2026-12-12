@@ -6,7 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import type { DynamicToolDef } from '../shared/types';
-import { executeHostCommandForAgent, executeHostCommandForAgentAsync } from '../server/agents/engine';
+import {
+  executeHostCommandForAgent,
+  executeHostCommandForAgentAsync,
+} from '../server/agents/engine';
 import { executeAgentTool } from '../server/agents/tools';
 import { executeDynamicTool } from '../server/power/universalSuite';
 import { createApiRouter } from '../server/routes/api';
@@ -24,10 +27,7 @@ import {
   runTrackedHostCommand,
   toggleFullAutonomyProfile,
 } from '../server/security/autonomyProfile';
-import {
-  deactivateKillSwitch,
-  getActiveHostChildCount,
-} from '../server/security/permissionGate';
+import { deactivateKillSwitch, getActiveHostChildCount } from '../server/security/permissionGate';
 import { unlockEmergencyLockdown } from '../server/security/totalAutonomy';
 import {
   createInitialState,
@@ -41,7 +41,10 @@ import { processTelegramInput } from '../server/telegram/bot';
 function startTestApiServer(): Promise<{ server: http.Server; baseUrl: string }> {
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
   return new Promise((resolve) => {
     const srv = app.listen(0, '127.0.0.1', () => {
       const addr = srv.address();
@@ -91,7 +94,9 @@ test('Full Autonomy Profile: 1-click enable flips all 3 flags, disable restores 
   assert.equal(sentTelegramAlerts.length, 1);
   assert.match(sentTelegramAlerts[0], /BEKAPCSOLVA/);
   assert.ok(
-    afterEnable.auditLogs.some((l) => l.type === 'security' && l.message.includes('TELJES AUTONÓMIA PROFIL BEKAPCSOLVA'))
+    afterEnable.auditLogs.some(
+      (l) => l.type === 'security' && l.message.includes('TELJES AUTONÓMIA PROFIL BEKAPCSOLVA')
+    )
   );
 
   const disableRes = await toggleFullAutonomyProfile({
@@ -111,7 +116,9 @@ test('Full Autonomy Profile: 1-click enable flips all 3 flags, disable restores 
   assert.equal(sentTelegramAlerts.length, 2);
   assert.match(sentTelegramAlerts[1], /KIKAPCSOLVA/);
   assert.ok(
-    afterDisable.auditLogs.some((l) => l.type === 'security' && l.message.includes('TELJES AUTONÓMIA PROFIL KIKAPCSOLVA'))
+    afterDisable.auditLogs.some(
+      (l) => l.type === 'security' && l.message.includes('TELJES AUTONÓMIA PROFIL KIKAPCSOLVA')
+    )
   );
 });
 
@@ -156,7 +163,10 @@ test('Configurable exec timeouts: clamping, long-command detection, and clear Hu
     s.settings.longExecTimeoutSeconds = 900;
   });
   assert.equal(getExecTimeoutForCommand('echo hi', getState().settings).timeoutSec, 18);
-  assert.equal(getExecTimeoutForCommand('sudo apt upgrade -y', getState().settings).timeoutSec, 900);
+  assert.equal(
+    getExecTimeoutForCommand('sudo apt upgrade -y', getState().settings).timeoutSec,
+    900
+  );
 
   const timeoutRun = await runTrackedHostCommand({
     bin: process.execPath,
@@ -193,7 +203,9 @@ test('Privilege boundary: agent tools blocked from control-plane URLs & security
 
   const localCheck = isForbiddenAgentControlPlaneUrl('http://127.0.0.1:3000/api/settings');
   assert.equal(localCheck.forbidden, true);
-  const externalCheck = isForbiddenAgentControlPlaneUrl('https://api.github.com/repos/ngabika/NovaSwarmNextGenHydrogen');
+  const externalCheck = isForbiddenAgentControlPlaneUrl(
+    'https://api.github.com/repos/ngabika/NovaSwarmNextGenHydrogen'
+  );
   assert.equal(externalCheck.forbidden, false);
 
   const baseAgent = getState().agents[0];
@@ -201,7 +213,11 @@ test('Privilege boundary: agent tools blocked from control-plane URLs & security
   const toolHttpBlock = await executeAgentTool({
     agent,
     toolName: 'http_request',
-    args: { method: 'PATCH', url: 'http://localhost:3000/api/settings', body: '{"fullAutonomousMode":true}' },
+    args: {
+      method: 'PATCH',
+      url: 'http://localhost:3000/api/settings',
+      body: '{"fullAutonomousMode":true}',
+    },
     isolationMode: 'main_host',
   });
   assert.equal(toolHttpBlock.step.ok, false);
@@ -313,7 +329,10 @@ test('Sudo NOPASSWD diagnostics (mocked) & sudo -n non-interactive enforcement',
   assert.equal(missingStatus.sudoersLine, 'pi ALL=(ALL) NOPASSWD:ALL');
 
   assert.equal(rewriteSudoNonInteractive('sudo apt-get update'), 'sudo -n apt-get update');
-  assert.equal(rewriteSudoNonInteractive('sudo -n systemctl restart nginx'), 'sudo -n systemctl restart nginx');
+  assert.equal(
+    rewriteSudoNonInteractive('sudo -n systemctl restart nginx'),
+    'sudo -n systemctl restart nginx'
+  );
   assert.equal(rewriteSudoNonInteractive('sudo -u root id'), 'sudo -n -u root id');
 
   const fakeSudoRun = await runTrackedHostCommand({
@@ -361,12 +380,18 @@ test('Kill-switch (/stop) immediately terminates active running host command & a
     assert.equal(finished.executed, false);
     assert.match(finished.stderr, /Vészleállító \(\/stop\)/);
     assert.equal(getActiveHostChildCount(), 0);
-    assert.ok(elapsedMs < 4000, `A vészleállítónak azonnal meg kellett szakítania a folyamatot (${elapsedMs}ms)`);
+    assert.ok(
+      elapsedMs < 4000,
+      `A vészleállítónak azonnal meg kellett szakítania a folyamatot (${elapsedMs}ms)`
+    );
 
     const unlockRes = await unlockEmergencyLockdown({ actorLabel: 'test-cleanup' });
     assert.equal(unlockRes.ok, true);
     deactivateKillSwitch();
-    const okRun = await executeHostCommandForAgentAsync(agent, `${process.execPath} -e "console.log('AUDIT_OUTPUT_OK')"`);
+    const okRun = await executeHostCommandForAgentAsync(
+      agent,
+      `${process.execPath} -e "console.log('AUDIT_OUTPUT_OK')"`
+    );
     assert.equal(okRun.executed, true);
     const logs = getState().auditLogs;
     const secEntry = logs.find(

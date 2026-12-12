@@ -19,9 +19,18 @@ export function computeCostAndEnergyReport(
   const logs = s.routedCallLogs || [];
   const agentsMap = new Map(s.agents.map((a) => [a.id, a.name]));
 
-  const keyMap = new Map<string, { keyId: string; keyLabel: string; provider: ProviderId; spendUsd: number; calls: number }>();
-  const modelMap = new Map<string, { modelId: string; provider: ProviderId; spendUsd: number; calls: number; latencySum: number }>();
-  const agentMap = new Map<string, { agentId: string; agentName: string; spendUsd: number; calls: number }>();
+  const keyMap = new Map<
+    string,
+    { keyId: string; keyLabel: string; provider: ProviderId; spendUsd: number; calls: number }
+  >();
+  const modelMap = new Map<
+    string,
+    { modelId: string; provider: ProviderId; spendUsd: number; calls: number; latencySum: number }
+  >();
+  const agentMap = new Map<
+    string,
+    { agentId: string; agentName: string; spendUsd: number; calls: number }
+  >();
 
   let dailySpendFromLogs = 0;
   let weeklySpendUsd = 0;
@@ -79,8 +88,12 @@ export function computeCostAndEnergyReport(
     (sum, v) => sum + (Number(v) || 0),
     0
   );
-  const dailySpendUsd = Number(Math.max(s.settings.dailySpendUsd || 0, dailySpendFromLogs).toFixed(4));
-  const totalSpendUsd = Number(Math.max(totalSpendFromLogs, providerTotals, dailySpendUsd).toFixed(4));
+  const dailySpendUsd = Number(
+    Math.max(s.settings.dailySpendUsd || 0, dailySpendFromLogs).toFixed(4)
+  );
+  const totalSpendUsd = Number(
+    Math.max(totalSpendFromLogs, providerTotals, dailySpendUsd).toFixed(4)
+  );
   const weeklyEffective = Number(Math.max(weeklySpendUsd, dailySpendUsd).toFixed(4));
   const monthlyProjectedSpendUsd = Number((dailySpendUsd * 30).toFixed(2));
 
@@ -99,7 +112,9 @@ export function computeCostAndEnergyReport(
   const currency = s.settings.electricityCurrency || 'USD';
 
   let sensorSource: 'estimated_cpu_tdp' | 'smart_plug_sensor' = 'estimated_cpu_tdp';
-  let estimatedWatts = Number((hostTdpWatts * (0.28 + 0.72 * (Math.min(100, Math.max(0, cpuLoad)) / 100))).toFixed(2));
+  let estimatedWatts = Number(
+    (hostTdpWatts * (0.28 + 0.72 * (Math.min(100, Math.max(0, cpuLoad)) / 100))).toFixed(2)
+  );
 
   const smartPlugDevice = (s.lanDeviceInventory || []).find(
     (d) => d.adapterType === 'shelly_tasmota' || d.adapterType === 'home_assistant'
@@ -120,7 +135,9 @@ export function computeCostAndEnergyReport(
   const monthlyKwh = Number((dailyKwh * 30).toFixed(2));
   const monthlyEnergyCost = Number((monthlyKwh * electricityPricePerKwh).toFixed(2));
 
-  const spendByKey = Array.from(keyMap.values()).sort((a, b) => b.spendUsd - a.spendUsd || b.calls - a.calls);
+  const spendByKey = Array.from(keyMap.values()).sort(
+    (a, b) => b.spendUsd - a.spendUsd || b.calls - a.calls
+  );
   const spendByModel = Array.from(modelMap.values())
     .map((m) => ({
       modelId: m.modelId,
@@ -130,7 +147,9 @@ export function computeCostAndEnergyReport(
       avgLatencyMs: m.calls > 0 ? Math.round(m.latencySum / m.calls) : 0,
     }))
     .sort((a, b) => b.spendUsd - a.spendUsd || b.calls - a.calls);
-  const spendByAgent = Array.from(agentMap.values()).sort((a, b) => b.spendUsd - a.spendUsd || b.calls - a.calls);
+  const spendByAgent = Array.from(agentMap.values()).sort(
+    (a, b) => b.spendUsd - a.spendUsd || b.calls - a.calls
+  );
 
   const optimizations: string[] = [];
   if (budgetWarningActive && budgetWarningMessage) {
@@ -143,7 +162,9 @@ export function computeCostAndEnergyReport(
     );
   }
   if (!s.settings.responseCacheEnabled) {
-    optimizations.push('Kapcsold be az LRU válasz-gyorsítótárat (responseCacheEnabled) az ismétlődő LLM kérések megspórolásához.');
+    optimizations.push(
+      'Kapcsold be az LRU válasz-gyorsítótárat (responseCacheEnabled) az ismétlődő LLM kérések megspórolásához.'
+    );
   }
   if (estimatedWatts > hostTdpWatts * 0.85) {
     optimizations.push(

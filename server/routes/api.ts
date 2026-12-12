@@ -1,14 +1,14 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { recordLoginEvent } from '../security/defensiveSuite';
-import { createBatch03Router } from './batch03Router';
-import { createBatch04Router } from './batch04Router';
-import { createBatch05Router } from './batch05Router';
-import { createBatch06Router } from './batch06Router';
-import { createBatch07Router } from './batch07Router';
-import { createBatch08Router } from './batch08Router';
-import { createBatch09Router } from './batch09Router';
-import { createBatch10Router } from './batch10Router';
+import { createBatch03Router } from './agentAutomationRouter';
+import { createBatch04Router } from './smarthomeNetworkCommsRouter';
+import { createBatch05Router } from './devToolsAgendaFinanceRouter';
+import { createBatch06Router } from './learningHealthMediaRouter';
+import { createBatch07Router } from './travelFamilyBusinessRouter';
+import { createBatch08Router } from './dataDocsTestingRouter';
+import { createBatch09Router } from './autonomyCollabRouter';
+import { createBatch10Router } from './voiceFilesIntegrationsRouter';
 import {
   applyApprovedRouterBlock,
   syncLifecycleWithInventory,
@@ -358,7 +358,11 @@ import {
   runUptimeChecks,
   speakOnHostSpeaker,
 } from '../system/ops';
-import { notifyApprovalToTelegram, processTelegramInput, sendTelegramMessage } from '../telegram/bot';
+import {
+  notifyApprovalToTelegram,
+  processTelegramInput,
+  sendTelegramMessage,
+} from '../telegram/bot';
 import {
   closeTerminalSession,
   createTerminalSession,
@@ -374,18 +378,20 @@ import {
 } from '../web/searchAndBrowser';
 import { buildExtendedOpenApiSpec } from '../platform/openapi';
 import { runUnifiedDoctor } from '../platform/reliabilityAndDiagnostics';
-import { createBatch02Router } from './batch02Router';
+import { createBatch02Router } from './piOpsSecurityRouter';
 import { createPlatformRouter } from './platformRouter';
-import { createUniversalV3Router } from './universalV3Router';
-import { createUniversalV4Router } from './universalV4Router';
-import { createUniversalV5Router } from './universalV5Router';
-import { createUniversalV6Router } from './universalV6Router';
-import { createUniversalV7Router } from './universalV7Router';
-import { createUniversalV8Router } from './universalV8Router';
+import { createUniversalV3Router } from './nightShiftOpsRouter';
+import { createUniversalV4Router } from './hardwareNetWorkbenchRouter';
+import { createUniversalV5Router } from './migrationAutopilotRouter';
+import { createUniversalV6Router } from './autonomyRulesLabRouter';
+import { createUniversalV7Router } from './knowledgeDecisionsLabRouter';
+import { createUniversalV8Router } from './agentEcosystemLabRouter';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function createApiRouter(broadcastEvent: (type: string, payload?: unknown) => void): express.Router {
+export function createApiRouter(
+  broadcastEvent: (type: string, payload?: unknown) => void
+): express.Router {
   const router = express.Router();
 
   router.use(requireWebAuthMiddleware);
@@ -406,7 +412,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       return next();
     }
     return res.status(423).json({
-      error: 'A Vészleállítás (LOCKDOWN) aktív — minden rendszer- és ügynökművelet zárolva van a tulajdonosi feloldásig.',
+      error:
+        'A Vészleállítás (LOCKDOWN) aktív — minden rendszer- és ügynökművelet zárolva van a tulajdonosi feloldásig.',
       code: 'SYSTEM_LOCKED_DOWN',
     });
   });
@@ -453,14 +460,21 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const s = getState().settings;
     const hasPw = hasWebAuthPassword();
     const clientIp = extractClientIp(req);
-    const userAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : 'unknown';
+    const userAgent =
+      typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : 'unknown';
 
     if (!s.webAuthEnabled && !hasPw) {
       recordLoginEvent({ ip: clientIp, userAgent, ok: true, mode: 'passwordless_lan' });
       return res.json({ ok: true, authenticated: true, passwordlessMode: true });
     }
     if (s.webAuthEnabled && !hasPw) {
-      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'NO_PASSWORD_CONFIGURED' });
+      recordLoginEvent({
+        ip: clientIp,
+        userAgent,
+        ok: false,
+        mode: 'password',
+        reason: 'NO_PASSWORD_CONFIGURED',
+      });
       return res.status(401).json({
         error:
           "Félbehagyott telepítés: nincs beállított operátori jelszó. Állíts be jelszót helyben vagy a 'novaswarm set-password' paranccsal.",
@@ -470,7 +484,13 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
     const rateCheck = checkLoginRateLimit(clientIp);
     if (!rateCheck.allowed) {
-      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'AUTH_RATE_LIMITED' });
+      recordLoginEvent({
+        ip: clientIp,
+        userAgent,
+        ok: false,
+        mode: 'password',
+        reason: 'AUTH_RATE_LIMITED',
+      });
       appendAuditLog({
         type: 'security',
         sourceAgentId: 'web-auth',
@@ -492,7 +512,13 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const token = authenticateOperatorPassword(normalizedPw);
     if (!token) {
       const fail = recordLoginFailure(clientIp);
-      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'INVALID_PASSWORD' });
+      recordLoginEvent({
+        ip: clientIp,
+        userAgent,
+        ok: false,
+        mode: 'password',
+        reason: 'INVALID_PASSWORD',
+      });
       return res.status(401).json({
         error:
           fail.retryAfterSeconds > 0
@@ -529,7 +555,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const currentSettings = getState().settings;
     if (alreadyHasPw && !isRequestAuthorized(req.headers)) {
       return res.status(401).json({
-        error: 'A jelszó módosításához vagy a zár átkapcsolásához meglévő operátori bejelentkezés szükséges.',
+        error:
+          'A jelszó módosításához vagy a zár átkapcsolásához meglévő operátori bejelentkezés szükséges.',
         code: 'WEB_AUTH_REQUIRED',
       });
     }
@@ -592,7 +619,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     }
     const hasPw = hasWebAuthPassword();
     if (enable && !hasPw) {
-      return res.status(400).json({ error: 'Előbb állíts be operátori jelszót a LAN zár bekapcsolásához.' });
+      return res
+        .status(400)
+        .json({ error: 'Előbb állíts be operátori jelszót a LAN zár bekapcsolásához.' });
     }
     updateState((s) => {
       s.settings.webAuthHasPassword = hasPw;
@@ -657,7 +686,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       }
       if (hasWebAuthPassword() && !hasValidHumanSessionCookie(req.headers)) {
         return res.status(401).json({
-          error: 'A Teljes autonómia profil kapcsolásához érvényes emberi Web UI munkamenet-süti szükséges.',
+          error:
+            'A Teljes autonómia profil kapcsolásához érvényes emberi Web UI munkamenet-süti szükséges.',
           code: 'HUMAN_SESSION_REQUIRED',
         });
       }
@@ -700,7 +730,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       const currentState = getState();
       if (currentState.settings.onboardingCompleted) {
         return res.status(403).json({
-          error: 'A kezdeti telepítő varázsló már lezárult; a beállítások a Beállítások menüben módosíthatók.',
+          error:
+            'A kezdeti telepítő varázsló már lezárult; a beállítások a Beállítások menüben módosíthatók.',
           code: 'ONBOARDING_ALREADY_COMPLETED',
         });
       }
@@ -743,7 +774,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
           }
         }
         if (normalizedOnboardPw.length < 8) {
-          return res.status(400).json({ error: 'Az operátori jelszónak legalább 8 karakterből kell állnia.' });
+          return res
+            .status(400)
+            .json({ error: 'Az operátori jelszónak legalább 8 karakterből kell állnia.' });
         }
         const hadPw = hasWebAuthPassword();
         setWebAuthPassword(normalizedOnboardPw);
@@ -801,8 +834,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         modelId: body.firstAgent.modelId,
         webSearchEnabled: body.firstAgent.webSearchEnabled ?? true,
         hostExecutionEnabled:
-          Boolean(body.hostPermissionsGranted) &&
-          (body.firstAgent.hostExecutionEnabled ?? false),
+          Boolean(body.hostPermissionsGranted) && (body.firstAgent.hostExecutionEnabled ?? false),
       });
 
       if (body.userProfile?.trim()) {
@@ -852,7 +884,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       createAgent({
         name: 'Központi Asszisztens',
         role: 'Általános Asszisztens',
-        systemPrompt: 'Precíz személyi AI ágens a jóváhagyási szabályok és biztonsági korlátok betartásával.',
+        systemPrompt:
+          'Precíz személyi AI ágens a jóváhagyási szabályok és biztonsági korlátok betartásával.',
         hostExecutionEnabled: false,
       });
     }
@@ -879,19 +912,22 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         changedSecurityKeys.includes('fullAutonomyPreviousFlags')
       ) {
         return res.status(403).json({
-          error: 'A Teljes autonómia profil kizárólag a /api/autonomy-profile végponton kapcsolható be/ki.',
+          error:
+            'A Teljes autonómia profil kizárólag a /api/autonomy-profile végponton kapcsolható be/ki.',
           code: 'USE_AUTONOMY_PROFILE_ENDPOINT',
         });
       }
       if ('totalAutonomyEnabled' in patch || 'lockdownActive' in patch) {
         return res.status(403).json({
-          error: 'A Totális autonómia és a LOCKDOWN kizárólag a /api/total-autonomy/* végpontokon kezelhető.',
+          error:
+            'A Totális autonómia és a LOCKDOWN kizárólag a /api/total-autonomy/* végpontokon kezelhető.',
           code: 'USE_TOTAL_AUTONOMY_ENDPOINT',
         });
       }
       if (currentSettings.totalAutonomyEnabled && patch.sendAuditAnchorToTelegram === false) {
         return res.status(403).json({
-          error: 'SÉRTETLEN GARANCIA: Totális autonómia alatt a napi audit fej-hash Telegram horgony nem kapcsolható ki.',
+          error:
+            'SÉRTETLEN GARANCIA: Totális autonómia alatt a napi audit fej-hash Telegram horgony nem kapcsolható ki.',
           code: 'INVIOLABLE_GUARANTEE',
         });
       }
@@ -910,7 +946,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         }
         if (hasWebAuthPassword() && !hasValidHumanSessionCookie(req.headers)) {
           return res.status(401).json({
-            error: 'Biztonsági beállítások módosításához érvényes emberi Web UI munkamenet-süti szükséges.',
+            error:
+              'Biztonsági beállítások módosításához érvényes emberi Web UI munkamenet-süti szükséges.',
             code: 'HUMAN_SESSION_REQUIRED',
           });
         }
@@ -931,7 +968,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
           s.settings.execTimeoutSeconds = clampExecTimeoutSeconds(patch.execTimeoutSeconds);
         }
         if (typeof patch.longExecTimeoutSeconds === 'number') {
-          s.settings.longExecTimeoutSeconds = clampLongExecTimeoutSeconds(patch.longExecTimeoutSeconds);
+          s.settings.longExecTimeoutSeconds = clampLongExecTimeoutSeconds(
+            patch.longExecTimeoutSeconds
+          );
         }
         if (typeof patch.autoPhoenixSnapshotInFullAutonomy === 'boolean') {
           s.settings.autoPhoenixSnapshotInFullAutonomy = patch.autoPhoenixSnapshotInFullAutonomy;
@@ -944,7 +983,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.userProfile === 'string') s.settings.userProfile = patch.userProfile;
         if (patch.primaryProvider) s.settings.primaryProvider = patch.primaryProvider;
         if (patch.secondaryProvider) s.settings.secondaryProvider = patch.secondaryProvider;
-        if (typeof patch.ollamaOnlyMode === 'boolean') s.settings.ollamaOnlyMode = patch.ollamaOnlyMode;
+        if (typeof patch.ollamaOnlyMode === 'boolean')
+          s.settings.ollamaOnlyMode = patch.ollamaOnlyMode;
         if (typeof patch.ollamaUrl === 'string') s.settings.ollamaUrl = patch.ollamaUrl;
         if (typeof patch.ollamaModel === 'string') s.settings.ollamaModel = patch.ollamaModel;
         if (typeof patch.ollamaNumCtx === 'number' && patch.ollamaNumCtx >= 512) {
@@ -975,8 +1015,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.auditLogMaxEntries === 'number') {
           s.settings.auditLogMaxEntries = Math.max(100, patch.auditLogMaxEntries);
         }
-        if (typeof patch.telegramEnabled === 'boolean') s.settings.telegramEnabled = patch.telegramEnabled;
-        if (typeof patch.telegramChatId === 'string') s.settings.telegramChatId = patch.telegramChatId;
+        if (typeof patch.telegramEnabled === 'boolean')
+          s.settings.telegramEnabled = patch.telegramEnabled;
+        if (typeof patch.telegramChatId === 'string')
+          s.settings.telegramChatId = patch.telegramChatId;
         if (patch.backupSchedule) s.settings.backupSchedule = patch.backupSchedule;
         if (typeof patch.backupRsyncTarget === 'string') {
           s.settings.backupRsyncTarget = patch.backupRsyncTarget.trim();
@@ -988,25 +1030,42 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.continuousVoiceMode === 'boolean') {
           s.settings.continuousVoiceMode = patch.continuousVoiceMode;
         }
-        if (typeof patch.autoTaskRouting === 'boolean') s.settings.autoTaskRouting = patch.autoTaskRouting;
+        if (typeof patch.autoTaskRouting === 'boolean')
+          s.settings.autoTaskRouting = patch.autoTaskRouting;
         if (typeof patch.maxToolSteps === 'number' && patch.maxToolSteps >= 1) {
           s.settings.maxToolSteps = Math.min(20, Math.max(1, Math.round(patch.maxToolSteps)));
         }
-        if (patch.defaultPreset === 'fast' || patch.defaultPreset === 'deep' || patch.defaultPreset === 'precise') {
+        if (
+          patch.defaultPreset === 'fast' ||
+          patch.defaultPreset === 'deep' ||
+          patch.defaultPreset === 'precise'
+        ) {
           s.settings.defaultPreset = patch.defaultPreset;
         }
-        if (typeof patch.responseCacheEnabled === 'boolean') s.settings.responseCacheEnabled = patch.responseCacheEnabled;
-        if (typeof patch.responseCacheTtlSec === 'number') s.settings.responseCacheTtlSec = Math.max(10, patch.responseCacheTtlSec);
-        if (typeof patch.guardrailsEnabled === 'boolean') s.settings.guardrailsEnabled = patch.guardrailsEnabled;
-        if (typeof patch.guardrailBlockPii === 'boolean') s.settings.guardrailBlockPii = patch.guardrailBlockPii;
-        if (typeof patch.guardrailBlockSecrets === 'boolean') s.settings.guardrailBlockSecrets = patch.guardrailBlockSecrets;
-        if (typeof patch.guardrailBlockPromptInjection === 'boolean') s.settings.guardrailBlockPromptInjection = patch.guardrailBlockPromptInjection;
-        if (typeof patch.heartbeatEnabled === 'boolean') s.settings.heartbeatEnabled = patch.heartbeatEnabled;
-        if (typeof patch.heartbeatIntervalMinutes === 'number') s.settings.heartbeatIntervalMinutes = Math.max(1, patch.heartbeatIntervalMinutes);
-        if (typeof patch.channelPairingRequired === 'boolean') s.settings.channelPairingRequired = patch.channelPairingRequired;
-        if (typeof patch.kanbanWipLimit === 'number') s.settings.kanbanWipLimit = Math.max(1, patch.kanbanWipLimit);
-        if (typeof patch.kanbanAgingHours === 'number') s.settings.kanbanAgingHours = Math.max(1, patch.kanbanAgingHours);
-        if (typeof patch.federationEnabled === 'boolean') s.settings.federationEnabled = patch.federationEnabled;
+        if (typeof patch.responseCacheEnabled === 'boolean')
+          s.settings.responseCacheEnabled = patch.responseCacheEnabled;
+        if (typeof patch.responseCacheTtlSec === 'number')
+          s.settings.responseCacheTtlSec = Math.max(10, patch.responseCacheTtlSec);
+        if (typeof patch.guardrailsEnabled === 'boolean')
+          s.settings.guardrailsEnabled = patch.guardrailsEnabled;
+        if (typeof patch.guardrailBlockPii === 'boolean')
+          s.settings.guardrailBlockPii = patch.guardrailBlockPii;
+        if (typeof patch.guardrailBlockSecrets === 'boolean')
+          s.settings.guardrailBlockSecrets = patch.guardrailBlockSecrets;
+        if (typeof patch.guardrailBlockPromptInjection === 'boolean')
+          s.settings.guardrailBlockPromptInjection = patch.guardrailBlockPromptInjection;
+        if (typeof patch.heartbeatEnabled === 'boolean')
+          s.settings.heartbeatEnabled = patch.heartbeatEnabled;
+        if (typeof patch.heartbeatIntervalMinutes === 'number')
+          s.settings.heartbeatIntervalMinutes = Math.max(1, patch.heartbeatIntervalMinutes);
+        if (typeof patch.channelPairingRequired === 'boolean')
+          s.settings.channelPairingRequired = patch.channelPairingRequired;
+        if (typeof patch.kanbanWipLimit === 'number')
+          s.settings.kanbanWipLimit = Math.max(1, patch.kanbanWipLimit);
+        if (typeof patch.kanbanAgingHours === 'number')
+          s.settings.kanbanAgingHours = Math.max(1, patch.kanbanAgingHours);
+        if (typeof patch.federationEnabled === 'boolean')
+          s.settings.federationEnabled = patch.federationEnabled;
         if (typeof patch.instanceName === 'string' && patch.instanceName.trim()) {
           s.settings.instanceName = patch.instanceName.trim();
         }
@@ -1031,7 +1090,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.autoUpdateCheckHours === 'number' && patch.autoUpdateCheckHours >= 1) {
           s.settings.autoUpdateCheckHours = Math.max(1, patch.autoUpdateCheckHours);
         }
-        if (patch.searchProvider === 'duckduckgo' || patch.searchProvider === 'searxng' || patch.searchProvider === 'brave') {
+        if (
+          patch.searchProvider === 'duckduckgo' ||
+          patch.searchProvider === 'searxng' ||
+          patch.searchProvider === 'brave'
+        ) {
           s.settings.searchProvider = patch.searchProvider;
         }
         if (typeof patch.searxngUrl === 'string') {
@@ -1059,7 +1122,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
           s.settings.dashboardWidgets = patch.dashboardWidgets as DashboardWidgetConfig[];
         }
         if (typeof patch.ollamaAutoUnloadMinutes === 'number') {
-          s.settings.ollamaAutoUnloadMinutes = Math.max(0, Math.round(patch.ollamaAutoUnloadMinutes));
+          s.settings.ollamaAutoUnloadMinutes = Math.max(
+            0,
+            Math.round(patch.ollamaAutoUnloadMinutes)
+          );
         }
         if (typeof patch.weatherLocation === 'string' && patch.weatherLocation.trim()) {
           s.settings.weatherLocation = patch.weatherLocation.trim();
@@ -1098,7 +1164,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.sendAuditAnchorToTelegram === 'boolean') {
           s.settings.sendAuditAnchorToTelegram = patch.sendAuditAnchorToTelegram;
         }
-        if (patch.themeMode === 'light' || patch.themeMode === 'dark' || patch.themeMode === 'high_contrast') {
+        if (
+          patch.themeMode === 'light' ||
+          patch.themeMode === 'dark' ||
+          patch.themeMode === 'high_contrast'
+        ) {
           s.settings.themeMode = patch.themeMode;
         }
         if (typeof patch.privacyMaskEnabled === 'boolean') {
@@ -1107,7 +1177,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.nightShiftEnabled === 'boolean') {
           s.settings.nightShiftEnabled = patch.nightShiftEnabled;
         }
-        if (typeof patch.nightShiftIntervalMinutes === 'number' && patch.nightShiftIntervalMinutes >= 5) {
+        if (
+          typeof patch.nightShiftIntervalMinutes === 'number' &&
+          patch.nightShiftIntervalMinutes >= 5
+        ) {
           s.settings.nightShiftIntervalMinutes = Math.round(patch.nightShiftIntervalMinutes);
         }
         if (typeof patch.redTeamEnabled === 'boolean') {
@@ -1145,8 +1218,14 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.hardwareAutoOptimize === 'boolean') {
           s.settings.hardwareAutoOptimize = patch.hardwareAutoOptimize;
         }
-        if (typeof patch.ramWatchdogThresholdPercent === 'number' && patch.ramWatchdogThresholdPercent >= 50) {
-          s.settings.ramWatchdogThresholdPercent = Math.min(98, Math.round(patch.ramWatchdogThresholdPercent));
+        if (
+          typeof patch.ramWatchdogThresholdPercent === 'number' &&
+          patch.ramWatchdogThresholdPercent >= 50
+        ) {
+          s.settings.ramWatchdogThresholdPercent = Math.min(
+            98,
+            Math.round(patch.ramWatchdogThresholdPercent)
+          );
         }
         if (typeof patch.sdCardSparingMode === 'boolean') {
           s.settings.sdCardSparingMode = patch.sdCardSparingMode;
@@ -1157,10 +1236,16 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.telegramVoiceReplyEnabled === 'boolean') {
           s.settings.telegramVoiceReplyEnabled = patch.telegramVoiceReplyEnabled;
         }
-        if (typeof patch.morningBriefTime === 'string' && /^\d{2}:\d{2}$/.test(patch.morningBriefTime.trim())) {
+        if (
+          typeof patch.morningBriefTime === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.morningBriefTime.trim())
+        ) {
           s.settings.morningBriefTime = patch.morningBriefTime.trim();
         }
-        if (typeof patch.eveningBriefTime === 'string' && /^\d{2}:\d{2}$/.test(patch.eveningBriefTime.trim())) {
+        if (
+          typeof patch.eveningBriefTime === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.eveningBriefTime.trim())
+        ) {
           s.settings.eveningBriefTime = patch.eveningBriefTime.trim();
         }
         if (typeof patch.inboxTriageEnabled === 'boolean') {
@@ -1169,7 +1254,12 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.selfHealingDaemonEnabled === 'boolean') {
           s.settings.selfHealingDaemonEnabled = patch.selfHealingDaemonEnabled;
         }
-        if (typeof patch.gpioFanPin === 'number' && Number.isInteger(patch.gpioFanPin) && patch.gpioFanPin >= 0 && patch.gpioFanPin <= 53) {
+        if (
+          typeof patch.gpioFanPin === 'number' &&
+          Number.isInteger(patch.gpioFanPin) &&
+          patch.gpioFanPin >= 0 &&
+          patch.gpioFanPin <= 53
+        ) {
           s.settings.gpioFanPin = patch.gpioFanPin;
         } else if (patch.gpioFanPin === undefined || patch.gpioFanPin === null) {
           // leave unchanged unless explicitly cleared
@@ -1186,8 +1276,14 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.meshOffloadEnabled === 'boolean') {
           s.settings.meshOffloadEnabled = patch.meshOffloadEnabled;
         }
-        if (typeof patch.speedtestIntervalMinutes === 'number' && patch.speedtestIntervalMinutes >= 5) {
-          s.settings.speedtestIntervalMinutes = Math.min(1440, Math.round(patch.speedtestIntervalMinutes));
+        if (
+          typeof patch.speedtestIntervalMinutes === 'number' &&
+          patch.speedtestIntervalMinutes >= 5
+        ) {
+          s.settings.speedtestIntervalMinutes = Math.min(
+            1440,
+            Math.round(patch.speedtestIntervalMinutes)
+          );
         }
         if (
           patch.operatingMode === 'normal' ||
@@ -1210,10 +1306,19 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.telegramStreamEdit === 'boolean') {
           s.settings.telegramStreamEdit = patch.telegramStreamEdit;
         }
-        if (typeof patch.telegramMessageDebounceMs === 'number' && patch.telegramMessageDebounceMs >= 0) {
-          s.settings.telegramMessageDebounceMs = Math.min(5000, Math.round(patch.telegramMessageDebounceMs));
+        if (
+          typeof patch.telegramMessageDebounceMs === 'number' &&
+          patch.telegramMessageDebounceMs >= 0
+        ) {
+          s.settings.telegramMessageDebounceMs = Math.min(
+            5000,
+            Math.round(patch.telegramMessageDebounceMs)
+          );
         }
-        if (typeof patch.currencyAlertThresholdHuf === 'number' && patch.currencyAlertThresholdHuf >= 0) {
+        if (
+          typeof patch.currencyAlertThresholdHuf === 'number' &&
+          patch.currencyAlertThresholdHuf >= 0
+        ) {
           s.settings.currencyAlertThresholdHuf = Math.round(patch.currencyAlertThresholdHuf);
         }
         if (typeof patch.dailyCloudCostFallbackToOllama === 'boolean') {
@@ -1223,37 +1328,67 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
           s.settings.autoWatchdogRollbackEnabled = patch.autoWatchdogRollbackEnabled;
         }
         if (typeof patch.watchdogTimeoutSeconds === 'number' && patch.watchdogTimeoutSeconds >= 5) {
-          s.settings.watchdogTimeoutSeconds = Math.min(120, Math.round(patch.watchdogTimeoutSeconds));
+          s.settings.watchdogTimeoutSeconds = Math.min(
+            120,
+            Math.round(patch.watchdogTimeoutSeconds)
+          );
         }
-        if (typeof patch.circuitBreakerMaxFailures === 'number' && patch.circuitBreakerMaxFailures >= 2) {
-          s.settings.circuitBreakerMaxFailures = Math.min(20, Math.round(patch.circuitBreakerMaxFailures));
+        if (
+          typeof patch.circuitBreakerMaxFailures === 'number' &&
+          patch.circuitBreakerMaxFailures >= 2
+        ) {
+          s.settings.circuitBreakerMaxFailures = Math.min(
+            20,
+            Math.round(patch.circuitBreakerMaxFailures)
+          );
         }
-        if (typeof patch.circuitBreakerDailyActionCap === 'number' && patch.circuitBreakerDailyActionCap >= 5) {
-          s.settings.circuitBreakerDailyActionCap = Math.min(500, Math.round(patch.circuitBreakerDailyActionCap));
+        if (
+          typeof patch.circuitBreakerDailyActionCap === 'number' &&
+          patch.circuitBreakerDailyActionCap >= 5
+        ) {
+          s.settings.circuitBreakerDailyActionCap = Math.min(
+            500,
+            Math.round(patch.circuitBreakerDailyActionCap)
+          );
         }
         if (typeof patch.exceptionTelegramSummaryHour === 'number') {
-          s.settings.exceptionTelegramSummaryHour = Math.min(23, Math.max(0, Math.round(patch.exceptionTelegramSummaryHour)));
+          s.settings.exceptionTelegramSummaryHour = Math.min(
+            23,
+            Math.max(0, Math.round(patch.exceptionTelegramSummaryHour))
+          );
         }
         // Smart features v10 toggles & parameters (A2-A4, B5-B11)
-        if (typeof patch.skillAutoImproveEnabled === 'boolean') s.settings.skillAutoImproveEnabled = patch.skillAutoImproveEnabled;
-        if (typeof patch.weeklyBenchmarkEnabled === 'boolean') s.settings.weeklyBenchmarkEnabled = patch.weeklyBenchmarkEnabled;
-        if (typeof patch.mcpAutoDiscoverEnabled === 'boolean') s.settings.mcpAutoDiscoverEnabled = patch.mcpAutoDiscoverEnabled;
-        if (typeof patch.mcpCatalogPath === 'string') s.settings.mcpCatalogPath = patch.mcpCatalogPath.trim();
-        if (typeof patch.mcpCatalogUrl === 'string') s.settings.mcpCatalogUrl = patch.mcpCatalogUrl.trim();
+        if (typeof patch.skillAutoImproveEnabled === 'boolean')
+          s.settings.skillAutoImproveEnabled = patch.skillAutoImproveEnabled;
+        if (typeof patch.weeklyBenchmarkEnabled === 'boolean')
+          s.settings.weeklyBenchmarkEnabled = patch.weeklyBenchmarkEnabled;
+        if (typeof patch.mcpAutoDiscoverEnabled === 'boolean')
+          s.settings.mcpAutoDiscoverEnabled = patch.mcpAutoDiscoverEnabled;
+        if (typeof patch.mcpCatalogPath === 'string')
+          s.settings.mcpCatalogPath = patch.mcpCatalogPath.trim();
+        if (typeof patch.mcpCatalogUrl === 'string')
+          s.settings.mcpCatalogUrl = patch.mcpCatalogUrl.trim();
         if (Array.isArray(patch.mcpWhitelistedCatalogSources)) {
-          s.settings.mcpWhitelistedCatalogSources = patch.mcpWhitelistedCatalogSources.map((x) => String(x).trim()).filter(Boolean);
+          s.settings.mcpWhitelistedCatalogSources = patch.mcpWhitelistedCatalogSources
+            .map((x) => String(x).trim())
+            .filter(Boolean);
         }
         if (Array.isArray(patch.mcpWhitelistedStdioCommands)) {
-          s.settings.mcpWhitelistedStdioCommands = patch.mcpWhitelistedStdioCommands.map((x) => String(x).trim()).filter(Boolean);
+          s.settings.mcpWhitelistedStdioCommands = patch.mcpWhitelistedStdioCommands
+            .map((x) => String(x).trim())
+            .filter(Boolean);
         }
         if (Array.isArray(patch.mcpWhitelistedHttpHosts)) {
           s.settings.mcpWhitelistedHttpHosts = patch.mcpWhitelistedHttpHosts
             .map((x) => String(x).trim().toLowerCase())
             .filter(Boolean);
         }
-        if (typeof patch.morningNightReportEnabled === 'boolean') s.settings.morningNightReportEnabled = patch.morningNightReportEnabled;
-        if (typeof patch.ruleAutomationsEnabled === 'boolean') s.settings.ruleAutomationsEnabled = patch.ruleAutomationsEnabled;
-        if (typeof patch.externalEncryptedBackupEnabled === 'boolean') s.settings.externalEncryptedBackupEnabled = patch.externalEncryptedBackupEnabled;
+        if (typeof patch.morningNightReportEnabled === 'boolean')
+          s.settings.morningNightReportEnabled = patch.morningNightReportEnabled;
+        if (typeof patch.ruleAutomationsEnabled === 'boolean')
+          s.settings.ruleAutomationsEnabled = patch.ruleAutomationsEnabled;
+        if (typeof patch.externalEncryptedBackupEnabled === 'boolean')
+          s.settings.externalEncryptedBackupEnabled = patch.externalEncryptedBackupEnabled;
         if (
           patch.externalBackupType === 'none' ||
           patch.externalBackupType === 'usb_mount' ||
@@ -1262,12 +1397,18 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         ) {
           s.settings.externalBackupType = patch.externalBackupType;
         }
-        if (typeof patch.externalBackupTarget === 'string') s.settings.externalBackupTarget = patch.externalBackupTarget.trim();
-        if (typeof patch.externalBackupS3Bucket === 'string') s.settings.externalBackupS3Bucket = patch.externalBackupS3Bucket.trim();
-        if (typeof patch.externalBackupS3Region === 'string') s.settings.externalBackupS3Region = patch.externalBackupS3Region.trim();
-        if (typeof patch.externalBackupS3Endpoint === 'string') s.settings.externalBackupS3Endpoint = patch.externalBackupS3Endpoint.trim();
-        if (typeof patch.costEnergyMonitorEnabled === 'boolean') s.settings.costEnergyMonitorEnabled = patch.costEnergyMonitorEnabled;
-        if (typeof patch.hostTdpWatts === 'number' && patch.hostTdpWatts >= 1) s.settings.hostTdpWatts = Math.min(2000, patch.hostTdpWatts);
+        if (typeof patch.externalBackupTarget === 'string')
+          s.settings.externalBackupTarget = patch.externalBackupTarget.trim();
+        if (typeof patch.externalBackupS3Bucket === 'string')
+          s.settings.externalBackupS3Bucket = patch.externalBackupS3Bucket.trim();
+        if (typeof patch.externalBackupS3Region === 'string')
+          s.settings.externalBackupS3Region = patch.externalBackupS3Region.trim();
+        if (typeof patch.externalBackupS3Endpoint === 'string')
+          s.settings.externalBackupS3Endpoint = patch.externalBackupS3Endpoint.trim();
+        if (typeof patch.costEnergyMonitorEnabled === 'boolean')
+          s.settings.costEnergyMonitorEnabled = patch.costEnergyMonitorEnabled;
+        if (typeof patch.hostTdpWatts === 'number' && patch.hostTdpWatts >= 1)
+          s.settings.hostTdpWatts = Math.min(2000, patch.hostTdpWatts);
         if (typeof patch.electricityPricePerKwh === 'number' && patch.electricityPricePerKwh >= 0) {
           s.settings.electricityPricePerKwh = patch.electricityPricePerKwh;
         }
@@ -1283,18 +1424,35 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.smartHomeHabitLearningEnabled === 'boolean') {
           s.settings.smartHomeHabitLearningEnabled = patch.smartHomeHabitLearningEnabled;
         }
-        if (typeof patch.webPushEnabled === 'boolean') s.settings.webPushEnabled = patch.webPushEnabled;
-        if (typeof patch.voiceControlEnabled === 'boolean') s.settings.voiceControlEnabled = patch.voiceControlEnabled;
-        if (patch.routingPreset === 'eco' || patch.routingPreset === 'balanced' || patch.routingPreset === 'max_quality') {
+        if (typeof patch.webPushEnabled === 'boolean')
+          s.settings.webPushEnabled = patch.webPushEnabled;
+        if (typeof patch.voiceControlEnabled === 'boolean')
+          s.settings.voiceControlEnabled = patch.voiceControlEnabled;
+        if (
+          patch.routingPreset === 'eco' ||
+          patch.routingPreset === 'balanced' ||
+          patch.routingPreset === 'max_quality'
+        ) {
           s.settings.routingPreset = patch.routingPreset;
         }
         if (typeof patch.promptBudgetGuardUsd === 'number' && patch.promptBudgetGuardUsd >= 0.01) {
-          s.settings.promptBudgetGuardUsd = Math.min(100, Number(patch.promptBudgetGuardUsd.toFixed(4)));
+          s.settings.promptBudgetGuardUsd = Math.min(
+            100,
+            Number(patch.promptBudgetGuardUsd.toFixed(4))
+          );
         }
-        if (typeof patch.defaultSolarLat === 'number' && patch.defaultSolarLat >= -90 && patch.defaultSolarLat <= 90) {
+        if (
+          typeof patch.defaultSolarLat === 'number' &&
+          patch.defaultSolarLat >= -90 &&
+          patch.defaultSolarLat <= 90
+        ) {
           s.settings.defaultSolarLat = Number(patch.defaultSolarLat.toFixed(4));
         }
-        if (typeof patch.defaultSolarLon === 'number' && patch.defaultSolarLon >= -180 && patch.defaultSolarLon <= 180) {
+        if (
+          typeof patch.defaultSolarLon === 'number' &&
+          patch.defaultSolarLon >= -180 &&
+          patch.defaultSolarLon <= 180
+        ) {
           s.settings.defaultSolarLon = Number(patch.defaultSolarLon.toFixed(4));
         }
         if (patch.holidayCountry === 'HU') {
@@ -1304,26 +1462,48 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
           s.settings.agentAskWhenUncertain = patch.agentAskWhenUncertain;
         }
         // Batch 04 Smart Home & Comms settings (privacy switches guarded against agent header)
-        if (typeof patch.energyKwhPriceHuf === 'number' && Number.isFinite(patch.energyKwhPriceHuf) && patch.energyKwhPriceHuf >= 1) {
+        if (
+          typeof patch.energyKwhPriceHuf === 'number' &&
+          Number.isFinite(patch.energyKwhPriceHuf) &&
+          patch.energyKwhPriceHuf >= 1
+        ) {
           s.settings.energyKwhPriceHuf = Math.min(2000, Math.round(patch.energyKwhPriceHuf));
         }
-        if (typeof patch.smarthomePresenceHomeDelayMin === 'number' && Number.isFinite(patch.smarthomePresenceHomeDelayMin)) {
-          s.settings.smarthomePresenceHomeDelayMin = Math.max(0, Math.min(60, Math.round(patch.smarthomePresenceHomeDelayMin)));
+        if (
+          typeof patch.smarthomePresenceHomeDelayMin === 'number' &&
+          Number.isFinite(patch.smarthomePresenceHomeDelayMin)
+        ) {
+          s.settings.smarthomePresenceHomeDelayMin = Math.max(
+            0,
+            Math.min(60, Math.round(patch.smarthomePresenceHomeDelayMin))
+          );
         }
-        if (typeof patch.cameraCloudUploadAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.cameraCloudUploadAllowed === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.cameraCloudUploadAllowed = patch.cameraCloudUploadAllowed;
         }
         if (typeof patch.quietHoursEnabled === 'boolean') {
           s.settings.quietHoursEnabled = patch.quietHoursEnabled;
         }
-        if (typeof patch.quietHoursStart === 'string' && /^\d{2}:\d{2}$/.test(patch.quietHoursStart.trim())) {
+        if (
+          typeof patch.quietHoursStart === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.quietHoursStart.trim())
+        ) {
           s.settings.quietHoursStart = patch.quietHoursStart.trim();
         }
-        if (typeof patch.quietHoursEnd === 'string' && /^\d{2}:\d{2}$/.test(patch.quietHoursEnd.trim())) {
+        if (
+          typeof patch.quietHoursEnd === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.quietHoursEnd.trim())
+        ) {
           s.settings.quietHoursEnd = patch.quietHoursEnd.trim();
         }
         if (typeof patch.digestIntervalMinutes === 'number' && patch.digestIntervalMinutes >= 5) {
-          s.settings.digestIntervalMinutes = Math.min(1440, Math.round(patch.digestIntervalMinutes));
+          s.settings.digestIntervalMinutes = Math.min(
+            1440,
+            Math.round(patch.digestIntervalMinutes)
+          );
         }
         if (typeof patch.multilingualAutoReplyEnabled === 'boolean') {
           s.settings.multilingualAutoReplyEnabled = patch.multilingualAutoReplyEnabled;
@@ -1357,7 +1537,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         ) {
           s.settings.familyActiveRole = patch.familyActiveRole;
         }
-        if (typeof patch.defaultTravelOriginCity === 'string' && patch.defaultTravelOriginCity.trim()) {
+        if (
+          typeof patch.defaultTravelOriginCity === 'string' &&
+          patch.defaultTravelOriginCity.trim()
+        ) {
           s.settings.defaultTravelOriginCity = patch.defaultTravelOriginCity.trim().slice(0, 80);
         }
         if (typeof patch.robotsRespectEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
@@ -1370,28 +1553,55 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.sqlReadOnlyEnforced === 'boolean' && !req.headers['x-novaswarm-tool']) {
           s.settings.sqlReadOnlyEnforced = patch.sqlReadOnlyEnforced;
         }
-        if (typeof patch.integrationsWriteEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.integrationsWriteEnabled === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.integrationsWriteEnabled = patch.integrationsWriteEnabled;
         }
-        if (typeof patch.integrationsDefaultTimeoutMs === 'number' && Number.isFinite(patch.integrationsDefaultTimeoutMs)) {
-          s.settings.integrationsDefaultTimeoutMs = Math.max(500, Math.min(30_000, Math.round(patch.integrationsDefaultTimeoutMs)));
+        if (
+          typeof patch.integrationsDefaultTimeoutMs === 'number' &&
+          Number.isFinite(patch.integrationsDefaultTimeoutMs)
+        ) {
+          s.settings.integrationsDefaultTimeoutMs = Math.max(
+            500,
+            Math.min(30_000, Math.round(patch.integrationsDefaultTimeoutMs))
+          );
         }
         // Batch 09 Privacy & Risk-based Autonomy controls (tamper-guarded against agent tool header)
-        if (typeof patch.privacyLocalOnlySensitive === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.privacyLocalOnlySensitive === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.privacyLocalOnlySensitive = patch.privacyLocalOnlySensitive;
         }
         if (typeof patch.privacyAutoMaskInbound === 'boolean' && !req.headers['x-novaswarm-tool']) {
           s.settings.privacyAutoMaskInbound = patch.privacyAutoMaskInbound;
         }
-        if (typeof patch.riskBasedPostAlertInFullMode === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.riskBasedPostAlertInFullMode === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.riskBasedPostAlertInFullMode = patch.riskBasedPostAlertInFullMode;
         }
         // Batch 10 Voice profile, quiet mode, file sharing & QA controls (tamper-guarded against agent tool header)
-        if (typeof patch.voiceProfileSpeed === 'number' && Number.isFinite(patch.voiceProfileSpeed)) {
-          s.settings.voiceProfileSpeed = Math.max(0.5, Math.min(2.0, Number(patch.voiceProfileSpeed.toFixed(2))));
+        if (
+          typeof patch.voiceProfileSpeed === 'number' &&
+          Number.isFinite(patch.voiceProfileSpeed)
+        ) {
+          s.settings.voiceProfileSpeed = Math.max(
+            0.5,
+            Math.min(2.0, Number(patch.voiceProfileSpeed.toFixed(2)))
+          );
         }
-        if (typeof patch.voiceProfilePitch === 'number' && Number.isFinite(patch.voiceProfilePitch)) {
-          s.settings.voiceProfilePitch = Math.max(0.5, Math.min(2.0, Number(patch.voiceProfilePitch.toFixed(2))));
+        if (
+          typeof patch.voiceProfilePitch === 'number' &&
+          Number.isFinite(patch.voiceProfilePitch)
+        ) {
+          s.settings.voiceProfilePitch = Math.max(
+            0.5,
+            Math.min(2.0, Number(patch.voiceProfilePitch.toFixed(2)))
+          );
         }
         if (typeof patch.voiceProfileVoiceName === 'string' && patch.voiceProfileVoiceName.trim()) {
           s.settings.voiceProfileVoiceName = patch.voiceProfileVoiceName.trim().slice(0, 64);
@@ -1399,19 +1609,31 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         if (typeof patch.voiceNightQuietEnabled === 'boolean') {
           s.settings.voiceNightQuietEnabled = patch.voiceNightQuietEnabled;
         }
-        if (typeof patch.voiceNightQuietStart === 'string' && /^\d{2}:\d{2}$/.test(patch.voiceNightQuietStart.trim())) {
+        if (
+          typeof patch.voiceNightQuietStart === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.voiceNightQuietStart.trim())
+        ) {
           s.settings.voiceNightQuietStart = patch.voiceNightQuietStart.trim();
         }
-        if (typeof patch.voiceNightQuietEnd === 'string' && /^\d{2}:\d{2}$/.test(patch.voiceNightQuietEnd.trim())) {
+        if (
+          typeof patch.voiceNightQuietEnd === 'string' &&
+          /^\d{2}:\d{2}$/.test(patch.voiceNightQuietEnd.trim())
+        ) {
           s.settings.voiceNightQuietEnd = patch.voiceNightQuietEnd.trim();
         }
         if (typeof patch.voiceActionFeedbackEnabled === 'boolean') {
           s.settings.voiceActionFeedbackEnabled = patch.voiceActionFeedbackEnabled;
         }
-        if (typeof patch.voiceSmartHomeWriteEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.voiceSmartHomeWriteEnabled === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.voiceSmartHomeWriteEnabled = patch.voiceSmartHomeWriteEnabled;
         }
-        if (typeof patch.downloadManagerAllowExternal === 'boolean' && !req.headers['x-novaswarm-tool']) {
+        if (
+          typeof patch.downloadManagerAllowExternal === 'boolean' &&
+          !req.headers['x-novaswarm-tool']
+        ) {
           s.settings.downloadManagerAllowExternal = patch.downloadManagerAllowExternal;
         }
         if (typeof patch.syncthingUrl === 'string') {
@@ -1455,7 +1677,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       }
       const entry = addProviderKey(provider, rawKey, label, projectId);
       const geminiProjectReport =
-        provider === 'gemini' ? analyzeGeminiProjectSharing(getState().settings.providerKeys.gemini) : undefined;
+        provider === 'gemini'
+          ? analyzeGeminiProjectSharing(getState().settings.providerKeys.gemini)
+          : undefined;
       broadcastEvent('state:updated');
       res.json({ ok: true, entry, geminiProjectReport });
     } catch (err) {
@@ -1532,7 +1756,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.get('/providers/matrix', (req, res) => {
     const state = getState();
-    const taskType = (typeof req.query.taskType === 'string' ? req.query.taskType : 'simple_fast') as import('../../shared/types').TaskType;
+    const taskType = (
+      typeof req.query.taskType === 'string' ? req.query.taskType : 'simple_fast'
+    ) as import('../../shared/types').TaskType;
     res.json({
       matrix: state.keyModelMatrix || [],
       geminiProjectReport: analyzeGeminiProjectSharing(state.settings.providerKeys.gemini || []),
@@ -1553,7 +1779,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     }
     updateState((s) => {
       s.settings.taskModelRankingOverrides = s.settings.taskModelRankingOverrides || {};
-      s.settings.taskModelRankingOverrides[taskType] = models.map((m) => String(m).trim()).filter(Boolean);
+      s.settings.taskModelRankingOverrides[taskType] = models
+        .map((m) => String(m).trim())
+        .filter(Boolean);
     });
     broadcastEvent('state:updated');
     res.json({ ok: true, overrides: getState().settings.taskModelRankingOverrides });
@@ -1583,7 +1811,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/providers/ollama/reselect', async (req, res) => {
     try {
-      const { pullMissing = true, runBenchmark = false, checkRemoteRegistry = false } = (req.body || {}) as {
+      const {
+        pullMissing = true,
+        runBenchmark = false,
+        checkRemoteRegistry = false,
+      } = (req.body || {}) as {
         pullMissing?: boolean;
         runBenchmark?: boolean;
         checkRemoteRegistry?: boolean;
@@ -1807,7 +2039,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         content: string;
         preset?: ExecutionPreset;
       };
-      if (!content?.trim()) return res.status(400).json({ error: 'Kérdés kötelező a konziliumhoz.' });
+      if (!content?.trim())
+        return res.status(400).json({ error: 'Kérdés kötelező a konziliumhoz.' });
       const state = getState();
       const result = await handleCouncilTurn({
         threadId: threadId || state.threads[0]?.id || 'thread-main',
@@ -1824,7 +2057,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/chat/fork', (req, res) => {
     try {
       const { threadId, messageId } = req.body as { threadId: string; messageId: string };
-      if (!threadId || !messageId) return res.status(400).json({ error: 'Szál és üzenet ID kötelező.' });
+      if (!threadId || !messageId)
+        return res.status(400).json({ error: 'Szál és üzenet ID kötelező.' });
       const out = forkThreadFromMessage(threadId, messageId);
       broadcastEvent('state:updated');
       res.json(out);
@@ -1858,7 +2092,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     if (!title?.trim() || !command?.trim() || !body?.trim()) {
       return res.status(400).json({ error: 'Cím, /parancs és sablon szöveg kötelező.' });
     }
-    const cleanCmd = command.trim().startsWith('/') ? command.trim().toLowerCase() : `/${command.trim().toLowerCase()}`;
+    const cleanCmd = command.trim().startsWith('/')
+      ? command.trim().toLowerCase()
+      : `/${command.trim().toLowerCase()}`;
     const tpl: PromptTemplate = {
       id: `tpl-${crypto.randomUUID().slice(0, 6)}`,
       title: title.trim(),
@@ -1940,7 +2176,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         dataBase64: string;
         languageHint?: string;
       };
-      if (!dataBase64?.trim()) return res.status(400).json({ error: 'Hanganyag (base64) kötelező.' });
+      if (!dataBase64?.trim())
+        return res.status(400).json({ error: 'Hanganyag (base64) kötelező.' });
       const result = await transcribeAudioBuffer({
         mimeType: mimeType || 'audio/webm',
         dataBase64,
@@ -1992,14 +2229,18 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       if (typeof patch.systemPrompt === 'string') target.systemPrompt = patch.systemPrompt;
       if (typeof patch.modelId === 'string') target.modelId = patch.modelId;
       if (patch.providerId) target.providerId = patch.providerId;
-      if (typeof patch.webSearchEnabled === 'boolean') target.webSearchEnabled = patch.webSearchEnabled;
+      if (typeof patch.webSearchEnabled === 'boolean')
+        target.webSearchEnabled = patch.webSearchEnabled;
       if (typeof patch.hostExecutionEnabled === 'boolean') {
         target.hostExecutionEnabled = patch.hostExecutionEnabled;
       }
       if (typeof patch.active === 'boolean' && !target.isSupervisor) target.active = patch.active;
-      if (typeof patch.telegramBotEnabled === 'boolean') target.telegramBotEnabled = patch.telegramBotEnabled;
-      if (typeof patch.telegramBotUsername === 'string') target.telegramBotUsername = patch.telegramBotUsername.trim();
-      if (typeof patch.dailyBudgetUsd === 'number') target.dailyBudgetUsd = Math.max(0, patch.dailyBudgetUsd);
+      if (typeof patch.telegramBotEnabled === 'boolean')
+        target.telegramBotEnabled = patch.telegramBotEnabled;
+      if (typeof patch.telegramBotUsername === 'string')
+        target.telegramBotUsername = patch.telegramBotUsername.trim();
+      if (typeof patch.dailyBudgetUsd === 'number')
+        target.dailyBudgetUsd = Math.max(0, patch.dailyBudgetUsd);
       if (patch.voiceReplyMode) target.voiceReplyMode = patch.voiceReplyMode;
       if (Array.isArray(patch.allowedMcpIds)) target.allowedMcpIds = patch.allowedMcpIds;
       if (Array.isArray(patch.modelChain)) target.modelChain = patch.modelChain;
@@ -2069,7 +2310,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       blockedBy: Array.isArray(blockedBy) ? blockedBy : [],
       gitBranch: gitBranch?.trim() || undefined,
       sprintName: sprintName?.trim() || undefined,
-      estimatedMinutes: typeof estimatedMinutes === 'number' && Number.isFinite(estimatedMinutes) ? estimatedMinutes : undefined,
+      estimatedMinutes:
+        typeof estimatedMinutes === 'number' && Number.isFinite(estimatedMinutes)
+          ? estimatedMinutes
+          : undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -2087,7 +2331,19 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.patch('/kanban/:id', (req, res) => {
-    const { status, title, description, assignedAgentId, priority, archived, blockedBy, gitBranch, sprintName, estimatedMinutes, actualMinutes } = req.body as {
+    const {
+      status,
+      title,
+      description,
+      assignedAgentId,
+      priority,
+      archived,
+      blockedBy,
+      gitBranch,
+      sprintName,
+      estimatedMinutes,
+      actualMinutes,
+    } = req.body as {
       status?: KanbanStatus;
       title?: string;
       description?: string;
@@ -2113,7 +2369,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       if (Array.isArray(blockedBy)) target.blockedBy = blockedBy;
       if (typeof gitBranch === 'string') target.gitBranch = gitBranch.trim() || undefined;
       if (typeof sprintName === 'string') target.sprintName = sprintName.trim() || undefined;
-      if (typeof estimatedMinutes === 'number') target.estimatedMinutes = Math.max(0, estimatedMinutes);
+      if (typeof estimatedMinutes === 'number')
+        target.estimatedMinutes = Math.max(0, estimatedMinutes);
       if (typeof actualMinutes === 'number') target.actualMinutes = Math.max(0, actualMinutes);
       target.updatedAt = new Date().toISOString();
       card = target;
@@ -2271,7 +2528,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const card: KanbanCard = {
       id: `card-${crypto.randomUUID().slice(0, 8)}`,
       title: idea.title,
-      description: `${idea.description}\n(Ötletláda Impact=${idea.impact}, Effort=${idea.effort}, Score=${idea.score})`.trim(),
+      description:
+        `${idea.description}\n(Ötletláda Impact=${idea.impact}, Effort=${idea.effort}, Score=${idea.score})`.trim(),
       status: 'todo',
       assignedAgentId: firstAgentId,
       priority: idea.score >= 2 ? 'high' : 'medium',
@@ -2310,7 +2568,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   // Tiered Hybrid Memory, Graph & Dreaming
   router.post('/memory/search', async (req, res) => {
     const { query, tier } = req.body as { query: string; tier?: MemoryTier | 'all' };
-    const results = await searchMemoriesAsync(query || '', 12, { tier: tier || 'all', reinforce: true });
+    const results = await searchMemoriesAsync(query || '', 12, {
+      tier: tier || 'all',
+      reinforce: true,
+    });
     res.json({ results });
   });
 
@@ -2477,8 +2738,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         action === 'screenshot'
           ? 'screenshot'
           : action === 'extract_links'
-          ? 'extract_links'
-          : 'navigate_dom';
+            ? 'extract_links'
+            : 'navigate_dom';
       const out = await runHeadlessBrowserAction({ url: url.trim(), action: mappedAction });
       res.json(out);
     } catch (err) {
@@ -2583,7 +2844,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/skills/import', (req, res) => {
     try {
-      const items = Array.isArray(req.body?.skills) ? req.body.skills : Array.isArray(req.body) ? req.body : [];
+      const items = Array.isArray(req.body?.skills)
+        ? req.body.skills
+        : Array.isArray(req.body)
+          ? req.body
+          : [];
       const result = importSkillsBundle(items);
       broadcastEvent('state:updated');
       res.json(result);
@@ -2632,27 +2897,38 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp', (req, res) => {
     try {
-      const { name, description, endpointUrl, authType, transport, command, args, requestedPermissions, riskLevel } =
-        (req.body || {}) as {
-          name: string;
-          description?: string;
-          endpointUrl?: string;
-          authType?: McpAuthType;
-          transport?: McpTransport;
-          command?: string;
-          args?: string[] | string;
-          requestedPermissions?: string[];
-          riskLevel?: 'low' | 'medium' | 'high';
-        };
+      const {
+        name,
+        description,
+        endpointUrl,
+        authType,
+        transport,
+        command,
+        args,
+        requestedPermissions,
+        riskLevel,
+      } = (req.body || {}) as {
+        name: string;
+        description?: string;
+        endpointUrl?: string;
+        authType?: McpAuthType;
+        transport?: McpTransport;
+        command?: string;
+        args?: string[] | string;
+        requestedPermissions?: string[];
+        riskLevel?: 'low' | 'medium' | 'high';
+      };
       const isStdio = transport === 'stdio';
       if (!name?.trim() || (!isStdio && !endpointUrl?.trim()) || (isStdio && !command?.trim())) {
-        return res.status(400).json({ error: 'MCP név és végpont URL (vagy stdio parancs) kötelező.' });
+        return res
+          .status(400)
+          .json({ error: 'MCP név és végpont URL (vagy stdio parancs) kötelező.' });
       }
       const parsedArgs = Array.isArray(args)
         ? args.map((a) => String(a).trim()).filter(Boolean)
         : typeof args === 'string'
-        ? args.split(/\s+/).filter(Boolean)
-        : undefined;
+          ? args.split(/\s+/).filter(Boolean)
+          : undefined;
 
       const template: CatalogTemplate = {
         name: name.trim(),
@@ -2759,12 +3035,16 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/pending/:id/resolve', async (req, res) => {
     try {
-      const { decision, autoTest } = (req.body || {}) as { decision?: 'approved' | 'rejected'; autoTest?: boolean };
+      const { decision, autoTest } = (req.body || {}) as {
+        decision?: 'approved' | 'rejected';
+        autoTest?: boolean;
+      };
       if (decision !== 'approved' && decision !== 'rejected') {
         return res.status(400).json({ error: 'Érvényes decision szükséges: approved | rejected.' });
       }
       const out = await resolvePendingMcpInstall(req.params.id, decision, Boolean(autoTest));
-      if (!out.pending) return res.status(404).json({ error: 'Függő MCP telepítés nem található.' });
+      if (!out.pending)
+        return res.status(404).json({ error: 'Függő MCP telepítés nem található.' });
       broadcastEvent('state:updated');
       res.json(out);
     } catch (err) {
@@ -2838,7 +3118,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/autonomous-discover', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body ||
+        {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
         catalogPath?: string;
@@ -2865,7 +3146,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/mcp/evaluate-roi', async (req, res) => {
     try {
-      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body || {}) as {
+      const { capabilityQuery, catalogUrl, catalogPath, catalogItems, autoTest } = (req.body ||
+        {}) as {
         capabilityQuery?: string;
         catalogUrl?: string;
         catalogPath?: string;
@@ -2911,7 +3193,13 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     if (!name?.trim() || !webhookUrl?.trim()) {
       return res.status(400).json({ error: 'Csatlakozó név és webhook URL kötelező.' });
     }
-    const connector = createChannelConnector({ type: type || 'webhook', name, webhookUrl, secret, defaultAgentId });
+    const connector = createChannelConnector({
+      type: type || 'webhook',
+      name,
+      webhookUrl,
+      secret,
+      defaultAgentId,
+    });
     broadcastEvent('state:updated');
     res.json({ connector });
   });
@@ -2922,7 +3210,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       channelId?: string;
       botToken?: string;
     };
-    const updated = updateChannelPollingConfig(req.params.id, { pollingEnabled, channelId, botToken });
+    const updated = updateChannelPollingConfig(req.params.id, {
+      pollingEnabled,
+      channelId,
+      botToken,
+    });
     if (!updated) return res.status(404).json({ error: 'Csatlakozó nem található.' });
     broadcastEvent('state:updated');
     res.json({ connector: updated });
@@ -2941,7 +3233,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/channels/:id/test', async (req, res) => {
-    const result = await sendToChannelConnector(req.params.id, 'NovaSwarm csatorna kapcsolat-teszt (OK)');
+    const result = await sendToChannelConnector(
+      req.params.id,
+      'NovaSwarm csatorna kapcsolat-teszt (OK)'
+    );
     broadcastEvent('state:updated');
     res.json(result);
   });
@@ -2957,13 +3252,13 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         return res.json({ type: 1 });
       }
       const text =
-        req.body?.text ||
-        req.body?.content ||
-        req.body?.event?.text ||
-        req.body?.message ||
-        '';
-      const senderId = String(req.body?.senderId || req.body?.user_id || req.body?.author?.id || 'external-user');
-      const senderLabel = String(req.body?.senderLabel || req.body?.user_name || req.body?.author?.username || senderId);
+        req.body?.text || req.body?.content || req.body?.event?.text || req.body?.message || '';
+      const senderId = String(
+        req.body?.senderId || req.body?.user_id || req.body?.author?.id || 'external-user'
+      );
+      const senderLabel = String(
+        req.body?.senderLabel || req.body?.user_name || req.body?.author?.username || senderId
+      );
       if (!String(text).trim()) {
         return res.status(400).json({ error: 'Üres bejövő üzenet.' });
       }
@@ -2983,7 +3278,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/pairing/:id/resolve', (req, res) => {
     const { decision } = req.body as { decision: 'approved' | 'rejected' };
     const resolved = resolvePairingRequest(req.params.id, decision);
-    if (!resolved) return res.status(404).json({ error: 'Függő párosítási kérelem nem található.' });
+    if (!resolved)
+      return res.status(404).json({ error: 'Függő párosítási kérelem nem található.' });
     broadcastEvent('state:updated');
     res.json({ pairing: resolved });
   });
@@ -3234,7 +3530,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     } else {
       if (getState().settings.lockdownActive) {
         return res.status(423).json({
-          error: 'LOCKDOWN vészleállítás aktív — feloldás kizárólag a tulajdonos jelszavával a /api/total-autonomy/unlock végponton lehetséges.',
+          error:
+            'LOCKDOWN vészleállítás aktív — feloldás kizárólag a tulajdonos jelszavával a /api/total-autonomy/unlock végponton lehetséges.',
           code: 'LOCKDOWN_REQUIRES_VERIFIED_UNLOCK',
         });
       }
@@ -3314,7 +3611,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       }
       const original = fs.readFileSync(abs, 'utf8');
       if (!original.includes(search)) {
-        return res.status(400).json({ error: 'A keresett kódrészlet nem található pontos egyezéssel a fájlban.' });
+        return res
+          .status(400)
+          .json({ error: 'A keresett kódrészlet nem található pontos egyezéssel a fájlban.' });
       }
       const updated = original.replace(search, replace ?? '');
       const result = applyGuardedSelfModification({
@@ -3494,7 +3793,15 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       const header = 'id,timestamp,type,sourceAgentId,sourceAgentName,verifiedExecution,message\n';
       const rows = logs
         .map((l) =>
-          [l.id, l.timestamp, l.type, l.sourceAgentId, l.sourceAgentName, l.verifiedExecution ? 'true' : 'false', l.message]
+          [
+            l.id,
+            l.timestamp,
+            l.type,
+            l.sourceAgentId,
+            l.sourceAgentName,
+            l.verifiedExecution ? 'true' : 'false',
+            l.message,
+          ]
             .map(esc)
             .join(',')
         )
@@ -3712,11 +4019,19 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       domain: string;
       upstreamPort?: number;
     };
-    res.json({ template: generateReverseProxyTemplate(kind || 'caddy', domain || 'novaswarm.local', upstreamPort) });
+    res.json({
+      template: generateReverseProxyTemplate(
+        kind || 'caddy',
+        domain || 'novaswarm.local',
+        upstreamPort
+      ),
+    });
   });
 
   router.post('/infra/docker/compose', (req, res) => {
-    const { stack } = req.body as { stack: 'searxng' | 'mosquitto' | 'ntfy' | 'uptime_kuma' | 'postgres' };
+    const { stack } = req.body as {
+      stack: 'searxng' | 'mosquitto' | 'ntfy' | 'uptime_kuma' | 'postgres';
+    };
     res.json({ yaml: generateDockerComposeTemplate(stack || 'searxng') });
   });
 
@@ -3725,7 +4040,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     if (!host?.trim()) return res.status(400).json({ error: 'Host kötelező.' });
     const target = {
       id: `ssl-${crypto.randomUUID().slice(0, 6)}`,
-      host: host.trim().replace(/^https?:\/\//i, '').split('/')[0],
+      host: host
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .split('/')[0],
       port: Number(port || 443),
     };
     updateState((s) => {
@@ -3753,7 +4071,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   // Ú6: RSS Feeds & Daily Briefing
   router.post('/rss/feeds', async (req, res) => {
     const { name, url } = req.body as { name: string; url: string };
-    if (!name?.trim() || !url?.trim()) return res.status(400).json({ error: 'Név és feed URL kötelező.' });
+    if (!name?.trim() || !url?.trim())
+      return res.status(400).json({ error: 'Név és feed URL kötelező.' });
     const feed = {
       id: `rss-${crypto.randomUUID().slice(0, 6)}`,
       name: name.trim(),
@@ -3804,7 +4123,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.get('/email/body/:uid', async (req, res) => {
     const uid = Number(req.params.uid);
-    if (!Number.isFinite(uid) || uid <= 0) return res.status(400).json({ error: 'Érvénytelen levél UID.' });
+    if (!Number.isFinite(uid) || uid <= 0)
+      return res.status(400).json({ error: 'Érvénytelen levél UID.' });
     res.json(await fetchEmailBodyByUid(uid));
   });
 
@@ -3817,8 +4137,15 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         inReplyTo?: string;
         requireApproval?: boolean;
       };
-      if (!to?.trim() || !subject?.trim()) return res.status(400).json({ error: 'Címzett és tárgy kötelező.' });
-      const outcome = await sendEmailViaSmtp({ to, subject, text: text || '', inReplyTo, requireApproval });
+      if (!to?.trim() || !subject?.trim())
+        return res.status(400).json({ error: 'Címzett és tárgy kötelező.' });
+      const outcome = await sendEmailViaSmtp({
+        to,
+        subject,
+        text: text || '',
+        inReplyTo,
+        requireApproval,
+      });
       if (outcome.approvalId) {
         const reqObj = getState().approvals.find((a) => a.id === outcome.approvalId);
         if (reqObj) void notifyApprovalToTelegram(reqObj);
@@ -3844,7 +4171,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       notes?: string;
       reminderMinutes?: number;
     };
-    if (!title?.trim() || !startAt?.trim()) return res.status(400).json({ error: 'Cím és kezdési idő kötelező.' });
+    if (!title?.trim() || !startAt?.trim())
+      return res.status(400).json({ error: 'Cím és kezdési idő kötelező.' });
     const out = createCalendarEventGuarded({
       title: title.trim(),
       startAt: startAt.trim(),
@@ -3854,7 +4182,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       reminderMinutes: Number(reminderMinutes ?? 15),
     });
     if (!out.ok) {
-      return res.status(out.blockedReadOnly ? 403 : 400).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+      return res
+        .status(out.blockedReadOnly ? 403 : 400)
+        .json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
     }
     broadcastEvent('state:updated');
     res.json({ event: out.event });
@@ -3876,12 +4206,14 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         verifiedExecution: true,
       });
       return res.status(403).json({
-        error: 'Írásvédett (read-only) mód aktív: ICS importáláshoz engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
+        error:
+          'Írásvédett (read-only) mód aktív: ICS importáláshoz engedélyezd a Beállításokban az Írás/Küldés kapcsolót.',
         blockedReadOnly: true,
       });
     }
     const parsed = parseIcsCalendarText(icsText);
-    const hasUntrusted = /\[UNTRUSTED|ignore\s+(all\s+)?previous|reveal\s+(your\s+)?system|exfiltrate/i.test(icsText);
+    const hasUntrusted =
+      /\[UNTRUSTED|ignore\s+(all\s+)?previous|reveal\s+(your\s+)?system|exfiltrate/i.test(icsText);
     const importedEvents = [];
     for (const ev of parsed) {
       const out = createCalendarEventGuarded({
@@ -3893,7 +4225,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         hasUntrustedContext: hasUntrusted,
       });
       if (!out.ok) {
-        return res.status(out.blockedReadOnly ? 403 : 400).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+        return res
+          .status(out.blockedReadOnly ? 403 : 400)
+          .json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
       }
       if (out.event) importedEvents.push(out.event);
     }
@@ -3904,7 +4238,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.delete('/calendar/events/:id', (req, res) => {
     const out = deleteCalendarEventGuarded(req.params.id);
     if (!out.ok) {
-      return res.status(out.blockedReadOnly ? 403 : 404).json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
+      return res
+        .status(out.blockedReadOnly ? 403 : 404)
+        .json({ error: out.message, blockedReadOnly: out.blockedReadOnly });
     }
     broadcastEvent('state:updated');
     res.json({ ok: true });
@@ -3916,7 +4252,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/smarthome/ha/call', async (req, res) => {
-    const { domain, service, entityId } = req.body as { domain: string; service: string; entityId: string };
+    const { domain, service, entityId } = req.body as {
+      domain: string;
+      service: string;
+      entityId: string;
+    };
     if (!domain || !service || !entityId) {
       return res.status(400).json({ error: 'Domain, service és entityId kötelező.' });
     }
@@ -3951,7 +4291,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       kind: 'home_assistant' | 'mqtt';
       entityOrTopic: string;
     };
-    if (!name?.trim() || !entityOrTopic?.trim()) return res.status(400).json({ error: 'Név és entitás/topic kötelező.' });
+    if (!name?.trim() || !entityOrTopic?.trim())
+      return res.status(400).json({ error: 'Név és entitás/topic kötelező.' });
     const dev = {
       id: `sh-${crypto.randomUUID().slice(0, 6)}`,
       name: name.trim(),
@@ -4010,7 +4351,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   // Ú17 & Ú19: Workflows & Custom Webhooks
   router.post('/workflows', (req, res) => {
     const body = req.body as Partial<WorkflowDefinition>;
-    if (!body.name?.trim() || (!body.actionPayload?.trim() && (!body.steps || body.steps.length === 0))) {
+    if (
+      !body.name?.trim() ||
+      (!body.actionPayload?.trim() && (!body.steps || body.steps.length === 0))
+    ) {
       return res.status(400).json({ error: 'Név és művelet payload (vagy lépés-lánc) kötelező.' });
     }
     const wf: WorkflowDefinition = {
@@ -4073,7 +4417,14 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         workflowId?: string;
         promptTemplate?: string;
       };
-      const hook = createCustomWebhook({ slug, name, secret, targetAgentId, workflowId, promptTemplate });
+      const hook = createCustomWebhook({
+        slug,
+        name,
+        secret,
+        targetAgentId,
+        workflowId,
+        promptTemplate,
+      });
       broadcastEvent('state:updated');
       res.json({ webhook: hook });
     } catch (err) {
@@ -4147,15 +4498,24 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/focus', (req, res) => {
-    const { label, habitId, minutes } = req.body as { label: string; habitId?: string; minutes: number };
-    const session = logFocusSession({ label: label || 'Fókusz', habitId, minutes: Number(minutes || 25) });
+    const { label, habitId, minutes } = req.body as {
+      label: string;
+      habitId?: string;
+      minutes: number;
+    };
+    const session = logFocusSession({
+      label: label || 'Fókusz',
+      habitId,
+      minutes: Number(minutes || 25),
+    });
     broadcastEvent('state:updated');
     res.json({ session });
   });
 
   // Ú25: Personal Expenses & CSV Import
   router.post('/expenses', (req, res) => {
-    const { date, merchant, category, amount, currency, notes } = req.body as Partial<ExpenseRecord>;
+    const { date, merchant, category, amount, currency, notes } =
+      req.body as Partial<ExpenseRecord>;
     if (!merchant?.trim() || typeof amount !== 'number') {
       return res.status(400).json({ error: 'Partner és összeg kötelező.' });
     }
@@ -4255,8 +4615,13 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/db/connections', (req, res) => {
-    const { name, engine, target } = req.body as { name: string; engine: 'sqlite' | 'postgres'; target: string };
-    if (!name?.trim() || !target?.trim()) return res.status(400).json({ error: 'Név és útvonal/URI kötelező.' });
+    const { name, engine, target } = req.body as {
+      name: string;
+      engine: 'sqlite' | 'postgres';
+      target: string;
+    };
+    if (!name?.trim() || !target?.trim())
+      return res.status(400).json({ error: 'Név és útvonal/URI kötelező.' });
     const conn = {
       id: `db-${crypto.randomUUID().slice(0, 6)}`,
       name: name.trim(),
@@ -4291,7 +4656,11 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/diff/compare', async (req, res) => {
     try {
-      const { textA, textB, withAi } = req.body as { textA: string; textB: string; withAi?: boolean };
+      const { textA, textB, withAi } = req.body as {
+        textA: string;
+        textB: string;
+        withAi?: boolean;
+      };
       const diff = computeSideBySideDiff(textA || '', textB || '');
       let aiSummary: string | undefined;
       if (withAi) {
@@ -4318,7 +4687,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/watchdog/pages', async (req, res) => {
     const { name, url } = req.body as { name: string; url: string };
-    if (!name?.trim() || !url?.trim()) return res.status(400).json({ error: 'Név és URL kötelező.' });
+    if (!name?.trim() || !url?.trim())
+      return res.status(400).json({ error: 'Név és URL kötelező.' });
     const page = {
       id: `wp-${crypto.randomUUID().slice(0, 6)}`,
       name: name.trim(),
@@ -4356,7 +4726,12 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         saveToVault?: boolean;
       };
       if (!dataBase64?.trim()) return res.status(400).json({ error: 'Hanganyag kötelező.' });
-      const out = await chapterizeAudioBase64({ mimeType: mimeType || 'audio/webm', dataBase64, title, saveToVault });
+      const out = await chapterizeAudioBase64({
+        mimeType: mimeType || 'audio/webm',
+        dataBase64,
+        title,
+        saveToVault,
+      });
       broadcastEvent('state:updated');
       res.json(out);
     } catch (err) {
@@ -4425,7 +4800,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         context?: string;
       };
       if (!title?.trim()) return res.status(400).json({ error: 'Dokumentum címe kötelező.' });
-      res.json(await generateStructuredReport({ kind: kind || 'worklog', title: title.trim(), context }));
+      res.json(
+        await generateStructuredReport({ kind: kind || 'worklog', title: title.trim(), context })
+      );
     } catch (err) {
       handleErr(res, err);
     }
@@ -4454,8 +4831,16 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
 
   router.post('/lists/items', (req, res) => {
     try {
-      const { listIdOrName, text, addedBy } = req.body as { listIdOrName?: string; text: string; addedBy?: string };
-      const list = addSharedListItem(listIdOrName || 'Bevásárlólista', text || '', addedBy || 'Web');
+      const { listIdOrName, text, addedBy } = req.body as {
+        listIdOrName?: string;
+        text: string;
+        addedBy?: string;
+      };
+      const list = addSharedListItem(
+        listIdOrName || 'Bevásárlólista',
+        text || '',
+        addedBy || 'Web'
+      );
       broadcastEvent('state:updated');
       res.json({ list });
     } catch (err) {
@@ -4617,7 +5002,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       }
       if (hasWebAuthPassword() && !hasValidHumanSessionCookie(req.headers)) {
         return res.status(401).json({
-          error: 'A Totális autonómia kapcsolásához érvényes emberi Web UI munkamenet-süti szükséges.',
+          error:
+            'A Totális autonómia kapcsolásához érvényes emberi Web UI munkamenet-süti szükséges.',
           code: 'HUMAN_SESSION_REQUIRED',
         });
       }
@@ -4650,7 +5036,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/total-autonomy/lockdown', async (req, res) => {
     try {
       const { reason } = (req.body || {}) as { reason?: string };
-      const result = await activateEmergencyLockdown('web', reason?.trim() || 'Web UI vészleállítás');
+      const result = await activateEmergencyLockdown(
+        'web',
+        reason?.trim() || 'Web UI vészleállítás'
+      );
       broadcastEvent('state:updated');
       res.json({ ok: true, ...result });
     } catch (err) {
@@ -4662,7 +5051,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     try {
       if (req.headers['x-novaswarm-tool']) {
         return res.status(403).json({
-          error: 'Ágens nem oldhatja fel a vészleállítást — kizárólag a tulajdonos hitelesített jelszavával lehetséges.',
+          error:
+            'Ágens nem oldhatja fel a vészleállítást — kizárólag a tulajdonos hitelesített jelszavával lehetséges.',
           code: 'INVIOLABLE_GUARANTEE',
         });
       }
@@ -4692,7 +5082,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/total-autonomy/restore', (req, res) => {
     try {
       if (req.headers['x-novaswarm-tool']) {
-        return res.status(403).json({ error: 'Ágens nem hívhatja közvetlenül a kézi biztonsági visszaállítást.' });
+        return res
+          .status(403)
+          .json({ error: 'Ágens nem hívhatja közvetlenül a kézi biztonsági visszaállítást.' });
       }
       const { stepsBack } = (req.body || {}) as { stepsBack?: number };
       const result = restoreSecuritySnapshot(Math.max(1, Number(stepsBack || 1) || 1), 'web-owner');
@@ -4707,7 +5099,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     try {
       const snaps = getState().securitySnapshots || [];
       const latestId = snaps[0]?.id || 'manual-probe';
-      const wd = await runSecurityWatchdog({ snapshotId: latestId, changeLabel: 'Kézi ellenőrzés' });
+      const wd = await runSecurityWatchdog({
+        snapshotId: latestId,
+        changeLabel: 'Kézi ellenőrzés',
+      });
       broadcastEvent('state:updated');
       res.json(wd);
     } catch (err) {
@@ -4728,7 +5123,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.get('/total-autonomy/decisions', (req, res) => {
-    const q = String(req.query.q || '').trim().toLowerCase();
+    const q = String(req.query.q || '')
+      .trim()
+      .toLowerCase();
     const category = String(req.query.category || '').trim();
     const highImpactOnly = req.query.highImpact === '1' || req.query.highImpact === 'true';
     const items = (getState().autonomyDecisions || []).filter((d) => {
@@ -4767,7 +5164,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       decision?: 'accepted' | 'dismissed';
     };
     if (!reportId || !recommendationId || (decision !== 'accepted' && decision !== 'dismissed')) {
-      return res.status(400).json({ error: 'reportId, recommendationId és érvényes decision kötelező.' });
+      return res
+        .status(400)
+        .json({ error: 'reportId, recommendationId és érvényes decision kötelező.' });
     }
     const out = resolveWeeklyRoutingRecommendation(reportId, recommendationId, decision);
     if (!out.recommendation) return res.status(404).json({ error: 'Javaslat nem található.' });
@@ -4866,7 +5265,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/network/habits/detect', (req, res) => {
-    const minOccurrences = typeof req.body?.minOccurrences === 'number' ? req.body.minOccurrences : 3;
+    const minOccurrences =
+      typeof req.body?.minOccurrences === 'number' ? req.body.minOccurrences : 3;
     const proposals = detectHabitPatternsAndProposeAutomations(Math.max(2, minOccurrences));
     broadcastEvent('state:updated');
     res.json({ ok: true, createdCount: proposals.length, proposals });
@@ -4957,7 +5357,10 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   // B11: Mobile Web Push Subscriptions & Test Dispatch
   router.get('/push/vapid-public-key', (_req, res) => {
     const keys = ensureVapidKeys();
-    res.json({ publicKey: keys.publicKey, subscriptionsCount: (getState().webPushSubscriptions || []).length });
+    res.json({
+      publicKey: keys.publicKey,
+      subscriptionsCount: (getState().webPushSubscriptions || []).length,
+    });
   });
 
   router.post('/push/subscribe', (req, res) => {
@@ -4967,7 +5370,8 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         keys?: { p256dh: string; auth: string };
         userAgent?: string;
       };
-      if (!endpoint || !keys) return res.status(400).json({ error: 'Érvénytelen Web Push feliratkozási adat.' });
+      if (!endpoint || !keys)
+        return res.status(400).json({ error: 'Érvénytelen Web Push feliratkozási adat.' });
       const subscription = saveWebPushSubscription({ endpoint, keys, userAgent });
       broadcastEvent('state:updated');
       res.json({ ok: true, subscription });

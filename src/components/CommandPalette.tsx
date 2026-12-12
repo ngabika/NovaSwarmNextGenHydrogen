@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, Command, Search, Star, X } from 'lucide-react';
 import type { Agent, KanbanCard, MemoryEntry, PromptTemplate } from '../../shared/types';
-import { FEATURE_MANIFEST, searchFeatureManifest, type FeatureManifestEntry } from '../featureManifest';
+import {
+  FEATURE_MANIFEST,
+  searchFeatureManifest,
+  type FeatureManifestEntry,
+} from '../featureManifest';
 import {
   getFavoriteFeatureIds,
   getRecentFeatureIds,
@@ -107,7 +111,13 @@ export const CommandPalette: React.FC<Props> = ({
         const entry = manifestById.get(recId);
         if (entry) {
           list.push(
-            manifestItemToAction(entry, hiddenSet, tx as never, runManifestNav, tx('Legutóbb használt'))
+            manifestItemToAction(
+              entry,
+              hiddenSet,
+              tx as never,
+              runManifestNav,
+              tx('Legutóbb használt')
+            )
           );
         }
       }
@@ -119,13 +129,48 @@ export const CommandPalette: React.FC<Props> = ({
     }
 
     const quickActions: CommandPaletteAction[] = [
-      { id: 'act-dream', group: quickGroup, label: t('cmdActDream'), onRun: () => onQuickAction('run_dream') },
-      { id: 'act-audit', group: quickGroup, label: t('cmdActAudit'), onRun: () => onQuickAction('run_audit') },
-      { id: 'act-doctor', group: quickGroup, label: t('cmdActDoctor'), onRun: () => onQuickAction('run_doctor') },
-      { id: 'act-ota', group: quickGroup, label: t('cmdActOta'), onRun: () => onQuickAction('check_ota') },
-      { id: 'act-backup', group: quickGroup, label: t('cmdActBackup'), onRun: () => onQuickAction('create_backup') },
-      { id: 'act-warm', group: quickGroup, label: t('cmdActWarm'), onRun: () => onQuickAction('warm_ollama') },
-      { id: 'act-unload', group: quickGroup, label: t('cmdActUnload'), onRun: () => onQuickAction('unload_ollama') },
+      {
+        id: 'act-dream',
+        group: quickGroup,
+        label: t('cmdActDream'),
+        onRun: () => onQuickAction('run_dream'),
+      },
+      {
+        id: 'act-audit',
+        group: quickGroup,
+        label: t('cmdActAudit'),
+        onRun: () => onQuickAction('run_audit'),
+      },
+      {
+        id: 'act-doctor',
+        group: quickGroup,
+        label: t('cmdActDoctor'),
+        onRun: () => onQuickAction('run_doctor'),
+      },
+      {
+        id: 'act-ota',
+        group: quickGroup,
+        label: t('cmdActOta'),
+        onRun: () => onQuickAction('check_ota'),
+      },
+      {
+        id: 'act-backup',
+        group: quickGroup,
+        label: t('cmdActBackup'),
+        onRun: () => onQuickAction('create_backup'),
+      },
+      {
+        id: 'act-warm',
+        group: quickGroup,
+        label: t('cmdActWarm'),
+        onRun: () => onQuickAction('warm_ollama'),
+      },
+      {
+        id: 'act-unload',
+        group: quickGroup,
+        label: t('cmdActUnload'),
+        onRun: () => onQuickAction('unload_ollama'),
+      },
     ];
 
     for (const act of quickActions) {
@@ -309,8 +354,8 @@ export const CommandPalette: React.FC<Props> = ({
                             item.isHiddenModule
                               ? 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
                               : selected
-                              ? 'text-slate-300 dark:text-slate-600'
-                              : 'text-slate-400'
+                                ? 'text-slate-300 dark:text-slate-600'
+                                : 'text-slate-400'
                           }`}
                         >
                           {item.hint}
@@ -319,7 +364,9 @@ export const CommandPalette: React.FC<Props> = ({
                     </div>
                     <div
                       className={`font-mono text-[11px] truncate ${
-                        selected ? 'text-slate-300 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'
+                        selected
+                          ? 'text-slate-300 dark:text-slate-600'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {item.group === tx('Legutóbb használt') && (
@@ -335,14 +382,18 @@ export const CommandPalette: React.FC<Props> = ({
                         e.stopPropagation();
                         setFavoriteIds(toggleFavoriteFeatureId(item.id));
                       }}
-                      aria-label={isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')}
-                      title={isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')}
+                      aria-label={
+                        isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')
+                      }
+                      title={
+                        isFav ? tx('Eltávolítás a kedvencekből') : tx('Hozzáadás a kedvencekhez')
+                      }
                       className={`p-1 rounded shrink-0 ${
                         isFav
                           ? 'text-amber-500'
                           : selected
-                          ? 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
-                          : 'text-slate-400 hover:text-amber-500'
+                            ? 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
+                            : 'text-slate-400 hover:text-amber-500'
                       }`}
                     >
                       <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />

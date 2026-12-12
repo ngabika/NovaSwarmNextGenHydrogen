@@ -22,9 +22,14 @@ import {
   buildProactiveBrief,
   runEmailInboxTriage,
   createAndSelfTestDynamicTool,
-} from '../server/power/batch5AutonomyEngine';
+} from '../server/power/autonomySchedulerEngine';
 import { detectStrongJsSandboxBackend } from '../server/sandbox/supervisorSandbox';
-import { createInitialState, getState, resetInMemoryStateForTests, updateState } from '../server/state/store';
+import {
+  createInitialState,
+  getState,
+  resetInMemoryStateForTests,
+  updateState,
+} from '../server/state/store';
 
 test('Hardware profiler adapts settings for ultra-light 2 GB Pi vs GPU Workstation', () => {
   const pi = classifyHardwareSpecs({
@@ -95,22 +100,37 @@ test('Hybrid router routes simple queries locally and heavy coding queries to cl
   assert.equal(simpleRoute.target, 'local_ollama');
   assert.equal(simpleRoute.provider, 'ollama');
 
-  const heavyRoute = routeTaskModelHybrid('Írj teljes TypeScript architektúrát és refaktoráld a rendszert', 'complex', s);
+  const heavyRoute = routeTaskModelHybrid(
+    'Írj teljes TypeScript architektúrát és refaktoráld a rendszert',
+    'complex',
+    s
+  );
   assert.equal(heavyRoute.target, 'cloud_primary');
   assert.equal(heavyRoute.provider, 'gemini');
 });
 
 test('SSH migrator strictly rejects invalid IPs, loopback targets, and shell injection payloads', () => {
   assert.throws(
-    () => validateMigrationTarget({ targetIp: '127.0.0.1', username: 'ngabika', password: 'secret' }),
+    () =>
+      validateMigrationTarget({ targetIp: '127.0.0.1', username: 'ngabika', password: 'secret' }),
     /loopback/i
   );
   assert.throws(
-    () => validateMigrationTarget({ targetIp: '192.168.1.50; rm -rf /', username: 'ngabika', password: 'secret' }),
+    () =>
+      validateMigrationTarget({
+        targetIp: '192.168.1.50; rm -rf /',
+        username: 'ngabika',
+        password: 'secret',
+      }),
     /Érvénytelen cél IP/i
   );
   assert.throws(
-    () => validateMigrationTarget({ targetIp: '192.168.1.50', username: 'root && whoami', password: 'secret' }),
+    () =>
+      validateMigrationTarget({
+        targetIp: '192.168.1.50',
+        username: 'root && whoami',
+        password: 'secret',
+      }),
     /felhasználónév/i
   );
   const valid = validateMigrationTarget({
@@ -178,7 +198,8 @@ test('SSH migrator dry-run test and end-to-end cutover behavior never persist pa
         uploadFile: async () => ({ code: 0, stdout: '', stderr: '' }),
         execRemote: async () => ({
           code: 0,
-          stdout: 'TARGET_HW_SUMMARY=Arch=x86_64 CPU=12 RAM=16384MB GPU=NVIDIA Model=qwen2.5-coder:7b\nHEALTHCHECK_OK port=3000\n',
+          stdout:
+            'TARGET_HW_SUMMARY=Arch=x86_64 CPU=12 RAM=16384MB GPU=NVIDIA Model=qwen2.5-coder:7b\nHEALTHCHECK_OK port=3000\n',
           stderr: '',
         }),
       },
@@ -192,7 +213,10 @@ test('SSH migrator dry-run test and end-to-end cutover behavior never persist pa
   assert.equal(oldHostStoppedOnSuccess, true);
 
   const serializedState = JSON.stringify(getState());
-  assert.ok(!serializedState.includes(secretPw), 'SSH password must never appear in persisted state or audit logs');
+  assert.ok(
+    !serializedState.includes(secretPw),
+    'SSH password must never appear in persisted state or audit logs'
+  );
 });
 
 test('Batch 5 Autonomy: Telegram photo router, GPIO pin bounds, Inbox Triage, Brief & Self-Testing Dynamic Tool', async () => {
@@ -221,8 +245,20 @@ test('Batch 5 Autonomy: Telegram photo router, GPIO pin bounds, Inbox Triage, Br
   // Email Inbox Triage
   updateState((s) => {
     s.emailConfig.recentEmails = [
-      { uid: 101, from: 'shop@example.hu', subject: 'Csomag feladva GLS-88332211', date: '2026-11-22', snippet: 'Követés aktív' },
-      { uid: 102, from: 'szamla@provider.hu', subject: 'Sürgős számla értesítő', date: '2026-11-22', snippet: 'Fizetendő összeg 8990 Ft' },
+      {
+        uid: 101,
+        from: 'shop@example.hu',
+        subject: 'Csomag feladva GLS-88332211',
+        date: '2026-11-22',
+        snippet: 'Követés aktív',
+      },
+      {
+        uid: 102,
+        from: 'szamla@provider.hu',
+        subject: 'Sürgős számla értesítő',
+        date: '2026-11-22',
+        snippet: 'Fizetendő összeg 8990 Ft',
+      },
     ];
   });
   const triage = runEmailInboxTriage();
@@ -248,7 +284,9 @@ test('Batch 5 Autonomy: Self-testing & auto-repairing dynamic sandbox_js tool (D
         }),
       /Docker vagy Bubblewrap/
     );
-    t.skip('SKIPPED: Docker vagy bwrap nincs telepítve — a valós sandbox_js konténerfuttatás nem hajtható végre.');
+    t.skip(
+      'SKIPPED: Docker vagy bwrap nincs telepítve — a valós sandbox_js konténerfuttatás nem hajtható végre.'
+    );
     return;
   }
 
@@ -267,9 +305,9 @@ test('Zero banned brand/platform terms exist across Batch 5 source files', () =>
   const files = [
     'server/system/hardwareOptimizer.ts',
     'server/infra/sshHostMigrator.ts',
-    'server/power/batch5AutonomyEngine.ts',
-    'server/routes/universalV5Router.ts',
-    'src/components/Batch5MigrationAndAutoPanel.tsx',
+    'server/power/autonomySchedulerEngine.ts',
+    'server/routes/migrationAutopilotRouter.ts',
+    'src/components/MigrationAutopilotLabPanel.tsx',
   ];
   const banned = /\b(marveen|openclaw|litellm|binance)\b/i;
   for (const rel of files) {

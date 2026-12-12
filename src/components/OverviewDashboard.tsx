@@ -29,7 +29,12 @@ import {
   Thermometer,
   Wrench,
 } from 'lucide-react';
-import type { DashboardWidgetConfig, HardwareMetrics, NightShiftMorningReport, NovaSwarmState } from '../../shared/types';
+import type {
+  DashboardWidgetConfig,
+  HardwareMetrics,
+  NightShiftMorningReport,
+  NovaSwarmState,
+} from '../../shared/types';
 import { useLocale, type PhraseKey } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 import { CollapsibleSection, SurfaceCard } from './ui/SharedPrimitives';
@@ -78,12 +83,19 @@ export const OverviewDashboard: React.FC<Props> = ({
   const [cardOrder, setCardOrder] = useState<string[]>(() => getDashboardCardOrder());
   const [favoriteIds] = useState<string[]>(() => getFavoriteFeatureIds());
   const [actionMsg, setActionMsg] = useState<string | null>(null);
-  const [weather, setWeather] = useState<{ location?: string; tempC?: number; description?: string; forecast?: Array<{ date: string; maxC: number; minC: number }> } | null>(null);
+  const [weather, setWeather] = useState<{
+    location?: string;
+    tempC?: number;
+    description?: string;
+    forecast?: Array<{ date: string; maxC: number; minC: number }>;
+  } | null>(null);
   const [hardening, setHardening] = useState<{ score: number; checksCount?: number } | null>(null);
   const [doctorMsg, setDoctorMsg] = useState<string | null>(null);
   const [doctorBusy, setDoctorBusy] = useState(false);
   const [omniQuery, setOmniQuery] = useState('');
-  const [omniHits, setOmniHits] = useState<Array<{ source: string; title: string; snippet: string }>>([]);
+  const [omniHits, setOmniHits] = useState<
+    Array<{ source: string; title: string; snippet: string }>
+  >([]);
   const [omniBusy, setOmniBusy] = useState(false);
   const [omniRan, setOmniRan] = useState(false);
   const [widgetsBusy, setWidgetsBusy] = useState(false);
@@ -130,7 +142,11 @@ export const OverviewDashboard: React.FC<Props> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ runId }),
       });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      const d = (await r.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
       setNightMsg(d.message || d.error || tx('Visszavonás lefutott.'));
       const repRes = await fetch('/api/nightshift/morning-report');
       if (repRes.ok) {
@@ -152,8 +168,12 @@ export const OverviewDashboard: React.FC<Props> = ({
         summary?: string;
         selfTest?: { passedCount: number; totalCount: number };
       };
-      const testPart = d.selfTest ? ` (${d.selfTest.passedCount}/${d.selfTest.totalCount} self-test)` : '';
-      setDoctorMsg((d.summary || tx('Auto-Doctor kész ({0} javítás).', d.repairedCount ?? 0)) + testPart);
+      const testPart = d.selfTest
+        ? ` (${d.selfTest.passedCount}/${d.selfTest.totalCount} self-test)`
+        : '';
+      setDoctorMsg(
+        (d.summary || tx('Auto-Doctor kész ({0} javítás).', d.repairedCount ?? 0)) + testPart
+      );
       await onRefreshState();
     } finally {
       setDoctorBusy(false);
@@ -206,7 +226,8 @@ export const OverviewDashboard: React.FC<Props> = ({
   const activeProviderKeys = allProviderKeys.filter((k) => k.enabled).length;
   const hasLocalOllama =
     Boolean(state.settings.ollamaUrl) &&
-    (state.discoveredModels.some((m) => m.provider === 'ollama') || Boolean(state.settings.ollamaModel));
+    (state.discoveredModels.some((m) => m.provider === 'ollama') ||
+      Boolean(state.settings.ollamaModel));
   const diskPct =
     hardware && hardware.diskTotalGb > 0
       ? Math.round((hardware.diskUsedGb / hardware.diskTotalGb) * 100)
@@ -219,10 +240,10 @@ export const OverviewDashboard: React.FC<Props> = ({
     autonomyPreset === 'full'
       ? tx('Teljes')
       : autonomyPreset === 'autonomous'
-      ? tx('Önálló')
-      : autonomyPreset === 'custom'
-      ? tx('Egyéni')
-      : tx('Biztonságos');
+        ? tx('Önálló')
+        : autonomyPreset === 'custom'
+          ? tx('Egyéni')
+          : tx('Biztonságos');
 
   const attentionItems: Array<{
     id: string;
@@ -237,7 +258,8 @@ export const OverviewDashboard: React.FC<Props> = ({
       id: 'att-lockdown',
       severity: 'critical',
       title: tx('LOCKDOWN vészleállítás aktív'),
-      detail: state.settings.lockdownReason || tx('Minden önálló művelet zárolva van a feloldásig.'),
+      detail:
+        state.settings.lockdownReason || tx('Minden önálló művelet zárolva van a feloldásig.'),
       cta: tx('Feloldás'),
       onClick: () => onNavigate('autonomy'),
     });
@@ -247,7 +269,10 @@ export const OverviewDashboard: React.FC<Props> = ({
       id: 'att-approvals',
       severity: 'warn',
       title: tx('{0} függő műveleti jóváhagyás', pendingApprovals.length),
-      detail: pendingApprovals[0]?.title || pendingApprovals[0]?.impactSummary || tx('Emberi jóváhagyásra váró művelet.'),
+      detail:
+        pendingApprovals[0]?.title ||
+        pendingApprovals[0]?.impactSummary ||
+        tx('Emberi jóváhagyásra váró művelet.'),
       cta: tx('Átnézés'),
       onClick: () => onNavigate('system', 'ops'),
     });
@@ -332,7 +357,12 @@ export const OverviewDashboard: React.FC<Props> = ({
             {tx('Ma — Helyzetkép és Teendők')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {tx('Csomópont:')} <span className="font-mono text-slate-700 dark:text-slate-300">{state.settings.instanceName}</span> {tx('· Aktív ágensek:')} {activeAgents.length} {tx('· Függő jóváhagyások:')} {pendingApprovals.length}
+            {tx('Csomópont:')}{' '}
+            <span className="font-mono text-slate-700 dark:text-slate-300">
+              {state.settings.instanceName}
+            </span>{' '}
+            {tx('· Aktív ágensek:')} {activeAgents.length} {tx('· Függő jóváhagyások:')}{' '}
+            {pendingApprovals.length}
           </p>
         </div>
 
@@ -383,13 +413,15 @@ export const OverviewDashboard: React.FC<Props> = ({
             }`}
           />
           <div className="min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{tx('Szolgáltatás')}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {tx('Szolgáltatás')}
+            </div>
             <div className="font-semibold truncate">
               {state.settings.lockdownActive
                 ? tx('LOCKDOWN')
                 : state.settings.killSwitchActive
-                ? tx('Leállítva')
-                : tx('Fut (Aktív)')}
+                  ? tx('Leállítva')
+                  : tx('Fut (Aktív)')}
             </div>
           </div>
         </div>
@@ -400,7 +432,9 @@ export const OverviewDashboard: React.FC<Props> = ({
             className={`h-2.5 w-2.5 rounded-full shrink-0 ${hasLocalOllama ? 'bg-emerald-600' : 'bg-amber-500'}`}
           />
           <div className="min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{tx('Helyi Ollama')}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {tx('Helyi Ollama')}
+            </div>
             <div className="font-semibold truncate">
               {hasLocalOllama ? state.settings.ollamaModel || tx('Kész') : tx('Nincs beállítva')}
             </div>
@@ -410,9 +444,12 @@ export const OverviewDashboard: React.FC<Props> = ({
         <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <KeyRound className="h-3.5 w-3.5 text-slate-500 shrink-0" />
           <div className="min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{tx('Kulcsok és Modellek')}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {tx('Kulcsok és Modellek')}
+            </div>
             <div className="font-semibold truncate font-mono tabular-nums">
-              {activeProviderKeys}/{totalProviderKeys} {tx('kulcs')} · {state.discoveredModels.length} AI
+              {activeProviderKeys}/{totalProviderKeys} {tx('kulcs')} ·{' '}
+              {state.discoveredModels.length} AI
             </div>
           </div>
         </div>
@@ -422,17 +459,25 @@ export const OverviewDashboard: React.FC<Props> = ({
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">{tx('Tárhely')}</div>
             <div className="font-semibold truncate font-mono tabular-nums">
-              {hardware ? `${hardware.diskUsedGb}/${hardware.diskTotalGb} GB (${diskPct ?? 0}%)` : '—'}
+              {hardware
+                ? `${hardware.diskUsedGb}/${hardware.diskTotalGb} GB (${diskPct ?? 0}%)`
+                : '—'}
             </div>
           </div>
         </div>
 
         <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 col-span-2 sm:col-span-1">
-          <Thermometer className={`h-3.5 w-3.5 shrink-0 ${tempAlert ? 'text-red-600' : 'text-slate-500'}`} />
+          <Thermometer
+            className={`h-3.5 w-3.5 shrink-0 ${tempAlert ? 'text-red-600' : 'text-slate-500'}`}
+          />
           <div className="min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{tx('Hőmérséklet')}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {tx('Hőmérséklet')}
+            </div>
             <div className="font-semibold truncate font-mono tabular-nums">
-              {tempVal !== null ? `${tempVal}°C · ${tempAlert ? tx('Magas') : tx('Normál')}` : tx('Nincs szenzor')}
+              {tempVal !== null
+                ? `${tempVal}°C · ${tempAlert ? tx('Magas') : tx('Normál')}`
+                : tx('Nincs szenzor')}
             </div>
           </div>
         </div>
@@ -444,7 +489,9 @@ export const OverviewDashboard: React.FC<Props> = ({
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-slate-900 dark:text-slate-100">{tx('Kitűzött Adat KPI Mutatók')}</span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
+              {tx('Kitűzött Adat KPI Mutatók')}
+            </span>
             <button
               type="button"
               onClick={() => onNavigate('workbench', 'data_analytics')}
@@ -463,7 +510,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                   className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-0.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{kpi.title}</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      {kpi.title}
+                    </span>
                     <span
                       className={`text-[10px] font-mono ${
                         kpi.status === 'critical'
@@ -473,14 +522,19 @@ export const OverviewDashboard: React.FC<Props> = ({
                             : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
-                      {kpi.status === 'critical' ? tx('Kritikus') : kpi.status === 'warning' ? tx('Figyelmeztetés') : tx('Rendben')}
+                      {kpi.status === 'critical'
+                        ? tx('Kritikus')
+                        : kpi.status === 'warning'
+                          ? tx('Figyelmeztetés')
+                          : tx('Rendben')}
                     </span>
                   </div>
                   <div className="text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100 truncate">
                     {kpi.valueText}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {kpi.sourceLabel}{kpi.deltaText ? ` · ${kpi.deltaText}` : ''}
+                    {kpi.sourceLabel}
+                    {kpi.deltaText ? ` · ${kpi.deltaText}` : ''}
                   </div>
                 </div>
               ))}
@@ -504,7 +558,9 @@ export const OverviewDashboard: React.FC<Props> = ({
             data-testid="today-favorites-bar"
             className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-wrap items-center gap-2 text-xs"
           >
-            <span className="font-semibold text-slate-600 dark:text-slate-300 me-1">{tx('Kedvencek:')}</span>
+            <span className="font-semibold text-slate-600 dark:text-slate-300 me-1">
+              {tx('Kedvencek:')}
+            </span>
             {favoriteEntries.map((fav) => (
               <button
                 key={fav.id}
@@ -547,7 +603,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                   key={cid}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                 >
-                  <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200">{cid}</span>
+                  <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                    {cid}
+                  </span>
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -588,7 +646,9 @@ export const OverviewDashboard: React.FC<Props> = ({
           {attentionItems.length === 0 ? (
             <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{tx('Minden rendben — jelenleg nincs azonnali beavatkozást igénylő teendő.')}</span>
+              <span>
+                {tx('Minden rendben — jelenleg nincs azonnali beavatkozást igénylő teendő.')}
+              </span>
             </div>
           ) : (
             <div className="space-y-2">
@@ -655,7 +715,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                         type="button"
                         disabled={idx === 0}
                         aria-label={tx('Feljebb: {0}', def.label)}
-                        onClick={() => setActionOrder((prev) => moveTodayQuickAction(prev, actionId, 'up'))}
+                        onClick={() =>
+                          setActionOrder((prev) => moveTodayQuickAction(prev, actionId, 'up'))
+                        }
                         className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
@@ -664,7 +726,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                         type="button"
                         disabled={idx === actionOrder.length - 1}
                         aria-label={tx('Lejjebb: {0}', def.label)}
-                        onClick={() => setActionOrder((prev) => moveTodayQuickAction(prev, actionId, 'down'))}
+                        onClick={() =>
+                          setActionOrder((prev) => moveTodayQuickAction(prev, actionId, 'down'))
+                        }
                         className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
@@ -693,7 +757,9 @@ export const OverviewDashboard: React.FC<Props> = ({
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {state.settings.lockdownActive
               ? tx('Vészhelyzeti zárolás aktív — minden autonóm futás szünetel.')
-              : tx('A 3 sérthetetlen garancia (/stop vészleállító, hamisításbiztos audit lánc, pillanatképek) figyeli a rendszert.')}
+              : tx(
+                  'A 3 sérthetetlen garancia (/stop vészleállító, hamisításbiztos audit lánc, pillanatképek) figyeli a rendszert.'
+                )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -738,23 +804,32 @@ export const OverviewDashboard: React.FC<Props> = ({
             </button>
           </div>
           {state.auditLogs.length === 0 ? (
-            <p className="text-xs text-slate-500">{tx('Még nem történt naplózott rendszeresemény.')}</p>
+            <p className="text-xs text-slate-500">
+              {tx('Még nem történt naplózott rendszeresemény.')}
+            </p>
           ) : (
             <div className="space-y-1.5 max-h-40 overflow-y-auto text-xs">
-              {state.auditLogs.slice(-6).reverse().map((log) => (
-                <div
-                  key={log.id}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0 truncate">
-                    <span className="font-mono text-[11px] text-slate-500 me-1.5">[{log.sourceAgentName}]</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">{log.message}</span>
+              {state.auditLogs
+                .slice(-6)
+                .reverse()
+                .map((log) => (
+                  <div
+                    key={log.id}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="font-mono text-[11px] text-slate-500 me-1.5">
+                        [{log.sourceAgentName}]
+                      </span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {log.message}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
+                      {new Date(log.timestamp).toLocaleTimeString(intlLocale)}
+                    </span>
                   </div>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
-                    {new Date(log.timestamp).toLocaleTimeString(intlLocale)}
-                  </span>
-                </div>
-              ))}
+                ))}
             </div>
           )}
         </SurfaceCard>
@@ -766,7 +841,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'budget':
               if (!isVisible('budget')) return null;
               return (
-                <div key="budget" data-testid="overview-card-budget" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="budget"
+                  data-testid="overview-card-budget"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <DollarSign className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -774,7 +853,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('AI Költségkeret')}
-                        description={tx('Követi, mennyibe kerültek ma a fizetős AI hívások, és mennyire számíthatsz a hónap végén. A napi limit megvéd a túlköltekezéstől.')}
+                        description={tx(
+                          'Követi, mennyibe kerültek ma a fizetős AI hívások, és mennyire számíthatsz a hónap végén. A napi limit megvéd a túlköltekezéstől.'
+                        )}
                       />
                     </h2>
                     <button
@@ -785,33 +866,49 @@ export const OverviewDashboard: React.FC<Props> = ({
                       {tx('Router →')}
                     </button>
                   </div>
-                  <div className={`grid grid-cols-2 gap-3 text-xs ${state.settings.privacyMaskEnabled ? 'blur-sm select-none' : ''}`}>
+                  <div
+                    className={`grid grid-cols-2 gap-3 text-xs ${state.settings.privacyMaskEnabled ? 'blur-sm select-none' : ''}`}
+                  >
                     <div>
                       <div className="text-slate-500">{tx('Mai költés / Limit')}</div>
                       <div className="text-lg font-mono font-semibold tabular-nums">
-                        ${state.settings.dailySpendUsd.toFixed(3)} / ${state.settings.dailyCostLimitUsd.toFixed(2)}
+                        ${state.settings.dailySpendUsd.toFixed(3)} / $
+                        {state.settings.dailyCostLimitUsd.toFixed(2)}
                       </div>
                     </div>
                     <div>
                       <div className="text-slate-500">{tx('Várható havi (30 nap)')}</div>
                       <div
                         className={`text-lg font-mono font-semibold tabular-nums ${
-                          projection?.alertTriggered ? 'text-red-700' : 'text-slate-900 dark:text-slate-100'
+                          projection?.alertTriggered
+                            ? 'text-red-700'
+                            : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
-                        ${(projection?.projectedMonthlyUsd ?? state.settings.dailySpendUsd * 30).toFixed(2)}
+                        $
+                        {(
+                          projection?.projectedMonthlyUsd ?? state.settings.dailySpendUsd * 30
+                        ).toFixed(2)}
                       </div>
                     </div>
                   </div>
-                  <div className={`text-xs text-slate-500 font-mono tabular-nums ${state.settings.privacyMaskEnabled ? 'blur-sm select-none' : ''}`}>
-                    {tx('Cache megtakarítás: $')}{state.gatewayAnalytics.savedUsd.toFixed(4)} {tx('· Guardrail blokk:')} {state.gatewayAnalytics.guardrailsBlocked}
+                  <div
+                    className={`text-xs text-slate-500 font-mono tabular-nums ${state.settings.privacyMaskEnabled ? 'blur-sm select-none' : ''}`}
+                  >
+                    {tx('Cache megtakarítás: $')}
+                    {state.gatewayAnalytics.savedUsd.toFixed(4)} {tx('· Guardrail blokk:')}{' '}
+                    {state.gatewayAnalytics.guardrailsBlocked}
                   </div>
                 </div>
               );
 
             case 'nightshift':
               return (
-                <div key="nightshift" data-testid="overview-card-nightshift" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="nightshift"
+                  data-testid="overview-card-nightshift"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Moon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -829,12 +926,18 @@ export const OverviewDashboard: React.FC<Props> = ({
                     </div>
                   )}
                   {state.settings.morningNightReportEnabled === false ? (
-                    <p className="text-xs text-slate-500">{tx('A reggeli éjszakai jelentés ki van kapcsolva a Beállításokban.')}</p>
+                    <p className="text-xs text-slate-500">
+                      {tx('A reggeli éjszakai jelentés ki van kapcsolva a Beállításokban.')}
+                    </p>
                   ) : !morningReport ? (
-                    <p className="text-xs text-slate-500">{tx('Még nem futott éjszakai műszak jelentéssel.')}</p>
+                    <p className="text-xs text-slate-500">
+                      {tx('Még nem futott éjszakai műszak jelentéssel.')}
+                    </p>
                   ) : (
                     <div className="space-y-2 text-xs">
-                      <div className="font-medium text-slate-800 dark:text-slate-200">{morningReport.headline}</div>
+                      <div className="font-medium text-slate-800 dark:text-slate-200">
+                        {morningReport.headline}
+                      </div>
                       <div className="flex flex-wrap gap-2 text-[11px] font-mono">
                         <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                           {tx('Kész:')} {morningReport.completedCount}
@@ -854,16 +957,22 @@ export const OverviewDashboard: React.FC<Props> = ({
                               className="p-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded flex items-center justify-between gap-2 text-[11px]"
                             >
                               <div className="min-w-0">
-                                <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{chg.summary}</div>
+                                <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                                  {chg.summary}
+                                </div>
                                 <div className="font-mono text-slate-500">{chg.targetType}</div>
                               </div>
                               {chg.rolledBack ? (
-                                <span className="font-mono text-amber-700 shrink-0">{tx('Visszavonva')}</span>
+                                <span className="font-mono text-amber-700 shrink-0">
+                                  {tx('Visszavonva')}
+                                </span>
                               ) : (
                                 <button
                                   type="button"
                                   disabled={rollbackBusyId === chg.id}
-                                  onClick={() => void handleNightShiftRollback(morningReport.runId, chg.id)}
+                                  onClick={() =>
+                                    void handleNightShiftRollback(morningReport.runId, chg.id)
+                                  }
                                   className="px-2 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 text-[11px] font-medium whitespace-nowrap shrink-0"
                                 >
                                   {tx('Visszavonás')}
@@ -902,10 +1011,14 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <Award className="h-4 w-4 text-amber-600 shrink-0" />
                       <div className="text-xs">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">
-                          Lv.{state.userXp?.level ?? 1} · {state.userXp?.xp ?? 0} XP · {state.userXp?.streakDays ?? 0} {tx('napos széria')}
+                          Lv.{state.userXp?.level ?? 1} · {state.userXp?.xp ?? 0} XP ·{' '}
+                          {state.userXp?.streakDays ?? 0} {tx('napos széria')}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {(state.userXp?.badges || []).slice(0, 3).map((b) => tx(b as PhraseKey)).join(' · ') || tx('Autopilot 24/7 Aktív')}
+                          {(state.userXp?.badges || [])
+                            .slice(0, 3)
+                            .map((b) => tx(b as PhraseKey))
+                            .join(' · ') || tx('Autopilot 24/7 Aktív')}
                         </div>
                       </div>
                     </div>
@@ -925,9 +1038,13 @@ export const OverviewDashboard: React.FC<Props> = ({
                       setOmniBusy(true);
                       setOmniRan(true);
                       try {
-                        const r = await fetch(`/api/v4/omnisearch?q=${encodeURIComponent(omniQuery.trim())}`);
+                        const r = await fetch(
+                          `/api/v4/omnisearch?q=${encodeURIComponent(omniQuery.trim())}`
+                        );
                         if (r.ok) {
-                          const d = (await r.json()) as { hits?: Array<{ source: string; title: string; snippet: string }> };
+                          const d = (await r.json()) as {
+                            hits?: Array<{ source: string; title: string; snippet: string }>;
+                          };
                           setOmniHits(d.hits || []);
                         }
                       } finally {
@@ -942,7 +1059,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                         type="text"
                         value={omniQuery}
                         onChange={(e) => setOmniQuery(e.target.value)}
-                        placeholder={tx('Mindent-kereső (memória, feladatok, okmányok, beszélgetések)...')}
+                        placeholder={tx(
+                          'Mindent-kereső (memória, feladatok, okmányok, beszélgetések)...'
+                        )}
                         aria-label={tx('Mindent-kereső')}
                         className="flex-1 min-w-0 px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                       />
@@ -957,22 +1076,34 @@ export const OverviewDashboard: React.FC<Props> = ({
                         theme="light"
                         align="right"
                         label={tx('Mindent-kereső')}
-                        description={tx('Egyszerre keres végig a jegyzeteidben, az AI emlékeiben, a feladatokban, az okmányaidban és a korábbi beszélgetésekben.')}
+                        description={tx(
+                          'Egyszerre keres végig a jegyzeteidben, az AI emlékeiben, a feladatokban, az okmányaidban és a korábbi beszélgetésekben.'
+                        )}
                       />
                     </div>
                     {omniRan && (
                       <div className="max-h-32 overflow-y-auto space-y-1 text-xs">
                         {omniHits.length === 0 ? (
-                          <div className="text-slate-500">{tx('Nincs találat erre: “')}{omniQuery}”.</div>
+                          <div className="text-slate-500">
+                            {tx('Nincs találat erre: “')}
+                            {omniQuery}”.
+                          </div>
                         ) : (
                           omniHits.slice(0, 6).map((h, i) => (
-                            <div key={i} className="p-1.5 bg-slate-50 dark:bg-slate-800/70 rounded flex items-start justify-between gap-2">
+                            <div
+                              key={i}
+                              className="p-1.5 bg-slate-50 dark:bg-slate-800/70 rounded flex items-start justify-between gap-2"
+                            >
                               <div className="min-w-0">
                                 <span className="font-mono text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded me-1.5">
                                   {h.source}
                                 </span>
-                                <span className="font-medium text-slate-900 dark:text-slate-100">{h.title}</span>
-                                <span className="text-slate-500 dark:text-slate-400 ms-1.5 truncate">{h.snippet}</span>
+                                <span className="font-medium text-slate-900 dark:text-slate-100">
+                                  {h.title}
+                                </span>
+                                <span className="text-slate-500 dark:text-slate-400 ms-1.5 truncate">
+                                  {h.snippet}
+                                </span>
                               </div>
                             </div>
                           ))
@@ -986,7 +1117,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'hardware':
               if (!isVisible('hardware')) return null;
               return (
-                <div key="hardware" data-testid="overview-card-hardware" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="hardware"
+                  data-testid="overview-card-hardware"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Cpu className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -994,7 +1129,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('Gép Állapota')}
-                        description={tx('Megmutatja, mennyire van leterhelve a processzor, mennyi memória fogyott, mennyi hely maradt a lemezen és hány fokos a gép.')}
+                        description={tx(
+                          'Megmutatja, mennyire van leterhelve a processzor, mennyi memória fogyott, mennyi hely maradt a lemezen és hány fokos a gép.'
+                        )}
                       />
                     </h2>
                     <button
@@ -1009,7 +1146,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
                         <div className="text-slate-500">{tx('CPU Terhelés')}</div>
-                        <div className="text-lg font-mono font-semibold tabular-nums">{hardware.cpuLoadPercent}%</div>
+                        <div className="text-lg font-mono font-semibold tabular-nums">
+                          {hardware.cpuLoadPercent}%
+                        </div>
                       </div>
                       <div>
                         <div className="text-slate-500">{tx('RAM Memória')}</div>
@@ -1026,12 +1165,16 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <div>
                         <div className="text-slate-500">{tx('Hőmérséklet')}</div>
                         <div className="text-sm font-mono font-semibold tabular-nums">
-                          {hardware.temperatureCelsius !== null ? `${hardware.temperatureCelsius}°C` : 'N/A'}
+                          {hardware.temperatureCelsius !== null
+                            ? `${hardware.temperatureCelsius}°C`
+                            : 'N/A'}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-500">{tx('Hardver metrika betöltése...')}</div>
+                    <div className="text-xs text-slate-500">
+                      {tx('Hardver metrika betöltése...')}
+                    </div>
                   )}
                 </div>
               );
@@ -1039,7 +1182,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'kanban':
               if (!isVisible('kanban')) return null;
               return (
-                <div key="kanban" data-testid="overview-card-kanban" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="kanban"
+                  data-testid="overview-card-kanban"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Bot className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1047,7 +1194,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('Feladatok Állapota')}
-                        description={tx('Megmutatja, hány feladat vár elvégzésre, mennyi van folyamatban, és hány készült már el.')}
+                        description={tx(
+                          'Megmutatja, hány feladat vár elvégzésre, mennyi van folyamatban, és hány készült már el.'
+                        )}
                       />
                     </h2>
                     <button
@@ -1061,19 +1210,26 @@ export const OverviewDashboard: React.FC<Props> = ({
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
                       <div className="text-slate-500">{t('todo')}</div>
-                      <div className="text-lg font-mono font-semibold tabular-nums">{todoCards.length}</div>
+                      <div className="text-lg font-mono font-semibold tabular-nums">
+                        {todoCards.length}
+                      </div>
                     </div>
                     <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
                       <div className="text-slate-500">{t('inProgress')}</div>
-                      <div className="text-lg font-mono font-semibold tabular-nums">{inProgCards.length}</div>
+                      <div className="text-lg font-mono font-semibold tabular-nums">
+                        {inProgCards.length}
+                      </div>
                     </div>
                     <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
                       <div className="text-slate-500">{t('done')}</div>
-                      <div className="text-lg font-mono font-semibold tabular-nums">{doneCards.length}</div>
+                      <div className="text-lg font-mono font-semibold tabular-nums">
+                        {doneCards.length}
+                      </div>
                     </div>
                   </div>
                   <div className="text-xs text-slate-500">
-                    {tx('Memória:')} {state.memories.length} {tx('elem · Skill-ek:')} {state.skills.filter((s) => s.status === 'verified').length} {tx('aktív')}
+                    {tx('Memória:')} {state.memories.length} {tx('elem · Skill-ek:')}{' '}
+                    {state.skills.filter((s) => s.status === 'verified').length} {tx('aktív')}
                   </div>
                 </div>
               );
@@ -1081,7 +1237,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'uptime':
               if (!isVisible('uptime')) return null;
               return (
-                <div key="uptime" data-testid="overview-card-uptime" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="uptime"
+                  data-testid="overview-card-uptime"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Activity className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1097,21 +1257,34 @@ export const OverviewDashboard: React.FC<Props> = ({
                   </div>
                   <div className="space-y-1.5 text-xs">
                     {state.uptimeTargets.length === 0 && state.sslTargets.length === 0 ? (
-                      <p className="text-slate-500">{tx('Még nincs felvett uptime vagy SSL célpont.')}</p>
+                      <p className="text-slate-500">
+                        {tx('Még nincs felvett uptime vagy SSL célpont.')}
+                      </p>
                     ) : (
                       <>
                         {state.uptimeTargets.slice(0, 3).map((u) => (
                           <div key={u.id} className="flex justify-between font-mono">
-                            <span className="truncate text-slate-800 dark:text-slate-200">{u.name}</span>
-                            <span className={u.status === 'up' ? 'text-emerald-700' : 'text-red-700'}>
-                              {u.status.toUpperCase()} {u.lastLatencyMs ? `${u.lastLatencyMs}ms` : ''}
+                            <span className="truncate text-slate-800 dark:text-slate-200">
+                              {u.name}
+                            </span>
+                            <span
+                              className={u.status === 'up' ? 'text-emerald-700' : 'text-red-700'}
+                            >
+                              {u.status.toUpperCase()}{' '}
+                              {u.lastLatencyMs ? `${u.lastLatencyMs}ms` : ''}
                             </span>
                           </div>
                         ))}
                         {state.sslTargets.slice(0, 3).map((s) => (
                           <div key={s.id} className="flex justify-between font-mono">
-                            <span className="truncate text-slate-700 dark:text-slate-300">{s.host}:{s.port}</span>
-                            <span className={(s.daysRemaining ?? 99) < 14 ? 'text-amber-700' : 'text-emerald-700'}>
+                            <span className="truncate text-slate-700 dark:text-slate-300">
+                              {s.host}:{s.port}
+                            </span>
+                            <span
+                              className={
+                                (s.daysRemaining ?? 99) < 14 ? 'text-amber-700' : 'text-emerald-700'
+                              }
+                            >
                               SSL {s.daysRemaining ?? '?'} d
                             </span>
                           </div>
@@ -1125,7 +1298,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'briefing':
               if (!isVisible('briefing')) return null;
               return (
-                <div key="briefing" data-testid="overview-card-briefing" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="briefing"
+                  data-testid="overview-card-briefing"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Newspaper className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1145,7 +1322,10 @@ export const OverviewDashboard: React.FC<Props> = ({
                     </pre>
                   ) : (
                     <div className="text-xs text-slate-500 space-y-1">
-                      <div>{tx('RSS feedek:')} {state.rssFeeds.length} {tx('· Friss cikkek:')} {state.rssFeedItems.length}</div>
+                      <div>
+                        {tx('RSS feedek:')} {state.rssFeeds.length} {tx('· Friss cikkek:')}{' '}
+                        {state.rssFeedItems.length}
+                      </div>
                       {state.rssFeedItems.slice(0, 2).map((item) => (
                         <div key={item.id} className="truncate text-slate-700 dark:text-slate-300">
                           • {item.title}
@@ -1159,7 +1339,11 @@ export const OverviewDashboard: React.FC<Props> = ({
             case 'habits':
               if (!isVisible('habits')) return null;
               return (
-                <div key="habits" data-testid="overview-card-habits" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="habits"
+                  data-testid="overview-card-habits"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1175,7 +1359,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                   </div>
                   <div className="space-y-1.5 text-xs">
                     {state.habits.length === 0 ? (
-                      <p className="text-slate-500">{tx('Nincs még felvett napi szokás az Automatizálás & Hub fülön.')}</p>
+                      <p className="text-slate-500">
+                        {tx('Nincs még felvett napi szokás az Automatizálás & Hub fülön.')}
+                      </p>
                     ) : (
                       state.habits.slice(0, 4).map((h) => {
                         const doneToday = h.completedDates.includes(todayStr);
@@ -1186,9 +1372,19 @@ export const OverviewDashboard: React.FC<Props> = ({
                             onClick={() => void toggleHabitToday(h.id)}
                             className="w-full flex items-center justify-between px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
                           >
-                            <span className={doneToday ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-200'}>{h.name}</span>
+                            <span
+                              className={
+                                doneToday
+                                  ? 'line-through text-slate-400'
+                                  : 'text-slate-800 dark:text-slate-200'
+                              }
+                            >
+                              {h.name}
+                            </span>
                             <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                              <CheckCircle2 className={`h-3.5 w-3.5 ${doneToday ? 'text-emerald-700' : 'text-slate-300'}`} />
+                              <CheckCircle2
+                                className={`h-3.5 w-3.5 ${doneToday ? 'text-emerald-700' : 'text-slate-300'}`}
+                              />
                               {h.completedDates.length}
                             </span>
                           </button>
@@ -1196,7 +1392,10 @@ export const OverviewDashboard: React.FC<Props> = ({
                       })
                     )}
                     {state.calendarEvents.slice(0, 2).map((ev) => (
-                      <div key={ev.id} className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate pt-1">
+                      <div
+                        key={ev.id}
+                        className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate pt-1"
+                      >
                         <ShieldCheck className="h-3 w-3 inline me-1" />
                         {new Date(ev.startAt).toLocaleString(intlLocale)} · {ev.title}
                       </div>
@@ -1207,7 +1406,11 @@ export const OverviewDashboard: React.FC<Props> = ({
 
             case 'weather':
               return (
-                <div key="weather" data-testid="overview-card-weather" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="weather"
+                  data-testid="overview-card-weather"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <CloudSun className="h-4 w-4 text-slate-600 dark:text-slate-400 shrink-0" />
@@ -1215,7 +1418,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('Időjárás és Biztonsági Pontszám')}
-                        description={tx('Kiírja a beállított város időjárását, valamint egy 0-100-as biztonsági pontszámot, ami jelzi, mennyire van védve a rendszer.')}
+                        description={tx(
+                          'Kiírja a beállított város időjárását, valamint egy 0-100-as biztonsági pontszámot, ami jelzi, mennyire van védve a rendszer.'
+                        )}
                       />
                     </h2>
                     {hardening && (
@@ -1232,18 +1437,29 @@ export const OverviewDashboard: React.FC<Props> = ({
                   {weather ? (
                     <div className="space-y-1.5 text-xs">
                       <div className="flex items-baseline justify-between">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{weather.location || state.settings.weatherLocation}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {weather.location || state.settings.weatherLocation}
+                        </span>
                         <span className="text-lg font-mono font-semibold tabular-nums">
                           {typeof weather.tempC === 'number' ? `${weather.tempC}°C` : '-'}
                         </span>
                       </div>
-                      {weather.description && <div className="text-slate-600 dark:text-slate-400">{weather.description}</div>}
+                      {weather.description && (
+                        <div className="text-slate-600 dark:text-slate-400">
+                          {weather.description}
+                        </div>
+                      )}
                       {weather.forecast && weather.forecast.length > 0 && (
                         <div className="grid grid-cols-3 gap-1.5 pt-1 font-mono text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
                           {weather.forecast.slice(0, 3).map((d) => (
-                            <div key={d.date} className="p-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-center">
+                            <div
+                              key={d.date}
+                              className="p-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-center"
+                            >
                               <div>{d.date.slice(5)}</div>
-                              <div className="font-semibold text-slate-900 dark:text-slate-100">{d.minC}..{d.maxC}°C</div>
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                {d.minC}..{d.maxC}°C
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1251,7 +1467,8 @@ export const OverviewDashboard: React.FC<Props> = ({
                     </div>
                   ) : (
                     <div className="text-xs text-slate-500">
-                      {tx('Helyszín:')} {state.settings.weatherLocation || 'Budapest'} {tx('(offline vagy lekérésre vár).')}
+                      {tx('Helyszín:')} {state.settings.weatherLocation || 'Budapest'}{' '}
+                      {tx('(offline vagy lekérésre vár).')}
                     </div>
                   )}
                 </div>
@@ -1259,7 +1476,11 @@ export const OverviewDashboard: React.FC<Props> = ({
 
             case 'dream':
               return (
-                <div key="dream" data-testid="overview-card-dream" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="dream"
+                  data-testid="overview-card-dream"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Moon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1274,11 +1495,15 @@ export const OverviewDashboard: React.FC<Props> = ({
                     </button>
                   </div>
                   {state.dreamJournal.length === 0 ? (
-                    <p className="text-xs text-slate-500">{tx('Még nem futott le éjszakai REM álmodási ciklus.')}</p>
+                    <p className="text-xs text-slate-500">
+                      {tx('Még nem futott le éjszakai REM álmodási ciklus.')}
+                    </p>
                   ) : (
                     <div className="space-y-1.5 text-xs">
                       <div className="font-mono text-[11px] text-slate-500">
-                        {new Date(state.dreamJournal[state.dreamJournal.length - 1].timestamp).toLocaleString(intlLocale)}
+                        {new Date(
+                          state.dreamJournal[state.dreamJournal.length - 1].timestamp
+                        ).toLocaleString(intlLocale)}
                       </div>
                       <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
                         {state.dreamJournal[state.dreamJournal.length - 1].morningDigest ||
@@ -1291,7 +1516,11 @@ export const OverviewDashboard: React.FC<Props> = ({
 
             case 'timecapsule':
               return (
-                <div key="timecapsule" data-testid="overview-card-timecapsule" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="timecapsule"
+                  data-testid="overview-card-timecapsule"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <Rocket className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -1299,7 +1528,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('Heti Időkapszula és Éjszakai Műszak')}
-                        description={tx('Összefoglalja az elmúlt hét legfontosabb eseményeit, vagy elindítja az éjszakai háttérfeldolgozást.')}
+                        description={tx(
+                          'Összefoglalja az elmúlt hét legfontosabb eseményeit, vagy elindítja az éjszakai háttérfeldolgozást.'
+                        )}
                       />
                     </h2>
                   </div>
@@ -1330,7 +1561,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       {state.timeCapsules[0].summaryMarkdown}
                     </pre>
                   ) : (
-                    <p className="text-xs text-slate-500">{tx('Még nincs generált heti időkapszula.')}</p>
+                    <p className="text-xs text-slate-500">
+                      {tx('Még nincs generált heti időkapszula.')}
+                    </p>
                   )}
                   {state.nightShiftRuns?.[0] && (
                     <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
@@ -1342,7 +1575,11 @@ export const OverviewDashboard: React.FC<Props> = ({
 
             case 'customWidgets':
               return (
-                <div key="customWidgets" data-testid="overview-card-customWidgets" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                <div
+                  key="customWidgets"
+                  data-testid="overview-card-customWidgets"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 min-w-0">
                       <LayoutGrid className="h-4 w-4 text-slate-600 dark:text-slate-400 shrink-0" />
@@ -1350,7 +1587,9 @@ export const OverviewDashboard: React.FC<Props> = ({
                       <InfoHint
                         theme="light"
                         label={tx('Saját Állapotdobozok')}
-                        description={tx('Olyan egyedi kártyák, amelyeket te állítottál be a Rendszer fülön (például egy szerver vagy API állapotának gyors ellenőrzésére).')}
+                        description={tx(
+                          'Olyan egyedi kártyák, amelyeket te állítottál be a Rendszer fülön (például egy szerver vagy API állapotának gyors ellenőrzésére).'
+                        )}
                       />
                     </h2>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1382,18 +1621,25 @@ export const OverviewDashboard: React.FC<Props> = ({
                   </div>
                   {(state.customWidgets || []).length === 0 ? (
                     <p className="text-xs text-slate-500">
-                      {tx('Még nincs saját dobozod. A Rendszer & Költöztetés fül Hardver & Fájlok részén hozhatsz létre újat.')}
+                      {tx(
+                        'Még nincs saját dobozod. A Rendszer & Költöztetés fül Hardver & Fájlok részén hozhatsz létre újat.'
+                      )}
                     </p>
                   ) : (
                     <div className="space-y-2 text-xs">
                       {(state.customWidgets || []).map((w) => (
-                        <div key={w.id} className="p-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-between gap-2">
+                        <div
+                          key={w.id}
+                          className="p-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-between gap-2"
+                        >
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                               <Sparkles className="h-3 w-3 text-blue-600 shrink-0" />
                               {w.title}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 truncate">{w.source}</div>
+                            <div className="text-[11px] font-mono text-slate-500 truncate">
+                              {w.source}
+                            </div>
                           </div>
                           <div className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 shrink-0">
                             {w.lastValue || '—'}
@@ -1420,7 +1666,9 @@ export const OverviewDashboard: React.FC<Props> = ({
 
             <CollapsibleSection
               title={tx('További napi kártyák és kereső')}
-              subtitle={tx('Mindent-kereső, XP profil, Gép állapota, Feladatok, Uptime/SSL, RSS, Szokások, Időjárás és Egyedi dobozok.')}
+              subtitle={tx(
+                'Mindent-kereső, XP profil, Gép állapota, Feladatok, Uptime/SSL, RSS, Szokások, Időjárás és Egyedi dobozok.'
+              )}
               defaultOpen={uiMode === 'advanced'}
               forceOpen={uiMode === 'advanced' || configuring || omniRan}
             >

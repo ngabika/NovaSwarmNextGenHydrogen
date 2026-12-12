@@ -3,8 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { executeHostCommandForAgent, hostReadFileForAgent, hostWriteFileForAgent } from '../server/agents/engine';
-import { runDestructiveSandboxProof, runInSupervisorSandbox } from '../server/sandbox/supervisorSandbox';
+import {
+  executeHostCommandForAgent,
+  hostReadFileForAgent,
+  hostWriteFileForAgent,
+} from '../server/agents/engine';
+import {
+  runDestructiveSandboxProof,
+  runInSupervisorSandbox,
+} from '../server/sandbox/supervisorSandbox';
 import { assertHostPermission, HostPermissionDeniedError } from '../server/security/permissionGate';
 import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 
@@ -15,7 +22,8 @@ test('Unified Host Permission Gate blocks all host-touching operations when disa
 
   assert.throws(
     () => assertHostPermission('exec:ls'),
-    (err: unknown) => err instanceof HostPermissionDeniedError && err.code === 'HOST_PERMISSION_DENIED'
+    (err: unknown) =>
+      err instanceof HostPermissionDeniedError && err.code === 'HOST_PERMISSION_DENIED'
   );
 
   const dummyAgent = {
@@ -26,10 +34,7 @@ test('Unified Host Permission Gate blocks all host-touching operations when disa
     hostExecutionEnabled: true,
   };
 
-  assert.throws(
-    () => executeHostCommandForAgent(dummyAgent, 'echo hi'),
-    HostPermissionDeniedError
-  );
+  assert.throws(() => executeHostCommandForAgent(dummyAgent, 'echo hi'), HostPermissionDeniedError);
   assert.throws(
     () => hostReadFileForAgent(dummyAgent.id, 'package.json'),
     HostPermissionDeniedError

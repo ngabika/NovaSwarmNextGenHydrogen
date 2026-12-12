@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.playwright-cli
+public/assets
+package-lock.json
+*.sqlite*
+*.jsonl
+*.log

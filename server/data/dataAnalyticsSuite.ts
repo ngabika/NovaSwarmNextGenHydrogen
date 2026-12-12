@@ -62,7 +62,9 @@ function parseDelimitedText(text: string, delimiter: ',' | '\t' | ';'): string[]
   let row: string[] = [];
   let cell = '';
   let inQuotes = false;
-  const input = String(text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const input = String(text ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
 
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
@@ -145,7 +147,10 @@ function parseNumericFlexible(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function computeProfiles(columns: string[], rows: Array<Record<string, string>>): DataColumnProfile[] {
+function computeProfiles(
+  columns: string[],
+  rows: Array<Record<string, string>>
+): DataColumnProfile[] {
   return columns.map((col) => {
     const values = rows.map((r) => (r[col] ?? '').trim());
     const nonEmpty = values.filter((v) => v.length > 0);
@@ -192,7 +197,10 @@ function serializeToCsv(columns: string[], rows: Array<Record<string, string>>):
   return [head, ...body].join('\n');
 }
 
-function rowsFromDataset(ds: DataDatasetRecord): { columns: string[]; rows: Array<Record<string, string>> } {
+function rowsFromDataset(ds: DataDatasetRecord): {
+  columns: string[];
+  rows: Array<Record<string, string>>;
+} {
   const delim = detectDelimiter(ds.rawCsv);
   const grid = parseDelimitedText(ds.rawCsv, delim);
   if (grid.length === 0) return { columns: ds.columns, rows: ds.sampleRows };
@@ -220,7 +228,13 @@ export function ingestAndProfileDataset(input: {
 
   const format: DataDatasetRecord['format'] =
     input.format ||
-    (raw.startsWith('<') ? 'spreadsheetml' : raw.startsWith('[') ? 'json' : raw.includes('\t') ? 'tsv' : 'csv');
+    (raw.startsWith('<')
+      ? 'spreadsheetml'
+      : raw.startsWith('[')
+        ? 'json'
+        : raw.includes('\t')
+          ? 'tsv'
+          : 'csv');
 
   let columns: string[] = [];
   let rows: Array<Record<string, string>> = [];
@@ -286,7 +300,10 @@ export function ingestAndProfileDataset(input: {
   };
 
   updateState((st) => {
-    st.dataDatasets = [record, ...(st.dataDatasets || []).filter((d) => d.id !== record.id)].slice(0, 40);
+    st.dataDatasets = [record, ...(st.dataDatasets || []).filter((d) => d.id !== record.id)].slice(
+      0,
+      40
+    );
   });
   return record;
 }
@@ -415,7 +432,9 @@ export function generateSafeChartSvg(input: {
       })
       .join('');
   } else {
-    const coords = pts.map((p, idx) => `${xFor(idx).toFixed(1)},${yFor(Number(p.value)).toFixed(1)}`);
+    const coords = pts.map(
+      (p, idx) => `${xFor(idx).toFixed(1)},${yFor(Number(p.value)).toFixed(1)}`
+    );
     const linePts = coords.join(' ');
     const areaPath =
       input.chartType === 'area'
@@ -497,9 +516,13 @@ export function executeSqlQuerySafe(
   const hasMultiStatement = normalized.includes(';');
   const isReadPrefix = /^(SELECT|WITH|EXPLAIN|PRAGMA)\b/i.test(normalized);
   const containsDangerousKeyword = WRITE_OR_DANGEROUS_SQL_RE.test(normalized);
-  const dangerousPragma = /\bPRAGMA\s+(writable_schema|journal_mode|locking_mode|temp_store)\s*=/i.test(normalized);
+  const dangerousPragma =
+    /\bPRAGMA\s+(writable_schema|journal_mode|locking_mode|temp_store)\s*=/i.test(normalized);
 
-  if (readOnlyEnforced && (hasMultiStatement || !isReadPrefix || containsDangerousKeyword || dangerousPragma)) {
+  if (
+    readOnlyEnforced &&
+    (hasMultiStatement || !isReadPrefix || containsDangerousKeyword || dangerousPragma)
+  ) {
     const blockedRec: SqlQueryHistoryItem = {
       id: `sql-${crypto.randomUUID().slice(0, 8)}`,
       sql,
@@ -508,7 +531,8 @@ export function executeSqlQuerySafe(
       rowCount: 0,
       columns: [],
       previewRows: [],
-      error: 'Blokkolva: csak olvasható mód aktív (kizárólag egyetlen SELECT / WITH / olvasó PRAGMA engedélyezett).',
+      error:
+        'Blokkolva: csak olvasható mód aktív (kizárólag egyetlen SELECT / WITH / olvasó PRAGMA engedélyezett).',
       durationMs: Date.now() - started,
       executedAt: new Date().toISOString(),
     };
@@ -575,7 +599,9 @@ export function executeSqlQuerySafe(
       blocked: false,
       rowCount: Number(res.changes || 0),
       columns: ['changes'],
-      previewRows: [{ changes: Number(res.changes || 0), lastInsertRowid: Number(res.lastInsertRowid || 0) }],
+      previewRows: [
+        { changes: Number(res.changes || 0), lastInsertRowid: Number(res.lastInsertRowid || 0) },
+      ],
       durationMs: Date.now() - started,
       executedAt: new Date().toISOString(),
     };
@@ -724,14 +750,19 @@ export function generateScheduledDataReport(input: {
   let columns: string[] = [];
 
   if (input.sourceKind === 'dataset') {
-    const ds = (state.dataDatasets || []).find((d) => d.id === input.sourceRef || d.name === input.sourceRef) || state.dataDatasets?.[0];
+    const ds =
+      (state.dataDatasets || []).find(
+        (d) => d.id === input.sourceRef || d.name === input.sourceRef
+      ) || state.dataDatasets?.[0];
     if (ds) {
       const parsed = rowsFromDataset(ds);
       columns = parsed.columns;
       rows = parsed.rows.slice(0, 30);
     }
   } else if (input.sourceKind === 'sql') {
-    const sqlRes = executeSqlQuerySafe(input.sourceRef || 'SELECT COUNT(*) AS audit_count FROM audit_logs');
+    const sqlRes = executeSqlQuerySafe(
+      input.sourceRef || 'SELECT COUNT(*) AS audit_count FROM audit_logs'
+    );
     columns = sqlRes.columns;
     rows = sqlRes.previewRows.map((r) => {
       const obj: Record<string, string> = {};
@@ -758,8 +789,13 @@ export function generateScheduledDataReport(input: {
       .join('');
     output = `<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(now)}</p><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></body></html>`;
   } else {
-    const header = columns.length > 0 ? `| ${columns.join(' | ')} |\n| ${columns.map(() => '---').join(' | ')} |` : '_Nincs adat_';
-    const body = rows.map((r) => `| ${columns.map((c) => (r[c] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`).join('\n');
+    const header =
+      columns.length > 0
+        ? `| ${columns.join(' | ')} |\n| ${columns.map(() => '---').join(' | ')} |`
+        : '_Nincs adat_';
+    const body = rows
+      .map((r) => `| ${columns.map((c) => (r[c] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`)
+      .join('\n');
     output = `# ${title}\nGenerálva: ${now}\n\n${header}\n${body}`;
   }
 
@@ -801,7 +837,8 @@ export function detectTimeSeriesAnomalies(input: {
   }>;
 } {
   const vals = (input.values || []).map(Number).filter(Number.isFinite);
-  if (vals.length < 3) throw new Error('Legalább 3 numerikus idősor-pont szükséges az anomália-észleléshez.');
+  if (vals.length < 3)
+    throw new Error('Legalább 3 numerikus idősor-pont szükséges az anomália-észleléshez.');
 
   const zThreshold = Math.max(1.0, Number(input.zThreshold ?? 2.0));
   const win = Math.max(2, Math.min(12, Number(input.windowSize ?? 3)));
@@ -824,9 +861,13 @@ export function detectTimeSeriesAnomalies(input: {
     const rollingMean =
       prevSlice.length > 0 ? prevSlice.reduce((a, b) => a + b, 0) / prevSlice.length : mean;
     const zScore = stdDev > 1e-9 ? (v - mean) / stdDev : 0;
-    const rollingRatio = Math.abs(rollingMean) > 1e-9 ? Math.abs(v - rollingMean) / Math.abs(rollingMean) : 0;
+    const rollingRatio =
+      Math.abs(rollingMean) > 1e-9 ? Math.abs(v - rollingMean) / Math.abs(rollingMean) : 0;
 
-    if (Math.abs(zScore) >= zThreshold || (prevSlice.length >= 2 && rollingRatio >= 0.65 && Math.abs(zScore) >= 1.4)) {
+    if (
+      Math.abs(zScore) >= zThreshold ||
+      (prevSlice.length >= 2 && rollingRatio >= 0.65 && Math.abs(zScore) >= 1.4)
+    ) {
       anomalies.push({
         index: idx,
         label: input.labels?.[idx] || `#${idx + 1}`,
@@ -879,7 +920,10 @@ export function upsertDataKpiCard(input: {
   };
 
   updateState((st) => {
-    st.dataKpiCards = [card, ...(st.dataKpiCards || []).filter((k) => k.id !== card.id)].slice(0, 24);
+    st.dataKpiCards = [card, ...(st.dataKpiCards || []).filter((k) => k.id !== card.id)].slice(
+      0,
+      24
+    );
   });
   return card;
 }
@@ -915,7 +959,12 @@ export function exportDatasetToFormat(input: {
   }
   if (input.format === 'markdown') {
     const head = `| ${columns.join(' | ')} |\n| ${columns.map(() => '---').join(' | ')} |`;
-    const body = rows.map((r) => `| ${columns.map((c) => sanitizeCsvFormulaCell(r[c] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`).join('\n');
+    const body = rows
+      .map(
+        (r) =>
+          `| ${columns.map((c) => sanitizeCsvFormulaCell(r[c] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`
+      )
+      .join('\n');
     return {
       mimeType: 'text/markdown; charset=utf-8',
       fileName: `${safeBase}.md`,
@@ -934,11 +983,18 @@ export function exportDatasetToFormat(input: {
     };
   }
   if (input.format === 'spreadsheetml') {
-    const headerCells = columns.map((c) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeCsvFormulaCell(c))}</Data></Cell>`).join('');
+    const headerCells = columns
+      .map(
+        (c) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeCsvFormulaCell(c))}</Data></Cell>`
+      )
+      .join('');
     const rowXml = rows
       .map((r) => {
         const cells = columns
-          .map((c) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeCsvFormulaCell(r[c] ?? ''))}</Data></Cell>`)
+          .map(
+            (c) =>
+              `<Cell><Data ss:Type="String">${escapeXml(sanitizeCsvFormulaCell(r[c] ?? ''))}</Data></Cell>`
+          )
           .join('');
         return `<Row>${cells}</Row>`;
       })
@@ -1108,16 +1164,22 @@ export async function syncDataConnector(
   }
 
   const secret = getNamedSecret(conn.vaultSecretKey);
-  const headers: Record<string, string> = { Accept: conn.kind === 'csv_url' ? 'text/csv, text/plain' : 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: conn.kind === 'csv_url' ? 'text/csv, text/plain' : 'application/json',
+  };
   if (secret) {
     const headerKey = conn.authHeaderName || 'Authorization';
-    headers[headerKey] = headerKey.toLowerCase() === 'authorization' && !/^bearer\s+/i.test(secret)
-      ? `Bearer ${secret}`
-      : secret;
+    headers[headerKey] =
+      headerKey.toLowerCase() === 'authorization' && !/^bearer\s+/i.test(secret)
+        ? `Bearer ${secret}`
+        : secret;
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), getState().settings.integrationsDefaultTimeoutMs || 4500);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    getState().settings.integrationsDefaultTimeoutMs || 4500
+  );
   try {
     const res = await fetchImpl(conn.endpointUrl, { headers, signal: controller.signal });
     const bodyText = await res.text();

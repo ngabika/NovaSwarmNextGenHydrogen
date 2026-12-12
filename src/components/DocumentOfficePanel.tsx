@@ -33,7 +33,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
 
   // F191 PDF build / split / sign-prep
   const [pdfTitle, setPdfTitle] = useState(() => tx('Szolgáltatási dokumentum'));
-  const [pdfText, setPdfText] = useState(() => tx('Első oldal tartalma.\nMásodik sor a hitelesített PDF példához.'));
+  const [pdfText, setPdfText] = useState(() =>
+    tx('Első oldal tartalma.\nMásodik sor a hitelesített PDF példához.')
+  );
   const [signerName, setSignerName] = useState('Kiss Péter');
   const [splitFrom, setSplitFrom] = useState(1);
   const [splitTo, setSplitTo] = useState(1);
@@ -48,20 +50,30 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
   // F193 Letter rewriter + F194 Summary + F195 Diff
   const [letterRecip, setLetterRecip] = useState('Partner');
   const [letterSubj, setLetterSubj] = useState(() => tx('Projekt egyeztetés'));
-  const [letterTone, setLetterTone] = useState<'formal' | 'friendly' | 'concise' | 'assertive'>('formal');
-  const [letterBody, setLetterBody] = useState(() => tx('Szia, küldöm a friss árajánlatot, nézd át kérlek a hét végéig.'));
+  const [letterTone, setLetterTone] = useState<'formal' | 'friendly' | 'concise' | 'assertive'>(
+    'formal'
+  );
+  const [letterBody, setLetterBody] = useState(() =>
+    tx('Szia, küldöm a friss árajánlatot, nézd át kérlek a hét végéig.')
+  );
   const [letterOut, setLetterOut] = useState<string | null>(null);
 
   const [sumTitle, setSumTitle] = useState(() => tx('Hosszú szerződés összegzés'));
   const [sumBody, setSumBody] = useState('');
-  const [diffA, setDiffA] = useState('1. Határidő: május 10.\n2. Díjazás: 250000 Ft\n3. Garancia: 12 hónap');
-  const [diffB, setDiffB] = useState('1. Határidő: május 15.\n2. Díjazás: 250000 Ft\n3. Garancia: 24 hónap\n4. SLA: 99.9%');
+  const [diffA, setDiffA] = useState(
+    '1. Határidő: május 10.\n2. Díjazás: 250000 Ft\n3. Garancia: 12 hónap'
+  );
+  const [diffB, setDiffB] = useState(
+    '1. Határidő: május 15.\n2. Díjazás: 250000 Ft\n3. Garancia: 24 hónap\n4. SLA: 99.9%'
+  );
   const [lastDiff, setLastDiff] = useState<DocSummaryDiffRecord | null>(
     () => (state.docSummaryDiffs || []).find((d) => d.kind === 'diff') || null
   );
 
   // F196 PII Masking
-  const [piiInput, setPiiInput] = useState('Ügyfél TAJ: 123-456-789, Adóazonosító: 8412345678, Email: teszt@example.hu, Tel: +36 30 123 4567');
+  const [piiInput, setPiiInput] = useState(
+    'Ügyfél TAJ: 123-456-789, Adóazonosító: 8412345678, Email: teszt@example.hu, Tel: +36 30 123 4567'
+  );
   const [piiOutput, setPiiOutput] = useState<string | null>(null);
 
   // F197 Folder organizer + F198 Archive + F199 QR/Barcode + F200 Note template
@@ -73,7 +85,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
   const [archTitle, setArchTitle] = useState('');
   const [archText, setArchText] = useState('');
   const [archQuery, setArchQuery] = useState('');
-  const [archHits, setArchHits] = useState<ArchivedDocumentItem[]>(() => state.archivedDocuments || []);
+  const [archHits, setArchHits] = useState<ArchivedDocumentItem[]>(
+    () => state.archivedDocuments || []
+  );
 
   const [bcKind, setBcKind] = useState<BarcodeQrRecord['kind']>('qr');
   const [bcPayload, setBcPayload] = useState('WIFI:T:WPA;S:NovaSwarmLAN;P:titkosjelszo;;');
@@ -111,13 +125,17 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
               {tx('Dokumentumok és Irodai Műhely')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {tx('PDF műveletek · Sablonok · Levélstílus · Diff · HU PII anonimizálás · Mapparendező · Archívum · QR/EAN-13')}
+              {tx(
+                'PDF műveletek · Sablonok · Levélstílus · Diff · HU PII anonimizálás · Mapparendező · Archívum · QR/EAN-13'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
             <span>PDF: {pdfJobs.length}</span>
             <span aria-hidden="true">·</span>
-            <span>{tx('Archívum:')} {(state.archivedDocuments || []).length}</span>
+            <span>
+              {tx('Archívum:')} {(state.archivedDocuments || []).length}
+            </span>
             <span aria-hidden="true">·</span>
             <span>QR/EAN: {barcodes.length}</span>
           </div>
@@ -161,7 +179,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {subTab === 'pdf_templates' && (
@@ -199,11 +219,16 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await postJson<{ job: PdfJobRecord }>('/api/batch08/office/pdf/build', {
-                    title: pdfTitle,
-                    text: pdfText,
-                  });
-                  setStatusMsg(tx('PDF elkészült ({0} oldal, {1} B).', res.job.pageCount, res.job.sizeBytes));
+                  const res = await postJson<{ job: PdfJobRecord }>(
+                    '/api/batch08/office/pdf/build',
+                    {
+                      title: pdfTitle,
+                      text: pdfText,
+                    }
+                  );
+                  setStatusMsg(
+                    tx('PDF elkészült ({0} oldal, {1} B).', res.job.pageCount, res.job.sizeBytes)
+                  );
                 }}
                 className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
               >
@@ -213,11 +238,14 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await postJson<{ job: PdfJobRecord }>('/api/batch08/office/pdf/sign-prep', {
-                    title: pdfTitle,
-                    textContent: pdfText,
-                    signerName,
-                  });
+                  const res = await postJson<{ job: PdfJobRecord }>(
+                    '/api/batch08/office/pdf/sign-prep',
+                    {
+                      title: pdfTitle,
+                      textContent: pdfText,
+                      signerName,
+                    }
+                  );
                   setStatusMsg(tx('Aláírási oldal hozzáfűzve ({0} oldal).', res.job.pageCount));
                 }}
                 className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
@@ -228,10 +256,13 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 type="button"
                 disabled={busy || pdfJobs.length < 2}
                 onClick={async () => {
-                  const res = await postJson<{ job: PdfJobRecord }>('/api/batch08/office/pdf/merge', {
-                    title: `${pdfTitle} (Összefűzve)`,
-                    base64Pdfs: pdfJobs.slice(0, 2).map((j) => j.pdfBase64),
-                  });
+                  const res = await postJson<{ job: PdfJobRecord }>(
+                    '/api/batch08/office/pdf/merge',
+                    {
+                      title: `${pdfTitle} (Összefűzve)`,
+                      base64Pdfs: pdfJobs.slice(0, 2).map((j) => j.pdfBase64),
+                    }
+                  );
                   setStatusMsg(tx('Legutóbbi 2 PDF összefűzve ({0} oldal).', res.job.pageCount));
                 }}
                 className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium disabled:opacity-50 whitespace-nowrap shrink-0"
@@ -263,12 +294,15 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                     type="button"
                     disabled={busy}
                     onClick={async () => {
-                      const res = await postJson<{ job: PdfJobRecord }>('/api/batch08/office/pdf/split', {
-                        title: pdfJobs[0].title,
-                        pdfBase64: pdfJobs[0].pdfBase64,
-                        fromPage: splitFrom,
-                        toPage: splitTo,
-                      });
+                      const res = await postJson<{ job: PdfJobRecord }>(
+                        '/api/batch08/office/pdf/split',
+                        {
+                          title: pdfJobs[0].title,
+                          pdfBase64: pdfJobs[0].pdfBase64,
+                          fromPage: splitFrom,
+                          toPage: splitTo,
+                        }
+                      );
                       setStatusMsg(tx('PDF szétvágva: {0} oldal.', res.job.pageCount));
                     }}
                     className="px-2.5 py-1 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -278,7 +312,10 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 </div>
 
                 {pdfJobs.slice(0, 4).map((job) => (
-                  <div key={job.id} className="flex items-center justify-between gap-2 p-2 border border-slate-200 dark:border-slate-800 rounded">
+                  <div
+                    key={job.id}
+                    className="flex items-center justify-between gap-2 p-2 border border-slate-200 dark:border-slate-800 rounded"
+                  >
                     <div className="min-w-0">
                       <div className="font-medium truncate">{job.title}</div>
                       <div className="font-mono text-[11px] tabular-nums text-slate-500">
@@ -308,7 +345,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
               >
                 {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name} ({t.placeholders.join(', ')})</option>
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.placeholders.join(', ')})
+                  </option>
                 ))}
               </select>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -334,7 +373,10 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                   onClick={async () => {
                     const out = await postJson<{ renderedText: string }>(
                       `/api/batch08/office/templates/${selectedTplId}/fill`,
-                      { values: { clientName: tplClient, subject: tplSubject }, outputFormat: 'markdown' }
+                      {
+                        values: { clientName: tplClient, subject: tplSubject },
+                        outputFormat: 'markdown',
+                      }
                     );
                     setTplOutput(out.renderedText);
                   }}
@@ -348,7 +390,10 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                   onClick={async () => {
                     const out = await postJson<{ renderedText: string }>(
                       `/api/batch08/office/templates/${selectedTplId}/fill`,
-                      { values: { clientName: tplClient, subject: tplSubject }, outputFormat: 'pdf' }
+                      {
+                        values: { clientName: tplClient, subject: tplSubject },
+                        outputFormat: 'pdf',
+                      }
                     );
                     setTplOutput(out.renderedText);
                     setStatusMsg(tx('Sablon PDF-be exportálva.'));
@@ -366,7 +411,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
-              <h3 className="text-sm font-semibold">{tx('Jegyzet-sablonok (Megbeszélés, Projekt, Napló)')}</h3>
+              <h3 className="text-sm font-semibold">
+                {tx('Jegyzet-sablonok (Megbeszélés, Projekt, Napló)')}
+              </h3>
               <div className="flex gap-2 text-xs">
                 <select
                   value={noteKind}
@@ -452,12 +499,15 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
               type="button"
               disabled={busy}
               onClick={async () => {
-                const res = await postJson<{ draft: { rewrittenText: string } }>('/api/batch08/office/letter-rewrite', {
-                  recipient: letterRecip,
-                  subject: letterSubj,
-                  tone: letterTone,
-                  originalText: letterBody,
-                });
+                const res = await postJson<{ draft: { rewrittenText: string } }>(
+                  '/api/batch08/office/letter-rewrite',
+                  {
+                    recipient: letterRecip,
+                    subject: letterSubj,
+                    tone: letterTone,
+                    originalText: letterBody,
+                  }
+                );
                 setLetterOut(res.draft.rewrittenText);
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg whitespace-nowrap shrink-0"
@@ -492,7 +542,10 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 type="button"
                 disabled={busy || !sumBody.trim()}
                 onClick={async () => {
-                  await postJson('/api/batch08/office/summarize', { title: sumTitle, text: sumBody });
+                  await postJson('/api/batch08/office/summarize', {
+                    title: sumTitle,
+                    text: sumBody,
+                  });
                   setStatusMsg(tx('Dokumentum-összefoglaló elkészült.'));
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg disabled:opacity-50 whitespace-nowrap shrink-0"
@@ -531,11 +584,14 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await postJson<{ record: DocSummaryDiffRecord }>('/api/batch08/office/diff', {
-                    title: tx('Verzió diff'),
-                    textA: diffA,
-                    textB: diffB,
-                  });
+                  const res = await postJson<{ record: DocSummaryDiffRecord }>(
+                    '/api/batch08/office/diff',
+                    {
+                      title: tx('Verzió diff'),
+                      textA: diffA,
+                      textB: diffB,
+                    }
+                  );
                   setLastDiff(res.record);
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg whitespace-nowrap shrink-0"
@@ -650,7 +706,11 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                       }
                     );
                     setFolderPreview(
-                      tx('Dry-run előnézet: {0} fájl egyezik ({1}).', res.plannedMoves.length, res.plannedMoves.map((m) => m.fileName).join(', ') || '-')
+                      tx(
+                        'Dry-run előnézet: {0} fájl egyezik ({1}).',
+                        res.plannedMoves.length,
+                        res.plannedMoves.map((m) => m.fileName).join(', ') || '-'
+                      )
                     );
                   } catch (err) {
                     setFolderPreview(err instanceof Error ? err.message : tx('Hiba történt'));
@@ -660,7 +720,11 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
               >
                 {tx('Előnézet (Dry-Run)')}
               </button>
-              {folderPreview && <div className="text-xs font-mono text-slate-600 dark:text-slate-300">{folderPreview}</div>}
+              {folderPreview && (
+                <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                  {folderPreview}
+                </div>
+              )}
             </div>
           </div>
 
@@ -706,7 +770,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                     });
                     setArchTitle('');
                     setArchText('');
-                    const r = await fetch(`/api/batch08/office/archive/search?q=${encodeURIComponent(archQuery)}`);
+                    const r = await fetch(
+                      `/api/batch08/office/archive/search?q=${encodeURIComponent(archQuery)}`
+                    );
                     if (r.ok) {
                       const j = (await r.json()) as { items: ArchivedDocumentItem[] };
                       setArchHits(j.items || []);
@@ -719,7 +785,9 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 <button
                   type="button"
                   onClick={async () => {
-                    const r = await fetch(`/api/batch08/office/archive/search?q=${encodeURIComponent(archQuery)}`);
+                    const r = await fetch(
+                      `/api/batch08/office/archive/search?q=${encodeURIComponent(archQuery)}`
+                    );
                     if (r.ok) {
                       const j = (await r.json()) as { items: ArchivedDocumentItem[] };
                       setArchHits(j.items || []);
@@ -731,9 +799,16 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                 </button>
               </div>
               {archHits.slice(0, 3).map((doc) => (
-                <div key={doc.id} className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs">
-                  <div className="font-medium">{doc.title} · {new Date(doc.archivedAt).toLocaleDateString(intlLocale)}</div>
-                  <div className="text-[11px] font-mono text-slate-500 truncate">{doc.redactedPreview || doc.contentText}</div>
+                <div
+                  key={doc.id}
+                  className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs"
+                >
+                  <div className="font-medium">
+                    {doc.title} · {new Date(doc.archivedAt).toLocaleDateString(intlLocale)}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 truncate">
+                    {doc.redactedPreview || doc.contentText}
+                  </div>
                 </div>
               ))}
             </div>
@@ -763,7 +838,10 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                   type="button"
                   disabled={busy || !bcPayload.trim()}
                   onClick={async () => {
-                    await postJson('/api/batch08/office/barcode', { kind: bcKind, payload: bcPayload });
+                    await postJson('/api/batch08/office/barcode', {
+                      kind: bcKind,
+                      payload: bcPayload,
+                    });
                     setStatusMsg(tx('Kód elkészült.'));
                   }}
                   className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
@@ -779,10 +857,15 @@ export const DocumentOfficePanel: React.FC<Props> = ({ state, onRefreshState }) 
                     className="h-28 w-auto border border-slate-200 dark:border-slate-800 rounded bg-white p-1"
                   />
                   <div className="text-xs font-mono space-y-1">
-                    <div>{tx('Típus:')} {barcodes[0].parsedKind || barcodes[0].kind}</div>
+                    <div>
+                      {tx('Típus:')} {barcodes[0].parsedKind || barcodes[0].kind}
+                    </div>
                     <div>{barcodes[0].payload}</div>
                     {typeof barcodes[0].checksumValid === 'boolean' && (
-                      <div>{tx('Ellenőrző összeg:')} {barcodes[0].checksumValid ? tx('Érvényes') : tx('Hibás')}</div>
+                      <div>
+                        {tx('Ellenőrző összeg:')}{' '}
+                        {barcodes[0].checksumValid ? tx('Érvényes') : tx('Hibás')}
+                      </div>
                     )}
                   </div>
                 </div>

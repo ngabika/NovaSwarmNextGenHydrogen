@@ -64,7 +64,7 @@ import {
   upsertGtdTask,
 } from '../server/productivity/agendaSuite';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch05Router } from '../server/routes/batch05Router';
+import { createBatch05Router } from '../server/routes/devToolsAgendaFinanceRouter';
 import { closeWalDatabaseForTests } from '../server/state/sqliteWal';
 import {
   createInitialState,
@@ -110,7 +110,10 @@ after(() => {
 // ============================================================================
 
 test('F061: Watched Git repos CRUD and PR/commit summary without inventing missing commits', async () => {
-  const repo = addWatchedRepoEntry({ slug: 'ngabika/NovaSwarmNextGenHydrogen', branch: 'feature/batch-05' });
+  const repo = addWatchedRepoEntry({
+    slug: 'ngabika/NovaSwarmNextGenHydrogen',
+    branch: 'feature/batch-05',
+  });
   assert.equal(repo.slug, 'ngabika/NovaSwarmNextGenHydrogen');
   assert.equal(repo.branch, 'feature/batch-05');
   assert.equal(getState().watchedRepos.length, 1);
@@ -153,7 +156,11 @@ test('F062: Sandboxed diff review detects static security findings and fails clo
     _testBackendOverride: 'bwrap_sandbox',
     _testMockExecutor: () => ({
       status: 0,
-      stdout: JSON.stringify({ ok: true, value: { verifiedLines: 2, added: 1, removed: 1 }, logs: [] }),
+      stdout: JSON.stringify({
+        ok: true,
+        value: { verifiedLines: 2, added: 1, removed: 1 },
+        logs: [],
+      }),
       stderr: '',
     }),
   });
@@ -169,7 +176,11 @@ test('F063: Test runner enforces strict allowlist and explains failures in Hunga
   });
 
   await assert.rejects(
-    () => runAllowlistedTestsAndExplain({ preset: 'custom_file', testFileRelPath: '../server/evil.ts' }),
+    () =>
+      runAllowlistedTestsAndExplain({
+        preset: 'custom_file',
+        testFileRelPath: '../server/evil.ts',
+      }),
     /Engedélyezett tesztfájl formátum/
   );
 
@@ -202,8 +213,12 @@ test('F064: Dependency upgrade PR draft flags vulnerable npm and pip specs', () 
   });
   assert.equal(npmDraft.ecosystem, 'npm');
   assert.equal(npmDraft.checkedPackagesCount, 5);
-  assert.ok(npmDraft.recommendations.some((r) => r.packageName === 'lodash' && r.severity === 'high'));
-  assert.ok(npmDraft.recommendations.some((r) => r.packageName === 'vite' && r.severity === 'high'));
+  assert.ok(
+    npmDraft.recommendations.some((r) => r.packageName === 'lodash' && r.severity === 'high')
+  );
+  assert.ok(
+    npmDraft.recommendations.some((r) => r.packageName === 'vite' && r.severity === 'high')
+  );
   assert.ok(npmDraft.recommendations.some((r) => r.packageName === 'tsx'));
   assert.match(npmDraft.prMarkdownDraft, /package-lock\.json/);
 
@@ -238,13 +253,20 @@ test('F065: Docker Compose parser & control gates destructive stop behind approv
   assert.equal(ov.composeServices[0].name, 'db');
 
   // Stop without host permissions throws
-  assert.throws(() => controlDockerContainerSafe({ containerId: 'novaswarm-app', action: 'stop' }), /gazdagép|host/i);
+  assert.throws(
+    () => controlDockerContainerSafe({ containerId: 'novaswarm-app', action: 'stop' }),
+    /gazdagép|host/i
+  );
 
   updateState((s) => {
     s.settings.hostPermissionsGranted = true;
   });
 
-  const dry = controlDockerContainerSafe({ containerId: 'novaswarm-app', action: 'restart', dryRun: true });
+  const dry = controlDockerContainerSafe({
+    containerId: 'novaswarm-app',
+    action: 'restart',
+    dryRun: true,
+  });
   assert.equal(dry.ok, true);
   assert.match(dry.message, /DRY-RUN/);
 
@@ -286,7 +308,10 @@ test('F067 & F068: Config drift detector and repo secret scanner never expose ra
   assert.ok(secItem);
   assert.equal(secItem.expectedPreview, '[MASZKOLT_TITOK]');
   assert.equal(secItem.actualPreview, '[MASZKOLT_TITOK]');
-  assert.equal(drift.items.some((i) => i.key === 'DEBUG' && i.status === 'missing'), true);
+  assert.equal(
+    drift.items.some((i) => i.key === 'DEBUG' && i.status === 'missing'),
+    true
+  );
 
   const rawGh = 'ghp_1234567890ABCDEFGHIJKLMNopqrstuv';
   const rawGem = 'AIzaSyDummyLeakedKey9876543210ABCDEFGH';
@@ -320,7 +345,12 @@ test('F069 & F070: Local Pi CI enforces command allowlist + HMAC-SHA256 webhook,
   const goodSig = `sha256=${crypto.createHmac('sha256', 'super-ci-hmac-secret').update(rawBody).digest('hex')}`;
 
   assert.throws(
-    () => runLocalCiPipeline(pipeline.id, { dryRun: true, signatureHeader: 'sha256=deadbeef', rawBody }),
+    () =>
+      runLocalCiPipeline(pipeline.id, {
+        dryRun: true,
+        signatureHeader: 'sha256=deadbeef',
+        rawBody,
+      }),
     /HMAC-SHA256/
   );
 
@@ -389,7 +419,11 @@ test('F101–F105: Morning starter pack, recurring GTD completion, focus guard, 
   assert.equal(shouldSuppressAgentChatter('warning'), true);
   assert.equal(shouldSuppressAgentChatter('emergency'), false);
 
-  const pomo = startPomodoroTimer({ taskTitle: 'Batch 05 tesztírás', project: 'NovaSwarm', workMinutes: 25 });
+  const pomo = startPomodoroTimer({
+    taskTitle: 'Batch 05 tesztírás',
+    project: 'NovaSwarm',
+    workMinutes: 25,
+  });
   const finished = finishPomodoroTimer(pomo.id, { elapsedMinutesOverride: 25 });
   assert.equal(finished.status, 'completed');
   assert.equal(getState().focusSessions.length, 1);
@@ -426,7 +460,11 @@ test('F106–F110: Weekly review, deadline forecast, meeting dossier, quick capt
   assert.equal(forecast.overdue.length, 1);
   assert.equal(forecast.critical24h.length, 1);
 
-  const review = generateWeeklyReviewAndPlan(['Pi CI befejezése', 'Teszt lefedettség 100%', 'Havi pénzügy zárás']);
+  const review = generateWeeklyReviewAndPlan([
+    'Pi CI befejezése',
+    'Teszt lefedettség 100%',
+    'Havi pénzügy zárás',
+  ]);
   assert.equal(review.top3Priorities.length, 3);
   assert.match(review.summaryText, /Heti áttekintés/);
 
@@ -462,7 +500,10 @@ test('F106–F110: Weekly review, deadline forecast, meeting dossier, quick capt
 
   resurfaceIdeaAction(capIdea.idea!.id, 'snooze_7d');
   resurf = getIdeasForResurfacing();
-  assert.equal(resurf.dueForReview.some((i) => i.id === capIdea.idea!.id), false);
+  assert.equal(
+    resurf.dueForReview.some((i) => i.id === capIdea.idea!.id),
+    false
+  );
 
   const promoted = resurfaceIdeaAction(capIdea.idea!.id, 'promote_gtd');
   assert.equal(promoted.idea.status, 'promoted');
@@ -513,7 +554,12 @@ test('F111–F116: Local CSV import, utility bill auto-next, budgets, subscripti
     category: 'Élelmiszer',
     amountHuf: 45000,
   });
-  upsertMonthlyBudgetCap({ category: 'Élelmiszer', monthYYYYMM: thisMonth, monthlyLimitHuf: 40000, warnAtPct: 80 });
+  upsertMonthlyBudgetCap({
+    category: 'Élelmiszer',
+    monthYYYYMM: thisMonth,
+    monthlyLimitHuf: 40000,
+    warnAtPct: 80,
+  });
   const evalBudgets = evaluateMonthlyBudgets(thisMonth);
   assert.equal(evalBudgets[0].status, 'exceeded');
 
@@ -523,15 +569,29 @@ test('F111–F116: Local CSV import, utility bill auto-next, budgets, subscripti
   assert.ok(fx.ratesPerUnitHuf.EUR > 300);
   assert.equal(fx.triggeredAlerts.length, 1);
 
-  const goal = upsertSavingsGoalItem({ title: 'Vésztartalék', targetAmount: 500000, currentAmount: 100000 });
+  const goal = upsertSavingsGoalItem({
+    title: 'Vésztartalék',
+    targetAmount: 500000,
+    currentAmount: 100000,
+  });
   const updatedGoal = contributeSavingsGoal(goal.id, 50000);
   assert.equal(updatedGoal.currentAmount, 150000);
 });
 
 test('F117–F120: 6-month analytics, tax checklist export notice, local receipt OCR (card masked) & price hike detection', () => {
   addFinanceEntry({ kind: 'income', merchantOrSource: 'Ügyfél Kft', amountHuf: 300000 });
-  addFinanceEntry({ kind: 'expense', date: '2026-03-01', merchantOrSource: 'Digi Internet', amountHuf: 7500 });
-  addFinanceEntry({ kind: 'expense', date: '2026-05-01', merchantOrSource: 'Digi Internet', amountHuf: 9200 });
+  addFinanceEntry({
+    kind: 'expense',
+    date: '2026-03-01',
+    merchantOrSource: 'Digi Internet',
+    amountHuf: 7500,
+  });
+  addFinanceEntry({
+    kind: 'expense',
+    date: '2026-05-01',
+    merchantOrSource: 'Digi Internet',
+    amountHuf: 9200,
+  });
 
   const analytics = getIncomeExpenseAnalytics(6);
   assert.equal(analytics.monthlySeries.length, 6);
@@ -571,7 +631,9 @@ test('F117–F120: 6-month analytics, tax checklist export notice, local receipt
   assert.equal(ocr.createdEntry?.amountHuf, 8540);
 
   const hikes = detectRecurringPriceHikes(10);
-  assert.ok(hikes.some((h) => h.merchant === 'Digi Internet' && h.deltaHuf === 1700 && h.increasePct > 20));
+  assert.ok(
+    hikes.some((h) => h.merchant === 'Digi Internet' && h.deltaHuf === 1700 && h.increasePct > 20)
+  );
 });
 
 // ============================================================================
@@ -587,19 +649,33 @@ test('Batch 05 Feature Flags, Telegram /rogzit|/todo|/otlet parity, HTTP endpoin
   // Telegram quick capture vs preserved /inbox
   const tgTodo = await processTelegramInput('/todo Backup futtatása #projekt:Pi #sürgős');
   assert.match(tgTodo, /GTD feladat rögzítve/i);
-  assert.ok((getState().gtdTasks || []).some((t) => t.title.includes('Backup futtatása') && t.source === 'telegram'));
+  assert.ok(
+    (getState().gtdTasks || []).some(
+      (t) => t.title.includes('Backup futtatása') && t.source === 'telegram'
+    )
+  );
 
   const tgIdea = await processTelegramInput('/otlet Solar AI vezérlés bővítése');
   assert.match(tgIdea, /Ötlet elmentve/i);
-  assert.ok(getState().ideas.some((i) => i.title.includes('Solar AI') && (i.tags || []).includes('telegram')));
+  assert.ok(
+    getState().ideas.some(
+      (i) => i.title.includes('Solar AI') && (i.tags || []).includes('telegram')
+    )
+  );
 
   const tgInbox = await processTelegramInput('/inbox');
   assert.match(tgInbox, /Email Triage|Postaláda|e-mail/i);
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch05', createBatch05Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch05',
+    createBatch05Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));

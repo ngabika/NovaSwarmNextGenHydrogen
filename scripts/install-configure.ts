@@ -72,7 +72,9 @@ export async function runInstallConfigure(
     const norm = normalizePasswordInput(opts.password);
     if (norm.length > 0) {
       if (norm.length < 12) {
-        throw new Error('A megadott operátori webes jelszónak legalább 12 karakter hosszúnak kell lennie.');
+        throw new Error(
+          'A megadott operátori webes jelszónak legalább 12 karakter hosszúnak kell lennie.'
+        );
       }
       effectivePassword = norm;
     }
@@ -124,7 +126,8 @@ export async function runInstallConfigure(
     createAgent({
       name: 'Központi Asszisztens',
       role: 'Általános Asszisztens',
-      systemPrompt: 'Önállóan működő NovaSwarm koordinátor ágens a 3 sérthetetlen biztonsági garancia betartásával.',
+      systemPrompt:
+        'Önállóan működő NovaSwarm koordinátor ágens a 3 sérthetetlen biztonsági garancia betartásával.',
       hostExecutionEnabled: true,
     });
   }
@@ -167,10 +170,7 @@ export async function runInstallConfigure(
 
 function parseCliArgs(argv: string[]): InstallConfigureOptions {
   const out: InstallConfigureOptions = {
-    password:
-      process.env.NOVASWARM_INSTALL_PW ??
-      process.env.NOVASWARM_OPERATOR_PASSWORD ??
-      '',
+    password: process.env.NOVASWARM_INSTALL_PW ?? process.env.NOVASWARM_OPERATOR_PASSWORD ?? '',
     noPassword: process.env.NOVASWARM_NO_PASSWORD === '1',
     generatePassword: process.env.NOVASWARM_GENERATE_PASSWORD === '1',
     telegramToken: process.env.NOVASWARM_INSTALL_TG_TOKEN ?? '',
@@ -225,7 +225,10 @@ if (isMain) {
       );
     })
     .catch((err) => {
-      console.error('HIBA az install-configure futása közben:', err instanceof Error ? err.message : String(err));
+      console.error(
+        'HIBA az install-configure futása közben:',
+        err instanceof Error ? err.message : String(err)
+      );
       process.exit(1);
     });
 }

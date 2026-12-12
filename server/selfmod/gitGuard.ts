@@ -2,7 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendAuditLog, atomicWriteFileSync } from '../state/store';
-import { assertHostPermission, requireDestructiveApproval, shouldRequireApproval } from '../security/permissionGate';
+import {
+  assertHostPermission,
+  requireDestructiveApproval,
+  shouldRequireApproval,
+} from '../security/permissionGate';
 
 /**
  * Explicit Forbidden Modification Zone (Section 8.5).
@@ -60,7 +64,9 @@ export class ForbiddenZoneError extends Error {
 export class SecretLeakDetectedError extends Error {
   public readonly code = 'SECRET_LEAK_DETECTED';
   constructor(file: string) {
-    super(`Git-higiéniai hiba: API kulcs / titkos minta észlelve a(z) "${file}" fájlban commit előtt.`);
+    super(
+      `Git-higiéniai hiba: API kulcs / titkos minta észlelve a(z) "${file}" fájlban commit előtt.`
+    );
     this.name = 'SecretLeakDetectedError';
   }
 }
@@ -74,7 +80,10 @@ export function normalizeRepoRelativePath(targetPath: string, repoRoot = process
   return rel;
 }
 
-export function assertNotForbiddenModificationZone(targetPath: string, repoRoot = process.cwd()): string {
+export function assertNotForbiddenModificationZone(
+  targetPath: string,
+  repoRoot = process.cwd()
+): string {
   const rel = normalizeRepoRelativePath(targetPath, repoRoot);
   for (const pattern of FORBIDDEN_MODIFICATION_ZONES) {
     if (pattern.test(rel)) {
@@ -207,11 +216,15 @@ export function applyGuardedSelfModification(opts: SelfModOptions): SelfModResul
       .filter((f) => f.endsWith('.test.ts'))
       .map((f) => path.join('tests', f));
     if (testFiles.length > 0) {
-      const testRun = spawnSync('./node_modules/.bin/tsx', ['--test', '--test-force-exit', ...testFiles], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        timeout: 60000,
-      });
+      const testRun = spawnSync(
+        './node_modules/.bin/tsx',
+        ['--test', '--test-force-exit', ...testFiles],
+        {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          timeout: 60000,
+        }
+      );
       if (testRun.status !== 0) {
         testFailed = true;
         testErr = testRun.stderr || testRun.stdout || 'Egységtesztek elbuktak';
@@ -263,17 +276,19 @@ export function applyGuardedSelfModification(opts: SelfModOptions): SelfModResul
   };
 }
 
-export function getRecentGitHistory(repoRoot = process.cwd(), limit = 10): Array<{
+export function getRecentGitHistory(
+  repoRoot = process.cwd(),
+  limit = 10
+): Array<{
   hash: string;
   date: string;
   message: string;
 }> {
   try {
-    const out = execFileSync(
-      'git',
-      ['log', `-n`, String(limit), '--pretty=format:%H|%aI|%s'],
-      { cwd: repoRoot, encoding: 'utf8' }
-    ).trim();
+    const out = execFileSync('git', ['log', `-n`, String(limit), '--pretty=format:%H|%aI|%s'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    }).trim();
     if (!out) return [];
     return out.split('\n').map((line) => {
       const [hash, date, ...rest] = line.split('|');
@@ -285,7 +300,10 @@ export function getRecentGitHistory(repoRoot = process.cwd(), limit = 10): Array
 }
 
 /** M15: Commit diff preview */
-export function getCommitDiff(hash: string, repoRoot = process.cwd()): { hash: string; diff: string; ok: boolean } {
+export function getCommitDiff(
+  hash: string,
+  repoRoot = process.cwd()
+): { hash: string; diff: string; ok: boolean } {
   const cleanHash = hash.trim().replace(/[^a-fA-F0-9]/g, '');
   if (!cleanHash || cleanHash.length < 6) {
     return { hash, diff: 'Érvénytelen commit hash.', ok: false };
@@ -303,7 +321,10 @@ export function getCommitDiff(hash: string, repoRoot = process.cwd()): { hash: s
 }
 
 /** M15: Explicit 1-click rollback to a known safe commit hash */
-export function rollbackSelfModToCommit(hash: string, repoRoot = process.cwd()): {
+export function rollbackSelfModToCommit(
+  hash: string,
+  repoRoot = process.cwd()
+): {
   ok: boolean;
   commitHash: string;
   message: string;

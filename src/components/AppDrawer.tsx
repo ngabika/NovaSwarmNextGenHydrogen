@@ -105,12 +105,18 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
   }, [normalizedQuery]);
 
   const favorites = useMemo(
-    () => favoriteIds.map((id) => FEATURE_MANIFEST.find((e) => e.id === id)).filter(Boolean) as FeatureManifestEntry[],
+    () =>
+      favoriteIds
+        .map((id) => FEATURE_MANIFEST.find((e) => e.id === id))
+        .filter(Boolean) as FeatureManifestEntry[],
     [favoriteIds]
   );
 
   const recents = useMemo(
-    () => recentIds.map((id) => FEATURE_MANIFEST.find((e) => e.id === id)).filter(Boolean) as FeatureManifestEntry[],
+    () =>
+      recentIds
+        .map((id) => FEATURE_MANIFEST.find((e) => e.id === id))
+        .filter(Boolean) as FeatureManifestEntry[],
     [recentIds]
   );
 
@@ -239,7 +245,11 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
                   <span className="truncate">{menu.labelHu}</span>
                   <span className="flex items-center gap-1 shrink-0">
                     <span className="text-[10px] opacity-70">{items.length}</span>
-                    {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                    {isOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
                   </span>
                 </button>
                 {isOpen && (
@@ -301,7 +311,9 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
           <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
             <span>{passwordConfigured ? 'Jelszó: beállítva' : 'Jelszó: nincs (LAN)'}</span>
             {pendingApprovalsCount > 0 && (
-              <span className="font-semibold text-amber-700">{pendingApprovalsCount} jóváhagyás</span>
+              <span className="font-semibold text-amber-700">
+                {pendingApprovalsCount} jóváhagyás
+              </span>
             )}
           </div>
           <button

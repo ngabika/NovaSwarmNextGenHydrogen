@@ -52,12 +52,7 @@ interface SmartHomeOverview {
   energyKwhPriceHuf: number;
 }
 
-type StudioSection =
-  | 'scenes'
-  | 'energy'
-  | 'climate'
-  | 'irrigation_meters'
-  | 'vacation_tts_cam';
+type StudioSection = 'scenes' | 'energy' | 'climate' | 'irrigation_meters' | 'vacation_tts_cam';
 
 export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
   onRefreshState,
@@ -143,10 +138,22 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
 
   const sections: Array<{ id: StudioSection; label: string; icon: React.ReactNode }> = [
     { id: 'scenes', label: tx('Jelenetek & Jelenlét'), icon: <Home className="h-3.5 w-3.5" /> },
-    { id: 'energy', label: tx('Konnektor Energia & Költség'), icon: <PlugZap className="h-3.5 w-3.5" /> },
+    {
+      id: 'energy',
+      label: tx('Konnektor Energia & Költség'),
+      icon: <PlugZap className="h-3.5 w-3.5" />,
+    },
     { id: 'climate', label: tx('Klíma & Nyílászárók'), icon: <Flame className="h-3.5 w-3.5" /> },
-    { id: 'irrigation_meters', label: tx('Öntözés & Közműóra'), icon: <CloudRain className="h-3.5 w-3.5" /> },
-    { id: 'vacation_tts_cam', label: tx('Nyaralás, TTS & Kamera'), icon: <Camera className="h-3.5 w-3.5" /> },
+    {
+      id: 'irrigation_meters',
+      label: tx('Öntözés & Közműóra'),
+      icon: <CloudRain className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'vacation_tts_cam',
+      label: tx('Nyaralás, TTS & Kamera'),
+      icon: <Camera className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -157,7 +164,9 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
             {tx('Okosotthon Stúdió')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Jelenetek, energiafogyasztás, jelenlét, tanuló klíma, öntözés, közműfigyelő és helyi kamera összefoglaló.')}
+            {tx(
+              'Jelenetek, energiafogyasztás, jelenlét, tanuló klíma, öntözés, közműfigyelő és helyi kamera összefoglaló.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -225,7 +234,9 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                   className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100">{sc.name}</div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">
+                      {sc.name}
+                    </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {sc.description}
                       {sc.lastRunSummary ? ` · ${sc.lastRunSummary}` : ''}
@@ -235,11 +246,14 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                     <button
                       type="button"
                       onClick={async () => {
-                        const r = await fetch(`/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ dryRun: true }),
-                        });
+                        const r = await fetch(
+                          `/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`,
+                          {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ dryRun: true }),
+                          }
+                        );
                         const d = (await r.json()) as { summary?: string };
                         setStatusMsg(d.summary || tx('Dry-run lefutott.'));
                         await load();
@@ -251,16 +265,20 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                     <button
                       type="button"
                       onClick={async () => {
-                        const r = await fetch(`/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ dryRun: false }),
-                        });
+                        const r = await fetch(
+                          `/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`,
+                          {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ dryRun: false }),
+                          }
+                        );
                         const d = (await r.json()) as {
                           summary?: string;
                           executedActions?: Array<{ actionRecordId?: string }>;
                         };
-                        const undoTarget = d.executedActions?.find((a) => a.actionRecordId)?.actionRecordId || null;
+                        const undoTarget =
+                          d.executedActions?.find((a) => a.actionRecordId)?.actionRecordId || null;
                         setLastUndoId(undoTarget);
                         setStatusMsg(d.summary || tx('Jelenet lefuttatva.'));
                         await Promise.all([load(), onRefreshState()]);
@@ -284,7 +302,9 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
                     name: sceneName,
-                    actions: [{ label: sceneName, deviceIdOrEntity: sceneEntity, action: sceneAction }],
+                    actions: [
+                      { label: sceneName, deviceIdOrEntity: sceneEntity, action: sceneAction },
+                    ],
                   }),
                 });
                 setSceneName('');
@@ -316,7 +336,10 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                 <option value="turn_off">{tx('Kikapcsolás')}</option>
                 <option value="eco_mode">{tx('Takarékos mód')}</option>
               </select>
-              <button type="submit" className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded"
+              >
                 {tx('+ Jelenet mentése')}
               </button>
             </form>
@@ -337,8 +360,17 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({}),
                   });
-                  const d = (await r.json()) as { checkedCount: number; transitions: Array<{ personLabel: string; transition: string }> };
-                  setStatusMsg(tx('Jelenlét ellenőrizve ({0} szabály, {1} változás).', d.checkedCount, d.transitions.length));
+                  const d = (await r.json()) as {
+                    checkedCount: number;
+                    transitions: Array<{ personLabel: string; transition: string }>;
+                  };
+                  setStatusMsg(
+                    tx(
+                      'Jelenlét ellenőrizve ({0} szabály, {1} változás).',
+                      d.checkedCount,
+                      d.transitions.length
+                    )
+                  );
                   await load();
                 }}
                 className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800"
@@ -367,24 +399,62 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-1 sm:grid-cols-2 gap-2"
             >
-              <input type="text" value={presPerson} onChange={(e) => setPresPerson(e.target.value)} placeholder={tx('Személy neve')} className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="text" value={presTarget} onChange={(e) => setPresTarget(e.target.value)} placeholder={tx('Telefon LAN IP vagy MAC')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="text" value={presArrive} onChange={(e) => setPresArrive(e.target.value)} placeholder={tx('Hazaérkezés művelet')} className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
+              <input
+                type="text"
+                value={presPerson}
+                onChange={(e) => setPresPerson(e.target.value)}
+                placeholder={tx('Személy neve')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={presTarget}
+                onChange={(e) => setPresTarget(e.target.value)}
+                placeholder={tx('Telefon LAN IP vagy MAC')}
+                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={presArrive}
+                onChange={(e) => setPresArrive(e.target.value)}
+                placeholder={tx('Hazaérkezés művelet')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
               <div className="flex gap-1.5">
-                <input type="text" value={presLeave} onChange={(e) => setPresLeave(e.target.value)} placeholder={tx('Távozás művelet')} className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-                <button type="submit" className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded shrink-0">{tx('Mentés')}</button>
+                <input
+                  type="text"
+                  value={presLeave}
+                  onChange={(e) => setPresLeave(e.target.value)}
+                  placeholder={tx('Távozás művelet')}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded shrink-0"
+                >
+                  {tx('Mentés')}
+                </button>
               </div>
             </form>
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {(data?.presenceRules || []).map((pr) => (
-                <div key={pr.id} className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center">
+                <div
+                  key={pr.id}
+                  className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center"
+                >
                   <div>
                     <span className="font-semibold">{pr.personLabel}</span>{' '}
-                    <span className="font-mono text-[11px] text-slate-500">({pr.phoneMacOrIp})</span>
-                    <div className="text-[11px] text-slate-500">→ {pr.onArriveAction} / {pr.onLeaveAction}</div>
+                    <span className="font-mono text-[11px] text-slate-500">
+                      ({pr.phoneMacOrIp})
+                    </span>
+                    <div className="text-[11px] text-slate-500">
+                      → {pr.onArriveAction} / {pr.onLeaveAction}
+                    </div>
                   </div>
-                  <span className={`font-mono text-[11px] font-semibold ${pr.currentlyHome ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}>
+                  <span
+                    className={`font-mono text-[11px] font-semibold ${pr.currentlyHome ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}
+                  >
                     {pr.currentlyHome ? tx('ITTHON') : tx('TÁVOL')}
                   </span>
                 </div>
@@ -399,19 +469,27 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-slate-500">{tx('Összteljesítmény')}</div>
-              <div className="text-lg font-mono font-bold tabular-nums">{data?.energy.totalWatts ?? 0} W</div>
+              <div className="text-lg font-mono font-bold tabular-nums">
+                {data?.energy.totalWatts ?? 0} W
+              </div>
             </div>
             <div className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-slate-500">{tx('Napi fogyasztás')}</div>
-              <div className="text-lg font-mono font-bold tabular-nums">{data?.energy.totalDailyKwh ?? 0} kWh</div>
+              <div className="text-lg font-mono font-bold tabular-nums">
+                {data?.energy.totalDailyKwh ?? 0} kWh
+              </div>
             </div>
             <div className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-slate-500">{tx('Napi becsült költség')}</div>
-              <div className="text-lg font-mono font-bold tabular-nums">{data?.energy.totalDailyCostHuf ?? 0} Ft</div>
+              <div className="text-lg font-mono font-bold tabular-nums">
+                {data?.energy.totalDailyCostHuf ?? 0} Ft
+              </div>
             </div>
             <div className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-slate-500">{tx('Havi előrejelzés')}</div>
-              <div className="text-lg font-mono font-bold tabular-nums">{data?.energy.totalMonthlyCostHuf ?? 0} Ft</div>
+              <div className="text-lg font-mono font-bold tabular-nums">
+                {data?.energy.totalMonthlyCostHuf ?? 0} Ft
+              </div>
             </div>
           </div>
 
@@ -437,18 +515,47 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
             }}
             className="grid grid-cols-1 sm:grid-cols-4 gap-2"
           >
-            <input type="text" value={plugName} onChange={(e) => setPlugName(e.target.value)} placeholder={tx('Konnektor neve')} className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-            <input type="number" min="0" value={plugWatts} onChange={(e) => setPlugWatts(Number(e.target.value))} placeholder="Watt" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-            <input type="number" min="1" value={kwhPrice} onChange={(e) => setKwhPrice(Number(e.target.value))} placeholder="HUF/kWh" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-            <button type="submit" className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded">{tx('+ Mérés rögzítése')}</button>
+            <input
+              type="text"
+              value={plugName}
+              onChange={(e) => setPlugName(e.target.value)}
+              placeholder={tx('Konnektor neve')}
+              className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+            />
+            <input
+              type="number"
+              min="0"
+              value={plugWatts}
+              onChange={(e) => setPlugWatts(Number(e.target.value))}
+              placeholder="Watt"
+              className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+            />
+            <input
+              type="number"
+              min="1"
+              value={kwhPrice}
+              onChange={(e) => setKwhPrice(Number(e.target.value))}
+              placeholder="HUF/kWh"
+              className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+            />
+            <button
+              type="submit"
+              className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded"
+            >
+              {tx('+ Mérés rögzítése')}
+            </button>
           </form>
 
           <div className="space-y-1.5 max-h-56 overflow-y-auto">
             {(data?.energy.readings || []).map((r) => (
-              <div key={r.id} className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between">
+              <div
+                key={r.id}
+                className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between"
+              >
                 <span className="font-semibold">{r.deviceName}</span>
                 <span className="font-mono tabular-nums">
-                  {r.watts} W · {r.dailyKwh} kWh/nap · {r.dailyCostHuf} Ft/nap ({r.monthlyProjectedCostHuf} Ft/hó)
+                  {r.watts} W · {r.dailyKwh} kWh/nap · {r.dailyCostHuf} Ft/nap (
+                  {r.monthlyProjectedCostHuf} Ft/hó)
                 </span>
               </div>
             ))}
@@ -486,22 +593,72 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"
             >
-              <input type="text" value={climRoom} onChange={(e) => setClimRoom(e.target.value)} placeholder={tx('Helyiség')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" step="0.5" value={climCurr} onChange={(e) => setClimCurr(Number(e.target.value))} placeholder={tx('Jelenlegi °C')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" step="0.5" value={climTarget} onChange={(e) => setClimTarget(Number(e.target.value))} placeholder={tx('Cél °C')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="text" value={climTime} onChange={(e) => setClimTime(e.target.value)} placeholder="07:00" className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" step="0.5" value={cycleEndTemp} onChange={(e) => setCycleEndTemp(Number(e.target.value))} placeholder={tx('Mért végfok (°C)')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" min="5" value={cycleDuration} onChange={(e) => setCycleDuration(Number(e.target.value))} placeholder={tx('Felfűtés (perc)')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <button type="submit" className="col-span-2 sm:col-span-3 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">
+              <input
+                type="text"
+                value={climRoom}
+                onChange={(e) => setClimRoom(e.target.value)}
+                placeholder={tx('Helyiség')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                step="0.5"
+                value={climCurr}
+                onChange={(e) => setClimCurr(Number(e.target.value))}
+                placeholder={tx('Jelenlegi °C')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                step="0.5"
+                value={climTarget}
+                onChange={(e) => setClimTarget(Number(e.target.value))}
+                placeholder={tx('Cél °C')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={climTime}
+                onChange={(e) => setClimTime(e.target.value)}
+                placeholder="07:00"
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                step="0.5"
+                value={cycleEndTemp}
+                onChange={(e) => setCycleEndTemp(Number(e.target.value))}
+                placeholder={tx('Mért végfok (°C)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                min="5"
+                value={cycleDuration}
+                onChange={(e) => setCycleDuration(Number(e.target.value))}
+                placeholder={tx('Felfűtés (perc)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <button
+                type="submit"
+                className="col-span-2 sm:col-span-3 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
                 {tx('Előmelegítés számítása & Tanulás')}
               </button>
             </form>
             <div className="space-y-1.5">
               {(data?.climateProfiles || []).map((cp) => (
-                <div key={cp.id} className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
-                  <div className="font-semibold">{cp.room}: {cp.currentTempC}°C → {cp.targetTempC}°C ({cp.targetTimeHHMM}-re)</div>
+                <div
+                  key={cp.id}
+                  className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                >
+                  <div className="font-semibold">
+                    {cp.room}: {cp.currentTempC}°C → {cp.targetTempC}°C ({cp.targetTimeHHMM}-re)
+                  </div>
                   <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                    {tx('Tanult meredekség')}: {cp.learnedSlopeCPerHour}°C/ó · {tx('Ajánlott indulás')}: {cp.recommendedStartHHMM} ({cp.preheatMinutesNeeded} p)
+                    {tx('Tanult meredekség')}: {cp.learnedSlopeCPerHour}°C/ó ·{' '}
+                    {tx('Ajánlott indulás')}: {cp.recommendedStartHHMM} ({cp.preheatMinutesNeeded}{' '}
+                    p)
                   </div>
                 </div>
               ))}
@@ -533,28 +690,65 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"
             >
-              <input type="text" value={openName} onChange={(e) => setOpenName(e.target.value)} placeholder={tx('Szenzor')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="text" value={openRoom} onChange={(e) => setOpenRoom(e.target.value)} placeholder={tx('Helyiség')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <select value={openKind} onChange={(e) => setOpenKind(e.target.value as 'window' | 'door')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800">
+              <input
+                type="text"
+                value={openName}
+                onChange={(e) => setOpenName(e.target.value)}
+                placeholder={tx('Szenzor')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={openRoom}
+                onChange={(e) => setOpenRoom(e.target.value)}
+                placeholder={tx('Helyiség')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <select
+                value={openKind}
+                onChange={(e) => setOpenKind(e.target.value as 'window' | 'door')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              >
                 <option value="window">{tx('Ablak')}</option>
                 <option value="door">{tx('Ajtó')}</option>
               </select>
-              <input type="number" min="0" value={openMins} onChange={(e) => setOpenMins(Number(e.target.value))} placeholder={tx('Nyitva (perc)')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
+              <input
+                type="number"
+                min="0"
+                value={openMins}
+                onChange={(e) => setOpenMins(Number(e.target.value))}
+                placeholder={tx('Nyitva (perc)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
               <label className="inline-flex items-center gap-1.5 px-2">
-                <input type="checkbox" checked={openIsOpen} onChange={(e) => setOpenIsOpen(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={openIsOpen}
+                  onChange={(e) => setOpenIsOpen(e.target.checked)}
+                />
                 <span>{tx('Nyitva')}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 px-2">
-                <input type="checkbox" checked={openHeating} onChange={(e) => setOpenHeating(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={openHeating}
+                  onChange={(e) => setOpenHeating(e.target.checked)}
+                />
                 <span>{tx('Fűtés aktív')}</span>
               </label>
-              <button type="submit" className="col-span-2 sm:col-span-3 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">
+              <button
+                type="submit"
+                className="col-span-2 sm:col-span-3 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
                 {tx('Szenzor kiértékelése')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {(data?.openingAlerts || []).map((al) => (
-                <div key={al.id} className={`p-2 rounded border text-xs ${al.alertSeverity === 'critical' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>
+                <div
+                  key={al.id}
+                  className={`p-2 rounded border text-xs ${al.alertSeverity === 'critical' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}
+                >
                   {al.message}
                 </div>
               ))}
@@ -588,29 +782,71 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-2 gap-2 text-xs"
             >
-              <input type="text" value={irrigName} onChange={(e) => setIrrigName(e.target.value)} placeholder={tx('Zóna neve')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="text" value={irrigEntity} onChange={(e) => setIrrigEntity(e.target.value)} placeholder="switch.ontozo_1" className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" min="1" value={irrigDur} onChange={(e) => setIrrigDur(Number(e.target.value))} placeholder={tx('Időtartam (perc)')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
+              <input
+                type="text"
+                value={irrigName}
+                onChange={(e) => setIrrigName(e.target.value)}
+                placeholder={tx('Zóna neve')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={irrigEntity}
+                onChange={(e) => setIrrigEntity(e.target.value)}
+                placeholder="switch.ontozo_1"
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                min="1"
+                value={irrigDur}
+                onChange={(e) => setIrrigDur(Number(e.target.value))}
+                placeholder={tx('Időtartam (perc)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
               <div className="flex gap-1.5">
-                <input type="number" min="0" max="100" value={irrigRainPct} onChange={(e) => setIrrigRainPct(Number(e.target.value))} placeholder={tx('Eső küszöb %')} className="w-24 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-                <button type="submit" className="flex-1 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Zóna')}</button>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={irrigRainPct}
+                  onChange={(e) => setIrrigRainPct(Number(e.target.value))}
+                  placeholder={tx('Eső küszöb %')}
+                  className="w-24 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                />
+                <button
+                  type="submit"
+                  className="flex-1 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+                >
+                  {tx('+ Zóna')}
+                </button>
               </div>
             </form>
             <div className="space-y-1.5">
               {(data?.irrigationZones || []).map((z) => (
-                <div key={z.id} className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center gap-2">
+                <div
+                  key={z.id}
+                  className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center gap-2"
+                >
                   <div>
-                    <div className="font-semibold">{z.name} ({z.durationMinutes} p)</div>
-                    <div className="text-[11px] text-slate-500">{z.lastDecisionReason || tx('Még nem futott')}</div>
+                    <div className="font-semibold">
+                      {z.name} ({z.durationMinutes} p)
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {z.lastDecisionReason || tx('Még nem futott')}
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={async () => {
-                      const r = await fetch(`/api/batch04/smarthome/irrigation/${encodeURIComponent(z.id)}/run`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dryRun: true }),
-                      });
+                      const r = await fetch(
+                        `/api/batch04/smarthome/irrigation/${encodeURIComponent(z.id)}/run`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ dryRun: true }),
+                        }
+                      );
                       const d = (await r.json()) as { reason?: string };
                       setStatusMsg(d.reason || tx('Öntözés ellenőrizve.'));
                       await load();
@@ -650,20 +886,59 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"
             >
-              <select value={meterType} onChange={(e) => setMeterType(e.target.value as typeof meterType)} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800">
+              <select
+                value={meterType}
+                onChange={(e) => setMeterType(e.target.value as typeof meterType)}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              >
                 <option value="water">{tx('Vízóra')}</option>
                 <option value="gas">{tx('Gázóra')}</option>
                 <option value="electricity">{tx('Villanyóra')}</option>
               </select>
-              <input type="text" value={meterLabel} onChange={(e) => setMeterLabel(e.target.value)} placeholder={tx('Mérőóra neve')} className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" step="0.01" value={meterBaseline} onChange={(e) => setMeterBaseline(Number(e.target.value))} placeholder={tx('Normál/óra')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" step="0.01" value={meterObserved} onChange={(e) => setMeterObserved(Number(e.target.value))} placeholder={tx('Mért/óra')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <input type="number" min="0" value={meterNightHrs} onChange={(e) => setMeterNightHrs(Number(e.target.value))} placeholder={tx('Éjszakai órák')} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Anomália teszt')}</button>
+              <input
+                type="text"
+                value={meterLabel}
+                onChange={(e) => setMeterLabel(e.target.value)}
+                placeholder={tx('Mérőóra neve')}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={meterBaseline}
+                onChange={(e) => setMeterBaseline(Number(e.target.value))}
+                placeholder={tx('Normál/óra')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={meterObserved}
+                onChange={(e) => setMeterObserved(Number(e.target.value))}
+                placeholder={tx('Mért/óra')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <input
+                type="number"
+                min="0"
+                value={meterNightHrs}
+                onChange={(e) => setMeterNightHrs(Number(e.target.value))}
+                placeholder={tx('Éjszakai órák')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('Anomália teszt')}
+              </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {(data?.utilityAnomalies || []).map((an) => (
-                <div key={an.id} className={`p-2 rounded border text-xs ${an.severity === 'critical' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>
+                <div
+                  key={an.id}
+                  className={`p-2 rounded border text-xs ${an.severity === 'critical' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}
+                >
                   {an.diagnosis}
                 </div>
               ))}
@@ -689,7 +964,10 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                   body: JSON.stringify({
                     startHour: Number(vacStart),
                     endHour: Number(vacEnd),
-                    entityOrDeviceIds: vacEntities.split(',').map((s) => s.trim()).filter(Boolean),
+                    entityOrDeviceIds: vacEntities
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                   }),
                 });
                 setStatusMsg(tx('Véletlenszerű nyaralási világítási terv legenerálva.'));
@@ -697,18 +975,49 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={vacEntities} onChange={(e) => setVacEntities(e.target.value)} placeholder="light.nappali, light.eloter" className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
+              <input
+                type="text"
+                value={vacEntities}
+                onChange={(e) => setVacEntities(e.target.value)}
+                placeholder="light.nappali, light.eloter"
+                className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
               <div className="flex gap-2">
-                <input type="number" min="0" max="23" value={vacStart} onChange={(e) => setVacStart(Number(e.target.value))} className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-                <input type="number" min="0" max="23" value={vacEnd} onChange={(e) => setVacEnd(Number(e.target.value))} className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-                <button type="submit" className="flex-1 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Terv generálása')}</button>
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  value={vacStart}
+                  onChange={(e) => setVacStart(Number(e.target.value))}
+                  className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  value={vacEnd}
+                  onChange={(e) => setVacEnd(Number(e.target.value))}
+                  className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                />
+                <button
+                  type="submit"
+                  className="flex-1 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+                >
+                  {tx('Terv generálása')}
+                </button>
               </div>
             </form>
             {(data?.vacationPlans || []).slice(0, 2).map((vp) => (
-              <div key={vp.id} className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono space-y-0.5">
+              <div
+                key={vp.id}
+                className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono space-y-0.5"
+              >
                 <div className="font-sans font-semibold">{vp.name}</div>
                 {vp.generatedSchedule.map((g, i) => (
-                  <div key={i}>{g.entityOrDeviceId}: {g.onHHMM}–{g.offHHMM} ({g.jitterMin >= 0 ? `+${g.jitterMin}` : g.jitterMin}p)</div>
+                  <div key={i}>
+                    {g.entityOrDeviceId}: {g.onHHMM}–{g.offHHMM} (
+                    {g.jitterMin >= 0 ? `+${g.jitterMin}` : g.jitterMin}p)
+                  </div>
                 ))}
               </div>
             ))}
@@ -733,15 +1042,35 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={ttsText} onChange={(e) => setTtsText(e.target.value)} placeholder={tx('Bejelentés szövege...')} className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
+              <input
+                type="text"
+                value={ttsText}
+                onChange={(e) => setTtsText(e.target.value)}
+                placeholder={tx('Bejelentés szövege...')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
               <div className="flex gap-2">
-                <input type="text" value={ttsTarget} onChange={(e) => setTtsTarget(e.target.value)} placeholder="host_speaker / media_player.nappali" className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-                <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Bejelentés')}</button>
+                <input
+                  type="text"
+                  value={ttsTarget}
+                  onChange={(e) => setTtsTarget(e.target.value)}
+                  placeholder="host_speaker / media_player.nappali"
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+                >
+                  {tx('Bejelentés')}
+                </button>
               </div>
             </form>
             <div className="space-y-1 max-h-36 overflow-y-auto text-[11px]">
               {(data?.speakerAnnouncements || []).slice(0, 4).map((a) => (
-                <div key={a.id} className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div
+                  key={a.id}
+                  className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                >
                   {a.detail}
                 </div>
               ))}
@@ -755,8 +1084,14 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
                 <Camera className="h-4 w-4 text-slate-600" />
                 {tx('Helyi kamera esemény-összefoglaló')}
               </h3>
-              <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${data?.cameraCloudUploadAllowed ? 'text-amber-700' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                {data?.cameraCloudUploadAllowed ? <ShieldCheck className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold ${data?.cameraCloudUploadAllowed ? 'text-amber-700' : 'text-emerald-700 dark:text-emerald-400'}`}
+              >
+                {data?.cameraCloudUploadAllowed ? (
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" />
+                )}
                 {data?.cameraCloudUploadAllowed ? tx('Felhő opció BE') : tx('Csak helyi')}
               </span>
             </div>
@@ -795,22 +1130,48 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
               }}
               className="grid grid-cols-2 gap-1.5 text-xs"
             >
-              <input type="text" value={camName} onChange={(e) => setCamName(e.target.value)} className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <select value={camLabel} onChange={(e) => setCamLabel(e.target.value as CameraEventSummary['detectedLabel'])} className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800">
+              <input
+                type="text"
+                value={camName}
+                onChange={(e) => setCamName(e.target.value)}
+                className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <select
+                value={camLabel}
+                onChange={(e) => setCamLabel(e.target.value as CameraEventSummary['detectedLabel'])}
+                className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              >
                 <option value="person">{tx('Személy')}</option>
                 <option value="vehicle">{tx('Jármű')}</option>
                 <option value="package">{tx('Csomag')}</option>
                 <option value="animal">{tx('Állat')}</option>
                 <option value="motion">{tx('Mozgás')}</option>
               </select>
-              <input type="number" min="0" max="100" value={camConf} onChange={(e) => setCamConf(Number(e.target.value))} className="px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800" />
-              <button type="submit" className="px-2 py-1 font-semibold bg-slate-900 text-white rounded">{tx('Esemény rögzítése')}</button>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={camConf}
+                onChange={(e) => setCamConf(Number(e.target.value))}
+                className="px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+              />
+              <button
+                type="submit"
+                className="px-2 py-1 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('Esemény rögzítése')}
+              </button>
             </form>
             <div className="space-y-1 max-h-36 overflow-y-auto text-[11px]">
               {(data?.cameraEvents || []).slice(0, 4).map((ce) => (
-                <div key={ce.id} className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div
+                  key={ce.id}
+                  className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                >
                   <div>{ce.summaryText}</div>
-                  <div className="text-slate-400 font-mono">{new Date(ce.capturedAt).toLocaleString(intlLocale)}</div>
+                  <div className="text-slate-400 font-mono">
+                    {new Date(ce.capturedAt).toLocaleString(intlLocale)}
+                  </div>
                 </div>
               ))}
             </div>

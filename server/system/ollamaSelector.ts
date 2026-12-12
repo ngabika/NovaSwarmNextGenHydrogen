@@ -3,11 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { HardwareTierId, OllamaBenchmarkTelemetry } from '../../shared/types';
-import {
-  appendAuditLog,
-  getState,
-  updateState,
-} from '../state/store';
+import { appendAuditLog, getState, updateState } from '../state/store';
 
 export type OllamaCapability = 'general' | 'code' | 'vision' | 'embedding' | 'tools' | 'reasoning';
 
@@ -96,11 +92,7 @@ function readCpuFlags(): string[] {
     const txt = fs.readFileSync('/proc/cpuinfo', 'utf8');
     const flagsLine = txt.match(/^(?:Flags|Features)\s*:\s*(.+)$/im);
     if (!flagsLine) return [];
-    return flagsLine[1]
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 64);
+    return flagsLine[1].trim().split(/\s+/).filter(Boolean).slice(0, 64);
   } catch {
     return [];
   }
@@ -269,7 +261,9 @@ function readGpuInfo(): {
   return { gpuVendor: 'none', gpuName: 'none', gpuVramMb: 0 };
 }
 
-export function detectDetailedHardware(overrides: Partial<DetailedHardwareSpecs> = {}): DetailedHardwareSpecs {
+export function detectDetailedHardware(
+  overrides: Partial<DetailedHardwareSpecs> = {}
+): DetailedHardwareSpecs {
   const mem = readMemInfo();
   const board = readBoardModel();
   const cpuFlags = overrides.cpuFlags ?? readCpuFlags();
@@ -307,7 +301,11 @@ function estimateContextMemoryMb(model: OllamaCatalogModel, numCtx: number): num
   return Math.round((model.contextMemoryPer4kMb * numCtx) / 4096);
 }
 
-function estimateTokensPerSec(model: OllamaCatalogModel, hw: DetailedHardwareSpecs, useGpu: boolean): number {
+function estimateTokensPerSec(
+  model: OllamaCatalogModel,
+  hw: DetailedHardwareSpecs,
+  useGpu: boolean
+): number {
   if (useGpu && hw.gpuVramMb > 0) {
     return model.estTokensPerSecGpu;
   }
@@ -340,31 +338,33 @@ export async function selectOptimalOllamaSuite(
   const minTps = options?.minTokensPerSec ?? 2.0;
 
   const hasDedicatedGpu = hw.gpuVendor !== 'none' && hw.gpuVramMb >= 4000;
-  const sdRisk = hw.storageKind === 'sd_or_emmc' || hw.isRaspberryPi || (hw.isArm && hw.ramTotalMb <= 4096);
+  const sdRisk =
+    hw.storageKind === 'sd_or_emmc' || hw.isRaspberryPi || (hw.isArm && hw.ramTotalMb <= 4096);
 
   // OS + NovaSwarm headroom reservation
   const osAndNovaHeadroomMb =
     hw.ramTotalMb <= 2500
       ? 620
       : hw.ramTotalMb <= 5000
-      ? 1200
-      : hw.ramTotalMb <= 10000
-      ? 2100
-      : 3200;
+        ? 1200
+        : hw.ramTotalMb <= 10000
+          ? 2100
+          : 3200;
 
   // Usable budget: GPU VRAM (~90% offloadable) OR ~62-65% of free RAM (bounded by total RAM - OS headroom)
-  const cpuRamFreeBasis = hw.ramTotalMb <= 2500
-    ? Math.max(hw.ramFreeMb, Math.round(hw.ramTotalMb * 0.68))
-    : hw.ramFreeMb;
+  const cpuRamFreeBasis =
+    hw.ramTotalMb <= 2500 ? Math.max(hw.ramFreeMb, Math.round(hw.ramTotalMb * 0.68)) : hw.ramFreeMb;
   const cpuBudgetFromFree = Math.round(cpuRamFreeBasis * 0.65);
   const cpuBudgetFromTotal = Math.max(512, hw.ramTotalMb - osAndNovaHeadroomMb);
-  const cpuUsableBudgetMb = hw.ramTotalMb <= 2500
-    ? Math.min(cpuBudgetFromTotal, Math.round(hw.ramTotalMb * 0.65) + (hw.zramPresent || hw.swapTotalMb >= 1024 ? 220 : 0))
-    : Math.min(cpuBudgetFromTotal, Math.max(cpuBudgetFromFree, Math.round(hw.ramFreeMb * 0.65)));
+  const cpuUsableBudgetMb =
+    hw.ramTotalMb <= 2500
+      ? Math.min(
+          cpuBudgetFromTotal,
+          Math.round(hw.ramTotalMb * 0.65) + (hw.zramPresent || hw.swapTotalMb >= 1024 ? 220 : 0)
+        )
+      : Math.min(cpuBudgetFromTotal, Math.max(cpuBudgetFromFree, Math.round(hw.ramFreeMb * 0.65)));
 
-  const usableMemoryBudgetMb = hasDedicatedGpu
-    ? Math.round(hw.gpuVramMb * 0.90)
-    : cpuUsableBudgetMb;
+  const usableMemoryBudgetMb = hasDedicatedGpu ? Math.round(hw.gpuVramMb * 0.9) : cpuUsableBudgetMb;
 
   let tier: HardwareTierId;
   let tierLabel: string;
@@ -381,14 +381,19 @@ export async function selectOptimalOllamaSuite(
     tierLabel = 'Közepes SBC / 4 GB VPS';
   } else {
     tier = 'ultra_light_pi';
-    tierLabel = hw.isRaspberryPi ? `Ultra-Könnyű Raspberry Pi (${hw.ramTotalMb} MB)` : 'Ultra-Könnyű 2 GB SBC';
+    tierLabel = hw.isRaspberryPi
+      ? `Ultra-Könnyű Raspberry Pi (${hw.ramTotalMb} MB)`
+      : 'Ultra-Könnyű 2 GB SBC';
   }
 
   const numCtx = determineCtxForTier(tier, hasDedicatedGpu, hw.gpuVramMb);
   const diskHeadroomMb = 450;
   const skippedCandidates: Array<{ model: string; reason: string }> = [];
 
-  const fitsCandidate = (m: OllamaCatalogModel, allowRelaxedSpeed = false): { ok: boolean; reason?: string } => {
+  const fitsCandidate = (
+    m: OllamaCatalogModel,
+    allowRelaxedSpeed = false
+  ): { ok: boolean; reason?: string } => {
     const totalMemNeed = m.memoryMb + estimateContextMemoryMb(m, numCtx);
     if (hw.diskFreeMb < m.diskMb + diskHeadroomMb) {
       return {
@@ -404,7 +409,10 @@ export async function selectOptimalOllamaSuite(
         };
       }
     } else {
-      if (hw.ramTotalMb < m.minRamMb && !(hw.ramTotalMb >= m.minRamMb * 0.92 && (hw.zramPresent || hw.swapTotalMb >= 1024))) {
+      if (
+        hw.ramTotalMb < m.minRamMb &&
+        !(hw.ramTotalMb >= m.minRamMb * 0.92 && (hw.zramPresent || hw.swapTotalMb >= 1024))
+      ) {
         return {
           ok: false,
           reason: `teljes RAM kevés (${hw.ramTotalMb} MB < ${m.minRamMb} MB)`,
@@ -487,7 +495,10 @@ export async function selectOptimalOllamaSuite(
     }
   }
 
-  const mainModel = mainPick?.name || catalog.models.find((m) => !m.capabilities.includes('vision'))?.name || 'qwen2.5:1.5b';
+  const mainModel =
+    mainPick?.name ||
+    catalog.models.find((m) => !m.capabilities.includes('vision'))?.name ||
+    'qwen2.5:1.5b';
   const mainParamsB = mainPick?.paramsB ?? 1.5;
   const singleModelMutex = hw.ramTotalMb <= 2500 && !hasDedicatedGpu;
 
@@ -504,7 +515,7 @@ export async function selectOptimalOllamaSuite(
       )
       .sort(sortBestFirst);
     for (const sc of smallCandidates) {
-      if (hw.diskFreeMb >= (mainPick.diskMb + sc.diskMb + 512) && (await verifiedCheck(sc.name))) {
+      if (hw.diskFreeMb >= mainPick.diskMb + sc.diskMb + 512 && (await verifiedCheck(sc.name))) {
         fastModel = sc.name;
         break;
       }
@@ -516,7 +527,8 @@ export async function selectOptimalOllamaSuite(
   if (!singleModelMutex || (mainPick && !mainPick.capabilities.includes('code'))) {
     const pickedCode = await pickBestForCapability('code', new Set());
     if (pickedCode) {
-      const extraDiskNeed = pickedCode.name === mainModel ? 0 : (mainPick?.diskMb ?? 0) + pickedCode.diskMb + 512;
+      const extraDiskNeed =
+        pickedCode.name === mainModel ? 0 : (mainPick?.diskMb ?? 0) + pickedCode.diskMb + 512;
       if (pickedCode.name === mainModel || hw.diskFreeMb >= extraDiskNeed) {
         codeModel = pickedCode.name;
       }
@@ -556,11 +568,15 @@ export async function selectOptimalOllamaSuite(
     tier === 'ultra_light_pi'
       ? '2m'
       : tier === 'mid_sbc_vps'
-      ? '5m'
-      : tier === 'standard_desktop'
-      ? '10m'
-      : '30m';
-  const numParallel = singleModelMutex ? 1 : hasDedicatedGpu ? 4 : Math.min(3, Math.max(1, Math.floor(hw.cpuCores / 2)));
+        ? '5m'
+        : tier === 'standard_desktop'
+          ? '10m'
+          : '30m';
+  const numParallel = singleModelMutex
+    ? 1
+    : hasDedicatedGpu
+      ? 4
+      : Math.min(3, Math.max(1, Math.floor(hw.cpuCores / 2)));
   const gpuLayers = hasDedicatedGpu ? 999 : 0;
   const estTps = mainPick ? estimateTokensPerSec(mainPick, hw, hasDedicatedGpu) : 6;
 
@@ -603,7 +619,11 @@ export async function verifyOllamaRegistryModel(
   } = {}
 ): Promise<CandidateVerificationResult> {
   const fetchImpl = options.fetchFn ?? fetch;
-  const baseUrl = (options.ollamaUrl || getState().settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const baseUrl = (
+    options.ollamaUrl ||
+    getState().settings.ollamaUrl ||
+    'http://127.0.0.1:11434'
+  ).replace(/\/+$/, '');
 
   // 1. Check already-installed local tags first via central router transport
   try {
@@ -612,7 +632,14 @@ export async function verifyOllamaRegistryModel(
     if (probe.reachable) {
       const names = probe.models.map((m) => String(m.name || '').toLowerCase());
       const needle = modelName.toLowerCase();
-      if (names.some((n) => n === needle || n.startsWith(`${needle}:`) || (!needle.includes(':') && n === `${needle}:latest`))) {
+      if (
+        names.some(
+          (n) =>
+            n === needle ||
+            n.startsWith(`${needle}:`) ||
+            (!needle.includes(':') && n === `${needle}:latest`)
+        )
+      ) {
         return { available: true, source: 'local_tags', reason: 'már letöltve helyben' };
       }
     }
@@ -623,13 +650,16 @@ export async function verifyOllamaRegistryModel(
   // 2. Check remote Ollama registry manifest (HEAD/GET without downloading weights)
   if (options.checkRemoteRegistry !== false) {
     try {
-      const [repoRaw, tagRaw] = modelName.includes(':') ? modelName.split(':') : [modelName, 'latest'];
+      const [repoRaw, tagRaw] = modelName.includes(':')
+        ? modelName.split(':')
+        : [modelName, 'latest'];
       const repo = repoRaw.includes('/') ? repoRaw : `library/${repoRaw}`;
       const manifestUrl = `https://registry.ollama.ai/v2/${repo}/manifests/${tagRaw || 'latest'}`;
       const res = await fetchImpl(manifestUrl, {
         method: 'HEAD',
         headers: {
-          Accept: 'application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json',
+          Accept:
+            'application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json',
         },
         signal: AbortSignal.timeout(4500),
       });
@@ -637,7 +667,11 @@ export async function verifyOllamaRegistryModel(
         return { available: true, source: 'registry_manifest' };
       }
       if (res.status === 404) {
-        return { available: false, source: 'registry_manifest', reason: 'nem található az Ollama registryben (404)' };
+        return {
+          available: false,
+          source: 'registry_manifest',
+          reason: 'nem található az Ollama registryben (404)',
+        };
       }
     } catch (err) {
       return {
@@ -655,7 +689,10 @@ export async function benchmarkOllamaModel(
   modelName?: string,
   deps: {
     ollamaUrl?: string;
-    invokeGenerateFn?: (prompt: string, model: string) => Promise<{ text: string; tokensPerSec?: number; latencyMs: number }>;
+    invokeGenerateFn?: (
+      prompt: string,
+      model: string
+    ) => Promise<{ text: string; tokensPerSec?: number; latencyMs: number }>;
   } = {}
 ): Promise<{
   ok: boolean;
@@ -673,12 +710,20 @@ export async function benchmarkOllamaModel(
     let latencyMs = 0;
     let tps = 0;
     if (deps.invokeGenerateFn) {
-      const out = await deps.invokeGenerateFn('Válaszolj pontosan három szóban: Hardver teszt rendben.', targetModel);
+      const out = await deps.invokeGenerateFn(
+        'Válaszolj pontosan három szóban: Hardver teszt rendben.',
+        targetModel
+      );
       latencyMs = Math.max(1, out.latencyMs);
-      tps = out.tokensPerSec ?? Number(((Math.max(4, out.text.split(/\s+/).length * 1.4)) / (latencyMs / 1000)).toFixed(2));
+      tps =
+        out.tokensPerSec ??
+        Number((Math.max(4, out.text.split(/\s+/).length * 1.4) / (latencyMs / 1000)).toFixed(2));
     } else {
       const { invokeOllamaBenchmarkDirect } = await import('../providers/router');
-      const out = await invokeOllamaBenchmarkDirect(targetModel, deps.ollamaUrl || s.settings.ollamaUrl);
+      const out = await invokeOllamaBenchmarkDirect(
+        targetModel,
+        deps.ollamaUrl || s.settings.ollamaUrl
+      );
       latencyMs = out.latencyMs;
       tps = out.tokensPerSec;
     }
@@ -712,16 +757,20 @@ export async function benchmarkOllamaModel(
   }
 }
 
-export async function reselectOllamaSuite(options: {
-  pullMissing?: boolean;
-  runBenchmark?: boolean;
-  checkRemoteRegistry?: boolean;
-  hardwareOverrides?: Partial<DetailedHardwareSpecs>;
-  verifyCandidate?: (modelName: string) => Promise<CandidateVerificationResult>;
-  listInstalledModelsFn?: () => Promise<string[]>;
-  pullModelFn?: (modelName: string) => Promise<{ ok: boolean; error?: string }>;
-  benchmarkFn?: (modelName: string) => Promise<{ ok: boolean; telemetry?: OllamaBenchmarkTelemetry; error?: string }>;
-} = {}): Promise<{
+export async function reselectOllamaSuite(
+  options: {
+    pullMissing?: boolean;
+    runBenchmark?: boolean;
+    checkRemoteRegistry?: boolean;
+    hardwareOverrides?: Partial<DetailedHardwareSpecs>;
+    verifyCandidate?: (modelName: string) => Promise<CandidateVerificationResult>;
+    listInstalledModelsFn?: () => Promise<string[]>;
+    pullModelFn?: (modelName: string) => Promise<{ ok: boolean; error?: string }>;
+    benchmarkFn?: (
+      modelName: string
+    ) => Promise<{ ok: boolean; telemetry?: OllamaBenchmarkTelemetry; error?: string }>;
+  } = {}
+): Promise<{
   hardware: DetailedHardwareSpecs;
   selection: OllamaSuiteSelection;
   installedModels: string[];
@@ -788,7 +837,10 @@ export async function reselectOllamaSuite(options: {
     }
   } else {
     for (const model of desiredSet) {
-      if (installedModels.length > 0 && !installedModels.some((n) => n === model || n === `${model}:latest`)) {
+      if (
+        installedModels.length > 0 &&
+        !installedModels.some((n) => n === model || n === `${model}:latest`)
+      ) {
         pendingPullModels.push(model);
       }
     }
@@ -839,7 +891,14 @@ export async function reselectOllamaSuite(options: {
         gpuName: hw.gpuName,
         recommendedOllamaModel: selection.mainModel,
         recommendedNumCtx: selection.numCtx,
-        recommendedHeapMb: selection.tier === 'ultra_light_pi' ? 640 : selection.tier === 'mid_sbc_vps' ? 896 : selection.tier === 'standard_desktop' ? 1280 : 2048,
+        recommendedHeapMb:
+          selection.tier === 'ultra_light_pi'
+            ? 640
+            : selection.tier === 'mid_sbc_vps'
+              ? 896
+              : selection.tier === 'standard_desktop'
+                ? 1280
+                : 2048,
         recommendedConcurrency: selection.numParallel,
         recommendedHeartbeatMinutes: selection.tier === 'ultra_light_pi' ? 8 : 4,
         recommendedNightShiftMinutes: selection.tier === 'ultra_light_pi' ? 45 : 20,

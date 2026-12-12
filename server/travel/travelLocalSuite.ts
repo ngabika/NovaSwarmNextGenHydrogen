@@ -44,8 +44,7 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   const dLat = (lat2 - lat1) * rad;
   const dLon = (lon2 - lon1) * rad;
   const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -61,21 +60,45 @@ function evaluateWeatherAlerts(
   const minTemp = Math.min(currentTempC, ...nextDays.map((d) => d.minC));
 
   if (maxWind >= 75) {
-    alerts.push({ severity: 'red', title: 'Viharos szélriasztás', message: `Akár ${maxWind} km/h széllökés várható.` });
+    alerts.push({
+      severity: 'red',
+      title: 'Viharos szélriasztás',
+      message: `Akár ${maxWind} km/h széllökés várható.`,
+    });
   } else if (maxWind >= 55) {
-    alerts.push({ severity: 'yellow', title: 'Erős szél figyelmeztetés', message: `Széllökések ${maxWind} km/h körül.` });
+    alerts.push({
+      severity: 'yellow',
+      title: 'Erős szél figyelmeztetés',
+      message: `Széllökések ${maxWind} km/h körül.`,
+    });
   }
   if (maxPrecip >= 75) {
-    alerts.push({ severity: 'yellow', title: 'Jelentős csapadék esély', message: `Akár ${maxPrecip}% esővalószínűség az elkövetkező 3 napban.` });
+    alerts.push({
+      severity: 'yellow',
+      title: 'Jelentős csapadék esély',
+      message: `Akár ${maxPrecip}% esővalószínűség az elkövetkező 3 napban.`,
+    });
   }
   if (maxTemp >= 34) {
-    alerts.push({ severity: 'orange', title: 'Hőségriadó figyelés', message: `Nappali csúcshőmérséklet ${maxTemp}°C fölött.` });
+    alerts.push({
+      severity: 'orange',
+      title: 'Hőségriadó figyelés',
+      message: `Nappali csúcshőmérséklet ${maxTemp}°C fölött.`,
+    });
   }
   if (minTemp <= -5) {
-    alerts.push({ severity: 'yellow', title: 'Fagy- és jegesedés-figyelés', message: `Éjszakai lehűlés ${minTemp}°C-ig — számolj hosszabb indulási idővel.` });
+    alerts.push({
+      severity: 'yellow',
+      title: 'Fagy- és jegesedés-figyelés',
+      message: `Éjszakai lehűlés ${minTemp}°C-ig — számolj hosszabb indulási idővel.`,
+    });
   }
   if (alerts.length === 0) {
-    alerts.push({ severity: 'info', title: 'Nyugodt időjárási kilátás', message: 'Nem látható kritikus időjárási riasztás.' });
+    alerts.push({
+      severity: 'info',
+      title: 'Nyugodt időjárási kilátás',
+      message: 'Nem látható kritikus időjárási riasztás.',
+    });
   }
   return alerts;
 }
@@ -98,10 +121,19 @@ export async function fetchHuWeatherForecast(
   fetchImpl: typeof fetch = fetch
 ): Promise<TravelWeatherAlert> {
   const s = getState();
-  const cityRaw = (input.city || s.settings.defaultTravelOriginCity || s.settings.weatherLocation || 'Budapest').trim();
+  const cityRaw = (
+    input.city ||
+    s.settings.defaultTravelOriginCity ||
+    s.settings.weatherLocation ||
+    'Budapest'
+  ).trim();
   const matched = HU_CITY_COORDS[normalizeCityKey(cityRaw)];
-  const lat = Number.isFinite(input.lat) ? Number(input.lat) : matched?.lat ?? s.settings.defaultSolarLat ?? 47.4979;
-  const lon = Number.isFinite(input.lon) ? Number(input.lon) : matched?.lon ?? s.settings.defaultSolarLon ?? 19.0402;
+  const lat = Number.isFinite(input.lat)
+    ? Number(input.lat)
+    : (matched?.lat ?? s.settings.defaultSolarLat ?? 47.4979);
+  const lon = Number.isFinite(input.lon)
+    ? Number(input.lon)
+    : (matched?.lon ?? s.settings.defaultSolarLon ?? 19.0402);
   const cityLabel = matched?.label || cityRaw || 'Budapest';
 
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=Europe%2FBudapest&forecast_days=7`;
@@ -174,7 +206,9 @@ export async function fetchHuWeatherForecast(
   updateState((st) => {
     st.travelWeatherAlerts = [
       record,
-      ...(st.travelWeatherAlerts || []).filter((w) => w.city.toLowerCase() !== cityLabel.toLowerCase()),
+      ...(st.travelWeatherAlerts || []).filter(
+        (w) => w.city.toLowerCase() !== cityLabel.toLowerCase()
+      ),
     ].slice(0, 12);
   });
 
@@ -205,7 +239,8 @@ export async function addOrRefreshTransitWatch(
   }
 
   let expectedDelayMin = Math.max(0, Number(input.expectedDelayMin ?? 0));
-  let status: TransitWatchItem['status'] = input.status || (expectedDelayMin > 0 ? 'delayed' : 'on_time');
+  let status: TransitWatchItem['status'] =
+    input.status || (expectedDelayMin > 0 ? 'delayed' : 'on_time');
   let note = input.note?.trim() || undefined;
 
   if (input.sourceUrl?.trim()) {
@@ -219,9 +254,20 @@ export async function addOrRefreshTransitWatch(
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       try {
-        const parsed = JSON.parse(text) as { delayMinutes?: number; expectedDelayMin?: number; canceled?: boolean; status?: string };
-        if (typeof parsed.delayMinutes === 'number' || typeof parsed.expectedDelayMin === 'number') {
-          expectedDelayMin = Math.max(0, Math.round(parsed.delayMinutes ?? parsed.expectedDelayMin ?? 0));
+        const parsed = JSON.parse(text) as {
+          delayMinutes?: number;
+          expectedDelayMin?: number;
+          canceled?: boolean;
+          status?: string;
+        };
+        if (
+          typeof parsed.delayMinutes === 'number' ||
+          typeof parsed.expectedDelayMin === 'number'
+        ) {
+          expectedDelayMin = Math.max(
+            0,
+            Math.round(parsed.delayMinutes ?? parsed.expectedDelayMin ?? 0)
+          );
           status = parsed.canceled ? 'canceled' : expectedDelayMin >= 3 ? 'delayed' : 'on_time';
         }
       } catch {
@@ -303,14 +349,23 @@ export function planRouteWithDeparture(input: {
     input.mode === 'rail' || input.mode === 'transit'
       ? Math.max(0, ...(s.transitWatchItems || []).map((t) => t.expectedDelayMin))
       : 0;
-  const weatherDelay = (s.travelWeatherAlerts || [])[0]?.alerts.some((a) => a.severity === 'yellow' || a.severity === 'orange' || a.severity === 'red')
+  const weatherDelay = (s.travelWeatherAlerts || [])[0]?.alerts.some(
+    (a) => a.severity === 'yellow' || a.severity === 'orange' || a.severity === 'red'
+  )
     ? 10
     : 0;
-  const bufferMinutes = Math.max(5, Number(input.extraBufferMin ?? 10) + maxTransitDelay + weatherDelay);
+  const bufferMinutes = Math.max(
+    5,
+    Number(input.extraBufferMin ?? 10) + maxTransitDelay + weatherDelay
+  );
   const totalMinutes = baseMinutes + bufferMinutes;
 
-  const targetMs = input.targetArrivalAt ? Date.parse(input.targetArrivalAt) : Date.now() + (totalMinutes + 30) * 60_000;
-  const validTargetMs = Number.isFinite(targetMs) ? targetMs : Date.now() + (totalMinutes + 30) * 60_000;
+  const targetMs = input.targetArrivalAt
+    ? Date.parse(input.targetArrivalAt)
+    : Date.now() + (totalMinutes + 30) * 60_000;
+  const validTargetMs = Number.isFinite(targetMs)
+    ? targetMs
+    : Date.now() + (totalMinutes + 30) * 60_000;
   const targetArrivalAt = new Date(validTargetMs).toISOString();
   const recommendedDepartureAt = new Date(validTargetMs - totalMinutes * 60_000).toISOString();
 
@@ -339,15 +394,25 @@ export function planRouteWithDeparture(input: {
 // ============================================================================
 // F154: Ünnepnap- és munkaszüneti nap-tudatos tervezés (Magyarország)
 // ============================================================================
-export function getHuHolidayAwareCalendar(yearInput?: number, referenceIsoDate?: string): {
+export function getHuHolidayAwareCalendar(
+  yearInput?: number,
+  referenceIsoDate?: string
+): {
   year: number;
   todayIsHoliday: boolean;
   todayHolidayName: string | null;
   todayIsWorkday: boolean;
   holidays: Array<{ date: string; name: string; weekdayHu: string; isWeekend: boolean }>;
-  longWeekends: Array<{ startDate: string; endDate: string; daysCount: number; holidayName: string }>;
+  longWeekends: Array<{
+    startDate: string;
+    endDate: string;
+    daysCount: number;
+    holidayName: string;
+  }>;
 } {
-  const refDate = referenceIsoDate ? new Date(`${referenceIsoDate.slice(0, 10)}T12:00:00Z`) : new Date();
+  const refDate = referenceIsoDate
+    ? new Date(`${referenceIsoDate.slice(0, 10)}T12:00:00Z`)
+    : new Date();
   const year = yearInput || refDate.getUTCFullYear();
   const weekdaysHu = ['Vasárnap', 'Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat'];
 
@@ -380,7 +445,12 @@ export function getHuHolidayAwareCalendar(yearInput?: number, referenceIsoDate?:
   }
 
   // Detect 3+ consecutive off-days anchored by a public holiday
-  const longWeekends: Array<{ startDate: string; endDate: string; daysCount: number; holidayName: string }> = [];
+  const longWeekends: Array<{
+    startDate: string;
+    endDate: string;
+    daysCount: number;
+    holidayName: string;
+  }> = [];
   const cursor = new Date(Date.UTC(year, 0, 1, 12, 0, 0));
   while (cursor.getUTCFullYear() === year) {
     const iso = cursor.toISOString().slice(0, 10);
@@ -402,7 +472,12 @@ export function getHuHolidayAwareCalendar(yearInput?: number, referenceIsoDate?:
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
     if (count >= 3 && foundHoliday) {
-      longWeekends.push({ startDate: startIso, endDate: endIso, daysCount: count, holidayName: foundHoliday });
+      longWeekends.push({
+        startDate: startIso,
+        endDate: endIso,
+        daysCount: count,
+        holidayName: foundHoliday,
+      });
     }
   }
 
@@ -441,7 +516,9 @@ export async function recordOrFetchFuelPrices(
       throw new Error(safe.reason || 'SSRF védelem blokkolta az üzemanyagár URL-t.');
     }
     try {
-      const res = await fetchImpl(input.publicSourceUrl.trim(), { signal: AbortSignal.timeout(4500) });
+      const res = await fetchImpl(input.publicSourceUrl.trim(), {
+        signal: AbortSignal.timeout(4500),
+      });
       if (res.ok) {
         const text = await res.text();
         const m95 = text.match(/(?:95[^0-9]{0,20}|benzin[^0-9]{0,20})(\d{3})/i);
@@ -510,7 +587,8 @@ export function createPackingChecklist(input: {
   const tripTitle = (input.tripTitle || '').trim();
   if (!tripTitle) throw new Error('Utazás megnevezése kötelező.');
 
-  const tplItems = PACKING_TEMPLATES[input.template || 'városnézés'] || PACKING_TEMPLATES.városnézés;
+  const tplItems =
+    PACKING_TEMPLATES[input.template || 'városnézés'] || PACKING_TEMPLATES.városnézés;
   const custom = (input.customItems || [])
     .map((x) => x.trim())
     .filter(Boolean)
@@ -607,7 +685,10 @@ export function toggleVehicleReminderDone(id: string): VehicleMaintenanceItem | 
 }
 
 export function listVehicleMaintenanceWithAlerts(nowMs = Date.now()): Array<
-  VehicleMaintenanceItem & { daysRemaining: number | null; alertLevel: 'done' | 'overdue' | 'due_30d' | 'ok' }
+  VehicleMaintenanceItem & {
+    daysRemaining: number | null;
+    alertLevel: 'done' | 'overdue' | 'due_30d' | 'ok';
+  }
 > {
   return (getState().vehicleMaintenance || []).map((v) => {
     if (v.done) return { ...v, daysRemaining: null, alertLevel: 'done' };
@@ -645,11 +726,16 @@ export async function fetchOrAddLocalEvents(
     const res = await fetchImpl(cleanUrl, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`Esemény feed HTTP ${res.status}`);
     const text = await res.text();
-    const itemMatches = [...text.matchAll(/<(?:item|entry)>([\s\S]*?)<\/(?:item|entry)>/gi)].slice(0, 8);
+    const itemMatches = [...text.matchAll(/<(?:item|entry)>([\s\S]*?)<\/(?:item|entry)>/gi)].slice(
+      0,
+      8
+    );
     for (const m of itemMatches) {
       const block = m[1];
       const titleMatch = block.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
-      const dateMatch = block.match(/<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i);
+      const dateMatch = block.match(
+        /<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i
+      );
       const title = (titleMatch?.[1] || '').replace(/<[^>]+>/g, '').trim();
       if (!title) continue;
       added.push({
@@ -694,7 +780,9 @@ export function addLocalEventToCalendar(eventId: string): { added: boolean; even
     if (!ev) return;
     ev.addedToCalendar = true;
     const parsed = Date.parse(ev.startsAt);
-    const startIso = Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
+    const startIso = Number.isFinite(parsed)
+      ? new Date(parsed).toISOString()
+      : new Date().toISOString();
     st.calendarEvents.unshift({
       id: `cal-${crypto.randomUUID().slice(0, 8)}`,
       title: `${ev.title} (${ev.city})`,
@@ -730,13 +818,19 @@ export function getSolarAndAstronomyOverview(
     dateInput instanceof Date
       ? dateInput
       : dateInput
-      ? new Date(`${dateInput.slice(0, 10)}T12:00:00Z`)
-      : new Date();
-  const lat = Number.isFinite(latInput) ? Number(latInput) : s.settings.defaultSolarLat ?? 47.4979;
-  const lon = Number.isFinite(lonInput) ? Number(lonInput) : s.settings.defaultSolarLon ?? 19.0402;
+        ? new Date(`${dateInput.slice(0, 10)}T12:00:00Z`)
+        : new Date();
+  const lat = Number.isFinite(latInput)
+    ? Number(latInput)
+    : (s.settings.defaultSolarLat ?? 47.4979);
+  const lon = Number.isFinite(lonInput)
+    ? Number(lonInput)
+    : (s.settings.defaultSolarLon ?? 19.0402);
 
   const solar = computeSolarTimes(dateObj, lat, lon);
-  const daylightHours = Number(Math.max(0, (solar.sunset.getTime() - solar.sunrise.getTime()) / 3_600_000).toFixed(2));
+  const daylightHours = Number(
+    Math.max(0, (solar.sunset.getTime() - solar.sunrise.getTime()) / 3_600_000).toFixed(2)
+  );
 
   // Synodic month calculation relative to known new moon (2000-01-06 18:14 UTC)
   const synodicDays = 29.53058867;
@@ -792,7 +886,9 @@ export function createTripSplitGroup(input: {
   participants: string[];
 }): TripCostSplitGroup {
   const title = (input.title || '').trim();
-  const participants = [...new Set((input.participants || []).map((p) => p.trim()).filter(Boolean))];
+  const participants = [
+    ...new Set((input.participants || []).map((p) => p.trim()).filter(Boolean)),
+  ];
   if (!title || participants.length < 2) {
     throw new Error('Adj meg útnevet és legalább 2 résztvevőt a költségosztáshoz.');
   }

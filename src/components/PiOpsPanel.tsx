@@ -262,7 +262,10 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
         setDiagBundle(bundle);
         setMsg({
           ok: true,
-          text: tx('Anonimizált diagnosztikai csomag elkészült ({0} maszkolt mező).', bundle.redactedFieldsCount),
+          text: tx(
+            'Anonimizált diagnosztikai csomag elkészült ({0} maszkolt mező).',
+            bundle.redactedFieldsCount
+          ),
         });
         if (download) {
           const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
@@ -288,16 +291,27 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
       vals
         .map((v, i) => {
           const x = Math.round((i * (width - 20)) / Math.max(1, vals.length - 1)) + 10;
-          const y = Math.round(height - 15 - (Math.min(maxVal, Math.max(0, v)) / maxVal) * (height - 30));
+          const y = Math.round(
+            height - 15 - (Math.min(maxVal, Math.max(0, v)) / maxVal) * (height - 30)
+          );
           return `${i === 0 ? 'M' : 'L'}${x},${y}`;
         })
         .join(' ');
     return {
       width,
       height,
-      cpuPath: toPath(points.map((p) => p.cpuLoadPct), 100),
-      ramPath: toPath(points.map((p) => p.ramPct), 100),
-      tempPath: toPath(points.map((p) => p.tempC ?? 0), 100),
+      cpuPath: toPath(
+        points.map((p) => p.cpuLoadPct),
+        100
+      ),
+      ramPath: toPath(
+        points.map((p) => p.ramPct),
+        100
+      ),
+      tempPath: toPath(
+        points.map((p) => p.tempC ?? 0),
+        100
+      ),
     };
   }, [data?.healthHistory.points]);
 
@@ -320,7 +334,9 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
               {tx('Raspberry Pi & Linux Rendszerüzemeltetés')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tx('Tárhely-elhasználódás · Hőmérséklet-előrejelzés · Öngyógyítás · Tisztítás · UPS és 30 napos történet')}
+              {tx(
+                'Tárhely-elhasználódás · Hőmérséklet-előrejelzés · Öngyógyítás · Tisztítás · UPS és 30 napos történet'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -346,28 +362,39 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Tárhely Állapot (F071)')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Tárhely Állapot (F071)')}
+            </div>
             <div className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {data.storageWear.devices[0]?.usedPct ?? 0}% · {data.storageWear.overallHealth}
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Hőmérséklet / Feszültség (F072)')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Hőmérséklet / Feszültség (F072)')}
+            </div>
             <div className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-              {data.thermalVoltage.currentTempC !== null ? `${data.thermalVoltage.currentTempC}°C` : tx('N/A')} ·{' '}
-              {data.thermalVoltage.riskLevel}
+              {data.thermalVoltage.currentTempC !== null
+                ? `${data.thermalVoltage.currentTempC}°C`
+                : tx('N/A')}{' '}
+              · {data.thermalVoltage.riskLevel}
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Felszabadítható Hely (F075)')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Felszabadítható Hely (F075)')}
+            </div>
             <div className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {data.diskCleanPreview.totalReclaimableMb} MB
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{tx('Teljesítmény & RAM (F078)')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {tx('Teljesítmény & RAM (F078)')}
+            </div>
             <div className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-              {data.performanceProfile.recommendedGovernor} · {data.performanceProfile.ramTotalMb} MB
+              {data.performanceProfile.recommendedGovernor} · {data.performanceProfile.ramTotalMb}{' '}
+              MB
             </div>
           </div>
         </div>
@@ -397,7 +424,9 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
               {data.healthHistory.stats.count} {tx('minta')} · {tx('Átlag CPU:')}{' '}
               {data.healthHistory.stats.avgCpuPct}% · {tx('Átlag RAM:')}{' '}
               {data.healthHistory.stats.avgRamPct}% · {tx('Max Hőfok:')}{' '}
-              {data.healthHistory.stats.maxTempC !== null ? `${data.healthHistory.stats.maxTempC}°C` : 'N/A'}
+              {data.healthHistory.stats.maxTempC !== null
+                ? `${data.healthHistory.stats.maxTempC}°C`
+                : 'N/A'}
             </p>
           </div>
           <button
@@ -412,10 +441,19 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
 
         {chartPaths ? (
           <div className="space-y-2">
-            <svg viewBox={`0 0 ${chartPaths.width} ${chartPaths.height}`} className="w-full h-36 bg-slate-50 dark:bg-slate-950/40 rounded-lg border border-slate-100 dark:border-slate-800">
+            <svg
+              viewBox={`0 0 ${chartPaths.width} ${chartPaths.height}`}
+              className="w-full h-36 bg-slate-50 dark:bg-slate-950/40 rounded-lg border border-slate-100 dark:border-slate-800"
+            >
               <path d={chartPaths.cpuPath} fill="none" stroke="#0f172a" strokeWidth="2" />
               <path d={chartPaths.ramPath} fill="none" stroke="#2563eb" strokeWidth="2" />
-              <path d={chartPaths.tempPath} fill="none" stroke="#d97706" strokeWidth="1.5" strokeDasharray="4 3" />
+              <path
+                d={chartPaths.tempPath}
+                fill="none"
+                stroke="#d97706"
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
             </svg>
             <div className="flex flex-wrap gap-4 text-xs text-slate-500">
               <span>— CPU (%)</span>
@@ -425,7 +463,9 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
           </div>
         ) : (
           <div className="text-xs text-slate-500 py-3">
-            {tx('Legalább 2 rögzített minta szükséges a grafikonhoz — kattints a „Minta Rögzítése Most” gombra.')}
+            {tx(
+              'Legalább 2 rögzített minta szükséges a grafikonhoz — kattints a „Minta Rögzítése Most” gombra.'
+            )}
           </div>
         )}
       </div>
@@ -462,7 +502,10 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
               {tx('Tisztítható területek (Előnézet):')}
             </div>
             {data.diskCleanPreview.suggestions.map((sug) => (
-              <label key={sug.id} className="flex items-start justify-between gap-2 text-xs cursor-pointer">
+              <label
+                key={sug.id}
+                className="flex items-start justify-between gap-2 text-xs cursor-pointer"
+              >
                 <span className="flex items-start gap-2">
                   <input
                     type="checkbox"
@@ -475,11 +518,15 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
                     }}
                   />
                   <span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">{sug.label}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {sug.label}
+                    </span>
                     <span className="block text-slate-500">{sug.detail}</span>
                   </span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-600 shrink-0">{sug.reclaimableMb} MB</span>
+                <span className="font-mono tabular-nums text-slate-600 shrink-0">
+                  {sug.reclaimableMb} MB
+                </span>
               </label>
             ))}
             <button
@@ -501,7 +548,9 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
             {tx('Hőmérséklet-előrejelzés (F072) & Teljesítményprofil (F078)')}
           </h4>
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1">
-            <div className="font-medium text-slate-900 dark:text-slate-100">{data.thermalVoltage.summary}</div>
+            <div className="font-medium text-slate-900 dark:text-slate-100">
+              {data.thermalVoltage.summary}
+            </div>
             <div className="text-slate-500 font-mono">
               {tx('Feszültségesés:')}{' '}
               {data.thermalVoltage.undervoltageDetected ? tx('ÉSZLELVE') : tx('Nincs észlelve')}
@@ -639,7 +688,9 @@ export const PiOpsPanel: React.FC<Props> = ({ onRefreshState }) => {
             <input
               type="number"
               value={upsForm.lowBatteryPct}
-              onChange={(e) => setUpsForm({ ...upsForm, lowBatteryPct: Number(e.target.value) || 20 })}
+              onChange={(e) =>
+                setUpsForm({ ...upsForm, lowBatteryPct: Number(e.target.value) || 20 })
+              }
               aria-label={tx('Alacsony akku %')}
               className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-transparent font-mono"
             />

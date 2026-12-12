@@ -3,11 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {
-  runDeepDreamPhase,
-  runDreamingCycle,
-  runLightDreamPhase,
-} from '../server/dreaming/engine';
+import { runDeepDreamPhase, runDreamingCycle, runLightDreamPhase } from '../server/dreaming/engine';
 import { listObsidianNotes, searchMemories } from '../server/memory/vectorStore';
 import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 

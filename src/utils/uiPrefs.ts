@@ -60,7 +60,9 @@ function writeJsonArray(storage: StorageLike | null, key: string, values: string
   }
 }
 
-export function getUiComplexityMode(storage: StorageLike | null = getDefaultStorage()): UiComplexityMode {
+export function getUiComplexityMode(
+  storage: StorageLike | null = getDefaultStorage()
+): UiComplexityMode {
   if (!storage) return 'simple';
   try {
     return storage.getItem(KEYS.complexity) === 'advanced' ? 'advanced' : 'simple';
@@ -138,7 +140,9 @@ export function pushRecentFeatureId(
   return next;
 }
 
-export function getTodayQuickActionOrder(storage: StorageLike | null = getDefaultStorage()): string[] {
+export function getTodayQuickActionOrder(
+  storage: StorageLike | null = getDefaultStorage()
+): string[] {
   const saved = readJsonArray(storage, KEYS.quickActionsOrder);
   if (saved.length === 0) return [...DEFAULT_TODAY_QUICK_ACTIONS];
   const validSet = new Set(DEFAULT_TODAY_QUICK_ACTIONS);
@@ -379,9 +383,7 @@ export function resetCustomPhraseOverrides(
   return {};
 }
 
-export function isGuidedTourDismissed(
-  storage: StorageLike | null = getDefaultStorage()
-): boolean {
+export function isGuidedTourDismissed(storage: StorageLike | null = getDefaultStorage()): boolean {
   if (!storage) return false;
   try {
     return storage.getItem(BATCH01_KEYS.guidedTourDismissed) === '1';
@@ -403,4 +405,3 @@ export function setGuidedTourDismissed(
   }
   return dismissed;
 }
-

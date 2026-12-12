@@ -38,7 +38,7 @@ import {
 } from '../server/media/mediaCreativeSuite';
 import { listFeatureFlags } from '../server/platform/pluginManager';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch06Router } from '../server/routes/batch06Router';
+import { createBatch06Router } from '../server/routes/learningHealthMediaRouter';
 import { closeWalDatabaseForTests } from '../server/state/sqliteWal';
 import {
   createInitialState,
@@ -110,17 +110,33 @@ test('F121–F125: Medication reminders, Apple/Google CSV/JSON import, hydration
   assert.match(HEALTH_NON_MEDICAL_NOTICE_HU, /NEM orvosi tanácsadás/i);
 
   // F121: Gyógyszer / vitamin emlékeztető és bevételi napló
-  const med = addHealthMedicationReminder({ name: 'D3-vitamin', dosage: '2000 NE', timeOfDay: '08:00' });
+  const med = addHealthMedicationReminder({
+    name: 'D3-vitamin',
+    dosage: '2000 NE',
+    timeOfDay: '08:00',
+  });
   assert.equal(med.name, 'D3-vitamin');
-  const taken = logMedicationIntake({ reminderId: med.id, status: 'taken', dateStr: new Date().toISOString().slice(0, 10) });
+  const taken = logMedicationIntake({
+    reminderId: med.id,
+    status: 'taken',
+    dateStr: new Date().toISOString().slice(0, 10),
+  });
   assert.equal(taken.log.status, 'taken');
   assert.equal(taken.reminder.takenDates.length, 1);
 
-  const skipped = logMedicationIntake({ reminderId: med.id, status: 'skipped', dateStr: new Date().toISOString().slice(0, 10) });
+  const skipped = logMedicationIntake({
+    reminderId: med.id,
+    status: 'skipped',
+    dateStr: new Date().toISOString().slice(0, 10),
+  });
   assert.equal(skipped.log.status, 'skipped');
   assert.equal(skipped.reminder.takenDates.length, 0);
 
-  logMedicationIntake({ reminderId: med.id, status: 'taken', dateStr: new Date().toISOString().slice(0, 10) });
+  logMedicationIntake({
+    reminderId: med.id,
+    status: 'taken',
+    dateStr: new Date().toISOString().slice(0, 10),
+  });
 
   // F122: Alvás & lépésszám import (CSV + JSON + clamp)
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -138,7 +154,9 @@ test('F121–F125: Medication reminders, Apple/Google CSV/JSON import, hydration
 
   const jsonRes = importSleepAndStepsExport({
     source: 'google_fit',
-    rawContent: JSON.stringify([{ date: '2026-05-01', steps: -150, sleepHours: 30, sleepQualityPct: 140 }]),
+    rawContent: JSON.stringify([
+      { date: '2026-05-01', steps: -150, sleepHours: 30, sleepQualityPct: 140 },
+    ]),
   });
   assert.equal(jsonRes.importedCount, 1);
   assert.equal(jsonRes.records[0].steps, 0);
@@ -148,14 +166,28 @@ test('F121–F125: Medication reminders, Apple/Google CSV/JSON import, hydration
   // F123: Vízfogyasztás és étkezési napló
   logHydrationOrMeal({ date: todayStr, kind: 'water', waterMl: 250 });
   logHydrationOrMeal({ date: todayStr, kind: 'water', waterMl: 500 });
-  logHydrationOrMeal({ date: todayStr, kind: 'meal', label: 'Zabkása', caloriesKcal: 420, proteinG: 18, carbsG: 62, fatG: 9 });
+  logHydrationOrMeal({
+    date: todayStr,
+    kind: 'meal',
+    label: 'Zabkása',
+    caloriesKcal: 420,
+    proteinG: 18,
+    carbsG: 62,
+    fatG: 9,
+  });
   const hyd = getTodayHydrationSummary(todayStr);
   assert.equal(hyd.totalWaterMl, 750);
   assert.equal(hyd.totalCaloriesKcal, 420);
   assert.equal(hyd.proteinG, 18);
 
   // F124: Edzésnapló
-  const wrk = logWorkoutSession({ date: todayStr, activityType: 'futás', durationMin: 35, distanceKm: 5.2, caloriesBurned: 360 });
+  const wrk = logWorkoutSession({
+    date: todayStr,
+    activityType: 'futás',
+    durationMin: 35,
+    distanceKm: 5.2,
+    caloriesBurned: 360,
+  });
   assert.equal(wrk.durationMin, 35);
 
   // F125: Heti jólléti összefoglaló (szigorúan nem diagnosztikus)
@@ -172,9 +204,27 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
   const in2d = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   const in14d = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
 
-  const milk = upsertFridgeItem({ name: 'Tej', qty: '1', unit: 'l', category: 'tejtermék', expiresAt: yesterday });
-  const tofu = upsertFridgeItem({ name: 'Tofu', qty: '200', unit: 'g', category: 'zöldség-gyümölcs', expiresAt: in2d });
-  upsertFridgeItem({ name: 'Földimogyoró vaj', qty: '1', unit: 'üveg', category: 'egyéb', expiresAt: in14d });
+  const milk = upsertFridgeItem({
+    name: 'Tej',
+    qty: '1',
+    unit: 'l',
+    category: 'tejtermék',
+    expiresAt: yesterday,
+  });
+  const tofu = upsertFridgeItem({
+    name: 'Tofu',
+    qty: '200',
+    unit: 'g',
+    category: 'zöldség-gyümölcs',
+    expiresAt: in2d,
+  });
+  upsertFridgeItem({
+    name: 'Földimogyoró vaj',
+    qty: '1',
+    unit: 'üveg',
+    category: 'egyéb',
+    expiresAt: in14d,
+  });
 
   const alerts = listFridgeAlerts();
   assert.equal(alerts.find((a) => a.id === milk.id)?.alertLevel, 'expired');
@@ -220,11 +270,19 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
   const rawStatePath = path.join(tmpRoot, '.state.json');
   if (fs.existsSync(rawStatePath)) {
     const rawStateText = fs.readFileSync(rawStatePath, 'utf8');
-    assert.equal(rawStateText.includes(allergenSecret), false, 'Allergének nem kerülhetnek nyersen a .state.json-ba');
+    assert.equal(
+      rawStateText.includes(allergenSecret),
+      false,
+      'Allergének nem kerülhetnek nyersen a .state.json-ba'
+    );
   }
   const vaultPath = path.join(tmpRoot, '.secrets.vault.json');
   assert.equal(fs.existsSync(vaultPath), true, 'Titkosított vault fájlnak léteznie kell');
-  assert.equal(fs.readFileSync(vaultPath, 'utf8').includes(allergenSecret), false, 'Allergén nem lehet nyers szövegként a vault fájlban sem');
+  assert.equal(
+    fs.readFileSync(vaultPath, 'utf8').includes(allergenSecret),
+    false,
+    'Allergén nem lehet nyers szövegként a vault fájlban sem'
+  );
 
   const decryptedProfile = getEncryptedDietProfile();
   assert.ok(decryptedProfile?.allergies.includes(allergenSecret));
@@ -232,7 +290,10 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
   const plan = generateDietMealPlan(3);
   assert.equal(plan.usedCloudAi, false);
   assert.equal(plan.excludedAllergensCount, 3);
-  assert.equal(plan.plan.some((p) => p.suggestion.includes(recAllergen.title)), false);
+  assert.equal(
+    plan.plan.some((p) => p.suggestion.includes(recAllergen.title)),
+    false
+  );
   assert.ok(plan.plan.some((p) => p.suggestion.includes(recSafe.title)));
 
   // Hűtő törlés
@@ -240,7 +301,10 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
 
   // F129: Open-Meteo SSRF védelem + mocked live válasz + offline fallback
   await assert.rejects(
-    () => fetchHungarianAirQualityAndPollen({ customApiUrl: 'http://169.254.169.254/latest/meta-data' }),
+    () =>
+      fetchHungarianAirQualityAndPollen({
+        customApiUrl: 'http://169.254.169.254/latest/meta-data',
+      }),
     /Tiltott|SSRF|privát|belső/i
   );
 
@@ -266,12 +330,20 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
   assert.equal(liveAir.snapshot.level, 'poor');
   assert.equal(liveAir.snapshot.location, 'Szeged');
 
-  const offlineAir = await fetchHungarianAirQualityAndPollen({ location: 'Szeged', forceOfflineFallback: true });
+  const offlineAir = await fetchHungarianAirQualityAndPollen({
+    location: 'Szeged',
+    forceOfflineFallback: true,
+  });
   assert.equal(offlineAir.networkSource, 'offline_cache');
   assert.equal(offlineAir.snapshot.aqiEu, 64);
 
   // F130: Lokális hangulatnapló (nem diagnózis)
-  const mood = logWellnessMoodEntry({ moodScore: 5, energyScore: 4, tags: ['séta', 'pihent'], note: 'Jó nap' });
+  const mood = logWellnessMoodEntry({
+    moodScore: 5,
+    energyScore: 4,
+    tags: ['séta', 'pihent'],
+    note: 'Jó nap',
+  });
   assert.equal(mood.nonDiagnostic, true);
   assert.equal(mood.moodScore, 5);
 });
@@ -282,7 +354,11 @@ test('F126–F130: Fridge expiry alerts, recipe->shopping list push, vault-encry
 
 test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, reading list, RSS filter, quiz, dual explainer, research dossier, glossary translator & learning plan', async () => {
   // F131: SM-2 kártyák
-  const card = createBatchFlashcard({ front: 'Mi az AES-256-GCM?', back: 'Hitelesített szimmetrikus titkosítás', tags: ['sec'] });
+  const card = createBatchFlashcard({
+    front: 'Mi az AES-256-GCM?',
+    back: 'Hitelesített szimmetrikus titkosítás',
+    tags: ['sec'],
+  });
   const ovBefore = getFlashcardStudyOverview();
   assert.equal(ovBefore.totalCards, 1);
   assert.equal(ovBefore.dueNowCount, 1);
@@ -308,16 +384,25 @@ test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, readin
   );
   const summary = await summarizeArticleOrVideo({
     title: 'Raspberry Pi 5 NVMe útmutató',
-    rawText: 'A PCIe Gen 3 bekapcsolása jelentősen gyorsítja az NVMe tárhelyet. A megfelelő hűtés azonban elengedhetetlen a tartós terhelés során.',
+    rawText:
+      'A PCIe Gen 3 bekapcsolása jelentősen gyorsítja az NVMe tárhelyet. A megfelelő hűtés azonban elengedhetetlen a tartós terhelés során.',
     skipAi: true,
   });
   assert.equal(summary.untrustedExternal, true);
   assert.ok(summary.keyTakeaways.length >= 1);
 
   // F134: Olvasási lista CRUD
-  const readItem = upsertReadingListItem({ title: 'Clean Architecture', kind: 'book', progressPct: 45 });
+  const readItem = upsertReadingListItem({
+    title: 'Clean Architecture',
+    kind: 'book',
+    progressPct: 45,
+  });
   assert.equal(readItem.status, 'reading');
-  const doneRead = upsertReadingListItem({ id: readItem.id, title: 'Clean Architecture', progressPct: 100 });
+  const doneRead = upsertReadingListItem({
+    id: readItem.id,
+    title: 'Clean Architecture',
+    progressPct: 100,
+  });
   assert.equal(doneRead.status, 'finished');
   assert.equal(deleteReadingListItem(readItem.id), true);
 
@@ -325,8 +410,16 @@ test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, readin
   const digest = filterRssAndPodcastDigest({
     keywords: ['raspberry'],
     extraItems: [
-      { title: 'Raspberry Pi OS Trixie újdonságok', link: 'https://example.org/pi', summary: 'Gyorsabb boot idő' },
-      { title: 'Kertészeti tippek tavaszra', link: 'https://example.org/garden', summary: 'Metszési tanácsok' },
+      {
+        title: 'Raspberry Pi OS Trixie újdonságok',
+        link: 'https://example.org/pi',
+        summary: 'Gyorsabb boot idő',
+      },
+      {
+        title: 'Kertészeti tippek tavaszra',
+        link: 'https://example.org/garden',
+        summary: 'Metszési tanácsok',
+      },
     ],
   });
   assert.equal(digest.matchedCount, 1);
@@ -335,10 +428,14 @@ test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, readin
   // F136: Jegyzetből kvíz + kiértékelés
   const quiz = generateNoteQuiz({
     title: 'Hálózati alapok kvíz',
-    sourceText: 'Az RFC1918 címek kizárólag privát belső hálózatokban használhatók. A DNS névfeloldás IP-címre fordítja a tartományneveket.',
+    sourceText:
+      'Az RFC1918 címek kizárólag privát belső hálózatokban használhatók. A DNS névfeloldás IP-címre fordítja a tartományneveket.',
   });
   assert.equal(quiz.questions.length, 2);
-  const graded = gradeNoteQuiz(quiz.id, quiz.questions.map((q) => q.correctIndex));
+  const graded = gradeNoteQuiz(
+    quiz.id,
+    quiz.questions.map((q) => q.correctIndex)
+  );
   assert.equal(graded.scorePct, 100);
   assert.equal(graded.correctCount, 2);
 
@@ -354,14 +451,22 @@ test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, readin
       createOrUpdateResearchDossier({
         title: 'SSRF Dosszié',
         question: 'Mi történik cloud metadata IP esetén?',
-        newSource: { label: 'Metadata', url: 'http://169.254.169.254/latest/meta-data', excerpt: 'Secret' },
+        newSource: {
+          label: 'Metadata',
+          url: 'http://169.254.169.254/latest/meta-data',
+          excerpt: 'Secret',
+        },
       }),
     /Blokkolt|Tiltott|SSRF/i
   );
   const dossier = await createOrUpdateResearchDossier({
     title: 'Helyi LLM kvantálás',
     question: 'Melyik kvantálás fér el 2 GB RAM-on?',
-    newSource: { label: 'Ollama Docs', url: 'https://ollama.com/library', excerpt: 'A Q4_K_M 1.5B modell ~1.1 GB RAM-ot használ.' },
+    newSource: {
+      label: 'Ollama Docs',
+      url: 'https://ollama.com/library',
+      excerpt: 'A Q4_K_M 1.5B modell ~1.1 GB RAM-ot használ.',
+    },
     skipAi: true,
   });
   assert.equal(dossier.sources.length, 1);
@@ -388,7 +493,12 @@ test('F131–F140: Flashcards SM-2, language tutor, SSRF-safe summarizer, readin
   assert.match(tr.translatedText, /Watchdog/);
 
   // F140: Tanulási terv és mérföldkő-pipálás
-  const lplan = createLearningPlan({ goal: 'TypeScript mesterkurzus', targetSkill: 'TypeScript', weeks: 4, weeklyHours: 6 });
+  const lplan = createLearningPlan({
+    goal: 'TypeScript mesterkurzus',
+    targetSkill: 'TypeScript',
+    weeks: 4,
+    weeklyHours: 6,
+  });
   assert.equal(lplan.milestones.length, 4);
   const toggled = toggleLearningPlanMilestone(lplan.id, lplan.milestones[0].id);
   assert.equal(toggled.milestones[0].done, true);
@@ -402,14 +512,22 @@ test('F141–F150: Voice transcription, Pi-RAM image caption, workspace photo de
   // F141: Hangjegyzet-átírás fejezetekkel
   const vnt = await transcribeVoiceNoteLocalFirst({
     label: 'Esti ötletek',
-    transcriptText: 'Első pont a Pi hőmérséklet mérése. Második pont a biztonsági mentés ellenőrzése.',
+    transcriptText:
+      'Első pont a Pi hőmérséklet mérése. Második pont a biztonsági mentés ellenőrzése.',
   });
   assert.equal(vnt.localOnly, true);
   assert.equal(vnt.chapters.length, 2);
 
   // F142: Képleírás és Pi RAM guard fallback
-  const dummyPng = Buffer.from('89504e470d0a1a0a0000000d494844520000001000000010080200000090916836', 'hex').toString('base64');
-  const cap = await captionImageAccessible({ label: 'Nappali kamera', imageBase64: dummyPng, mimeType: 'image/png' });
+  const dummyPng = Buffer.from(
+    '89504e470d0a1a0a0000000d494844520000001000000010080200000090916836',
+    'hex'
+  ).toString('base64');
+  const cap = await captionImageAccessible({
+    label: 'Nappali kamera',
+    imageBase64: dummyPng,
+    mimeType: 'image/png',
+  });
   assert.equal(cap.localOnly, true);
   assert.ok(cap.altText.includes('Nappali kamera'));
 
@@ -433,7 +551,8 @@ test('F141–F150: Voice transcription, Pi-RAM image caption, workspace photo de
 
   // F144: Képméretezés (SVG script strip + tiszta méretezés)
   const svgRes = resizeOrConvertImageSafe({
-    svgText: '<svg width="800" height="600"><script>alert(1)</script><rect width="100" height="100"/></svg>',
+    svgText:
+      '<svg width="800" height="600"><script>alert(1)</script><rect width="100" height="100"/></svg>',
     targetFormat: 'svg',
     maxWidth: 320,
     maxHeight: 240,
@@ -455,7 +574,12 @@ test('F141–F150: Voice transcription, Pi-RAM image caption, workspace photo de
   assert.ok(tts.engine.startsWith('local:') || tts.browserSpeechFallback === true);
 
   // F147: Marp prezentáció-vázlat
-  const deck = await generatePresentationOutline({ topic: 'Otthoni Energiaoptimalizálás', audience: 'Család', slideCount: 4, skipAi: true });
+  const deck = await generatePresentationOutline({
+    topic: 'Otthoni Energiaoptimalizálás',
+    audience: 'Család',
+    slideCount: 4,
+    skipAi: true,
+  });
   assert.equal(deck.slideCount, 4);
   assert.match(deck.markdownMarp, /marp: true/);
 
@@ -477,13 +601,20 @@ test('F141–F150: Voice transcription, Pi-RAM image caption, workspace photo de
     palette: 'warm_gold',
   });
   assert.equal(card.svgDataUrl.startsWith('data:image/svg+xml;charset=utf-8,'), true);
-  const rawCardSvg = decodeURIComponent(card.svgDataUrl.replace('data:image/svg+xml;charset=utf-8,', ''));
+  const rawCardSvg = decodeURIComponent(
+    card.svgDataUrl.replace('data:image/svg+xml;charset=utf-8,', '')
+  );
   assert.equal(rawCardSvg.includes('<script>'), false);
   assert.match(rawCardSvg, /&lt;script&gt;/);
   assert.match(rawCardSvg, /Anna &amp; Béla/);
 
   // F150: Kreatív író-asszisztens sablonokkal
-  const draft = await generateCreativeWritingDraft({ template: 'newsletter', topic: 'Tavaszi rendszerfrissítés', tone: 'közvetlen', skipAi: true });
+  const draft = await generateCreativeWritingDraft({
+    template: 'newsletter',
+    topic: 'Tavaszi rendszerfrissítés',
+    tone: 'közvetlen',
+    skipAi: true,
+  });
   assert.equal(draft.template, 'newsletter');
   assert.ok(draft.wordCount > 5);
   assert.match(draft.contentMarkdown, /Tavaszi rendszerfrissítés/);
@@ -502,8 +633,14 @@ test('Batch 06 Feature Flags, HTTP API endpoints, healthCloudAiAllowed tamper gu
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch06', createBatch06Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch06',
+    createBatch06Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -534,7 +671,11 @@ test('Batch 06 Feature Flags, HTTP API endpoints, healthCloudAiAllowed tamper gu
 
     const hOv = await fetch(`${base}/api/batch06/health/overview`);
     assert.equal(hOv.status, 200);
-    const hJson = (await hOv.json()) as { notice: string; cloudAiAllowed: boolean; todayHydration: { totalWaterMl: number } };
+    const hJson = (await hOv.json()) as {
+      notice: string;
+      cloudAiAllowed: boolean;
+      todayHydration: { totalWaterMl: number };
+    };
     assert.match(hJson.notice, /NEM orvosi tanácsadás/i);
     assert.equal(hJson.cloudAiAllowed, false);
     assert.equal(hJson.todayHydration.totalWaterMl, 250);
@@ -577,13 +718,22 @@ test('Batch 06 Feature Flags, HTTP API endpoints, healthCloudAiAllowed tamper gu
     NOVASWARM_AUDIT_JSONL_PATH: path.join(tmpRoot, 'audit-chain.jsonl'),
   };
 
-  const hCli = await execFileAsync(tsxBin, [cliScript, 'health-summary'], { env: cliEnv, cwd: process.cwd() });
+  const hCli = await execFileAsync(tsxBin, [cliScript, 'health-summary'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(hCli.stdout, /NEM orvosi tanácsadás/i);
   assert.match(hCli.stdout, /Mai hidratáció: 250/);
 
-  const sCli = await execFileAsync(tsxBin, [cliScript, 'study-due'], { env: cliEnv, cwd: process.cwd() });
+  const sCli = await execFileAsync(tsxBin, [cliScript, 'study-due'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(sCli.stdout, /Tanulás \(SM-2\): Összes kártya=1/);
 
-  const mCli = await execFileAsync(tsxBin, [cliScript, 'media-dedupe', '.'], { env: cliEnv, cwd: process.cwd() });
+  const mCli = await execFileAsync(tsxBin, [cliScript, 'media-dedupe', '.'], {
+    env: cliEnv,
+    cwd: process.cwd(),
+  });
   assert.match(mCli.stdout, /Média duplikátum-ellenőrzés/);
 });

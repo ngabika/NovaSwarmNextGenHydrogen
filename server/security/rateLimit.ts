@@ -17,7 +17,10 @@ class InMemoryFixedWindowLimiter {
     private readonly bucketName: string
   ) {}
 
-  consume(key: string, nowMs = Date.now()): {
+  consume(
+    key: string,
+    nowMs = Date.now()
+  ): {
     allowed: boolean;
     remaining: number;
     retryAfterSeconds: number;
@@ -92,14 +95,22 @@ export function createRateLimitMiddleware(opts?: {
   };
 }
 
-export function createDefaultApiRateLimitMiddleware(maxRequestsOverride?: number): express.RequestHandler {
+export function createDefaultApiRateLimitMiddleware(
+  maxRequestsOverride?: number
+): express.RequestHandler {
   if (typeof maxRequestsOverride === 'number') {
-    return createRateLimitMiddleware({ maxRequests: maxRequestsOverride, windowMs: 60_000, bucketName: 'api_v1' });
+    return createRateLimitMiddleware({
+      maxRequests: maxRequestsOverride,
+      windowMs: 60_000,
+      bucketName: 'api_v1',
+    });
   }
   return createRateLimitMiddleware({ limiter: defaultApiLimiter });
 }
 
-export function createPublicRouteRateLimitMiddleware(maxRequestsOverride?: number): express.RequestHandler {
+export function createPublicRouteRateLimitMiddleware(
+  maxRequestsOverride?: number
+): express.RequestHandler {
   if (typeof maxRequestsOverride === 'number') {
     return createRateLimitMiddleware({
       maxRequests: maxRequestsOverride,

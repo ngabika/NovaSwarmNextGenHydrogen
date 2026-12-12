@@ -21,7 +21,7 @@ import {
   consumeEphemeralNote,
   pruneExpiredEphemeralNotes,
   resolveApiMockRequest,
-} from './server/power/batch4OmniStudio';
+} from './server/power/workbenchStudioEngine';
 import { checkWatchedPages } from './server/power/universalSuite';
 import {
   checkOllamaIdleUnload,
@@ -46,10 +46,7 @@ import {
   createSelectiveJsonBodyMiddleware,
 } from './server/security/rateLimit';
 import { expireStaleApprovals } from './server/security/permissionGate';
-import {
-  flushDailyExceptionDigest,
-  isSystemLockedDown,
-} from './server/security/totalAutonomy';
+import { flushDailyExceptionDigest, isSystemLockedDown } from './server/security/totalAutonomy';
 import {
   buildOrRefreshWorldModel,
   runWeeklySelfEvaluationBenchmark,
@@ -79,21 +76,24 @@ import {
   runEmailInboxTriage,
   runSelfHealingDaemonTick,
   runVisualWatchCheck,
-} from './server/power/batch5AutonomyEngine';
+} from './server/power/autonomySchedulerEngine';
 import {
   evaluateAutonomyRules,
   processDueSmartReminders,
   runDockerWatchtowerHeal,
   runLanSentinelAndSpeedtest,
-} from './server/power/batch6ApexEngine';
+} from './server/power/autonomyRulesEngine';
 import {
   consumeDropShareToken,
   processDueCountdownTimers,
-} from './server/power/batch7UniverseEngine';
+} from './server/power/knowledgeOpsEngine';
 import { speakOnHostSpeaker } from './server/system/ops';
 import { processNextPriorityJobs } from './server/platform/jobQueue';
 import { runPlatformMigrations } from './server/platform/migrations';
-import { recordAnonymizedError, runCoreSelfTests } from './server/platform/reliabilityAndDiagnostics';
+import {
+  recordAnonymizedError,
+  runCoreSelfTests,
+} from './server/platform/reliabilityAndDiagnostics';
 
 dotenv.config();
 
@@ -180,9 +180,18 @@ async function bootstrap() {
           boundSessionId = msg.sessionId;
           attachWebSocketToSession(msg.sessionId, ws);
           ws.send(JSON.stringify({ type: 'attached', sessionId: msg.sessionId }));
-        } else if (msg.type === 'input' && (msg.sessionId || boundSessionId) && typeof msg.data === 'string') {
+        } else if (
+          msg.type === 'input' &&
+          (msg.sessionId || boundSessionId) &&
+          typeof msg.data === 'string'
+        ) {
           writeToTerminalSession(msg.sessionId || boundSessionId!, msg.data);
-        } else if (msg.type === 'resize' && (msg.sessionId || boundSessionId) && msg.cols && msg.rows) {
+        } else if (
+          msg.type === 'resize' &&
+          (msg.sessionId || boundSessionId) &&
+          msg.cols &&
+          msg.rows
+        ) {
           resizeTerminalSession(msg.sessionId || boundSessionId!, msg.cols, msg.rows);
         }
       } catch (err) {
@@ -197,7 +206,8 @@ async function bootstrap() {
   });
 
   server.on('upgrade', (request, socket, head) => {
-    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname;
+    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
+      .pathname;
     if (pathname === '/ws/events' || pathname === '/ws/terminal') {
       const decision = getWsUpgradeDecision(request);
       if (!decision.authorized) {
@@ -232,12 +242,14 @@ async function bootstrap() {
   // Mount Custom Incoming Webhooks (/hooks/:slug & /hooks/signed/:slug)
   app.post('/hooks/signed/:slug', publicRateLimiter, async (req, res) => {
     try {
-      const { verifyAndTriggerSignedWebhook } = await import('./server/automation/automationStudioSuite');
+      const { verifyAndTriggerSignedWebhook } =
+        await import('./server/automation/automationStudioSuite');
       const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
       const out = verifyAndTriggerSignedWebhook({
         slug: req.params.slug,
         rawBody,
-        signatureHeader: req.header('x-novaswarm-signature') || req.header('x-hub-signature-256') || undefined,
+        signatureHeader:
+          req.header('x-novaswarm-signature') || req.header('x-hub-signature-256') || undefined,
         timestampHeader: req.header('x-novaswarm-timestamp') || undefined,
         nonceHeader: req.header('x-novaswarm-nonce') || undefined,
       });
@@ -281,7 +293,9 @@ async function bootstrap() {
     const safeType = escapeHtmlStrict(String(resolved.link.resourceType || ''));
     const safeBody = escapeHtmlStrict(JSON.stringify(resolved.payload, null, 2));
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-    res.send(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>${safeTitle} — NovaSwarm Megosztás</title><style>body{font-family:ui-sans-serif,system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#0f172a;background:#f8fafc}pre{background:#fff;border:1px solid #e2e8f0;padding:16px;border-radius:8px;overflow:auto;font-size:13px}</style></head><body><h1>${safeTitle}</h1><p>Típus: ${safeType} · Megtekintések: ${Number(resolved.link.views) || 0}</p><pre>${safeBody}</pre></body></html>`);
+    res.send(
+      `<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>${safeTitle} — NovaSwarm Megosztás</title><style>body{font-family:ui-sans-serif,system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#0f172a;background:#f8fafc}pre{background:#fff;border:1px solid #e2e8f0;padding:16px;border-radius:8px;overflow:auto;font-size:13px}</style></head><body><h1>${safeTitle}</h1><p>Típus: ${safeType} · Megtekintések: ${Number(resolved.link.views) || 0}</p><pre>${safeBody}</pre></body></html>`
+    );
   });
 
   // Ú206: Self-Hosted App Builder route (/apps/:slug) — isolated via CSP sandbox so user HTML cannot steal cookies/WS
@@ -312,9 +326,15 @@ async function bootstrap() {
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
     res.setHeader('Cache-Control', 'no-store');
     if (!out.ok) {
-      return res.status(404).send(`<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:600px;margin:48px auto;padding:16px"><h2>Égő Cetli</h2><p>${escapeHtmlStrict(out.reason || 'A cetli lejárt vagy megsemmisült.')}</p></body></html>`);
+      return res
+        .status(404)
+        .send(
+          `<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:600px;margin:48px auto;padding:16px"><h2>Égő Cetli</h2><p>${escapeHtmlStrict(out.reason || 'A cetli lejárt vagy megsemmisült.')}</p></body></html>`
+        );
     }
-    return res.send(`<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:640px;margin:48px auto;padding:24px;background:#f8fafc"><h2>${escapeHtmlStrict(out.title || 'Titkos Üzenet')}</h2><p style="color:#b45309;font-size:13px">${out.burnedNow ? 'Ez az üzenet a megnyitással megsemmisült.' : 'Ideiglenes széf tartalom.'}</p><pre style="background:#fff;border:1px solid #cbd5e1;padding:16px;border-radius:8px;white-space:pre-wrap">${escapeHtmlStrict(out.content || '')}</pre></body></html>`);
+    return res.send(
+      `<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:640px;margin:48px auto;padding:24px;background:#f8fafc"><h2>${escapeHtmlStrict(out.title || 'Titkos Üzenet')}</h2><p style="color:#b45309;font-size:13px">${out.burnedNow ? 'Ez az üzenet a megnyitással megsemmisült.' : 'Ideiglenes széf tartalom.'}</p><pre style="background:#fff;border:1px solid #cbd5e1;padding:16px;border-radius:8px;white-space:pre-wrap">${escapeHtmlStrict(out.content || '')}</pre></body></html>`
+    );
   });
 
   // Ú314: Expiring LAN Drop File Share Token endpoint (/drop/:token)
@@ -322,7 +342,11 @@ async function bootstrap() {
     const out = consumeDropShareToken(req.params.token);
     if (!out.ok || !out.filePath || !out.fileName) {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-      return res.status(404).send(`<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:560px;margin:48px auto;padding:16px"><h2>LAN Drop Megosztás</h2><p>${escapeHtmlStrict(out.reason || 'A link érvénytelen.')}</p></body></html>`);
+      return res
+        .status(404)
+        .send(
+          `<!doctype html><html lang="hu"><body style="font-family:system-ui;max-width:560px;margin:48px auto;padding:16px"><h2>LAN Drop Megosztás</h2><p>${escapeHtmlStrict(out.reason || 'A link érvénytelen.')}</p></body></html>`
+        );
     }
     return res.download(out.filePath, out.fileName);
   });
@@ -410,7 +434,8 @@ async function bootstrap() {
   // Autonomous Heartbeat & Uptime scheduler
   setInterval(() => {
     const s = getState();
-    if (!s.settings.onboardingCompleted || isSystemLockedDown() || !s.settings.heartbeatEnabled) return;
+    if (!s.settings.onboardingCompleted || isSystemLockedDown() || !s.settings.heartbeatEnabled)
+      return;
     if (s.activeExplicitTaskAgentId) return; // Explicit user instruction takes priority
     const hw = collectHardwareMetrics();
     if (hw.throttledReason) return;
@@ -425,30 +450,38 @@ async function bootstrap() {
   }, 60_000);
 
   // Daily automatic model discovery refresh (24h)
-  setInterval(() => {
-    const s = getState();
-    const last = s.settings.lastModelDiscoveryAt ? Date.parse(s.settings.lastModelDiscoveryAt) : 0;
-    const oneDayMs = 24 * 60 * 60 * 1000;
-    if (Date.now() - last >= oneDayMs) {
-      void discoverModels().then(() => broadcastEvent('state:updated'));
-    }
-  }, 60 * 60 * 1000);
+  setInterval(
+    () => {
+      const s = getState();
+      const last = s.settings.lastModelDiscoveryAt
+        ? Date.parse(s.settings.lastModelDiscoveryAt)
+        : 0;
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      if (Date.now() - last >= oneDayMs) {
+        void discoverModels().then(() => broadcastEvent('state:updated'));
+      }
+    },
+    60 * 60 * 1000
+  );
 
   // GitHub Automatic OTA Update scheduler
   let lastAutoOtaCheckMs = 0;
-  setInterval(() => {
-    const s = getState();
-    if (!s.settings.autoUpdateEnabled || isSystemLockedDown()) return;
-    const intervalMs = Math.max(1, s.settings.autoUpdateCheckHours || 6) * 3_600_000;
-    if (Date.now() - lastAutoOtaCheckMs < intervalMs) return;
-    lastAutoOtaCheckMs = Date.now();
-    void checkOtaUpdates().then((status) => {
-      if (status.updateAvailable && status.hasGitRepo) {
-        applyOtaUpdate();
-        broadcastEvent('state:updated');
-      }
-    });
-  }, 15 * 60 * 1000);
+  setInterval(
+    () => {
+      const s = getState();
+      if (!s.settings.autoUpdateEnabled || isSystemLockedDown()) return;
+      const intervalMs = Math.max(1, s.settings.autoUpdateCheckHours || 6) * 3_600_000;
+      if (Date.now() - lastAutoOtaCheckMs < intervalMs) return;
+      lastAutoOtaCheckMs = Date.now();
+      void checkOtaUpdates().then((status) => {
+        if (status.updateAvailable && status.hasGitRepo) {
+          applyOtaUpdate();
+          broadcastEvent('state:updated');
+        }
+      });
+    },
+    15 * 60 * 1000
+  );
 
   // M21 Approval Expiry + Ú8 Calendar Reminders + Ú17 Periodic Workflows + M41 Ollama Idle Unload + M57 HA Triggers (every 60s)
   let watchdogCounter = 0;
@@ -474,7 +507,9 @@ async function bootstrap() {
           if (ref) ref.triggered = true;
         });
         broadcastEvent('reminder:alert', ev);
-        void sendTelegramMessage(`Emlékeztető: ${ev.title} (${new Date(ev.startAt).toLocaleString()})`);
+        void sendTelegramMessage(
+          `Emlékeztető: ${ev.title} (${new Date(ev.startAt).toLocaleString()})`
+        );
         changed = true;
       }
     }
@@ -509,7 +544,8 @@ async function bootstrap() {
       }
       if (watchdogCounter % 5 === 0 && s.settings.selfHealingDaemonEnabled !== false) {
         void runSelfHealingDaemonTick().then((h) => {
-          if (h.healedActions.length > 0 || h.failedServices.length > 0) broadcastEvent('state:updated');
+          if (h.healedActions.length > 0 || h.failedServices.length > 0)
+            broadcastEvent('state:updated');
         });
       }
       if (watchdogCounter % 5 === 0 && s.settings.dockerAutoHealEnabled !== false) {
@@ -518,7 +554,9 @@ async function bootstrap() {
         });
       }
       if (watchdogCounter % Math.max(10, s.settings.speedtestIntervalMinutes || 60) === 0) {
-        void runLanSentinelAndSpeedtest({ runSpeedtest: true }).then(() => broadcastEvent('state:updated'));
+        void runLanSentinelAndSpeedtest({ runSpeedtest: true }).then(() =>
+          broadcastEvent('state:updated')
+        );
       }
       if (s.settings.ruleAutomationsEnabled !== false) {
         void evaluateAutonomyRules().then((ev) => {
@@ -532,8 +570,16 @@ async function bootstrap() {
       if (wd.triggered) {
         broadcastEvent('state:updated');
         if (wd.ramPercent >= 93) {
-          void sendTelegramMessage(`RAM Őrszem riasztás (${wd.ramPercent}%): ${wd.actionsTaken.join(', ')}`);
-          void dispatchWebPushNotification({ title: 'NovaSwarm RAM Őrszem', body: `${wd.ramPercent}% — ${wd.actionsTaken.join(', ')}` }, { broadcastEvent });
+          void sendTelegramMessage(
+            `RAM Őrszem riasztás (${wd.ramPercent}%): ${wd.actionsTaken.join(', ')}`
+          );
+          void dispatchWebPushNotification(
+            {
+              title: 'NovaSwarm RAM Őrszem',
+              body: `${wd.ramPercent}% — ${wd.actionsTaken.join(', ')}`,
+            },
+            { broadcastEvent }
+          );
         }
       }
     });
@@ -551,7 +597,10 @@ async function bootstrap() {
       ) {
         void buildProactiveBrief('morning').then((b) => {
           void sendTelegramMessage(b.text);
-          void dispatchWebPushNotification({ title: b.title, body: b.text.slice(0, 220) }, { broadcastEvent });
+          void dispatchWebPushNotification(
+            { title: b.title, body: b.text.slice(0, 220) },
+            { broadcastEvent }
+          );
           if (s.settings.inboxTriageEnabled !== false) runEmailInboxTriage();
           broadcastEvent('state:updated');
         });
@@ -563,7 +612,10 @@ async function bootstrap() {
       ) {
         void buildProactiveBrief('evening').then((b) => {
           void sendTelegramMessage(b.text);
-          void dispatchWebPushNotification({ title: b.title, body: b.text.slice(0, 220) }, { broadcastEvent });
+          void dispatchWebPushNotification(
+            { title: b.title, body: b.text.slice(0, 220) },
+            { broadcastEvent }
+          );
           broadcastEvent('state:updated');
         });
       }
@@ -624,9 +676,9 @@ async function bootstrap() {
       }
       if (fulfilled.length > 0) {
         updateState((draft) => {
-          draft.settings.ollamaPendingPullModels = (draft.settings.ollamaPendingPullModels || []).filter(
-            (x) => !fulfilled.includes(x)
-          );
+          draft.settings.ollamaPendingPullModels = (
+            draft.settings.ollamaPendingPullModels || []
+          ).filter((x) => !fulfilled.includes(x));
         });
         broadcastEvent('state:updated');
       }
@@ -680,11 +732,18 @@ async function bootstrap() {
         // non-fatal
       }
     }
-    if (s.settings.externalEncryptedBackupEnabled && (s.settings.hasExternalBackupPassword || process.env.NOVASWARM_BACKUP_PASSWORD)) {
-      const lastExt = s.settings.lastExternalBackupAt ? Date.parse(s.settings.lastExternalBackupAt) : 0;
+    if (
+      s.settings.externalEncryptedBackupEnabled &&
+      (s.settings.hasExternalBackupPassword || process.env.NOVASWARM_BACKUP_PASSWORD)
+    ) {
+      const lastExt = s.settings.lastExternalBackupAt
+        ? Date.parse(s.settings.lastExternalBackupAt)
+        : 0;
       const dayMs = 24 * 60 * 60 * 1000;
       if (Date.now() - lastExt >= dayMs) {
-        void runExternalEncryptedBackup().then(() => broadcastEvent('state:updated')).catch(() => {});
+        void runExternalEncryptedBackup()
+          .then(() => broadcastEvent('state:updated'))
+          .catch(() => {});
       }
     }
     try {

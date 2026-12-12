@@ -35,7 +35,11 @@ import {
   invokeWithFailover,
   resetProviderCooldowns,
 } from '../server/providers/router';
-import { addSkillPitfall, buildProgressiveSkillsIndex, createAndValidateSkill } from '../server/skills/loader';
+import {
+  addSkillPitfall,
+  buildProgressiveSkillsIndex,
+  createAndValidateSkill,
+} from '../server/skills/loader';
 import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 import { addUptimeTarget, runHeartbeatTick, runUptimeChecks } from '../server/system/ops';
 import { processTelegramInput } from '../server/telegram/bot';
@@ -177,7 +181,10 @@ test('AI Gateway: OpenAI /v1/chat/completions proxy, SSE stream, Virtual Keys (R
     const rUnauth = await fetch(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', messages: [{ role: 'user', content: 'Blocked' }] }),
+      body: JSON.stringify({
+        model: 'openai/gpt-4o-mini',
+        messages: [{ role: 'user', content: 'Blocked' }],
+      }),
     });
     assert.equal(rUnauth.status, 401);
 
@@ -300,7 +307,9 @@ test('Session & Channels: Multi-step Agent Tools (sandboxed vs host isolation), 
   assert.equal(inboundBlocked.pairingRequired, true);
   assert.ok(inboundBlocked.pairingCode && inboundBlocked.pairingCode.length === 6);
 
-  const tgApproveReply = await processTelegramInput(`/pairing approve ${inboundBlocked.pairingCode}`);
+  const tgApproveReply = await processTelegramInput(
+    `/pairing approve ${inboundBlocked.pairingCode}`
+  );
   assert.match(tgApproveReply, /approved/);
 
   const recheck = checkOrCreatePairing({
@@ -410,7 +419,10 @@ test('Memory, Skills, Federation & Uptime: Tiered Hybrid RRF Memory, Salience De
   assert.match(idxText, /Ne fusson \/proc alatt/);
 
   // 4. Federation validation & peer registration
-  assert.deepEqual(isValidFederationAddress('home-node/Alpha'), { peer: 'home-node', agent: 'Alpha' });
+  assert.deepEqual(isValidFederationAddress('home-node/Alpha'), {
+    peer: 'home-node',
+    agent: 'Alpha',
+  });
   assert.equal(isValidFederationAddress('../bad/agent'), null);
   const peer = addFederationPeer({ name: 'home-node', baseUrl: 'http://127.0.0.1:3999' });
   assert.equal(peer.name, 'home-node');

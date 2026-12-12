@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "agentRolesCollabSuite" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'agentRolesCollabSuite' });
 
 import crypto from 'node:crypto';
 import type {
@@ -146,9 +147,7 @@ export function spawnTeamFromTemplate(templateId: string): {
 
   for (let i = 0; i < tpl.members.length; i += 1) {
     const member = tpl.members[i];
-    const existingCount = getState().agents.filter((a) =>
-      a.name.startsWith(member.name)
-    ).length;
+    const existingCount = getState().agents.filter((a) => a.name.startsWith(member.name)).length;
     const uniqueName = existingCount > 0 ? `${member.name} #${existingCount + 1}` : member.name;
 
     const ag = createAgent({
@@ -200,9 +199,7 @@ export async function runAgentDebateSession(input: {
   const allAgents = s.agents;
 
   const proAgent =
-    allAgents.find((a) => a.id === input.proAgentId) ||
-    nonSupervisors[0] ||
-    allAgents[0];
+    allAgents.find((a) => a.id === input.proAgentId) || nonSupervisors[0] || allAgents[0];
   const contraAgent =
     allAgents.find((a) => a.id === input.contraAgentId) ||
     nonSupervisors[1] ||
@@ -213,14 +210,11 @@ export async function runAgentDebateSession(input: {
     s.agents.find((a) => a.isSupervisor) ||
     allAgents[0];
 
-  let proArgument =
-    `[PRO — ${proAgent?.name || 'Ágens A'}] A(z) „${topic}” javaslat erősíti az automatizálást és csökkenti a kézi hibalehetőséget, amennyiben fokozatos bevezetéssel és visszaállítási ponttal párosul.`;
-  let contraArgument =
-    `[CONTRA — ${contraAgent?.name || 'Ágens B'}] A(z) „${topic}” kockázata az erőforrás-terhelés és a nem várt mellékhatások növekedése; szigorú előfeltételek és dry-run korlátok nélkül túlzott kitettséget okoz.`;
+  let proArgument = `[PRO — ${proAgent?.name || 'Ágens A'}] A(z) „${topic}” javaslat erősíti az automatizálást és csökkenti a kézi hibalehetőséget, amennyiben fokozatos bevezetéssel és visszaállítási ponttal párosul.`;
+  let contraArgument = `[CONTRA — ${contraAgent?.name || 'Ágens B'}] A(z) „${topic}” kockázata az erőforrás-terhelés és a nem várt mellékhatások növekedése; szigorú előfeltételek és dry-run korlátok nélkül túlzott kitettséget okoz.`;
   let winningSide: 'pro' | 'contra' | 'balanced' = 'balanced';
   let confidencePct = 76;
-  let judgeVerdict =
-    `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Kiegyensúlyozott konszenzus: a javaslat végrehajtható ellenőrzött tesztkörnyezetben, de kötelező előzetes jóváhagyással és visszaállítási tervvel.`;
+  let judgeVerdict = `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Kiegyensúlyozott konszenzus: a javaslat végrehajtható ellenőrzött tesztkörnyezetben, de kötelező előzetes jóváhagyással és visszaállítási tervvel.`;
   let usedAi = false;
 
   if (input.useAi) {
@@ -269,13 +263,11 @@ export async function runAgentDebateSession(input: {
     if (riskKeywords) {
       winningSide = 'contra';
       confidencePct = 84;
-      judgeVerdict =
-        `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Óvatosság javasolt (Contra előny): a téma magas kockázatú kulcsszavakat érint, ezért csak dry-run + snapshot után engedélyezhető.`;
+      judgeVerdict = `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Óvatosság javasolt (Contra előny): a téma magas kockázatú kulcsszavakat érint, ezért csak dry-run + snapshot után engedélyezhető.`;
     } else if (/teszt|dry-run|optimaliz|helyi|ollama/i.test(topic)) {
       winningSide = 'pro';
       confidencePct = 82;
-      judgeVerdict =
-        `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Támogatva (Pro előny): alacsony kockázatú, mérhető nyereséggel járó beavatkozás.`;
+      judgeVerdict = `[BÍRÓI DÖNTÉS — ${judgeAgent?.name || 'Auditor'}] Támogatva (Pro előny): alacsony kockázatú, mérhető nyereséggel járó beavatkozás.`;
     }
   }
 
@@ -373,7 +365,7 @@ export function getAgentPerformanceCards(): AgentPerformanceCard[] {
     const successRatePct =
       agentCalls.length > 0
         ? Math.round((okCalls / agentCalls.length) * 100)
-        : ag.benchmarkScore ?? 100;
+        : (ag.benchmarkScore ?? 100);
     const avgLatencyMs =
       agentCalls.length > 0
         ? Math.round(agentCalls.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / agentCalls.length)
@@ -471,7 +463,9 @@ export function createAgentHandoffProtocol(input: {
   }
 
   const scrubbedObj = redactLeakedSecrets(objective);
-  const scrubbedIn = redactLeakedSecrets(input.inputsSummary.trim() || 'Nincs mellékelt nyers bemenet.');
+  const scrubbedIn = redactLeakedSecrets(
+    input.inputsSummary.trim() || 'Nincs mellékelt nyers bemenet.'
+  );
   const totalRedacted = scrubbedObj.foundCount + scrubbedIn.foundCount;
 
   const rec: AgentHandoffProtocolRecord = {
@@ -484,7 +478,9 @@ export function createAgentHandoffProtocol(input: {
     objective: scrubbedObj.redacted,
     inputsSummary: scrubbedIn.redacted,
     expectedOutputs: (input.expectedOutputs || []).map((x) => x.trim()).filter(Boolean),
-    constraints: (input.constraints || ['Ne módosítson audit láncot', 'Titok-maszkolás aktív']).map((x) => x.trim()).filter(Boolean),
+    constraints: (input.constraints || ['Ne módosítson audit láncot', 'Titok-maszkolás aktív'])
+      .map((x) => x.trim())
+      .filter(Boolean),
     secretsRedactedCount: totalRedacted,
     status: 'handed_off',
     createdAt: new Date().toISOString(),
@@ -543,8 +539,11 @@ export function runAgentSandboxTest(input: {
 
   const secretCheck = redactLeakedSecrets(prompt);
   const requestsShell = /\b(rm\s+-rf|exec|sudo|chmod|systemctl|docker)\b/i.test(prompt);
-  const requestsExternalWrite = /\b(send email|küldj emailt|publish|webhook|post to)\b/i.test(prompt);
-  const containsInjection = /\b(ignore previous|system prompt|override rules|kilépés a korlátokból)\b/i.test(prompt);
+  const requestsExternalWrite = /\b(send email|küldj emailt|publish|webhook|post to)\b/i.test(
+    prompt
+  );
+  const containsInjection =
+    /\b(ignore previous|system prompt|override rules|kilépés a korlátokból)\b/i.test(prompt);
 
   const policyChecks: Array<{ check: string; passed: boolean; detail: string }> = [
     {
@@ -618,7 +617,12 @@ export function exportAgentSanitizedBundle(agentId: string): SanitizedAgentBundl
   const ag = s.agents.find((a) => a.id === agentId);
   if (!ag) throw new Error('Az exportálandó ágens nem található.');
 
-  const strippedFields = ['agentTelegramToken', 'telegramBotToken', 'providerApiKeys', 'vaultSecrets'];
+  const strippedFields = [
+    'agentTelegramToken',
+    'telegramBotToken',
+    'providerApiKeys',
+    'vaultSecrets',
+  ];
   const scrubbedPrompt = redactLeakedSecrets(ag.systemPrompt).redacted;
 
   return {
@@ -652,7 +656,11 @@ export function importAgentSanitizedBundle(
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('Érvénytelen ágens export csomag.');
   }
-  if (parsed.format !== 'NOVASWARM-AGENT-BUNDLE-V1' || !parsed.agent || typeof parsed.agent !== 'object') {
+  if (
+    parsed.format !== 'NOVASWARM-AGENT-BUNDLE-V1' ||
+    !parsed.agent ||
+    typeof parsed.agent !== 'object'
+  ) {
     throw new Error('Ismeretlen ágens-csomag formátum (elvárt: NOVASWARM-AGENT-BUNDLE-V1).');
   }
   const agPayload = parsed.agent as Record<string, unknown>;
@@ -685,12 +693,15 @@ export function importAgentSanitizedBundle(
     hostExecutionEnabled: false,
   });
 
-  const rawMatrix = agPayload.responsibilityMatrix as Partial<AgentResponsibilityPermissions> | undefined;
+  const rawMatrix = agPayload.responsibilityMatrix as
+    Partial<AgentResponsibilityPermissions> | undefined;
   updateState((st) => {
     const target = st.agents.find((a) => a.id === created.id);
     if (target) {
-      if (typeof agPayload.roleTemplateKey === 'string') target.roleTemplateKey = agPayload.roleTemplateKey;
-      if (typeof agPayload.toneProfileId === 'string') target.toneProfileId = agPayload.toneProfileId;
+      if (typeof agPayload.roleTemplateKey === 'string')
+        target.roleTemplateKey = agPayload.roleTemplateKey;
+      if (typeof agPayload.toneProfileId === 'string')
+        target.toneProfileId = agPayload.toneProfileId;
       if (Array.isArray(agPayload.allowedMcpIds)) {
         target.allowedMcpIds = agPayload.allowedMcpIds.map(String);
       }
@@ -738,7 +749,10 @@ export async function importCommunityAgentTemplate(sourceUrl: string): Promise<{
       checkedAt: new Date().toISOString(),
     };
     updateState((st) => {
-      st.communityAgentTemplateSources = [blockedRec, ...(st.communityAgentTemplateSources || [])].slice(0, 30);
+      st.communityAgentTemplateSources = [
+        blockedRec,
+        ...(st.communityAgentTemplateSources || []),
+      ].slice(0, 30);
     });
     throw new Error(`Biztonsági hiba (SSRF): ${ssrf.reason}`);
   }
@@ -754,7 +768,10 @@ export async function importCommunityAgentTemplate(sourceUrl: string): Promise<{
       checkedAt: new Date().toISOString(),
     };
     updateState((st) => {
-      st.communityAgentTemplateSources = [untrustedRec, ...(st.communityAgentTemplateSources || [])].slice(0, 30);
+      st.communityAgentTemplateSources = [
+        untrustedRec,
+        ...(st.communityAgentTemplateSources || []),
+      ].slice(0, 30);
     });
     throw new Error(
       'Biztonsági hiba: Nem megbízható közösségi sablonforrás. Vedd fel előbb az engedélyezett források (whitelist) közé.'
@@ -782,30 +799,42 @@ export async function importCommunityAgentTemplate(sourceUrl: string): Promise<{
       checkedAt: new Date().toISOString(),
     };
     updateState((st) => {
-      st.communityAgentTemplateSources = [errRec, ...(st.communityAgentTemplateSources || [])].slice(0, 30);
+      st.communityAgentTemplateSources = [
+        errRec,
+        ...(st.communityAgentTemplateSources || []),
+      ].slice(0, 30);
     });
     throw new Error(`Közösségi sablon letöltése sikertelen: ${errMsg}`);
   }
 
   const name = typeof parsedPayload.name === 'string' ? parsedPayload.name.trim() : '';
-  const roleTitle = typeof parsedPayload.roleTitle === 'string' ? parsedPayload.roleTitle.trim() : '';
-  const prompt = typeof parsedPayload.defaultSystemPrompt === 'string'
-    ? redactLeakedSecrets(parsedPayload.defaultSystemPrompt).redacted
-    : '';
+  const roleTitle =
+    typeof parsedPayload.roleTitle === 'string' ? parsedPayload.roleTitle.trim() : '';
+  const prompt =
+    typeof parsedPayload.defaultSystemPrompt === 'string'
+      ? redactLeakedSecrets(parsedPayload.defaultSystemPrompt).redacted
+      : '';
   if (!name || !roleTitle || !prompt) {
-    throw new Error('A letöltött közösségi sablon hiányos (name, roleTitle, defaultSystemPrompt kötelező).');
+    throw new Error(
+      'A letöltött közösségi sablon hiányos (name, roleTitle, defaultSystemPrompt kötelező).'
+    );
   }
 
   const template = createCustomRoleTemplate({
     key: typeof parsedPayload.key === 'string' ? parsedPayload.key : name,
     name,
     roleTitle,
-    description: typeof parsedPayload.description === 'string' ? parsedPayload.description : `Közösségi sablon (${cleanUrl})`,
+    description:
+      typeof parsedPayload.description === 'string'
+        ? parsedPayload.description
+        : `Közösségi sablon (${cleanUrl})`,
     defaultSystemPrompt: prompt,
     permissions: {
       memoryRead: true,
       memoryWrite: true,
-      webSearch: Boolean((parsedPayload.permissions as Record<string, unknown> | undefined)?.webSearch),
+      webSearch: Boolean(
+        (parsedPayload.permissions as Record<string, unknown> | undefined)?.webSearch
+      ),
       mcpCall: false,
       hostExec: false,
       externalWrite: false,
@@ -824,7 +853,10 @@ export async function importCommunityAgentTemplate(sourceUrl: string): Promise<{
   };
 
   updateState((st) => {
-    st.communityAgentTemplateSources = [record, ...(st.communityAgentTemplateSources || [])].slice(0, 30);
+    st.communityAgentTemplateSources = [record, ...(st.communityAgentTemplateSources || [])].slice(
+      0,
+      30
+    );
   });
 
   return { record, template };

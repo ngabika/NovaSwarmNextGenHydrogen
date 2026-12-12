@@ -40,10 +40,10 @@ function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-export function createScopedApiToken(input: {
-  label: string;
-  scopes: ScopedApiTokenScope[];
-}): { rawToken: string; record: ScopedApiTokenRecord } {
+export function createScopedApiToken(input: { label: string; scopes: ScopedApiTokenScope[] }): {
+  rawToken: string;
+  record: ScopedApiTokenRecord;
+} {
   const validScopes = new Set<ScopedApiTokenScope>([
     'read:status',
     'read:platform',
@@ -129,7 +129,11 @@ export function authenticateScopedApiToken(
     (r) => cleanPath === r.prefix || cleanPath.startsWith(`${r.prefix}/`)
   );
   if (!rule) {
-    return { isScopedTokenAttempt: true, authorized: false, reason: 'PATH_NOT_IN_SCOPED_ALLOWLIST' };
+    return {
+      isScopedTokenAttempt: true,
+      authorized: false,
+      reason: 'PATH_NOT_IN_SCOPED_ALLOWLIST',
+    };
   }
 
   const presentedHash = hashToken(rawToken);
@@ -171,7 +175,8 @@ export function buildExtendedOpenApiSpec() {
         scopedBearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          description: 'Opcionális, tulajdonos által létrehozott korlátozott olvasási token (nsw_...).',
+          description:
+            'Opcionális, tulajdonos által létrehozott korlátozott olvasási token (nsw_...).',
         },
       },
     },
@@ -179,23 +184,58 @@ export function buildExtendedOpenApiSpec() {
       ...base.paths,
       '/openapi.json': { get: { summary: 'OpenAPI 3.1 JSON dokumentáció (read:openapi)' } },
       '/system/doctor': { post: { summary: 'Egységes rendszer-egészség doktor (F220)' } },
-      '/platform/status': { get: { summary: 'Platform áttekintő állapot, erőforrás-költségvetés és lusta modulok (read:status)' } },
-      '/platform/catalog': { get: { summary: 'Helyi és fehérlistás Modul-áruház katalógus (F282)' } },
-      '/platform/plugins': { get: { summary: 'Telepített és függőben lévő 3rd-party modulok (F281)' } },
-      '/platform/plugins/install': { post: { summary: 'Plugin telepítése jóváhagyási kapuval és szerveroldali kockázatelemzéssel' } },
-      '/platform/plugins/{id}/execute': { post: { summary: 'Plugin futtatása szigorú Docker/bwrap sandboxban' } },
+      '/platform/status': {
+        get: {
+          summary:
+            'Platform áttekintő állapot, erőforrás-költségvetés és lusta modulok (read:status)',
+        },
+      },
+      '/platform/catalog': {
+        get: { summary: 'Helyi és fehérlistás Modul-áruház katalógus (F282)' },
+      },
+      '/platform/plugins': {
+        get: { summary: 'Telepített és függőben lévő 3rd-party modulok (F281)' },
+      },
+      '/platform/plugins/install': {
+        post: {
+          summary: 'Plugin telepítése jóváhagyási kapuval és szerveroldali kockázatelemzéssel',
+        },
+      },
+      '/platform/plugins/{id}/execute': {
+        post: { summary: 'Plugin futtatása szigorú Docker/bwrap sandboxban' },
+      },
       '/platform/flags': { get: { summary: 'Feature-flag rendszer állapota (F213)' } },
-      '/platform/service-graph': { get: { summary: 'Szolgáltatás-gráf és topológiai indítási sorrend (F283)' } },
+      '/platform/service-graph': {
+        get: { summary: 'Szolgáltatás-gráf és topológiai indítási sorrend (F283)' },
+      },
       '/platform/jobs': { get: { summary: 'Prioritásos háttérfeladat-sor állapota (F284)' } },
-      '/platform/quotas': { get: { summary: 'Ágensenkénti CPU/RAM/idő/token erőforrás-kvóták (F285)' } },
-      '/platform/profiler': { get: { summary: 'Műveleti teljesítmény-profilozó P50/P95 mutatók (F286)' } },
-      '/platform/cache': { get: { summary: 'Többrétegű cache (model, web, compute) statisztikák (F287)' } },
-      '/platform/migrations': { get: { summary: 'Verziózott SQLite migrációs keretrendszer állapota (F288)' } },
-      '/platform/events': { get: { summary: 'Belső esemény-busz naplógyűrű és feliratkozások (F289)' } },
-      '/platform/reliability/self-test': { post: { summary: 'Alapfunkciók átfogó öntesztje (F212)' } },
-      '/platform/reliability/db-maintenance': { post: { summary: 'SQLite VACUUM + PRAGMA integrity_check karbantartás (F216)' } },
-      '/platform/reliability/config/export': { get: { summary: 'Verziózott konfiguráció-export maszkolt titkokkal (F219)' } },
-      '/platform/reliability/config/import': { post: { summary: 'Verziózott konfiguráció-import védelmi korlátokkal (F219)' } },
+      '/platform/quotas': {
+        get: { summary: 'Ágensenkénti CPU/RAM/idő/token erőforrás-kvóták (F285)' },
+      },
+      '/platform/profiler': {
+        get: { summary: 'Műveleti teljesítmény-profilozó P50/P95 mutatók (F286)' },
+      },
+      '/platform/cache': {
+        get: { summary: 'Többrétegű cache (model, web, compute) statisztikák (F287)' },
+      },
+      '/platform/migrations': {
+        get: { summary: 'Verziózott SQLite migrációs keretrendszer állapota (F288)' },
+      },
+      '/platform/events': {
+        get: { summary: 'Belső esemény-busz naplógyűrű és feliratkozások (F289)' },
+      },
+      '/platform/reliability/self-test': {
+        post: { summary: 'Alapfunkciók átfogó öntesztje (F212)' },
+      },
+      '/platform/reliability/db-maintenance': {
+        post: { summary: 'SQLite VACUUM + PRAGMA integrity_check karbantartás (F216)' },
+      },
+      '/platform/reliability/config/export': {
+        get: { summary: 'Verziózott konfiguráció-export maszkolt titkokkal (F219)' },
+      },
+      '/platform/reliability/config/import': {
+        post: { summary: 'Verziózott konfiguráció-import védelmi korlátokkal (F219)' },
+      },
       '/platform/tokens': { get: { summary: 'Korlátozott külső API tokenek listázása (F290)' } },
     },
   };

@@ -56,7 +56,11 @@ export function enqueuePriorityJob(input: {
     updatedAt: now,
   };
   jobs.set(job.id, { meta: job, payload: input.payload || {} });
-  publishPlatformEvent('job:queued', 'jobQueue', { id: job.id, priority: job.priority, kind: job.kind });
+  publishPlatformEvent('job:queued', 'jobQueue', {
+    id: job.id,
+    priority: job.priority,
+    kind: job.kind,
+  });
   return { ...job };
 }
 
@@ -122,9 +126,7 @@ export async function processNextPriorityJobs(
     entry.meta.updatedAt = new Date().toISOString();
     const start = Date.now();
     try {
-      const handler =
-        customHandlers?.[entry.meta.kind] ||
-        jobHandlers.get(entry.meta.kind);
+      const handler = customHandlers?.[entry.meta.kind] || jobHandlers.get(entry.meta.kind);
       if (!handler) {
         throw new Error(`Ismeretlen feladat-típus: ${entry.meta.kind}`);
       }
@@ -135,8 +137,16 @@ export async function processNextPriorityJobs(
       entry.meta.lastError = undefined;
       entry.meta.updatedAt = new Date().toISOString();
       completed += 1;
-      measureOperationSync(`job:${entry.meta.kind}`, 'job_queue', () => undefined, entry.meta.durationMs);
-      publishPlatformEvent('job:completed', 'jobQueue', { id: entry.meta.id, attempts: entry.meta.attempts });
+      measureOperationSync(
+        `job:${entry.meta.kind}`,
+        'job_queue',
+        () => undefined,
+        entry.meta.durationMs
+      );
+      publishPlatformEvent('job:completed', 'jobQueue', {
+        id: entry.meta.id,
+        attempts: entry.meta.attempts,
+      });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       entry.meta.durationMs = Math.max(1, Date.now() - start);
@@ -155,7 +165,10 @@ export async function processNextPriorityJobs(
       } else {
         entry.meta.status = 'failed';
         failed += 1;
-        publishPlatformEvent('job:failed', 'jobQueue', { id: entry.meta.id, error: entry.meta.lastError });
+        publishPlatformEvent('job:failed', 'jobQueue', {
+          id: entry.meta.id,
+          error: entry.meta.lastError,
+        });
       }
     } finally {
       activeWorkers = Math.max(0, activeWorkers - 1);

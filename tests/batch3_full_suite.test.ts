@@ -143,7 +143,9 @@ test('M114 & M111: SSRF metadata blocker permits LAN, TOTP RFC 6238 verify succe
   assert.equal(blockedMetadata.ok, false);
   assert.equal(blockedMetadata.safe, false);
 
-  const blockedGoogleMeta = validateSafeOutboundUrl('http://metadata.google.internal/computeMetadata/v1/');
+  const blockedGoogleMeta = validateSafeOutboundUrl(
+    'http://metadata.google.internal/computeMetadata/v1/'
+  );
   assert.equal(blockedGoogleMeta.safe, false);
 
   const allowedLan = validateSafeOutboundUrl('http://192.168.1.50:11434/api/tags');
@@ -223,7 +225,9 @@ test('Ú76, Ú77, Ú80 & M144: DevOps Studio Regex/Cron, SQL ER Mermaid, Dockerf
   assert.match(er.mermaid, /erDiagram/);
   assert.match(er.mermaid, /users \|\|--o\{ tasks/);
 
-  const dfBad = auditDockerfileContent('FROM node:latest\nENV API_KEY=secret123\nRUN apt-get install -y curl');
+  const dfBad = auditDockerfileContent(
+    'FROM node:latest\nENV API_KEY=secret123\nRUN apt-get install -y curl'
+  );
   assert.ok(dfBad.score < 80);
   assert.ok(dfBad.findings.length >= 3);
 
@@ -308,7 +312,10 @@ test('Ú83, Ú88, Ú90, Ú114, Ú121, Ú131, Ú136, Ú141, Ú150 & Ú160: Data W
   assert.ok(shoppingList && shoppingList.items.length >= 3);
 
   // Ú121 WireGuard X25519
-  const wg = generateWireGuardClientBundle({ clientName: 'TesztMobil', endpointHost: '192.168.1.10:51820' });
+  const wg = generateWireGuardClientBundle({
+    clientName: 'TesztMobil',
+    endpointHost: '192.168.1.10:51820',
+  });
   assert.ok(wg.publicKeyBase64.length >= 40);
   assert.match(wg.configText, /\[Interface\]/);
   assert.match(wg.qrSvg, /<svg /);

@@ -26,9 +26,7 @@ export const ActionBar: React.FC<{
       <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
         {title}
       </h1>
-      {subtitle && (
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
-      )}
+      {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
   </div>
@@ -72,7 +70,9 @@ export const CollapsibleSection: React.FC<{
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</span>
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {title}
+            </span>
             {badgeText && (
               <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 {badgeText}
@@ -106,7 +106,9 @@ export const EmptyState: React.FC<{
   <div className="p-6 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl text-center space-y-2 bg-slate-50/50 dark:bg-slate-900/40">
     <Inbox className="h-5 w-5 text-slate-400 mx-auto" />
     <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">{title}</div>
-    {description && <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{description}</p>}
+    {description && (
+      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{description}</p>
+    )}
     {action && <div className="pt-1">{action}</div>}
   </div>
 );
@@ -121,7 +123,10 @@ export const LoadingState: React.FC<{ label?: string }> = ({ label }) => {
   );
 };
 
-export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => {
+export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = ({
+  message,
+  onRetry,
+}) => {
   const { t } = useLocale();
   return (
     <div

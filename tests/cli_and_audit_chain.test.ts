@@ -13,10 +13,7 @@ import {
   recordLoginFailure,
   resetAuthSecurityStateForTests,
 } from '../server/security/auth';
-import {
-  assertNotForbiddenModificationZone,
-  ForbiddenZoneError,
-} from '../server/selfmod/gitGuard';
+import { assertNotForbiddenModificationZone, ForbiddenZoneError } from '../server/selfmod/gitGuard';
 import {
   appendAuditLog,
   getState,
@@ -127,8 +124,14 @@ test('5: append-only audit-chain.jsonl verifies integrity, catches single-line t
     assert.deepEqual(vClean.brokenLines, []);
 
     // Forbidden zone blocks direct reads/writes to audit-chain.jsonl and .login-locks.json
-    assert.throws(() => assertNotForbiddenModificationZone('audit-chain.jsonl'), ForbiddenZoneError);
-    assert.throws(() => assertNotForbiddenModificationZone('.login-locks.json'), ForbiddenZoneError);
+    assert.throws(
+      () => assertNotForbiddenModificationZone('audit-chain.jsonl'),
+      ForbiddenZoneError
+    );
+    assert.throws(
+      () => assertNotForbiddenModificationZone('.login-locks.json'),
+      ForbiddenZoneError
+    );
 
     // Rotate audit log and verify new chain continues cleanly from rotation anchor
     const rot = rotateAuditJsonlLog(env.auditPath);

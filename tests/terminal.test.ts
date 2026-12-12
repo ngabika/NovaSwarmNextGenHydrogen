@@ -32,7 +32,9 @@ test('Terminal PTY sessions enforce unified Host Permission Gate, support multi-
 
     // Send a full command line (newline triggers terminal AuditLog entry, NOT individual keystrokes)
     writeToTerminalSession(s1.id, 'echo ', 'Felhasználó');
-    const beforeEnterCount = state.auditLogs.filter((l) => l.type === 'terminal' && l.message.includes('echo')).length;
+    const beforeEnterCount = state.auditLogs.filter(
+      (l) => l.type === 'terminal' && l.message.includes('echo')
+    ).length;
     assert.equal(beforeEnterCount, 0);
 
     writeToTerminalSession(s1.id, 'novaswarm-pty-ok\n', 'Felhasználó');

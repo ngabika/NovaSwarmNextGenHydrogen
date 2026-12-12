@@ -46,7 +46,7 @@ import {
   toggleStudyModule,
   transformTextTone,
   upsertFactVault,
-} from '../server/power/batch8SingularityEngine';
+} from '../server/power/ecosystemBlueprintsEngine';
 import { createInitialState, getState, resetInMemoryStateForTests } from '../server/state/store';
 import { processTelegramInput } from '../server/telegram/bot';
 
@@ -105,7 +105,9 @@ test('Personas, Contexts, Fact Vault, Writing Style, Tone & Prompt Injection (Ú
   const bluf = transformTextTone('Első lényeg. Második részlet.', 'bullet_executive');
   assert.ok(bluf.transformed.includes('Lényeg (BLUF):'));
 
-  const prose = analyzeProseQuality('Ez igazából egy viszonylag egyszerű mondat. Rövidebb verzió jobb.');
+  const prose = analyzeProseQuality(
+    'Ez igazából egy viszonylag egyszerű mondat. Rövidebb verzió jobb.'
+  );
   assert.ok(prose.fillerHits.includes('igazából'));
   assert.ok(prose.readabilityScore >= 0 && prose.readabilityScore <= 100);
 
@@ -145,7 +147,10 @@ test('Cognitive Planner: Goal Trees, Handoffs, Decision Matrix, Scenarios, Red T
   assert.ok(dm.marginPercent > 0);
 
   const sim = runScenarioSimulation('Helyi LLM bővítés');
-  assert.equal(sim.optimistic.probabilityPct + sim.realistic.probabilityPct + sim.pessimistic.probabilityPct, 100);
+  assert.equal(
+    sim.optimistic.probabilityPct + sim.realistic.probabilityPct + sim.pessimistic.probabilityPct,
+    100
+  );
 
   const rt = runRedTeamCritique('Azonnali élesítés minden szerveren egyszerre.');
   assert.ok(rt.riskScore >= 50);
@@ -183,7 +188,10 @@ test('Meeting Notes + Idempotent Kanban Export, Digest, Study Plan, Glossary & C
   const exp2 = importMeetingActionsToKanban(mtg.id);
   assert.equal(exp2.createdCount, 0);
 
-  const dig = buildMultiLevelDigest('Hír', 'Első kulcsmondat a sebességről. Második részlet a memóriáról.');
+  const dig = buildMultiLevelDigest(
+    'Hír',
+    'Első kulcsmondat a sebességről. Második részlet a memóriáról.'
+  );
   assert.ok(dig.tldrOneLine.includes('Első kulcsmondat'));
 
   const sp = createStudyPlan('Rust Async', 'intermediate');
@@ -265,11 +273,23 @@ test('Analytics, Finance, Units, TimeBlocks, Wellness, Drafts, Privacy Sanitizer
   assert.equal(conv.result, 212);
   assert.equal(conv.worldClocks.length, 5);
 
-  const tb1 = addTimeBlock({ date: '2026-11-23', startHour: '09:00', endHour: '11:00', title: 'Fókusz 1', kind: 'deep_work' });
+  const tb1 = addTimeBlock({
+    date: '2026-11-23',
+    startHour: '09:00',
+    endHour: '11:00',
+    title: 'Fókusz 1',
+    kind: 'deep_work',
+  });
   assert.equal(tb1.conflicts.length, 0);
   assert.equal(tb1.deepWorkMinutesToday, 120);
 
-  const tb2 = addTimeBlock({ date: '2026-11-23', startHour: '10:00', endHour: '12:00', title: 'Ütköző blokk', kind: 'meeting' });
+  const tb2 = addTimeBlock({
+    date: '2026-11-23',
+    startHour: '10:00',
+    endHour: '12:00',
+    title: 'Ütköző blokk',
+    kind: 'meeting',
+  });
   assert.equal(tb2.conflicts.length, 1);
 
   const cl0 = (getState().smartChecklists || [])[0];
@@ -277,13 +297,24 @@ test('Analytics, Finance, Units, TimeBlocks, Wellness, Drafts, Privacy Sanitizer
   const cl1 = toggleChecklistItem(cl0.id, cl0.items[0].id);
   assert.equal(cl1.items[0].checked, true);
 
-  const well = logWellnessCheckin({ sleepHours: 8, waterMl: 2500, energyScore: 9, movementMinutes: 45 });
+  const well = logWellnessCheckin({
+    sleepHours: 8,
+    waterMl: 2500,
+    energyScore: 9,
+    movementMinutes: 45,
+  });
   assert.equal(well.energyScore, 9);
 
-  const draft = generateCommunicationDraft({ purpose: 'Projekt státusz', tone: 'formal', keyPoints: 'Minden kész.' });
+  const draft = generateCommunicationDraft({
+    purpose: 'Projekt státusz',
+    tone: 'formal',
+    keyPoints: 'Minden kész.',
+  });
   assert.ok(draft.body.includes('Tisztelt Címzett!'));
 
-  const pii = sanitizeSensitiveText('Mail: a@b.hu, IP: 192.168.1.10, Tel: +36 30 555 4433, Key: sk-secretvalue1234567890');
+  const pii = sanitizeSensitiveText(
+    'Mail: a@b.hu, IP: 192.168.1.10, Tel: +36 30 555 4433, Key: sk-secretvalue1234567890'
+  );
   assert.equal(pii.redactionsCount, 4);
   assert.ok(!pii.sanitized.includes('a@b.hu'));
   assert.ok(!pii.sanitized.includes('192.168.1.10'));
@@ -313,11 +344,14 @@ test('Analytics, Finance, Units, TimeBlocks, Wellness, Drafts, Privacy Sanitizer
 });
 
 test('Batch 8 source files contain zero forbidden brand terms', () => {
-  const bannedRx = new RegExp(['marv' + 'een', 'open' + 'claw', 'lite' + 'llm', 'bin' + 'ance'].join('|'), 'i');
+  const bannedRx = new RegExp(
+    ['marv' + 'een', 'open' + 'claw', 'lite' + 'llm', 'bin' + 'ance'].join('|'),
+    'i'
+  );
   const files = [
-    'server/power/batch8SingularityEngine.ts',
-    'server/routes/universalV8Router.ts',
-    'src/components/Batch8SingularityPanel.tsx',
+    'server/power/ecosystemBlueprintsEngine.ts',
+    'server/routes/agentEcosystemLabRouter.ts',
+    'src/components/EcosystemBlueprintsLabPanel.tsx',
   ];
   for (const rel of files) {
     const content = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');

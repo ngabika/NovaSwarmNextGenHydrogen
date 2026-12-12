@@ -7,7 +7,7 @@ import type {
   VoiceFeedbackEvent,
   VoiceSpeechProfile,
 } from '../../shared/types';
-import { synthesizeTelegramVoiceOgg } from '../power/batch5AutonomyEngine';
+import { synthesizeTelegramVoiceOgg } from '../power/autonomySchedulerEngine';
 import { invokeWithFailover, transcribeAudioBuffer } from '../providers/router';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { sendTelegramVoice } from '../telegram/bot';
@@ -63,14 +63,20 @@ export function getVoiceSpeechProfile(): VoiceSpeechProfile {
 
 export function updateVoiceSpeechProfile(patch: Partial<VoiceSpeechProfile>): VoiceSpeechProfile {
   updateState((s) => {
-    if (typeof patch.wakeWordEnabled === 'boolean') s.settings.wakeWordEnabled = patch.wakeWordEnabled;
+    if (typeof patch.wakeWordEnabled === 'boolean')
+      s.settings.wakeWordEnabled = patch.wakeWordEnabled;
     if (typeof patch.wakeWordPhrase === 'string' && patch.wakeWordPhrase.trim()) {
       s.settings.wakeWordPhrase = patch.wakeWordPhrase.trim().toLowerCase().slice(0, 40);
     }
     if (typeof patch.ttsEnabled === 'boolean') s.settings.ttsEnabled = patch.ttsEnabled;
-    if (typeof patch.ttsHostSpeakerEnabled === 'boolean') s.settings.ttsHostSpeakerEnabled = patch.ttsHostSpeakerEnabled;
-    if (typeof patch.continuousVoiceMode === 'boolean') s.settings.continuousVoiceMode = patch.continuousVoiceMode;
-    if (typeof patch.piperTtsBinary === 'string' && /^[a-zA-Z0-9_./-]*$/.test(patch.piperTtsBinary.trim())) {
+    if (typeof patch.ttsHostSpeakerEnabled === 'boolean')
+      s.settings.ttsHostSpeakerEnabled = patch.ttsHostSpeakerEnabled;
+    if (typeof patch.continuousVoiceMode === 'boolean')
+      s.settings.continuousVoiceMode = patch.continuousVoiceMode;
+    if (
+      typeof patch.piperTtsBinary === 'string' &&
+      /^[a-zA-Z0-9_./-]*$/.test(patch.piperTtsBinary.trim())
+    ) {
       s.settings.piperTtsBinary = patch.piperTtsBinary.trim() || 'piper';
     }
     if (typeof patch.speed === 'number' && Number.isFinite(patch.speed)) {
@@ -82,11 +88,18 @@ export function updateVoiceSpeechProfile(patch: Partial<VoiceSpeechProfile>): Vo
     if (typeof patch.voiceName === 'string' && patch.voiceName.trim()) {
       s.settings.voiceProfileVoiceName = patch.voiceName.trim().slice(0, 64);
     }
-    if (typeof patch.nightQuietEnabled === 'boolean') s.settings.voiceNightQuietEnabled = patch.nightQuietEnabled;
-    if (typeof patch.nightQuietStart === 'string' && /^\d{2}:\d{2}$/.test(patch.nightQuietStart.trim())) {
+    if (typeof patch.nightQuietEnabled === 'boolean')
+      s.settings.voiceNightQuietEnabled = patch.nightQuietEnabled;
+    if (
+      typeof patch.nightQuietStart === 'string' &&
+      /^\d{2}:\d{2}$/.test(patch.nightQuietStart.trim())
+    ) {
       s.settings.voiceNightQuietStart = patch.nightQuietStart.trim();
     }
-    if (typeof patch.nightQuietEnd === 'string' && /^\d{2}:\d{2}$/.test(patch.nightQuietEnd.trim())) {
+    if (
+      typeof patch.nightQuietEnd === 'string' &&
+      /^\d{2}:\d{2}$/.test(patch.nightQuietEnd.trim())
+    ) {
       s.settings.voiceNightQuietEnd = patch.nightQuietEnd.trim();
     }
     if (typeof patch.actionFeedbackEnabled === 'boolean') {
@@ -118,7 +131,10 @@ export function detectWakeWordTrigger(
   const escaped = normalizedWake.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const wakeRe = new RegExp(`^(?:he|hey|ok|szia|hell?o)?\\s*${escaped}\\b[,.:!?\\s]*`, 'i');
   if (wakeRe.test(normalizedTranscript)) {
-    const rawPrefixRe = new RegExp(`^(?:hé|he|hey|ok|szia|hell?ó|hello)?\\s*[\\p{L}\\p{N}_-]+[,.:!?\\s]*`, 'iu');
+    const rawPrefixRe = new RegExp(
+      `^(?:hé|he|hey|ok|szia|hell?ó|hello)?\\s*[\\p{L}\\p{N}_-]+[,.:!?\\s]*`,
+      'iu'
+    );
     const stripped = transcript.trim().replace(rawPrefixRe, '').trim() || transcript.trim();
     return { matched: true, wakeWord, strippedCommand: stripped, confidence: 0.96 };
   }
@@ -195,7 +211,10 @@ export function speakHungarianLocal(params: {
   reason?: string;
 } {
   const profile = getVoiceSpeechProfile();
-  const cleanText = params.text.replace(/[^\p{L}\p{N}\s.,!?:-]/gu, ' ').trim().slice(0, 600);
+  const cleanText = params.text
+    .replace(/[^\p{L}\p{N}\s.,!?:-]/gu, ' ')
+    .trim()
+    .slice(0, 600);
   if (!cleanText) {
     throw new Error('A felolvasandó szöveg nem lehet üres.');
   }
@@ -231,11 +250,14 @@ export function speakHungarianLocal(params: {
       pitch: profile.pitch,
       voiceName: profile.voiceName,
       browserSynthesisPayload,
-      reason: 'Gazdagép hangszóró TTS kikapcsolva; a böngésző beépített SpeechSynthesis motorja kapta meg a profilt.',
+      reason:
+        'Gazdagép hangszóró TTS kikapcsolva; a böngésző beépített SpeechSynthesis motorja kapta meg a profilt.',
     };
   }
 
-  const safePiperBin = /^[a-zA-Z0-9_./-]+$/.test(profile.piperTtsBinary) ? profile.piperTtsBinary : null;
+  const safePiperBin = /^[a-zA-Z0-9_./-]+$/.test(profile.piperTtsBinary)
+    ? profile.piperTtsBinary
+    : null;
   if (safePiperBin) {
     try {
       execFileSync('which', [safePiperBin], { stdio: 'ignore' });
@@ -267,10 +289,14 @@ export function speakHungarianLocal(params: {
   try {
     const wpm = Math.round(160 * profile.speed);
     const pitchInt = Math.max(10, Math.min(99, Math.round(50 * profile.pitch)));
-    const child = spawn('espeak-ng', ['-v', 'hu', '-s', String(wpm), '-p', String(pitchInt), cleanText], {
-      detached: true,
-      stdio: 'ignore',
-    });
+    const child = spawn(
+      'espeak-ng',
+      ['-v', 'hu', '-s', String(wpm), '-p', String(pitchInt), cleanText],
+      {
+        detached: true,
+        stdio: 'ignore',
+      }
+    );
     child.unref();
     return {
       launched: true,
@@ -343,7 +369,8 @@ export function executeSmartHomeVoiceCommand(input: {
   let intent: VoiceCommandRecord['intent'] = 'unknown';
   let targetDeviceOrScene: string | null = null;
   let actionTaken = 'Nem értelmezhető okosotthon hangparancs; biztonságos naplózás megtörtént.';
-  let spokenReply = 'Elnézést, ehhez a hangparancshoz nem találtam okosotthon eszközt vagy jelenetet.';
+  let spokenReply =
+    'Elnézést, ehhez a hangparancshoz nem találtam okosotthon eszközt vagy jelenetet.';
 
   const scenes = st.smartHomeScenes || [];
   const devices = st.smartHomeDevices || [];
@@ -353,7 +380,12 @@ export function executeSmartHomeVoiceCommand(input: {
     const summary = buildSpokenDailySummary({ playHostSpeaker: false, nowDate: input.nowDate });
     actionTaken = `Napi összefoglaló felépítve (${summary.durationEstimateSec} mp).`;
     spokenReply = summary.spokenText;
-  } else if (norm.includes('reggel') || norm.includes('este') || norm.includes('tavoz') || norm.includes('jelenet')) {
+  } else if (
+    norm.includes('reggel') ||
+    norm.includes('este') ||
+    norm.includes('tavoz') ||
+    norm.includes('jelenet')
+  ) {
     intent = 'smart_home_scene';
     const matchedScene =
       scenes.find((sc) => norm.includes(stripHungarianDiacritics(sc.name))) ||
@@ -380,7 +412,11 @@ export function executeSmartHomeVoiceCommand(input: {
     const turnOff = norm.includes('le') || norm.includes('ki');
     const matchedDevice =
       devices.find((d) => norm.includes(stripHungarianDiacritics(d.name))) || null;
-    targetDeviceOrScene = matchedDevice?.name || (norm.includes('lampa') || norm.includes('vilagitas') ? 'Nappali világítás' : 'Okosotthon eszköz');
+    targetDeviceOrScene =
+      matchedDevice?.name ||
+      (norm.includes('lampa') || norm.includes('vilagitas')
+        ? 'Nappali világítás'
+        : 'Okosotthon eszköz');
     const stateLabel = turnOff ? 'KI' : 'BE';
     actionTaken = `${dryRun ? '[DRY-RUN] ' : '[ÉLES] '}${targetDeviceOrScene} -> ${stateLabel}`;
     spokenReply = `Rendben, ${targetDeviceOrScene} ${turnOff ? 'kikapcsolva' : 'bekapcsolva'}${dryRun ? ' (szimuláció)' : ''}.`;
@@ -393,7 +429,12 @@ export function executeSmartHomeVoiceCommand(input: {
         }
       });
     }
-  } else if (norm.includes('statusz') || norm.includes('allapot') || norm.includes('hany') || norm.includes('mennyi')) {
+  } else if (
+    norm.includes('statusz') ||
+    norm.includes('allapot') ||
+    norm.includes('hany') ||
+    norm.includes('mennyi')
+  ) {
     intent = 'status_query';
     const openKanban = st.kanban.filter((k) => !k.archived && k.status !== 'done').length;
     actionTaken = `Rendszerállapot lekérdezve (${openKanban} nyitott feladat).`;
@@ -455,7 +496,7 @@ export function buildSpokenDailySummary(opts?: {
   const spokenText = parts.join(' ');
   const wordCount = spokenText.split(/\s+/).length;
   const speed = st.settings.voiceProfileSpeed || 1.0;
-  const durationEstimateSec = Math.max(3, Math.round((wordCount / 2.2) / speed));
+  const durationEstimateSec = Math.max(3, Math.round(wordCount / 2.2 / speed));
 
   let hostSpeakerPlayed = false;
   let suppressedByQuietHours = isVoiceNightQuietActive(now);
@@ -518,11 +559,13 @@ export function getBrowserConversationMicGuide(requestOrigin?: string): {
       },
       {
         title: '3. SSH porttovábbítás localhost-ra',
-        steps: 'Futtasd a kliens gépen: ssh -L 3000:127.0.0.1:3000 pi@novaswarm-pi, majd nyisd meg a http://localhost:3000 címet.',
+        steps:
+          'Futtasd a kliens gépen: ssh -L 3000:127.0.0.1:3000 pi@novaswarm-pi, majd nyisd meg a http://localhost:3000 címet.',
       },
       {
         title: '4. Azonnali szöveges / offline audiofájl mód',
-        steps: 'Használd az alábbi beszélgetés-panelt szöveges bevitellel vagy előre felvett WAV/OGG/WEBM fájl feltöltésével HTTP-n is.',
+        steps:
+          'Használd az alábbi beszélgetés-panelt szöveges bevitellel vagy előre felvett WAV/OGG/WEBM fájl feltöltésével HTTP-n is.',
       },
     ],
   };
@@ -542,7 +585,8 @@ export async function runBrowserVoiceConversationTurn(input: {
     try {
       const res = await invokeWithFailover({
         taskType: 'simple_fast',
-        systemInstruction: 'Te vagy a NovaSwarm rövid, segítőkész magyar hangasszisztense. Válaszolj 1-3 természetes, felolvasható mondatban.',
+        systemInstruction:
+          'Te vagy a NovaSwarm rövid, segítőkész magyar hangasszisztense. Válaszolj 1-3 természetes, felolvasható mondatban.',
         prompt: userText,
       });
       if (res.text.trim()) {
@@ -594,7 +638,9 @@ export async function dispatchTelegramVoiceReply(input: {
 
   const tts = synthesizeTelegramVoiceOgg(text);
   const st = getState();
-  const hasBot = Boolean(st.settings.telegramHasToken && (input.chatId || st.settings.telegramChatId));
+  const hasBot = Boolean(
+    st.settings.telegramHasToken && (input.chatId || st.settings.telegramChatId)
+  );
   const oggEngine = tts.ok ? 'espeak-ng+opus' : 'mock-ogg-fallback';
 
   if (input.dryRun || !hasBot || st.settings.qaMockProvidersEnabled) {

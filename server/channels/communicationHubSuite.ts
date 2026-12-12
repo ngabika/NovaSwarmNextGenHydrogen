@@ -129,7 +129,9 @@ export function deleteTelegramQuickButton(id: string): boolean {
   return removed;
 }
 
-export function buildInlineKeyboardFromConfig(): Array<Array<{ text: string; callback_data: string }>> {
+export function buildInlineKeyboardFromConfig(): Array<
+  Array<{ text: string; callback_data: string }>
+> {
   const btns = (getState().telegramQuickButtons || []).filter((b) => b.enabled);
   const rows = new Map<number, Array<{ text: string; callback_data: string }>>();
   for (const b of btns) {
@@ -143,7 +145,9 @@ export function buildInlineKeyboardFromConfig(): Array<Array<{ text: string; cal
 }
 
 /** F093: Scheduled / manual Daily Email (SMTP) report */
-export function updateDailyEmailDigestConfig(patch: Partial<ScheduledDailyDigestConfig>): ScheduledDailyDigestConfig {
+export function updateDailyEmailDigestConfig(
+  patch: Partial<ScheduledDailyDigestConfig>
+): ScheduledDailyDigestConfig {
   let updated!: ScheduledDailyDigestConfig;
   updateState((s) => {
     const prev = s.dailyEmailDigestConfig || {
@@ -155,7 +159,10 @@ export function updateDailyEmailDigestConfig(patch: Partial<ScheduledDailyDigest
     updated = {
       ...prev,
       ...patch,
-      recipientEmail: typeof patch.recipientEmail === 'string' ? patch.recipientEmail.trim() : prev.recipientEmail,
+      recipientEmail:
+        typeof patch.recipientEmail === 'string'
+          ? patch.recipientEmail.trim()
+          : prev.recipientEmail,
       sendTimeHHMM:
         typeof patch.sendTimeHHMM === 'string' && /^\d{2}:\d{2}$/.test(patch.sendTimeHHMM)
           ? patch.sendTimeHHMM
@@ -176,7 +183,12 @@ export async function sendDailyEmailDigestNow(
     sendTimeHHMM: '07:30',
     includeSections: ['kanban', 'health', 'costs', 'alerts', 'smarthome'],
   };
-  const recipient = (recipientOverride || cfg.recipientEmail || s.emailConfig.username || '').trim();
+  const recipient = (
+    recipientOverride ||
+    cfg.recipientEmail ||
+    s.emailConfig.username ||
+    ''
+  ).trim();
   const brief = await generateDailyBriefingText();
   const costLine = `Mai költés: $${(s.settings.dailySpendUsd || 0).toFixed(4)} / $${(s.settings.dailyCostLimitUsd || 1).toFixed(2)}`;
   const previewText = `${brief}\n\n${costLine}`;
@@ -293,8 +305,7 @@ export async function dispatchNotificationWithRules(input: {
   let heldForDigestCount = 0;
 
   for (const ch of channels) {
-    const holdForDigest =
-      ch === 'digest' || (quietHoursActive && !emergencyBreakthrough);
+    const holdForDigest = ch === 'digest' || (quietHoursActive && !emergencyBreakthrough);
 
     let dispatched = false;
     let dispatchDetail = '';
@@ -306,11 +317,16 @@ export async function dispatchNotificationWithRules(input: {
         : 'Digest kötegbe gyűjtve';
     } else {
       if (ch === 'telegram') {
-        const res = await sendTelegramMessage(`[${input.severity.toUpperCase()}] ${input.title}\n${input.body}`);
+        const res = await sendTelegramMessage(
+          `[${input.severity.toUpperCase()}] ${input.title}\n${input.body}`
+        );
         dispatched = res.sent;
         dispatchDetail = res.sent ? 'Telegram elküldve' : res.reason || 'Telegram inaktív';
       } else if (ch === 'push') {
-        const res = await dispatchWebPushNotification({ title: input.title, body: input.body }).catch(() => ({ delivered: 0 }));
+        const res = await dispatchWebPushNotification({
+          title: input.title,
+          body: input.body,
+        }).catch(() => ({ delivered: 0 }));
         dispatched = res.delivered > 0;
         dispatchDetail = `Web Push (${res.delivered} eszköz)`;
       } else if (ch === 'email') {
@@ -323,7 +339,10 @@ export async function dispatchNotificationWithRules(input: {
       } else if (ch === 'matrix' || ch === 'discord' || ch === 'slack') {
         const conn = s.channelConnectors.find((c) => c.enabled && c.type === ch);
         if (conn) {
-          const res = await sendToChannelConnector(conn.id, `[${input.severity.toUpperCase()}] ${input.title}: ${input.body}`);
+          const res = await sendToChannelConnector(
+            conn.id,
+            `[${input.severity.toUpperCase()}] ${input.title}: ${input.body}`
+          );
           dispatched = res.sent;
           dispatchDetail = res.sent ? `${ch} elküldve` : res.reason || 'Küldés hiba';
         } else {
@@ -369,12 +388,19 @@ export async function flushNotificationDigestQueue(): Promise<{
   const s = getState();
   const pending = (s.notificationQueue || []).filter((n) => !n.dispatched);
   if (pending.length === 0) {
-    return { flushedCount: 0, digestSummary: 'Nincs várakozó értesítés a digest sorban.', deliveredToTelegram: false };
+    return {
+      flushedCount: 0,
+      digestSummary: 'Nincs várakozó értesítés a digest sorban.',
+      deliveredToTelegram: false,
+    };
   }
 
-  const lines = pending.slice(0, 20).map(
-    (item, i) => `${i + 1}. [${item.severity.toUpperCase()}] ${item.title} — ${item.body.slice(0, 100)}`
-  );
+  const lines = pending
+    .slice(0, 20)
+    .map(
+      (item, i) =>
+        `${i + 1}. [${item.severity.toUpperCase()}] ${item.title} — ${item.body.slice(0, 100)}`
+    );
   const digestSummary = `Összevont Értesítési Digest (${pending.length} tétel):\n${lines.join('\n')}`;
 
   const tgRes = await sendTelegramMessage(digestSummary);
@@ -401,12 +427,26 @@ export function detectLanguageHeuristic(text: string): 'hu' | 'en' | 'de' | 'oth
   const lower = text.toLowerCase();
   const huScore =
     (/[őűáéíóú]/.test(lower) ? 2 : 0) +
-    ((lower.match(/\b(szia|kérlek|állapot|segíts|köszönöm|miért|hogyan|mikor|rendszer|hiba|rendeld|új)\b/gi) || []).length * 2);
+    (
+      lower.match(
+        /\b(szia|kérlek|állapot|segíts|köszönöm|miért|hogyan|mikor|rendszer|hiba|rendeld|új)\b/gi
+      ) || []
+    ).length *
+      2;
   const deScore =
     (/[äöß]/.test(lower) ? 2 : 0) +
-    ((lower.match(/\b(hallo|bitte|danke|status|hilfe|warum|heute|system|fehler|prüfe|das|und|ist)\b/gi) || []).length * 2);
+    (
+      lower.match(
+        /\b(hallo|bitte|danke|status|hilfe|warum|heute|system|fehler|prüfe|das|und|ist)\b/gi
+      ) || []
+    ).length *
+      2;
   const enScore =
-    (lower.match(/\b(hello|please|thanks|status|help|why|how|today|system|error|check|the|and|is)\b/gi) || []).length * 2;
+    (
+      lower.match(
+        /\b(hello|please|thanks|status|help|why|how|today|system|error|check|the|and|is)\b/gi
+      ) || []
+    ).length * 2;
 
   if (huScore > deScore && huScore >= enScore && huScore > 0) return 'hu';
   if (deScore > huScore && deScore >= enScore && deScore > 0) return 'de';
@@ -427,8 +467,7 @@ export async function generateMultilingualAutoReply(input: {
   const lang = detectLanguageHeuristic(input.incomingText);
   if (input.allowAiRouter) {
     try {
-      const targetLangName =
-        lang === 'en' ? 'English' : lang === 'de' ? 'German' : 'Hungarian';
+      const targetLangName = lang === 'en' ? 'English' : lang === 'de' ? 'German' : 'Hungarian';
       const out = await invokeWithFailover({
         complexity: 'simple',
         prompt: `Reply briefly in ${targetLangName} to this user message: "${input.incomingText}"`,
@@ -539,7 +578,10 @@ export function buildIcsInvitePayload(input: {
   attendeeEmail?: string;
 }): string {
   const fmtIcsDate = (iso: string) =>
-    new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    new Date(iso)
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
   const start = fmtIcsDate(input.startAt);
   const end = fmtIcsDate(
     input.endAt || new Date(Date.parse(input.startAt) + 3600_000).toISOString()
@@ -572,7 +614,12 @@ export async function createOrSendCalendarInviteGuarded(input: {
   location?: string;
   attendeeEmail?: string;
   sendViaSmtp?: boolean;
-}): Promise<{ ok: boolean; blockedBySwitch?: boolean; record: CalendarInviteRecord; message: string }> {
+}): Promise<{
+  ok: boolean;
+  blockedBySwitch?: boolean;
+  record: CalendarInviteRecord;
+  message: string;
+}> {
   const s = getState();
   const icsPayload = buildIcsInvitePayload({
     title: input.title,
@@ -656,7 +703,11 @@ export function importCalendarInviteIcsGuarded(icsText: string): {
   }
   const events = parseIcsCalendarText(icsText);
   if (events.length === 0) {
-    return { ok: false, importedCount: 0, message: 'Nem található érvényes VEVENT az .ics szövegben.' };
+    return {
+      ok: false,
+      importedCount: 0,
+      message: 'Nem található érvényes VEVENT az .ics szövegben.',
+    };
   }
   updateState((s) => {
     s.calendarEvents = [...events, ...s.calendarEvents].slice(0, 120);

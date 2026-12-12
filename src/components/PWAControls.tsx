@@ -26,7 +26,9 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
   const { t, tx } = useLocale();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>(
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
@@ -34,11 +36,15 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
-  const [offlineQueueCount, setOfflineQueueCount] = useState<number>(() => getOfflineQueue().length);
+  const [offlineQueueCount, setOfflineQueueCount] = useState<number>(
+    () => getOfflineQueue().length
+  );
 
   const isSecurePushOrigin =
     typeof window !== 'undefined' &&
-    (window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    (window.isSecureContext ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1');
 
   useEffect(() => {
     const syncQueueCount = () => setOfflineQueueCount(getOfflineQueue().length);
@@ -105,7 +111,9 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
     setPushMsg(null);
     if (!isSecurePushOrigin) {
       setPushMsg(
-        tx('Web Push csak HTTPS vagy localhost alatt érhető el a böngészőben; sima HTTP LAN-on Telegram vagy Tailscale/SSH tunnel javasolt.')
+        tx(
+          'Web Push csak HTTPS vagy localhost alatt érhető el a böngészőben; sima HTTP LAN-on Telegram vagy Tailscale/SSH tunnel javasolt.'
+        )
       );
       return;
     }
@@ -251,7 +259,9 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
             title={
               isSecurePushOrigin
                 ? tx('Web Push értesítés bekapcsolása')
-                : tx('Web Push csak HTTPS vagy localhost alatt érhető el a böngészőben; sima HTTP LAN-on Telegram vagy Tailscale/SSH tunnel javasolt.')
+                : tx(
+                    'Web Push csak HTTPS vagy localhost alatt érhető el a böngészőben; sima HTTP LAN-on Telegram vagy Tailscale/SSH tunnel javasolt.'
+                  )
             }
             className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium border rounded-lg whitespace-nowrap shrink-0 ${
               pushSubscribed

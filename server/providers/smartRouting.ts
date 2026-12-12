@@ -49,7 +49,9 @@ export function classifyTaskType(input: ClassifyTaskInput): TaskType {
   }
 
   if (
-    /\b(összefoglal|summary|summarize|tldr|tl;dr|kivonat|digest|napló elemzés|főbb pontok)\b/i.test(lower)
+    /\b(összefoglal|summary|summarize|tldr|tl;dr|kivonat|digest|napló elemzés|főbb pontok)\b/i.test(
+      lower
+    )
   ) {
     return 'summarization';
   }
@@ -96,7 +98,10 @@ export function parseRetryAfterMs(
     return Math.max(500, Math.min(86_400_000, Number(retryAfterMsRaw)));
   }
 
-  const retryAfter = getHeader('retry-after') || getHeader('x-ratelimit-reset-requests') || getHeader('x-ratelimit-reset');
+  const retryAfter =
+    getHeader('retry-after') ||
+    getHeader('x-ratelimit-reset-requests') ||
+    getHeader('x-ratelimit-reset');
   if (retryAfter) {
     const trimmed = retryAfter.trim();
     const numeric = Number(trimmed);
@@ -130,7 +135,9 @@ export function parseRetryAfterMs(
 
 function nextUtcResetIso(): string {
   const now = new Date();
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5, 0));
+  const next = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5, 0)
+  );
   return next.toISOString();
 }
 
@@ -140,7 +147,11 @@ export function classifyProviderError(
   headers?: Headers | Record<string, string>
 ): ClassifiedProviderError {
   const msg = String(errorMessage || '');
-  const code = statusCode ?? (msg.match(/\b(401|403|429|500|502|503|504)\b/)?.[1] ? Number(msg.match(/\b(401|403|429|500|502|503|504)\b/)![1]) : undefined);
+  const code =
+    statusCode ??
+    (msg.match(/\b(401|403|429|500|502|503|504)\b/)?.[1]
+      ? Number(msg.match(/\b(401|403|429|500|502|503|504)\b/)![1])
+      : undefined);
 
   if (
     code === 401 ||
@@ -164,9 +175,10 @@ export function classifyProviderError(
 
   if (isDailyLimit) {
     const parsedMs = parseRetryAfterMs(headers, msg);
-    const resetAtIso = parsedMs && parsedMs > 300_000
-      ? new Date(Date.now() + parsedMs).toISOString()
-      : nextUtcResetIso();
+    const resetAtIso =
+      parsedMs && parsedMs > 300_000
+        ? new Date(Date.now() + parsedMs).toISOString()
+        : nextUtcResetIso();
     const retryAfterMs = Math.max(3_600_000, Date.parse(resetAtIso) - Date.now());
     return {
       kind: 'daily_exhausted',
@@ -178,7 +190,9 @@ export function classifyProviderError(
 
   if (
     code === 429 ||
-    /\b(429|rate[_ ]?limit|too many requests|túl sok kérés|rpm|tpm|resource_exhausted|quota)\b/i.test(msg)
+    /\b(429|rate[_ ]?limit|too many requests|túl sok kérés|rpm|tpm|resource_exhausted|quota)\b/i.test(
+      msg
+    )
   ) {
     const parsedMs = parseRetryAfterMs(headers, msg) ?? 45_000;
     return {
@@ -235,11 +249,16 @@ export function inferCapabilitiesFromModelMeta(input: {
   const lower = input.id.toLowerCase();
   const isEmbed =
     /embed|minilm|bge-|e5-|text-embedding/i.test(lower) ||
-    Boolean(input.supportedGenerationMethods?.some((m) => /embedContent/i.test(m)) && !input.supportedGenerationMethods?.some((m) => /generateContent/i.test(m)));
+    Boolean(
+      input.supportedGenerationMethods?.some((m) => /embedContent/i.test(m)) &&
+      !input.supportedGenerationMethods?.some((m) => /generateContent/i.test(m))
+    );
 
   const vision =
     Boolean(input.inputModalities?.some((m) => /image|vision|video/i.test(m))) ||
-    /vision|llava|moondream|qwen.*vl|pixtral|gemini|gpt-4o|gpt-4\.1|gpt-5|claude-3|claude-4/i.test(lower);
+    /vision|llava|moondream|qwen.*vl|pixtral|gemini|gpt-4o|gpt-4\.1|gpt-5|claude-3|claude-4/i.test(
+      lower
+    );
 
   const audio =
     Boolean(input.inputModalities?.some((m) => /audio/i.test(m))) ||
@@ -369,7 +388,9 @@ export function rankModelsForTask(input: {
         provider,
         modelId,
         isVirtualFallback: meta.isVirtualFallback,
-        contextWindow: meta.contextWindow ?? (provider === 'ollama' ? state.settings.ollamaNumCtx || 4096 : 128000),
+        contextWindow:
+          meta.contextWindow ??
+          (provider === 'ollama' ? state.settings.ollamaNumCtx || 4096 : 128000),
         capabilities: caps,
         inputCostPer1M: inCost,
         outputCostPer1M: outCost,
@@ -387,13 +408,14 @@ export function rankModelsForTask(input: {
   // Populate from matrix (authoritative per-key discovery records)
   for (const entry of matrix) {
     if (entry.status === 'disabled_invalid') continue;
-    const keyObj = (state.settings.providerKeys[entry.provider] || []).find((k) => k.id === entry.keyId);
+    const keyObj = (state.settings.providerKeys[entry.provider] || []).find(
+      (k) => k.id === entry.keyId
+    );
     if (!keyObj || !keyObj.enabled) continue;
     if (isModelBlocked(entry.modelId, blocklist)) continue;
 
     const dailyExhausted =
-      entry.status === 'daily_exhausted' &&
-      (!entry.resetAt || Date.parse(entry.resetAt) > nowMs);
+      entry.status === 'daily_exhausted' && (!entry.resetAt || Date.parse(entry.resetAt) > nowMs);
     const rpmCooldown =
       entry.status === 'rpm_cooldown' &&
       Boolean(entry.cooldownUntil && Date.parse(entry.cooldownUntil) > nowMs);
@@ -416,7 +438,10 @@ export function rankModelsForTask(input: {
       slot.verPass += entry.verificationPassCount || 0;
       slot.verFail += entry.verificationFailCount || 0;
       if (entry.avgLatencyMs > 0) {
-        slot.avgLatencyMs = slot.avgLatencyMs > 0 ? Math.round((slot.avgLatencyMs + entry.avgLatencyMs) / 2) : entry.avgLatencyMs;
+        slot.avgLatencyMs =
+          slot.avgLatencyMs > 0
+            ? Math.round((slot.avgLatencyMs + entry.avgLatencyMs) / 2)
+            : entry.avgLatencyMs;
       }
     }
   }
@@ -458,25 +483,46 @@ export function rankModelsForTask(input: {
         ensureCandidate(p, modelHint, {
           isVirtualFallback: true,
           contextWindow: 128000,
-          capabilities: { text: true, vision: p === 'gemini' || p === 'openai', audio: p === 'gemini', tools: true, reasoning: true, embedding: false },
+          capabilities: {
+            text: true,
+            vision: p === 'gemini' || p === 'openai',
+            audio: p === 'gemini',
+            tools: true,
+            reasoning: true,
+            embedding: false,
+          },
           isFree: p === 'gemini' || p === 'openrouter',
         });
         const slot = candidateMap.get(`${p}::${modelHint}`);
         if (slot) {
-          slot.availableKeyCount = enabledKeys.filter((k) => !(k.cooldownUntil && Date.parse(k.cooldownUntil) > nowMs)).length;
+          slot.availableKeyCount = enabledKeys.filter(
+            (k) => !(k.cooldownUntil && Date.parse(k.cooldownUntil) > nowMs)
+          ).length;
         }
       }
     }
   }
 
   // Always add local Ollama task-specialized candidate if configured (unless skipped in non-ollama tests that want pure cloud -> ollama order)
-  const localOllamaCandidates: Array<{ id: string; caps: ModelCapabilityFlags; speed: number; quality: number }> = [];
+  const localOllamaCandidates: Array<{
+    id: string;
+    caps: ModelCapabilityFlags;
+    speed: number;
+    quality: number;
+  }> = [];
   if (taskType === 'code_hard' || taskType === 'code_simple') {
     const codeId = state.settings.ollamaCodeModel?.trim() || state.settings.ollamaModel?.trim();
     if (codeId) {
       localOllamaCandidates.push({
         id: codeId,
-        caps: { text: true, vision: false, audio: false, tools: true, reasoning: true, embedding: false },
+        caps: {
+          text: true,
+          vision: false,
+          audio: false,
+          tools: true,
+          reasoning: true,
+          embedding: false,
+        },
         speed: 55,
         quality: 68,
       });
@@ -484,21 +530,42 @@ export function rankModelsForTask(input: {
   } else if (taskType === 'vision' && state.settings.ollamaVisionModel?.trim()) {
     localOllamaCandidates.push({
       id: state.settings.ollamaVisionModel.trim(),
-      caps: { text: true, vision: true, audio: false, tools: false, reasoning: false, embedding: false },
+      caps: {
+        text: true,
+        vision: true,
+        audio: false,
+        tools: false,
+        reasoning: false,
+        embedding: false,
+      },
       speed: 50,
       quality: 60,
     });
   } else if (taskType === 'simple_fast' && state.settings.ollamaFastModel?.trim()) {
     localOllamaCandidates.push({
       id: state.settings.ollamaFastModel.trim(),
-      caps: { text: true, vision: false, audio: false, tools: true, reasoning: false, embedding: false },
+      caps: {
+        text: true,
+        vision: false,
+        audio: false,
+        tools: true,
+        reasoning: false,
+        embedding: false,
+      },
       speed: 85,
       quality: 52,
     });
   } else if (taskType === 'embedding' && state.settings.ollamaEmbeddingModel?.trim()) {
     localOllamaCandidates.push({
       id: state.settings.ollamaEmbeddingModel.trim(),
-      caps: { text: false, vision: false, audio: false, tools: false, reasoning: false, embedding: true },
+      caps: {
+        text: false,
+        vision: false,
+        audio: false,
+        tools: false,
+        reasoning: false,
+        embedding: true,
+      },
       speed: 95,
       quality: 75,
     });
@@ -506,7 +573,14 @@ export function rankModelsForTask(input: {
   if (state.settings.ollamaModel?.trim()) {
     localOllamaCandidates.push({
       id: state.settings.ollamaModel.trim(),
-      caps: { text: true, vision: false, audio: false, tools: true, reasoning: true, embedding: false },
+      caps: {
+        text: true,
+        vision: false,
+        audio: false,
+        tools: true,
+        reasoning: true,
+        embedding: false,
+      },
       speed: 65,
       quality: 58,
     });
@@ -526,7 +600,9 @@ export function rankModelsForTask(input: {
     if (slot) slot.availableKeyCount = 1;
   }
 
-  const manualOverrides = (state.settings.taskModelRankingOverrides?.[taskType] || []).map((x) => x.trim().toLowerCase());
+  const manualOverrides = (state.settings.taskModelRankingOverrides?.[taskType] || []).map((x) =>
+    x.trim().toLowerCase()
+  );
 
   const scored: RankedModelCandidate[] = [];
   for (const c of candidateMap.values()) {
@@ -536,11 +612,26 @@ export function rankModelsForTask(input: {
     if (c.provider !== 'ollama' && c.availableKeyCount === 0) continue;
 
     // Capability checks
-    if ((input.requiresVision || taskType === 'vision') && !c.capabilities.vision && c.provider !== 'ollama') continue;
-    if ((input.requiresAudio || taskType === 'audio') && !c.capabilities.audio && c.provider !== 'ollama') continue;
+    if (
+      (input.requiresVision || taskType === 'vision') &&
+      !c.capabilities.vision &&
+      c.provider !== 'ollama'
+    )
+      continue;
+    if (
+      (input.requiresAudio || taskType === 'audio') &&
+      !c.capabilities.audio &&
+      c.provider !== 'ollama'
+    )
+      continue;
     if (taskType === 'embedding' && !c.capabilities.embedding && c.provider !== 'ollama') continue;
     if (taskType !== 'embedding' && c.capabilities.embedding) continue;
-    if (estimatedPromptTokens > 0 && c.contextWindow > 0 && estimatedPromptTokens > c.contextWindow * 1.15 && c.provider !== 'ollama') {
+    if (
+      estimatedPromptTokens > 0 &&
+      c.contextWindow > 0 &&
+      estimatedPromptTokens > c.contextWindow * 1.15 &&
+      c.provider !== 'ollama'
+    ) {
       continue;
     }
 
@@ -574,8 +665,12 @@ export function rankModelsForTask(input: {
 
     // Task-type suitability scoring
     const lowerId = c.modelId.toLowerCase();
-    const isBudgetOrFastModel = /\b(flash|lite|mini|haiku|small|nano|free|1\.5b|3b|0\.5b)\b/i.test(lowerId) || c.isFree;
-    const isHeavyStrongModel = /\b(pro|opus|sonnet|gpt-4\.1|gpt-4o|gpt-5|o1|o3|o4|coder|70b|32b|14b|large|carbon|argon)\b/i.test(lowerId);
+    const isBudgetOrFastModel =
+      /\b(flash|lite|mini|haiku|small|nano|free|1\.5b|3b|0\.5b)\b/i.test(lowerId) || c.isFree;
+    const isHeavyStrongModel =
+      /\b(pro|opus|sonnet|gpt-4\.1|gpt-4o|gpt-5|o1|o3|o4|coder|70b|32b|14b|large|carbon|argon)\b/i.test(
+        lowerId
+      );
 
     if (taskType === 'simple_fast' || taskType === 'summarization') {
       if (isBudgetOrFastModel) {
@@ -584,7 +679,11 @@ export function rankModelsForTask(input: {
       }
       if (c.isFree) score += 80;
       score -= Math.min(200, c.inputCostPer1M * 25);
-    } else if (taskType === 'code_hard' || taskType === 'complex_planning' || taskType === 'tool_heavy') {
+    } else if (
+      taskType === 'code_hard' ||
+      taskType === 'complex_planning' ||
+      taskType === 'tool_heavy'
+    ) {
       if (isHeavyStrongModel) {
         score += 260;
         reasons.push('erős érvelő/kódoló modell');
@@ -664,10 +763,17 @@ export function selectLeastLoadedKeysForModel(input: {
     const matrixEntry = input.matrix.find((m) => m.keyId === key.id && m.modelId === input.modelId);
     if (matrixEntry) {
       if (matrixEntry.status === 'disabled_invalid') continue;
-      if (matrixEntry.status === 'daily_exhausted' && (!matrixEntry.resetAt || Date.parse(matrixEntry.resetAt) > nowMs)) {
+      if (
+        matrixEntry.status === 'daily_exhausted' &&
+        (!matrixEntry.resetAt || Date.parse(matrixEntry.resetAt) > nowMs)
+      ) {
         continue;
       }
-      if (matrixEntry.status === 'rpm_cooldown' && matrixEntry.cooldownUntil && Date.parse(matrixEntry.cooldownUntil) > nowMs) {
+      if (
+        matrixEntry.status === 'rpm_cooldown' &&
+        matrixEntry.cooldownUntil &&
+        Date.parse(matrixEntry.cooldownUntil) > nowMs
+      ) {
         continue;
       }
     }
@@ -698,7 +804,10 @@ export function selectLeastLoadedKeysForModel(input: {
   const n = candidates.length;
   const orderIndex = new Map<string, number>();
   for (let i = 0; i < n; i++) {
-    orderIndex.set(candidates[i].key.id, ((i - (input.cursor % Math.max(1, n))) + n) % Math.max(1, n));
+    orderIndex.set(
+      candidates[i].key.id,
+      (i - (input.cursor % Math.max(1, n)) + n) % Math.max(1, n)
+    );
   }
 
   return candidates.sort((a, b) => {
@@ -728,7 +837,9 @@ export interface GeminiProjectSharingReport {
   warningHu: string | null;
 }
 
-export function analyzeGeminiProjectSharing(geminiKeys: ProviderKeyEntry[]): GeminiProjectSharingReport {
+export function analyzeGeminiProjectSharing(
+  geminiKeys: ProviderKeyEntry[]
+): GeminiProjectSharingReport {
   const enabled = geminiKeys.filter((k) => k.enabled);
   const byProj = new Map<string, ProviderKeyEntry[]>();
   let unassignedCount = 0;
@@ -753,7 +864,8 @@ export function analyzeGeminiProjectSharing(geminiKeys: ProviderKeyEntry[]): Gem
     }));
 
   const hasSharedProjectRisk =
-    sharedProjects.length > 0 || (enabled.length >= 2 && (unassignedCount >= 2 || byProj.size <= 1));
+    sharedProjects.length > 0 ||
+    (enabled.length >= 2 && (unassignedCount >= 2 || byProj.size <= 1));
 
   let warningHu: string | null = null;
   if (sharedProjects.length > 0) {

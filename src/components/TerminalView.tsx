@@ -44,9 +44,7 @@ export const TerminalView: React.FC<Props> = ({
   onSendToSwarm,
 }) => {
   const { t, tx } = useLocale();
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(
-    sessions[0]?.id ?? null
-  );
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(sessions[0]?.id ?? null);
   const [error, setError] = useState<string | null>(null);
   const [showRecordings, setShowRecordings] = useState(false);
   const [recordings, setRecordings] = useState<RecordingSummary[]>([]);
@@ -118,7 +116,12 @@ export const TerminalView: React.FC<Props> = ({
 
     ws.onmessage = (ev) => {
       try {
-        const msg = JSON.parse(ev.data) as { type: string; data?: string; error?: string; exitCode?: number };
+        const msg = JSON.parse(ev.data) as {
+          type: string;
+          data?: string;
+          error?: string;
+          exitCode?: number;
+        };
         if (msg.type === 'output' && msg.data) {
           term.write(msg.data);
         } else if (msg.type === 'error' && msg.error) {
@@ -191,7 +194,9 @@ export const TerminalView: React.FC<Props> = ({
 
   const handleRunSnippet = (cmd: string) => {
     if (!activeSessionId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: 'input', sessionId: activeSessionId, data: `${cmd}\n` }));
+    wsRef.current.send(
+      JSON.stringify({ type: 'input', sessionId: activeSessionId, data: `${cmd}\n` })
+    );
   };
 
   const handleSendBufferToSwarm = async () => {
@@ -201,7 +206,9 @@ export const TerminalView: React.FC<Props> = ({
     const data = (await res.json()) as { buffer?: string };
     const text = (data.buffer || '').trim();
     if (!text) return;
-    onSendToSwarm(`${tx('Elemezd ezt a terminál kimenetet (utolsó 50 sor)')}:\n\`\`\`\n${text.slice(-3000)}\n\`\`\``);
+    onSendToSwarm(
+      `${tx('Elemezd ezt a terminál kimenetet (utolsó 50 sor)')}:\n\`\`\`\n${text.slice(-3000)}\n\`\`\``
+    );
   };
 
   if (!hostPermissionsGranted) {
@@ -210,9 +217,7 @@ export const TerminalView: React.FC<Props> = ({
         <div className="flex items-start gap-4">
           <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-3">
-            <h2 className="text-lg font-semibold text-slate-900">
-              {t('terminalLockedTitle')}
-            </h2>
+            <h2 className="text-lg font-semibold text-slate-900">{t('terminalLockedTitle')}</h2>
             <p className="text-sm text-slate-600">{t('terminalLockedDesc')}</p>
             <button
               type="button"
@@ -310,7 +315,10 @@ export const TerminalView: React.FC<Props> = ({
       </div>
 
       {error && (
-        <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+        <div
+          role="alert"
+          className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800"
+        >
           {error}
         </div>
       )}
@@ -319,7 +327,11 @@ export const TerminalView: React.FC<Props> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">{t('terminalRecordingsTitle')}</h3>
-            <button type="button" onClick={() => setShowRecordings(false)} className="text-slate-400 hover:text-slate-900">
+            <button
+              type="button"
+              onClick={() => setShowRecordings(false)}
+              className="text-slate-400 hover:text-slate-900"
+            >
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -346,7 +358,10 @@ export const TerminalView: React.FC<Props> = ({
           {activeRecording && (
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="flex items-center gap-3 text-xs font-mono">
-                <span>{tx('Időcsúszka:')} {replayIndex + 1} / {Math.max(1, activeRecording.frames.length)}</span>
+                <span>
+                  {tx('Időcsúszka:')} {replayIndex + 1} /{' '}
+                  {Math.max(1, activeRecording.frames.length)}
+                </span>
                 <input
                   type="range"
                   min={0}
@@ -374,7 +389,9 @@ export const TerminalView: React.FC<Props> = ({
         ) : (
           <div className="h-[440px] flex flex-col items-center justify-center text-slate-400 text-sm gap-2 px-6 text-center">
             <p>{t('terminalEmptyTitle')}</p>
-            <p className="text-xs text-slate-500">{t('terminalEmptyDesc', t('terminalNewSession'))}</p>
+            <p className="text-xs text-slate-500">
+              {t('terminalEmptyDesc', t('terminalNewSession'))}
+            </p>
           </div>
         )}
       </div>

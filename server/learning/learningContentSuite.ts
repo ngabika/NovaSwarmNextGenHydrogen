@@ -41,11 +41,18 @@ export function getFlashcardStudyOverview(nowIso = new Date().toISOString()): {
   };
 }
 
-export function createBatchFlashcard(input: { front: string; back: string; tags?: string[] }): FlashcardItem {
+export function createBatchFlashcard(input: {
+  front: string;
+  back: string;
+  tags?: string[];
+}): FlashcardItem {
   return addFlashcard(input);
 }
 
-export function submitFlashcardReview(id: string, quality: 0 | 1 | 2 | 3 | 4 | 5): FlashcardItem | null {
+export function submitFlashcardReview(
+  id: string,
+  quality: 0 | 1 | 2 | 3 | 4 | 5
+): FlashcardItem | null {
   return reviewFlashcardSM2(id, quality);
 }
 
@@ -108,7 +115,9 @@ export async function runLanguagePracticeTurn(input: {
 
   updateState((s) => {
     s.languagePracticeSessions = s.languagePracticeSessions || [];
-    const idx = input.sessionId ? s.languagePracticeSessions.findIndex((x) => x.id === input.sessionId) : -1;
+    const idx = input.sessionId
+      ? s.languagePracticeSessions.findIndex((x) => x.id === input.sessionId)
+      : -1;
     const prev = idx >= 0 ? s.languagePracticeSessions[idx] : undefined;
     const turns: LanguagePracticeSession['turns'] = [
       ...(prev?.turns || []),
@@ -217,7 +226,9 @@ export async function summarizeArticleOrVideo(input: {
     summaryMarkdown = [
       `## ${title}`,
       '',
-      ...(keyTakeaways.length > 0 ? keyTakeaways.map((k) => `- ${k}`) : [`- ${content.slice(0, 260)}`]),
+      ...(keyTakeaways.length > 0
+        ? keyTakeaways.map((k) => `- ${k}`)
+        : [`- ${content.slice(0, 260)}`]),
     ].join('\n');
   }
 
@@ -253,7 +264,10 @@ export function upsertReadingListItem(input: {
 }): ReadingListItem {
   const title = String(input.title || '').trim();
   if (!title) throw new Error('Az olvasási lista tétel címe kötelező.');
-  const progressPct = Math.max(0, Math.min(100, Math.round(Number(input.progressPct ?? (input.status === 'finished' ? 100 : 0)))));
+  const progressPct = Math.max(
+    0,
+    Math.min(100, Math.round(Number(input.progressPct ?? (input.status === 'finished' ? 100 : 0))))
+  );
   const status: ReadingListItem['status'] =
     progressPct >= 100 ? 'finished' : input.status || (progressPct > 0 ? 'reading' : 'to_read');
 
@@ -305,7 +319,7 @@ export function filterRssAndPodcastDigest(input: {
   const keywords = (input.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
   const pool: RssFeedItem[] = [
     ...(getState().rssFeedItems || []),
-    ...((input.extraItems || []).map((e, i) => ({
+    ...(input.extraItems || []).map((e, i) => ({
       id: `custom-rss-${i}`,
       feedId: 'custom',
       feedName: 'Egyéni hírforrás',
@@ -313,7 +327,7 @@ export function filterRssAndPodcastDigest(input: {
       link: e.link || '',
       summary: e.summary || '',
       publishedAt: new Date().toISOString(),
-    }))),
+    })),
   ];
 
   const matched =
@@ -346,10 +360,7 @@ export function filterRssAndPodcastDigest(input: {
 // F136: Jegyzetből kvíz-generáló és automatikus kiértékelő
 // ============================================================================
 
-export function generateNoteQuiz(input: {
-  title: string;
-  sourceText?: string;
-}): NoteQuizRecord {
+export function generateNoteQuiz(input: { title: string; sourceText?: string }): NoteQuizRecord {
   const title = String(input.title || 'Jegyzet Kvíz').trim();
   const s = getState();
   const baseText =
@@ -402,19 +413,32 @@ export function generateNoteQuiz(input: {
   return quiz;
 }
 
-export function gradeNoteQuiz(quizId: string, answers: number[]): {
+export function gradeNoteQuiz(
+  quizId: string,
+  answers: number[]
+): {
   quizId: string;
   scorePct: number;
   correctCount: number;
   totalCount: number;
-  feedback: Array<{ questionId: string; correct: boolean; expectedIndex: number; explanation: string }>;
+  feedback: Array<{
+    questionId: string;
+    correct: boolean;
+    expectedIndex: number;
+    explanation: string;
+  }>;
 } {
   let result!: {
     quizId: string;
     scorePct: number;
     correctCount: number;
     totalCount: number;
-    feedback: Array<{ questionId: string; correct: boolean; expectedIndex: number; explanation: string }>;
+    feedback: Array<{
+      questionId: string;
+      correct: boolean;
+      expectedIndex: number;
+      explanation: string;
+    }>;
   };
 
   updateState((s) => {
@@ -431,7 +455,8 @@ export function gradeNoteQuiz(quizId: string, answers: number[]): {
         explanation: q.explanation,
       };
     });
-    const scorePct = quiz.questions.length > 0 ? Math.round((correctCount / quiz.questions.length) * 100) : 0;
+    const scorePct =
+      quiz.questions.length > 0 ? Math.round((correctCount / quiz.questions.length) * 100) : 0;
     quiz.lastScorePct = scorePct;
     quiz.lastAttemptAt = new Date().toISOString();
     result = {
@@ -578,7 +603,8 @@ export async function createOrUpdateResearchDossier(input: {
     question,
     sources,
     synthesisMarkdown,
-    openQuestions: input.openQuestions ?? prev?.openQuestions ?? ['Milyen további primer forrás szükséges?'],
+    openQuestions: input.openQuestions ??
+      prev?.openQuestions ?? ['Milyen további primer forrás szükséges?'],
     updatedAt: new Date().toISOString(),
   };
 
@@ -678,7 +704,12 @@ export function createLearningPlan(input: {
   const weeks = Math.max(1, Math.min(12, Math.round(Number(input.weeks || 4))));
   const weeklyHours = Math.max(1, Math.min(40, Math.round(Number(input.weeklyHours || 5))));
 
-  const phaseNames = ['Alapozás és fogalmak', 'Gyakorlati minták', 'Valós miniprojekt', 'Ismétlés és önellenőrzés'];
+  const phaseNames = [
+    'Alapozás és fogalmak',
+    'Gyakorlati minták',
+    'Valós miniprojekt',
+    'Ismétlés és önellenőrzés',
+  ];
   const milestones = Array.from({ length: weeks }, (_, idx) => {
     const w = idx + 1;
     const phase = phaseNames[idx % phaseNames.length];
@@ -709,7 +740,10 @@ export function createLearningPlan(input: {
   return plan;
 }
 
-export function toggleLearningPlanMilestone(planId: string, milestoneId: string): LearningPlanRecord {
+export function toggleLearningPlanMilestone(
+  planId: string,
+  milestoneId: string
+): LearningPlanRecord {
   let updated!: LearningPlanRecord;
   updateState((s) => {
     const plan = (s.learningPlans || []).find((p) => p.id === planId);

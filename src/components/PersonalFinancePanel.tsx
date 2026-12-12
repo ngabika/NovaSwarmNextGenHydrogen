@@ -83,7 +83,9 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
   const [entryMerchant, setEntryMerchant] = useState('');
   const [entryAmount, setEntryAmount] = useState('12500');
   const [entryCategory, setEntryCategory] = useState('');
-  const [csvContent, setCsvContent] = useState('Dátum;Partner;Összeg\n2026-12-01;SPAR Szupermarket;-8400\n2026-12-01;Havi Fizetés;420000');
+  const [csvContent, setCsvContent] = useState(
+    'Dátum;Partner;Összeg\n2026-12-01;SPAR Szupermarket;-8400\n2026-12-01;Havi Fizetés;420000'
+  );
 
   // F112 Bills & F113 Budgets
   const [billTitle, setBillTitle] = useState('Villanyszámla');
@@ -108,7 +110,9 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
   const [taxAmount, setTaxAmount] = useState('45000');
   const [taxPackOut, setTaxPackOut] = useState<string | null>(null);
   const [ocrLabel, setOcrLabel] = useState('Aldi blokk');
-  const [ocrText, setOcrText] = useState('ALDI MAGYARORSZÁG\n2026-12-02\nKenyér 890 Ft\nTej 540 Ft\nÖSSZESEN: 4850 Ft\nÁFA: 1030 Ft');
+  const [ocrText, setOcrText] = useState(
+    'ALDI MAGYARORSZÁG\n2026-12-02\nKenyér 890 Ft\nTej 540 Ft\nÖSSZESEN: 4850 Ft\nÁFA: 1030 Ft'
+  );
   const [ocrCreateExp, setOcrCreateExp] = useState(true);
 
   const loadOverview = useCallback(async () => {
@@ -142,17 +146,30 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
   };
 
   const navItems: Array<{ id: FinSection; label: string; icon: React.ReactNode }> = [
-    { id: 'ledger_chart', label: tx('Kiadások, CSV & Grafikon'), icon: <BarChart3 className="h-3.5 w-3.5" /> },
-    { id: 'bills_budgets_hikes', label: tx('Rezsi, Keretek & Áremelés'), icon: <TrendingUp className="h-3.5 w-3.5" /> },
-    { id: 'rates_savings', label: tx('Árfolyam & Célok'), icon: <PiggyBank className="h-3.5 w-3.5" /> },
-    { id: 'tax_ocr', label: tx('Adóév & Helyi Blokk-OCR'), icon: <Receipt className="h-3.5 w-3.5" /> },
+    {
+      id: 'ledger_chart',
+      label: tx('Kiadások, CSV & Grafikon'),
+      icon: <BarChart3 className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'bills_budgets_hikes',
+      label: tx('Rezsi, Keretek & Áremelés'),
+      icon: <TrendingUp className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'rates_savings',
+      label: tx('Árfolyam & Célok'),
+      icon: <PiggyBank className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'tax_ocr',
+      label: tx('Adóév & Helyi Blokk-OCR'),
+      icon: <Receipt className="h-3.5 w-3.5" />,
+    },
   ];
 
   const series = data?.analytics?.monthlySeries || [];
-  const maxBar = Math.max(
-    1,
-    ...series.flatMap((m) => [m.incomeHuf, m.expenseHuf])
-  );
+  const maxBar = Math.max(1, ...series.flatMap((m) => [m.incomeHuf, m.expenseHuf]));
 
   return (
     <div className="space-y-4">
@@ -164,7 +181,9 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               {tx('Személyes pénzügyi nyilvántartás — NEM pénzügyi vagy adótanácsadás')}
             </div>
             <div className="text-[11px] text-amber-900">
-              {tx('Minden bevétel, kiadás, számla és blokk kizárólag ezen a helyi gépen marad; felhő AI feldolgozás alapértelmezés szerint letiltva.')}
+              {tx(
+                'Minden bevétel, kiadás, számla és blokk kizárólag ezen a helyi gépen marad; felhő AI feldolgozás alapértelmezés szerint letiltva.'
+              )}
             </div>
           </div>
         </div>
@@ -186,7 +205,9 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                  section === item.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  section === item.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {item.icon}
@@ -270,15 +291,24 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ entry: FinanceEntry }>('/api/batch05/finance/entries', {
-                    kind: entryKind,
-                    merchantOrSource: entryMerchant || tx('Kézi tétel'),
-                    amountHuf: Number(entryAmount),
-                    category: entryCategory || undefined,
-                  });
+                  const res = await callPost<{ entry: FinanceEntry }>(
+                    '/api/batch05/finance/entries',
+                    {
+                      kind: entryKind,
+                      merchantOrSource: entryMerchant || tx('Kézi tétel'),
+                      amountHuf: Number(entryAmount),
+                      category: entryCategory || undefined,
+                    }
+                  );
                   if (res?.entry) {
                     setEntryMerchant('');
-                    setStatusMsg(tx('Tétel mentve: {0} ({1} Ft)', res.entry.merchantOrSource, res.entry.amountHuf));
+                    setStatusMsg(
+                      tx(
+                        'Tétel mentve: {0} ({1} Ft)',
+                        res.entry.merchantOrSource,
+                        res.entry.amountHuf
+                      )
+                    );
                   }
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
@@ -297,10 +327,14 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
                 <button
                   type="button"
                   onClick={async () => {
-                    const res = await callPost<{ importedCount: number }>('/api/batch05/finance/csv-import', {
-                      csvContent,
-                    });
-                    if (res) setStatusMsg(tx('Helyi CSV importálva: {0} tétel.', res.importedCount));
+                    const res = await callPost<{ importedCount: number }>(
+                      '/api/batch05/finance/csv-import',
+                      {
+                        csvContent,
+                      }
+                    );
+                    if (res)
+                      setStatusMsg(tx('Helyi CSV importálva: {0} tétel.', res.importedCount));
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50"
                 >
@@ -314,15 +348,32 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                 {tx('F117: Bevétel-kiadás 6 havi SVG grafikon')}
               </h4>
-              <svg viewBox="0 0 420 150" className="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg">
+              <svg
+                viewBox="0 0 420 150"
+                className="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg"
+              >
                 {series.map((m, idx) => {
                   const baseX = 16 + idx * 66;
                   const incH = Math.round((m.incomeHuf / maxBar) * 100);
                   const expH = Math.round((m.expenseHuf / maxBar) * 100);
                   return (
                     <g key={m.month}>
-                      <rect x={baseX} y={120 - incH} width={20} height={incH} rx={2} fill="#059669" />
-                      <rect x={baseX + 24} y={120 - expH} width={20} height={expH} rx={2} fill="#e11d48" />
+                      <rect
+                        x={baseX}
+                        y={120 - incH}
+                        width={20}
+                        height={incH}
+                        rx={2}
+                        fill="#059669"
+                      />
+                      <rect
+                        x={baseX + 24}
+                        y={120 - expH}
+                        width={20}
+                        height={expH}
+                        rx={2}
+                        fill="#e11d48"
+                      />
                       <text x={baseX + 22} y={138} fontSize="9" textAnchor="middle" fill="#475569">
                         {m.month.slice(2)}
                       </text>
@@ -332,7 +383,10 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               </svg>
               <div className="space-y-1">
                 {(data?.analytics?.categoryBreakdown || []).slice(0, 5).map((c) => (
-                  <div key={c.category} className="flex items-center justify-between text-xs tabular-nums">
+                  <div
+                    key={c.category}
+                    className="flex items-center justify-between text-xs tabular-nums"
+                  >
                     <span className="text-slate-700">{c.category}</span>
                     <span className="font-mono text-slate-900">
                       {c.amountHuf.toLocaleString(intlLocale)} Ft ({c.sharePct}%)
@@ -382,34 +436,43 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               />
               <button
                 type="button"
-                onClick={() => void callPost('/api/batch05/finance/bills', {
-                  title: billTitle,
-                  provider: billProvider,
-                  category: 'Áram',
-                  amountHuf: Number(billAmount),
-                  dueDate: billDue,
-                })}
+                onClick={() =>
+                  void callPost('/api/batch05/finance/bills', {
+                    title: billTitle,
+                    provider: billProvider,
+                    category: 'Áram',
+                    amountHuf: Number(billAmount),
+                    dueDate: billDue,
+                  })
+                }
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
               >
                 {tx('Mentés')}
               </button>
             </div>
             <div className="space-y-1.5 pt-1">
-              {(data?.bills || []).filter((b) => !b.paid).map((b) => (
-                <div key={b.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-semibold text-slate-900">{b.title}</div>
-                    <div className="text-[11px] text-slate-500 tabular-nums">{b.amountHuf.toLocaleString(intlLocale)} Ft · {b.dueDate}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void callPost(`/api/batch05/finance/bills/${b.id}/paid`, {})}
-                    className="px-2 py-1 text-[11px] bg-emerald-600 text-white rounded"
+              {(data?.bills || [])
+                .filter((b) => !b.paid)
+                .map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between text-xs"
                   >
-                    {tx('Befizetve')}
-                  </button>
-                </div>
-              ))}
+                    <div>
+                      <div className="font-semibold text-slate-900">{b.title}</div>
+                      <div className="text-[11px] text-slate-500 tabular-nums">
+                        {b.amountHuf.toLocaleString(intlLocale)} Ft · {b.dueDate}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void callPost(`/api/batch05/finance/bills/${b.id}/paid`, {})}
+                      className="px-2 py-1 text-[11px] bg-emerald-600 text-white rounded"
+                    >
+                      {tx('Befizetve')}
+                    </button>
+                  </div>
+                ))}
             </div>
           </div>
 
@@ -434,10 +497,12 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             <button
               type="button"
-              onClick={() => void callPost('/api/batch05/finance/budgets', {
-                category: budgetCat,
-                monthlyLimitHuf: Number(budgetLimit),
-              })}
+              onClick={() =>
+                void callPost('/api/batch05/finance/budgets', {
+                  category: budgetCat,
+                  monthlyLimitHuf: Number(budgetLimit),
+                })
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
             >
               {tx('Keret beállítása')}
@@ -447,8 +512,13 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
                 <div key={b.id} className="space-y-1 text-xs">
                   <div className="flex justify-between tabular-nums">
                     <span className="font-medium text-slate-800">{b.category}</span>
-                    <span className={b.status === 'exceeded' ? 'text-rose-700 font-semibold' : 'text-slate-600'}>
-                      {b.spentHuf.toLocaleString(intlLocale)} / {b.monthlyLimitHuf.toLocaleString(intlLocale)} Ft ({b.usedPct}%)
+                    <span
+                      className={
+                        b.status === 'exceeded' ? 'text-rose-700 font-semibold' : 'text-slate-600'
+                      }
+                    >
+                      {b.spentHuf.toLocaleString(intlLocale)} /{' '}
+                      {b.monthlyLimitHuf.toLocaleString(intlLocale)} Ft ({b.usedPct}%)
                     </span>
                   </div>
                   <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -468,23 +538,32 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             </h4>
             <div className="space-y-1.5">
               {(data?.priceHikes || []).length === 0 ? (
-                <div className="text-xs text-slate-500">{tx('Nincs detektált visszatérő áremelkedés.')}</div>
+                <div className="text-xs text-slate-500">
+                  {tx('Nincs detektált visszatérő áremelkedés.')}
+                </div>
               ) : (
                 (data?.priceHikes || []).map((h, idx) => (
                   <div key={idx} className="p-2 bg-rose-50 border border-rose-200 rounded text-xs">
-                    <div className="font-semibold text-rose-900">{h.merchant} (+{h.increasePct}%)</div>
+                    <div className="font-semibold text-rose-900">
+                      {h.merchant} (+{h.increasePct}%)
+                    </div>
                     <div className="text-[11px] text-rose-700 tabular-nums">
-                      {h.previousAmountHuf.toLocaleString(intlLocale)} Ft → {h.latestAmountHuf.toLocaleString(intlLocale)} Ft
+                      {h.previousAmountHuf.toLocaleString(intlLocale)} Ft →{' '}
+                      {h.latestAmountHuf.toLocaleString(intlLocale)} Ft
                     </div>
                   </div>
                 ))
               )}
             </div>
             <div className="pt-2 border-t border-slate-100 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-600">{tx('Ismétlődő díjak a naplóból')}</div>
+              <div className="text-[11px] font-semibold text-slate-600">
+                {tx('Ismétlődő díjak a naplóból')}
+              </div>
               {(data?.subscriptionsDetected || []).slice(0, 5).map((s, idx) => (
                 <div key={idx} className="flex justify-between text-xs tabular-nums text-slate-700">
-                  <span>{s.merchant} ({s.cadence})</span>
+                  <span>
+                    {s.merchant} ({s.cadence})
+                  </span>
                   <span>{s.averageHuf.toLocaleString(intlLocale)} Ft</span>
                 </div>
               ))}
@@ -513,9 +592,14 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             {data?.currencyRates?.rates && (
               <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
                 {(['EUR', 'USD', 'CHF', 'GBP'] as const).map((cur) => (
-                  <div key={cur} className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+                  <div
+                    key={cur}
+                    className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                  >
                     <div className="font-bold text-slate-900">{cur}</div>
-                    <div className="font-mono text-slate-700">{data.currencyRates?.rates?.[cur] ?? '-'} Ft</div>
+                    <div className="font-mono text-slate-700">
+                      {data.currencyRates?.rates?.[cur] ?? '-'} Ft
+                    </div>
                   </div>
                 ))}
               </div>
@@ -548,11 +632,13 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             <button
               type="button"
-              onClick={() => void callPost('/api/batch05/finance/rate-alerts', {
-                baseCurrency: alertCur,
-                direction: alertDir,
-                targetHuf: Number(alertTarget),
-              })}
+              onClick={() =>
+                void callPost('/api/batch05/finance/rate-alerts', {
+                  baseCurrency: alertCur,
+                  direction: alertDir,
+                  targetHuf: Number(alertTarget),
+                })
+              }
               className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50"
             >
               {tx('Árfolyam riasztás hozzáadása')}
@@ -588,25 +674,39 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             <button
               type="button"
-              onClick={() => void callPost('/api/batch05/finance/savings', {
-                title: goalTitle,
-                currentAmount: Number(goalCurrent),
-                targetAmount: Number(goalTarget),
-              })}
+              onClick={() =>
+                void callPost('/api/batch05/finance/savings', {
+                  title: goalTitle,
+                  currentAmount: Number(goalCurrent),
+                  targetAmount: Number(goalTarget),
+                })
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
             >
               {tx('Cél mentése')}
             </button>
             <div className="space-y-2 pt-1">
               {(data?.savingsGoals || []).map((g) => {
-                const pct = Math.min(100, Math.round((g.currentAmount / Math.max(1, g.targetAmount)) * 100));
+                const pct = Math.min(
+                  100,
+                  Math.round((g.currentAmount / Math.max(1, g.targetAmount)) * 100)
+                );
                 return (
-                  <div key={g.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
+                  <div
+                    key={g.id}
+                    className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5"
+                  >
                     <div className="flex justify-between items-center tabular-nums">
-                      <span className="font-semibold text-slate-900">{g.title} ({pct}%)</span>
+                      <span className="font-semibold text-slate-900">
+                        {g.title} ({pct}%)
+                      </span>
                       <button
                         type="button"
-                        onClick={() => void callPost(`/api/batch05/finance/savings/${g.id}/contribute`, { amountHuf: 10000 })}
+                        onClick={() =>
+                          void callPost(`/api/batch05/finance/savings/${g.id}/contribute`, {
+                            amountHuf: 10000,
+                          })
+                        }
                         className="px-2 py-0.5 text-[11px] bg-emerald-600 text-white rounded"
                       >
                         +10 000 Ft
@@ -666,13 +766,15 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void callPost('/api/batch05/finance/tax-items', {
-                  taxYear,
-                  title: taxTitle,
-                  category: taxCat,
-                  amountHuf: Number(taxAmount),
-                  hasDocument: true,
-                })}
+                onClick={() =>
+                  void callPost('/api/batch05/finance/tax-items', {
+                    taxYear,
+                    title: taxTitle,
+                    category: taxCat,
+                    amountHuf: Number(taxAmount),
+                    hasDocument: true,
+                  })
+                }
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
               >
                 {tx('Bizonylat mentése')}
@@ -733,13 +835,23 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ record: ReceiptOcrRecord }>('/api/batch05/finance/receipt-ocr', {
-                    label: ocrLabel,
-                    rawText: ocrText,
-                    createExpenseEntry: ocrCreateExp,
-                  });
+                  const res = await callPost<{ record: ReceiptOcrRecord }>(
+                    '/api/batch05/finance/receipt-ocr',
+                    {
+                      label: ocrLabel,
+                      rawText: ocrText,
+                      createExpenseEntry: ocrCreateExp,
+                    }
+                  );
                   if (res?.record) {
-                    setStatusMsg(tx('Helyi OCR kész: {0} — {1} Ft ({2})', res.record.merchant, res.record.totalHuf, res.record.engine));
+                    setStatusMsg(
+                      tx(
+                        'Helyi OCR kész: {0} — {1} Ft ({2})',
+                        res.record.merchant,
+                        res.record.totalHuf,
+                        res.record.engine
+                      )
+                    );
                   }
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
@@ -749,9 +861,16 @@ export const PersonalFinancePanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             <div className="space-y-1.5 pt-1">
               {(data?.receipts || []).slice(0, 3).map((rec) => (
-                <div key={rec.id} className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] flex justify-between tabular-nums">
-                  <span>{rec.merchant} ({rec.date})</span>
-                  <span className="font-semibold text-slate-900">{rec.totalHuf.toLocaleString(intlLocale)} Ft</span>
+                <div
+                  key={rec.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] flex justify-between tabular-nums"
+                >
+                  <span>
+                    {rec.merchant} ({rec.date})
+                  </span>
+                  <span className="font-semibold text-slate-900">
+                    {rec.totalHuf.toLocaleString(intlLocale)} Ft
+                  </span>
                 </div>
               ))}
             </div>

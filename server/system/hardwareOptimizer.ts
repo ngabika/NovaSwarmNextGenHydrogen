@@ -2,11 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type {
-  HardwareAdaptiveProfile,
-  HardwareTierId,
-  NovaSwarmState,
-} from '../../shared/types';
+import type { HardwareAdaptiveProfile, HardwareTierId, NovaSwarmState } from '../../shared/types';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { clearResponseCache, unloadOllamaModel } from '../providers/router';
 import { detectDetailedHardware } from './ollamaSelector';
@@ -65,11 +61,11 @@ function detectStorageKind(): 'sd_or_emmc' | 'ssd_or_nvme' | 'unknown' {
 
 function detectGpuSummary(): { hasGpu: boolean; gpuName: string } {
   try {
-    const nv = execFileSync(
-      'nvidia-smi',
-      ['--query-gpu=name', '--format=csv,noheader'],
-      { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] }
-    ).trim();
+    const nv = execFileSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], {
+      encoding: 'utf8',
+      timeout: 1500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
     if (nv) {
       return { hasGpu: true, gpuName: nv.split('\n')[0].trim() };
     }
@@ -94,7 +90,8 @@ export function classifyHardwareSpecs(input: {
   hasGpu: boolean;
   gpuName: string;
 }): HardwareAdaptiveProfile {
-  const { cpuCores, arch, ramTotalMb, ramAvailableMb, swapTotalMb, storageKind, hasGpu, gpuName } = input;
+  const { cpuCores, arch, ramTotalMb, ramAvailableMb, swapTotalMb, storageKind, hasGpu, gpuName } =
+    input;
   const isArm = /arm|aarch64/i.test(arch);
   const sdRisk = storageKind === 'sd_or_emmc' || (isArm && ramTotalMb <= 4096);
 
@@ -359,7 +356,9 @@ export async function runRamOomWatchdogTick(ramPercentOverride?: number): Promis
   const s = getState();
   const threshold = s.settings.ramWatchdogThresholdPercent ?? 85;
   const mem = readProcMeminfo();
-  const computedPercent = Math.round(((mem.ramTotalMb - mem.ramAvailableMb) / Math.max(1, mem.ramTotalMb)) * 100);
+  const computedPercent = Math.round(
+    ((mem.ramTotalMb - mem.ramAvailableMb) / Math.max(1, mem.ramTotalMb)) * 100
+  );
   const ramPercent = typeof ramPercentOverride === 'number' ? ramPercentOverride : computedPercent;
   const actionsTaken: string[] = [];
 
@@ -465,7 +464,12 @@ export function routeTaskModelHybrid(
     };
   }
 
-  if (tier === 'workstation_gpu' && s.settings.hybridLocalFirst && trimmed.length < 1800 && !hasCloudKey) {
+  if (
+    tier === 'workstation_gpu' &&
+    s.settings.hybridLocalFirst &&
+    trimmed.length < 1800 &&
+    !hasCloudKey
+  ) {
     return {
       target: 'local_ollama',
       provider: 'ollama',
@@ -526,4 +530,3 @@ export function collectExtendedMemoryDiagnostics() {
     checkedAt: new Date().toISOString(),
   };
 }
-

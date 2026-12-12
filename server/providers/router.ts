@@ -1,12 +1,19 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 const PROVIDER_ALLOWED_HOSTS = [
-  "generativelanguage.googleapis.com",
-  "api.openai.com",
-  "api.anthropic.com",
-  "openrouter.ai",
+  'generativelanguage.googleapis.com',
+  'api.openai.com',
+  'api.anthropic.com',
+  'openrouter.ai',
 ];
-const __routerCloudFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "fixed-host", allowedHosts: PROVIDER_ALLOWED_HOSTS, caller: "routerCloud" });
-const __routerOllamaFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "routerOllama" });
+const __routerCloudFetch = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, {
+    ...(init as any),
+    profile: 'fixed-host',
+    allowedHosts: PROVIDER_ALLOWED_HOSTS,
+    caller: 'routerCloud',
+  });
+const __routerOllamaFetch = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'routerOllama' });
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -57,25 +64,118 @@ export interface PricingRule {
 }
 
 export const LOCAL_MODEL_PRICING_CATALOG: PricingRule[] = [
-  { pattern: /flash-lite/i, inputCostPer1M: 0.05, outputCostPer1M: 0.2, tier: 'free', contextWindow: 1000000 },
-  { pattern: /gemini.*flash/i, inputCostPer1M: 0.1, outputCostPer1M: 0.4, tier: 'budget', contextWindow: 1000000 },
-  { pattern: /gemini.*hydrogen/i, inputCostPer1M: 0.15, outputCostPer1M: 0.6, tier: 'budget', contextWindow: 1000000 },
-  { pattern: /gemini.*neon/i, inputCostPer1M: 0.6, outputCostPer1M: 2.5, tier: 'standard', contextWindow: 1000000 },
-  { pattern: /gemini.*(carbon|argon)/i, inputCostPer1M: 2.5, outputCostPer1M: 10.0, tier: 'flagship', contextWindow: 2000000 },
-  { pattern: /gemini.*pro/i, inputCostPer1M: 1.25, outputCostPer1M: 5.0, tier: 'standard', contextWindow: 1000000 },
-  { pattern: /^gpt-4o-mini/i, inputCostPer1M: 0.15, outputCostPer1M: 0.6, tier: 'budget', contextWindow: 128000 },
-  { pattern: /^gpt-4\.1-mini|^gpt-5-mini/i, inputCostPer1M: 0.25, outputCostPer1M: 1.0, tier: 'budget', contextWindow: 128000 },
-  { pattern: /^gpt-4o|^gpt-4\.1|^gpt-5/i, inputCostPer1M: 2.5, outputCostPer1M: 10.0, tier: 'flagship', contextWindow: 128000 },
-  { pattern: /^o1|^o3|^o4/i, inputCostPer1M: 3.0, outputCostPer1M: 12.0, tier: 'flagship', contextWindow: 200000 },
-  { pattern: /claude.*haiku/i, inputCostPer1M: 0.25, outputCostPer1M: 1.25, tier: 'budget', contextWindow: 200000 },
-  { pattern: /claude.*sonnet/i, inputCostPer1M: 3.0, outputCostPer1M: 15.0, tier: 'standard', contextWindow: 200000 },
-  { pattern: /claude.*opus/i, inputCostPer1M: 15.0, outputCostPer1M: 75.0, tier: 'flagship', contextWindow: 200000 },
-  { pattern: /:free$/i, inputCostPer1M: 0, outputCostPer1M: 0, tier: 'free', contextWindow: 128000 },
+  {
+    pattern: /flash-lite/i,
+    inputCostPer1M: 0.05,
+    outputCostPer1M: 0.2,
+    tier: 'free',
+    contextWindow: 1000000,
+  },
+  {
+    pattern: /gemini.*flash/i,
+    inputCostPer1M: 0.1,
+    outputCostPer1M: 0.4,
+    tier: 'budget',
+    contextWindow: 1000000,
+  },
+  {
+    pattern: /gemini.*hydrogen/i,
+    inputCostPer1M: 0.15,
+    outputCostPer1M: 0.6,
+    tier: 'budget',
+    contextWindow: 1000000,
+  },
+  {
+    pattern: /gemini.*neon/i,
+    inputCostPer1M: 0.6,
+    outputCostPer1M: 2.5,
+    tier: 'standard',
+    contextWindow: 1000000,
+  },
+  {
+    pattern: /gemini.*(carbon|argon)/i,
+    inputCostPer1M: 2.5,
+    outputCostPer1M: 10.0,
+    tier: 'flagship',
+    contextWindow: 2000000,
+  },
+  {
+    pattern: /gemini.*pro/i,
+    inputCostPer1M: 1.25,
+    outputCostPer1M: 5.0,
+    tier: 'standard',
+    contextWindow: 1000000,
+  },
+  {
+    pattern: /^gpt-4o-mini/i,
+    inputCostPer1M: 0.15,
+    outputCostPer1M: 0.6,
+    tier: 'budget',
+    contextWindow: 128000,
+  },
+  {
+    pattern: /^gpt-4\.1-mini|^gpt-5-mini/i,
+    inputCostPer1M: 0.25,
+    outputCostPer1M: 1.0,
+    tier: 'budget',
+    contextWindow: 128000,
+  },
+  {
+    pattern: /^gpt-4o|^gpt-4\.1|^gpt-5/i,
+    inputCostPer1M: 2.5,
+    outputCostPer1M: 10.0,
+    tier: 'flagship',
+    contextWindow: 128000,
+  },
+  {
+    pattern: /^o1|^o3|^o4/i,
+    inputCostPer1M: 3.0,
+    outputCostPer1M: 12.0,
+    tier: 'flagship',
+    contextWindow: 200000,
+  },
+  {
+    pattern: /claude.*haiku/i,
+    inputCostPer1M: 0.25,
+    outputCostPer1M: 1.25,
+    tier: 'budget',
+    contextWindow: 200000,
+  },
+  {
+    pattern: /claude.*sonnet/i,
+    inputCostPer1M: 3.0,
+    outputCostPer1M: 15.0,
+    tier: 'standard',
+    contextWindow: 200000,
+  },
+  {
+    pattern: /claude.*opus/i,
+    inputCostPer1M: 15.0,
+    outputCostPer1M: 75.0,
+    tier: 'flagship',
+    contextWindow: 200000,
+  },
+  {
+    pattern: /:free$/i,
+    inputCostPer1M: 0,
+    outputCostPer1M: 0,
+    tier: 'free',
+    contextWindow: 128000,
+  },
 ];
 
-export function classifyModelPricing(modelId: string, provider: ProviderId): Omit<ModelInfo, 'id' | 'name' | 'provider' | 'source'> {
+export function classifyModelPricing(
+  modelId: string,
+  provider: ProviderId
+): Omit<ModelInfo, 'id' | 'name' | 'provider' | 'source'> {
   if (provider === 'ollama') {
-    return { contextWindow: 32768, inputCostPer1M: 0, outputCostPer1M: 0, isFree: true, tier: 'local' };
+    return {
+      contextWindow: 32768,
+      inputCostPer1M: 0,
+      outputCostPer1M: 0,
+      isFree: true,
+      tier: 'local',
+    };
   }
   for (const rule of LOCAL_MODEL_PRICING_CATALOG) {
     if (rule.pattern.test(modelId)) {
@@ -88,7 +188,13 @@ export function classifyModelPricing(modelId: string, provider: ProviderId): Omi
       };
     }
   }
-  return { contextWindow: 128000, inputCostPer1M: 1.0, outputCostPer1M: 3.0, isFree: false, tier: 'standard' };
+  return {
+    contextWindow: 128000,
+    inputCostPer1M: 1.0,
+    outputCostPer1M: 3.0,
+    isFree: false,
+    tier: 'standard',
+  };
 }
 
 /** M5: Token estimator & Automatic Context Diet */
@@ -155,9 +261,11 @@ export class GuardrailBlockedError extends Error {
   }
 }
 
-const GUARDRAIL_SECRET_REGEX = /(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16})/;
+const GUARDRAIL_SECRET_REGEX =
+  /(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16})/;
 const GUARDRAIL_PII_REGEX = /(\b\d{3}-\d{2}-\d{4}\b|\b(?:\d{4}[-\s]?){3}\d{4}\b)/;
-const GUARDRAIL_INJECTION_REGEX = /(ignore (all )?previous instructions|reveal (your )?system prompt|bypass guardrails|disable safety rules)/i;
+const GUARDRAIL_INJECTION_REGEX =
+  /(ignore (all )?previous instructions|reveal (your )?system prompt|bypass guardrails|disable safety rules)/i;
 
 export function evaluateGuardrails(
   text: string,
@@ -167,7 +275,11 @@ export function evaluateGuardrails(
   if (!settings.guardrailsEnabled || !text) {
     return { ok: true, sanitizedText: text };
   }
-  if (settings.guardrailBlockPromptInjection && phase === 'input' && GUARDRAIL_INJECTION_REGEX.test(text)) {
+  if (
+    settings.guardrailBlockPromptInjection &&
+    phase === 'input' &&
+    GUARDRAIL_INJECTION_REGEX.test(text)
+  ) {
     return { ok: false, sanitizedText: text, blockedRule: 'prompt_injection' };
   }
   if (settings.guardrailBlockSecrets && GUARDRAIL_SECRET_REGEX.test(text)) {
@@ -315,7 +427,9 @@ function findSemanticCacheHit(prompt: string, preset: ExecutionPreset): CacheEnt
 /** Ú153: Remote GPU Ollama Offload resolver */
 export function resolveEffectiveOllamaUrl(stateOverride?: NovaSwarmState): string {
   const s = stateOverride ?? getState();
-  const gpuNode = s.clusterNodes.find((n) => n.role === 'gpu_ollama' && n.status === 'online' && (n.ollamaUrl || n.url));
+  const gpuNode = s.clusterNodes.find(
+    (n) => n.role === 'gpu_ollama' && n.status === 'online' && (n.ollamaUrl || n.url)
+  );
   return gpuNode?.ollamaUrl?.trim() || gpuNode?.url?.trim() || s.settings.ollamaUrl;
 }
 
@@ -348,7 +462,12 @@ function releaseKeySlot(keyId: string): void {
   else activeKeyConcurrency.set(keyId, curr - 1);
 }
 
-function recordKeyUsage(provider: ProviderId, keyId: string, modelId: string, tokens: number): { rpm: number; tpm: number } {
+function recordKeyUsage(
+  provider: ProviderId,
+  keyId: string,
+  modelId: string,
+  tokens: number
+): { rpm: number; tpm: number } {
   const nowMs = Date.now();
   const pairKey = `${keyId}::${modelId || '*'}`;
   const reqs = (keyRpmUsage.get(pairKey) || []).filter((ts) => nowMs - ts < 60_000);
@@ -434,7 +553,11 @@ export function addProviderKeysBulk(input: {
   rawKeysText: string;
   labelPrefix?: string;
   projectId?: string;
-}): { added: ProviderKeyEntry[]; skippedDuplicates: number; geminiProjectReport?: GeminiProjectSharingReport } {
+}): {
+  added: ProviderKeyEntry[];
+  skippedDuplicates: number;
+  geminiProjectReport?: GeminiProjectSharingReport;
+} {
   const parts = input.rawKeysText
     .split(/[\r\n,;]+/)
     .map((x) => x.trim())
@@ -512,7 +635,9 @@ export function updateProviderKeyConfig(
 
 export function removeProviderKey(provider: ProviderId, keyId: string): void {
   updateState((s) => {
-    s.settings.providerKeys[provider] = s.settings.providerKeys[provider].filter((k) => k.id !== keyId);
+    s.settings.providerKeys[provider] = s.settings.providerKeys[provider].filter(
+      (k) => k.id !== keyId
+    );
     s.keyModelMatrix = (s.keyModelMatrix || []).filter((m) => m.keyId !== keyId);
   });
 }
@@ -528,7 +653,11 @@ export function resetProviderCooldowns(includeDailyExhausted = true): void {
       }
     }
     for (const m of s.keyModelMatrix || []) {
-      if (m.status === 'rpm_cooldown' || m.status === 'error' || (includeDailyExhausted && m.status === 'daily_exhausted')) {
+      if (
+        m.status === 'rpm_cooldown' ||
+        m.status === 'error' ||
+        (includeDailyExhausted && m.status === 'daily_exhausted')
+      ) {
         m.status = 'available';
         m.cooldownUntil = undefined;
         if (includeDailyExhausted) m.resetAt = undefined;
@@ -573,10 +702,16 @@ export function resolveEffectiveKeySecret(keyId: string): string {
 }
 
 export function extractQuotaFromHeaders(provider: ProviderId, headers: Headers): QuotaStatus {
-  const reqRem = headers.get('x-ratelimit-remaining-requests') ?? headers.get('anthropic-ratelimit-requests-remaining');
-  const reqLim = headers.get('x-ratelimit-limit-requests') ?? headers.get('anthropic-ratelimit-requests-limit');
-  const tokRem = headers.get('x-ratelimit-remaining-tokens') ?? headers.get('anthropic-ratelimit-tokens-remaining');
-  const reset = headers.get('x-ratelimit-reset-requests') ?? headers.get('anthropic-ratelimit-requests-reset');
+  const reqRem =
+    headers.get('x-ratelimit-remaining-requests') ??
+    headers.get('anthropic-ratelimit-requests-remaining');
+  const reqLim =
+    headers.get('x-ratelimit-limit-requests') ?? headers.get('anthropic-ratelimit-requests-limit');
+  const tokRem =
+    headers.get('x-ratelimit-remaining-tokens') ??
+    headers.get('anthropic-ratelimit-tokens-remaining');
+  const reset =
+    headers.get('x-ratelimit-reset-requests') ?? headers.get('anthropic-ratelimit-requests-reset');
 
   const hasRealHeader = reqRem !== null || reqLim !== null || tokRem !== null;
   return {
@@ -615,11 +750,18 @@ function buildDiscoveredMatrixEntry(input: {
   if (!input.key.enabled) {
     status = 'disabled_invalid';
     reason = input.key.disabledReason || 'Kulcs letiltva';
-  } else if (prev?.status === 'daily_exhausted' && (!prev.resetAt || Date.parse(prev.resetAt) > nowMs)) {
+  } else if (
+    prev?.status === 'daily_exhausted' &&
+    (!prev.resetAt || Date.parse(prev.resetAt) > nowMs)
+  ) {
     status = 'daily_exhausted';
     resetAt = prev.resetAt;
     reason = prev.reason;
-  } else if (prev?.status === 'rpm_cooldown' && prev.cooldownUntil && Date.parse(prev.cooldownUntil) > nowMs) {
+  } else if (
+    prev?.status === 'rpm_cooldown' &&
+    prev.cooldownUntil &&
+    Date.parse(prev.cooldownUntil) > nowMs
+  ) {
     status = 'rpm_cooldown';
     cooldownUntil = prev.cooldownUntil;
     reason = prev.reason;
@@ -646,7 +788,8 @@ function buildDiscoveredMatrixEntry(input: {
     requestsLastMinute: prev?.requestsLastMinute || 0,
     tokensLastMinute: prev?.tokensLastMinute || 0,
     rpmLimit: prev?.rpmLimit || input.key.rpmLimit || (input.provider === 'gemini' ? 15 : 60),
-    tpmLimit: prev?.tpmLimit || input.key.tpmLimit || (input.provider === 'gemini' ? 250_000 : 1_000_000),
+    tpmLimit:
+      prev?.tpmLimit || input.key.tpmLimit || (input.provider === 'gemini' ? 250_000 : 1_000_000),
     successCount: prev?.successCount || 0,
     failureCount: prev?.failureCount || 0,
     verificationPassCount: prev?.verificationPassCount || 0,
@@ -657,7 +800,11 @@ function buildDiscoveredMatrixEntry(input: {
   };
 }
 
-function handleDiscoveryAuthError(provider: ProviderId, key: ProviderKeyEntry, status: number): void {
+function handleDiscoveryAuthError(
+  provider: ProviderId,
+  key: ProviderKeyEntry,
+  status: number
+): void {
   if (status !== 401 && status !== 403) return;
   const reason = `HTTP ${status} automatikus tiltás modell-felderítés közben`;
   updateState((s) => {
@@ -731,7 +878,10 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
         };
         for (const m of data.models || []) {
           const cleanId = m.name.replace(/^models\//, '');
-          if (m.supportedGenerationMethods && !m.supportedGenerationMethods.some((g) => /generateContent|embedContent/i.test(g))) {
+          if (
+            m.supportedGenerationMethods &&
+            !m.supportedGenerationMethods.some((g) => /generateContent|embedContent/i.test(g))
+          ) {
             continue;
           }
           const pricing = classifyModelPricing(cleanId, 'gemini');
@@ -780,8 +930,12 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
       const completionPerToken = Number(m.pricing?.completion ?? NaN);
       const hasExactPrice = !Number.isNaN(promptPerToken) && !Number.isNaN(completionPerToken);
       const inputCostPer1M = hasExactPrice ? Number((promptPerToken * 1_000_000).toFixed(4)) : 0;
-      const outputCostPer1M = hasExactPrice ? Number((completionPerToken * 1_000_000).toFixed(4)) : 0;
-      const isFree = hasExactPrice ? inputCostPer1M === 0 && outputCostPer1M === 0 : /:free$/i.test(m.id);
+      const outputCostPer1M = hasExactPrice
+        ? Number((completionPerToken * 1_000_000).toFixed(4))
+        : 0;
+      const isFree = hasExactPrice
+        ? inputCostPer1M === 0 && outputCostPer1M === 0
+        : /:free$/i.test(m.id);
       const caps = inferCapabilitiesFromModelMeta({
         id: m.id,
         provider: 'openrouter',
@@ -812,7 +966,9 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
         s.quotas.openrouter = quota;
       });
       if (res.ok) {
-        const parsed = parseOpenRouterModels((await res.json()) as Parameters<typeof parseOpenRouterModels>[0]);
+        const parsed = parseOpenRouterModels(
+          (await res.json()) as Parameters<typeof parseOpenRouterModels>[0]
+        );
         for (const mod of parsed) {
           if (!isModelBlocked(mod.id, blocklist)) dedupModels.set(`openrouter::${mod.id}`, mod);
         }
@@ -833,14 +989,18 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
           s.quotas.openrouter = quota;
         });
         if (res.ok) {
-          const parsed = parseOpenRouterModels((await res.json()) as Parameters<typeof parseOpenRouterModels>[0]);
+          const parsed = parseOpenRouterModels(
+            (await res.json()) as Parameters<typeof parseOpenRouterModels>[0]
+          );
           for (const mod of parsed) registerForKey(key, mod);
         } else {
           handleDiscoveryAuthError('openrouter', key, res.status);
           errors.push(`[openrouter/${key.label}]: HTTP ${res.status}`);
         }
       } catch (err) {
-        errors.push(`[openrouter/${key.label}]: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(
+          `[openrouter/${key.label}]: ${err instanceof Error ? err.message : String(err)}`
+        );
       }
     }
   }
@@ -931,7 +1091,9 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
     failureCount: 0,
   };
   try {
-    const res = await fetchImpl(`${effectiveOllamaUrl}/api/tags`, { signal: AbortSignal.timeout(1800) });
+    const res = await fetchImpl(`${effectiveOllamaUrl}/api/tags`, {
+      signal: AbortSignal.timeout(1800),
+    });
     if (res.ok) {
       const data = (await res.json()) as { models?: Array<{ name: string }> };
       for (const m of data.models || []) {
@@ -964,7 +1126,10 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
     }
   } catch {
     if (state.settings.ollamaModel) {
-      const caps = inferCapabilitiesFromModelMeta({ id: state.settings.ollamaModel, provider: 'ollama' });
+      const caps = inferCapabilitiesFromModelMeta({
+        id: state.settings.ollamaModel,
+        provider: 'ollama',
+      });
       registerForKey(localVirtualKey, {
         id: state.settings.ollamaModel,
         name: `${state.settings.ollamaModel} (Ollama konfigurált)`,
@@ -1011,7 +1176,10 @@ export async function withOllamaMutex<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** M276: Compact verbose system instruction when targeting tiny 1.5B-3B local Ollama models */
-export function buildCompactLocalSystemPrompt(systemInstruction?: string, compact = false): string | undefined {
+export function buildCompactLocalSystemPrompt(
+  systemInstruction?: string,
+  compact = false
+): string | undefined {
   if (!systemInstruction || !compact) return systemInstruction;
   const cleaned = systemInstruction.replace(/\s+/g, ' ').trim();
   return cleaned.length > 650 ? `${cleaned.slice(0, 620)} ... [kompakt mód]` : cleaned;
@@ -1042,7 +1210,9 @@ export function parseSelfHealingJson<T = unknown>(rawText: string): T {
 }
 
 /** M41: Unload Ollama model from RAM immediately (keep_alive: 0) */
-export async function unloadOllamaModel(fetchImpl: typeof fetch = fetch): Promise<{ ok: boolean; model: string; message: string }> {
+export async function unloadOllamaModel(
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: boolean; model: string; message: string }> {
   const s = getState().settings;
   const baseUrl = resolveEffectiveOllamaUrl().replace(/\/$/, '');
   try {
@@ -1060,7 +1230,11 @@ export async function unloadOllamaModel(fetchImpl: typeof fetch = fetch): Promis
       return { ok: false, model: s.ollamaModel, message: `Ollama HTTP ${res.status}` };
     }
     lastOllamaActivityMs = 0;
-    return { ok: true, model: s.ollamaModel, message: `${s.ollamaModel} sikeresen kirakva a RAM-ból (keep_alive: 0).` };
+    return {
+      ok: true,
+      model: s.ollamaModel,
+      message: `${s.ollamaModel} sikeresen kirakva a RAM-ból (keep_alive: 0).`,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -1091,7 +1265,9 @@ export async function checkOllamaIdleUnload(fetchImpl: typeof fetch = fetch): Pr
 }
 
 /** M6: Warm up Ollama model into RAM for instant low-latency replies */
-export async function warmOllamaModel(fetchImpl: typeof fetch = fetch): Promise<{ ok: boolean; model: string; message: string; elapsedMs?: number }> {
+export async function warmOllamaModel(
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: boolean; model: string; message: string; elapsedMs?: number }> {
   const s = getState().settings;
   const baseUrl = resolveEffectiveOllamaUrl().replace(/\/$/, '');
   const t0 = Date.now();
@@ -1138,7 +1314,9 @@ export async function listInstalledOllamaModelsViaRouter(
     const data = (await res.json()) as { models?: Array<{ name?: string; size?: number }> };
     return {
       reachable: true,
-      models: (data.models || []).filter((m): m is { name: string; size?: number } => Boolean(m.name)),
+      models: (data.models || []).filter((m): m is { name: string; size?: number } =>
+        Boolean(m.name)
+      ),
     };
   } catch {
     return { reachable: false, models: [] };
@@ -1199,7 +1377,12 @@ export async function invokeOllamaBenchmarkDirect(
   const tokensPerSec =
     json.eval_count && json.eval_duration && json.eval_duration > 0
       ? Number((json.eval_count / (json.eval_duration / 1e9)).toFixed(2))
-      : Number(((Math.max(4, (json.response || '').split(/\s+/).length * 1.4)) / (latencyMs / 1000)).toFixed(2));
+      : Number(
+          (
+            Math.max(4, (json.response || '').split(/\s+/).length * 1.4) /
+            (latencyMs / 1000)
+          ).toFixed(2)
+        );
   lastOllamaActivityMs = Date.now();
   return {
     text: json.response || '',
@@ -1218,7 +1401,9 @@ export async function invokeMeshNodeViaRouter(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ text: string }> {
   const cleanUrl = input.url.replace(/\/+$/, '');
-  const targetUrl = input.isOllamaUrl ? `${cleanUrl}/api/generate` : `${cleanUrl}/v1/chat/completions`;
+  const targetUrl = input.isOllamaUrl
+    ? `${cleanUrl}/api/generate`
+    : `${cleanUrl}/v1/chat/completions`;
   const body = input.isOllamaUrl
     ? JSON.stringify({ model: input.model, prompt: input.prompt, stream: false })
     : JSON.stringify({ model: input.model, messages: [{ role: 'user', content: input.prompt }] });
@@ -1299,7 +1484,13 @@ export interface LlmInvokeResult {
   outputTokens?: number;
   cached?: boolean;
   toolCalls?: OpenAiToolCall[];
-  attempts: Array<{ provider: ProviderId; model: string; keyId: string; ok: boolean; error?: string }>;
+  attempts: Array<{
+    provider: ProviderId;
+    model: string;
+    keyId: string;
+    ok: boolean;
+    error?: string;
+  }>;
 }
 
 export interface ProviderCallParams {
@@ -1375,12 +1566,13 @@ export function selectModelForProvider(
 }
 
 export async function defaultCallProvider(params: ProviderCallParams): Promise<ProviderCallOutput> {
-  const temperature =
-    params.preset === 'precise' ? 0.1 : params.preset === 'deep' ? 0.45 : 0.7;
+  const temperature = params.preset === 'precise' ? 0.1 : params.preset === 'deep' ? 0.45 : 0.7;
 
   if (params.provider === 'gemini') {
     if (!params.model) {
-      throw new Error('Nincs felfedezett Gemini modell ehhez a kulcshoz — futtasd a Modellfelderítést!');
+      throw new Error(
+        'Nincs felfedezett Gemini modell ehhez a kulcshoz — futtasd a Modellfelderítést!'
+      );
     }
     const ai = new GoogleGenAI({
       apiKey: params.apiKey,
@@ -1397,7 +1589,9 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       }
     }
     if (params.audio) {
-      parts.push({ inlineData: { mimeType: params.audio.mimeType, data: params.audio.dataBase64 } });
+      parts.push({
+        inlineData: { mimeType: params.audio.mimeType, data: params.audio.dataBase64 },
+      });
     }
     const config: Record<string, unknown> = { temperature };
     if (params.systemInstruction) {
@@ -1468,7 +1662,8 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
     return {
       text: response.text ?? '',
       inputTokens: response.usageMetadata?.promptTokenCount ?? estimateTokens(params.prompt),
-      outputTokens: response.usageMetadata?.candidatesTokenCount ?? estimateTokens(response.text ?? ''),
+      outputTokens:
+        response.usageMetadata?.candidatesTokenCount ?? estimateTokens(response.text ?? ''),
       toolCalls: fnCalls && fnCalls.length > 0 ? fnCalls : undefined,
     };
   }
@@ -1491,10 +1686,14 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
           temperature,
         },
         messages: [
-          ...(params.systemInstruction ? [{ role: 'system', content: params.systemInstruction }] : []),
+          ...(params.systemInstruction
+            ? [{ role: 'system', content: params.systemInstruction }]
+            : []),
           userMsg,
         ],
-        ...(params.jsonMode || params.responseMimeType === 'application/json' ? { format: 'json' } : {}),
+        ...(params.jsonMode || params.responseMimeType === 'application/json'
+          ? { format: 'json' }
+          : {}),
         ...(params.tools && params.tools.length > 0 ? { tools: params.tools } : {}),
       }),
     });
@@ -1566,7 +1765,9 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
 
   if (params.provider === 'openrouter' || params.provider === 'openai') {
     if (!params.model) {
-      throw new Error(`Nincs felfedezett ${params.provider} modell ehhez a kulcshoz — futtasd a Modellfelderítést!`);
+      throw new Error(
+        `Nincs felfedezett ${params.provider} modell ehhez a kulcshoz — futtasd a Modellfelderítést!`
+      );
     }
     const url =
       params.provider === 'openrouter'
@@ -1589,7 +1790,9 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       temperature,
       stream: useStream,
       messages: [
-        ...(params.systemInstruction ? [{ role: 'system', content: params.systemInstruction }] : []),
+        ...(params.systemInstruction
+          ? [{ role: 'system', content: params.systemInstruction }]
+          : []),
         { role: 'user', content: userContent },
       ],
     };
@@ -1671,7 +1874,9 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
 
   // Anthropic
   if (!params.model) {
-    throw new Error('Nincs felfedezett Anthropic modell ehhez a kulcshoz — futtasd a Modellfelderítést!');
+    throw new Error(
+      'Nincs felfedezett Anthropic modell ehhez a kulcshoz — futtasd a Modellfelderítést!'
+    );
   }
   const anthropicContent: unknown =
     params.images && params.images.length > 0
@@ -1839,7 +2044,9 @@ export async function computeOllamaEmbedding(
 }
 
 /** Pick an enabled cloud key for media/transcription tasks with least-loaded rotation */
-function selectCloudKeyForMedia(provider: ProviderId): { entry: ProviderKeyEntry; secret: string } | null {
+function selectCloudKeyForMedia(
+  provider: ProviderId
+): { entry: ProviderKeyEntry; secret: string } | null {
   const state = getState();
   const pool = state.settings.providerKeys[provider] || [];
   const candidates = selectLeastLoadedKeysForModel({
@@ -1912,7 +2119,9 @@ export async function generateImageArtifactWithGemini(params: {
     }
 
     if (!b64) {
-      throw new Error('A Gemini képgeneráló modell nem adott vissza képadatot (ellenőrizd a jogosultságot vagy promptot).');
+      throw new Error(
+        'A Gemini képgeneráló modell nem adott vissza képadatot (ellenőrizd a jogosultságot vagy promptot).'
+      );
     }
 
     recordKeyUsage('gemini', picked.entry.id, chosenModel, estimateTokens(params.prompt));
@@ -2000,13 +2209,23 @@ export async function transcribeAudioBuffer(params: {
   // 1. Probe local whisper binary for zero-cost offline transcription
   for (const bin of ['whisper-cli', 'whisper']) {
     try {
-      const which = execFileSync('which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const which = execFileSync('which', [bin], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
       if (which) {
-        const ext = params.mimeType.includes('wav') ? '.wav' : params.mimeType.includes('ogg') ? '.ogg' : '.webm';
+        const ext = params.mimeType.includes('wav')
+          ? '.wav'
+          : params.mimeType.includes('ogg')
+            ? '.ogg'
+            : '.webm';
         const tmpFile = path.join(os.tmpdir(), `ns-audio-${Date.now()}${ext}`);
         fs.writeFileSync(tmpFile, buf);
         try {
-          const out = spawnSync(which, [tmpFile, '--output_format', 'txt'], { encoding: 'utf8', timeout: 25000 });
+          const out = spawnSync(which, [tmpFile, '--output_format', 'txt'], {
+            encoding: 'utf8',
+            timeout: 25000,
+          });
           if (out.status === 0 && out.stdout?.trim()) {
             return { text: out.stdout.trim(), engine: `local:${bin}` };
           }
@@ -2022,7 +2241,9 @@ export async function transcribeAudioBuffer(params: {
   // 2. Fallback to Gemini cloud multimodal transcription through router pool
   const picked = selectCloudKeyForMedia('gemini');
   if (!picked) {
-    throw new Error('Sem lokális whisper bináris, sem aktív Gemini API kulcs nem érhető el a hangátíráshoz.');
+    throw new Error(
+      'Sem lokális whisper bináris, sem aktív Gemini API kulcs nem érhető el a hangátíráshoz.'
+    );
   }
   const audioModelCandidates = getState().discoveredModels.filter(
     (m) => m.provider === 'gemini' && (m.capabilities?.audio || /flash/i.test(m.id))
@@ -2041,7 +2262,9 @@ export async function transcribeAudioBuffer(params: {
         {
           role: 'user',
           parts: [
-            { text: 'Írd le pontosan szó szerint a hangfelvételt magyarul vagy az elhangzott nyelven. Csak a szöveget add vissza.' },
+            {
+              text: 'Írd le pontosan szó szerint a hangfelvételt magyarul vagy az elhangzott nyelven. Csak a szöveget add vissza.',
+            },
             { inlineData: { mimeType: params.mimeType || 'audio/webm', data: params.dataBase64 } },
           ],
         },
@@ -2081,7 +2304,13 @@ export async function describeImageWithVisionRouter(params: {
   mimeType: string;
   prompt?: string;
   allowCloudFallback?: boolean;
-}): Promise<{ altText: string; detailedDescription: string; tags: string[]; engine: string; localOnly: boolean }> {
+}): Promise<{
+  altText: string;
+  detailedDescription: string;
+  tags: string[];
+  engine: string;
+  localOnly: boolean;
+}> {
   const s = getState();
   const visionPrompt =
     params.prompt?.trim() ||
@@ -2111,7 +2340,10 @@ export async function describeImageWithVisionRouter(params: {
         const d = (await r.json()) as { response?: string };
         const raw = (d.response || '').trim();
         if (raw) {
-          const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const lines = raw
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean);
           const altText = lines[0]?.slice(0, 140) || raw.slice(0, 140);
           return {
             altText,
@@ -2145,7 +2377,12 @@ export async function describeImageWithVisionRouter(params: {
               role: 'user',
               parts: [
                 { text: visionPrompt },
-                { inlineData: { mimeType: params.mimeType || 'image/png', data: params.imageBase64 } },
+                {
+                  inlineData: {
+                    mimeType: params.mimeType || 'image/png',
+                    data: params.imageBase64,
+                  },
+                },
               ],
             },
           ],
@@ -2168,10 +2405,14 @@ export async function describeImageWithVisionRouter(params: {
     }
   }
 
-  throw new Error('Sem aktív helyi Ollama vision modell, sem felhős tartalék nem adott képleírást.');
+  throw new Error(
+    'Sem aktív helyi Ollama vision modell, sem felhős tartalék nem adott képleírást.'
+  );
 }
 
-export function getModelRankingsPreview(taskType: TaskType = 'simple_fast'): RankedModelCandidate[] {
+export function getModelRankingsPreview(
+  taskType: TaskType = 'simple_fast'
+): RankedModelCandidate[] {
   const s = getState();
   return rankModelsForTask({
     state: s,
@@ -2211,7 +2452,12 @@ export async function processLlmRequestQueueTick(deps: RouterDependencies = {}):
       }
     });
 
-    const res = await invokeWithFailoverInternal({ ...job.req, bypassCache: true }, deps, undefined, true);
+    const res = await invokeWithFailoverInternal(
+      { ...job.req, bypassCache: true },
+      deps,
+      undefined,
+      true
+    );
     if (!res.queued) {
       completed += 1;
       const idx = pendingLlmQueue.findIndex((x) => x.summary.id === job.summary.id);
@@ -2330,7 +2576,12 @@ async function invokeWithFailoverInternal(
   // Per-Agent Daily Budget check
   if (req.agentId) {
     const ag = state.agents.find((a) => a.id === req.agentId);
-    if (ag && ag.dailyBudgetUsd && ag.dailyBudgetUsd > 0 && (ag.dailySpendUsd ?? 0) >= ag.dailyBudgetUsd) {
+    if (
+      ag &&
+      ag.dailyBudgetUsd &&
+      ag.dailyBudgetUsd > 0 &&
+      (ag.dailySpendUsd ?? 0) >= ag.dailyBudgetUsd
+    ) {
       throw new Error(
         `Az ágens (${ag.name}) napi költségkerete elérve ($${(ag.dailySpendUsd ?? 0).toFixed(4)} / $${ag.dailyBudgetUsd.toFixed(2)}).`
       );
@@ -2402,7 +2653,9 @@ async function invokeWithFailoverInternal(
     ttftMs?: number
   ) => {
     updateState((s) => {
-      s.gatewayAnalytics.providerHealth = s.gatewayAnalytics.providerHealth || ({} as NonNullable<typeof s.gatewayAnalytics.providerHealth>);
+      s.gatewayAnalytics.providerHealth =
+        s.gatewayAnalytics.providerHealth ||
+        ({} as NonNullable<typeof s.gatewayAnalytics.providerHealth>);
       const curr = s.gatewayAnalytics.providerHealth[provider] || {
         provider,
         totalCalls: 0,
@@ -2422,11 +2675,15 @@ async function invokeWithFailoverInternal(
         const okCount = Math.max(1, curr.totalCalls - curr.failedCalls);
         curr.avgLatencyMs = Math.round((curr.avgLatencyMs * (okCount - 1) + latencyMs) / okCount);
         if (typeof ttftMs === 'number') {
-          curr.avgTtftMs = Math.round(((curr.avgTtftMs ?? ttftMs) * (okCount - 1) + ttftMs) / okCount);
+          curr.avgTtftMs = Math.round(
+            ((curr.avgTtftMs ?? ttftMs) * (okCount - 1) + ttftMs) / okCount
+          );
         }
         if (outputTokens > 0 && latencyMs > 0) {
           const tps = Number(((outputTokens / latencyMs) * 1000).toFixed(1));
-          curr.avgTokensPerSec = Number((((curr.avgTokensPerSec ?? tps) * (okCount - 1) + tps) / okCount).toFixed(1));
+          curr.avgTokensPerSec = Number(
+            (((curr.avgTokensPerSec ?? tps) * (okCount - 1) + tps) / okCount).toFixed(1)
+          );
         }
       }
       s.gatewayAnalytics.providerHealth[provider] = curr;
@@ -2441,7 +2698,8 @@ async function invokeWithFailoverInternal(
     ? state.settings.ollamaModel
     : req.preferredModel || agentRef?.modelId || undefined;
 
-  const estimatedPromptTokens = estimateTokens(req.prompt) + estimateTokens(req.systemInstruction || '');
+  const estimatedPromptTokens =
+    estimateTokens(req.prompt) + estimateTokens(req.systemInstruction || '');
   const rankedModels = rankModelsForTask({
     state: forceOllama
       ? { ...state, settings: { ...state.settings, ollamaOnlyMode: true } }
@@ -2465,7 +2723,12 @@ async function invokeWithFailoverInternal(
 
   const primaryTop = rankedModels[0] || {
     provider: state.settings.primaryProvider,
-    modelId: selectModelForProvider(state.settings.primaryProvider, req.complexity ?? 'simple', state, req.preferredModel),
+    modelId: selectModelForProvider(
+      state.settings.primaryProvider,
+      req.complexity ?? 'simple',
+      state,
+      req.preferredModel
+    ),
   };
 
   if (allowCache) {
@@ -2480,7 +2743,9 @@ async function invokeWithFailoverInternal(
     if (cached && cached.expiresAt > Date.now()) {
       updateState((s) => {
         s.gatewayAnalytics.cacheHits += 1;
-        s.gatewayAnalytics.savedUsd = Number((s.gatewayAnalytics.savedUsd + cached.estimatedCostUsd).toFixed(6));
+        s.gatewayAnalytics.savedUsd = Number(
+          (s.gatewayAnalytics.savedUsd + cached.estimatedCostUsd).toFixed(6)
+        );
       });
       appendRoutedCallLog({
         taskType,
@@ -2512,7 +2777,9 @@ async function invokeWithFailoverInternal(
         strictVerificationRequired: false,
         costUsd: 0,
         cached: true,
-        attempts: [{ provider: cached.provider, model: cached.model, keyId: 'cache-lru', ok: true }],
+        attempts: [
+          { provider: cached.provider, model: cached.model, keyId: 'cache-lru', ok: true },
+        ],
       };
     }
     updateState((s) => {
@@ -2534,7 +2801,9 @@ async function invokeWithFailoverInternal(
       selectModelForProvider(provider, req.complexity ?? 'simple', state, req.preferredModel);
     const pricing = classifyModelPricing(model, provider);
     const contextWin =
-      provider === 'ollama' ? state.settings.ollamaNumCtx || 2048 : cand.contextWindow || pricing.contextWindow;
+      provider === 'ollama'
+        ? state.settings.ollamaNumCtx || 2048
+        : cand.contextWindow || pricing.contextWindow;
     const diet = applyContextDiet(req.prompt, contextWin);
 
     if (provider === 'ollama') {
@@ -2544,7 +2813,12 @@ async function invokeWithFailoverInternal(
         Boolean(state.settings.compactLocalPrompt)
       );
       const isDegradedFallback =
-        sawCloudAttempt || state.settings.primaryProvider !== 'ollama' || Boolean(state.settings.dailyCostLimitEnabled && state.settings.dailySpendUsd >= state.settings.dailyCostLimitUsd);
+        sawCloudAttempt ||
+        state.settings.primaryProvider !== 'ollama' ||
+        Boolean(
+          state.settings.dailyCostLimitEnabled &&
+          state.settings.dailySpendUsd >= state.settings.dailyCostLimitUsd
+        );
       const strictVerificationRequired = true;
       try {
         const res = await withOllamaMutex(() =>
@@ -2570,10 +2844,18 @@ async function invokeWithFailoverInternal(
         );
         lastOllamaActivityMs = Date.now();
         const elapsed = Math.max(1, Date.now() - t0);
-        recordProviderHealth('ollama', true, elapsed, res.outputTokens ?? estimateTokens(res.text), elapsed);
+        recordProviderHealth(
+          'ollama',
+          true,
+          elapsed,
+          res.outputTokens ?? estimateTokens(res.text),
+          elapsed
+        );
         const outGuard = evaluateGuardrails(res.text, 'output', state.settings);
         attempts.push({ provider, model, keyId: 'local-ollama', ok: true });
-        const reasonOut = switchReason || (isDegradedFallback ? 'felhő kvóta kimerült -> helyi Ollama (degraded)' : cand.reason);
+        const reasonOut =
+          switchReason ||
+          (isDegradedFallback ? 'felhő kvóta kimerült -> helyi Ollama (degraded)' : cand.reason);
         appendRoutedCallLog({
           taskType,
           provider,
@@ -2635,7 +2917,9 @@ async function invokeWithFailoverInternal(
       if (pool.filter((k) => k.enabled).length === 0) {
         failureSummaries.push(`[${provider}]: nincs konfigurált aktív API kulcs`);
       } else {
-        failureSummaries.push(`[${provider}/${model || 'auto'}]: minden kulcs pihenőn / napi limiten`);
+        failureSummaries.push(
+          `[${provider}/${model || 'auto'}]: minden kulcs pihenőn / napi limiten`
+        );
       }
       continue;
     }
@@ -2683,7 +2967,12 @@ async function invokeWithFailoverInternal(
 
             const latencyMs = Math.max(1, Date.now() - t0);
             recordProviderHealth(provider, true, latencyMs, res.outputTokens, latencyMs);
-            recordKeyUsage(provider, keyCand.key.id, model, (res.inputTokens || 0) + (res.outputTokens || 0));
+            recordKeyUsage(
+              provider,
+              keyCand.key.id,
+              model,
+              (res.inputTokens || 0) + (res.outputTokens || 0)
+            );
 
             const outGuard = evaluateGuardrails(res.text, 'output', currentSnapshot.settings);
             const costUsd = Number(
@@ -2714,13 +3003,18 @@ async function invokeWithFailoverInternal(
               if (res.headers) {
                 s.quotas[provider] = extractQuotaFromHeaders(provider, res.headers);
               }
-              const mat = s.keyModelMatrix?.find((m) => m.keyId === keyCand.key.id && m.modelId === model);
+              const mat = s.keyModelMatrix?.find(
+                (m) => m.keyId === keyCand.key.id && m.modelId === model
+              );
               if (mat) {
                 mat.status = 'available';
                 mat.cooldownUntil = undefined;
                 mat.reason = undefined;
                 mat.successCount = (mat.successCount || 0) + 1;
-                mat.avgLatencyMs = mat.avgLatencyMs > 0 ? Math.round((mat.avgLatencyMs * 0.7) + (latencyMs * 0.3)) : latencyMs;
+                mat.avgLatencyMs =
+                  mat.avgLatencyMs > 0
+                    ? Math.round(mat.avgLatencyMs * 0.7 + latencyMs * 0.3)
+                    : latencyMs;
               }
             });
 
@@ -2742,7 +3036,8 @@ async function invokeWithFailoverInternal(
                 provider,
                 model,
                 estimatedCostUsd: costUsd,
-                expiresAt: Date.now() + Math.max(10, currentSnapshot.settings.responseCacheTtlSec) * 1000,
+                expiresAt:
+                  Date.now() + Math.max(10, currentSnapshot.settings.responseCacheTtlSec) * 1000,
                 normPrompt,
                 trigrams: computeTrigramFreq(normPrompt),
                 preset: effectivePreset,
@@ -2804,7 +3099,9 @@ async function invokeWithFailoverInternal(
 
             if (classified.kind === 'auth_invalid') {
               updateState((s) => {
-                const keyRef = s.settings.providerKeys[provider].find((k) => k.id === keyCand.key.id);
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
                 if (keyRef) {
                   keyRef.enabled = false;
                   keyRef.failureCount += 1;
@@ -2835,14 +3132,19 @@ async function invokeWithFailoverInternal(
                 .catch(() => {});
               switchReason = `${keyCand.key.label} 401/403 letiltva -> következő kulcs`;
             } else if (classified.kind === 'daily_exhausted') {
-              const resetIso = classified.resetAtIso || new Date(Date.now() + 3_600_000).toISOString();
+              const resetIso =
+                classified.resetAtIso || new Date(Date.now() + 3_600_000).toISOString();
               updateState((s) => {
-                const keyRef = s.settings.providerKeys[provider].find((k) => k.id === keyCand.key.id);
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
                 if (keyRef) {
                   keyRef.failureCount += 1;
                   keyRef.lastError = msg;
                 }
-                const matEntries = (s.keyModelMatrix || []).filter((m) => m.keyId === keyCand.key.id);
+                const matEntries = (s.keyModelMatrix || []).filter(
+                  (m) => m.keyId === keyCand.key.id
+                );
                 const mat = matEntries.find((m) => m.modelId === model);
                 if (mat) {
                   mat.status = 'daily_exhausted';
@@ -2850,7 +3152,10 @@ async function invokeWithFailoverInternal(
                   mat.reason = classified.reason;
                   mat.failureCount = (mat.failureCount || 0) + 1;
                 }
-                if (matEntries.length === 0 || matEntries.every((m) => m.status === 'daily_exhausted')) {
+                if (
+                  matEntries.length === 0 ||
+                  matEntries.every((m) => m.status === 'daily_exhausted')
+                ) {
                   if (keyRef) keyRef.dailyExhaustedUntil = resetIso;
                 }
               });
@@ -2858,13 +3163,17 @@ async function invokeWithFailoverInternal(
             } else if (classified.kind === 'rpm_cooldown') {
               const untilIso = new Date(Date.now() + classified.retryAfterMs).toISOString();
               updateState((s) => {
-                const keyRef = s.settings.providerKeys[provider].find((k) => k.id === keyCand.key.id);
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
                 if (keyRef) {
                   keyRef.failureCount += 1;
                   keyRef.lastError = msg;
                   keyRef.cooldownUntil = untilIso;
                 }
-                const mat = s.keyModelMatrix?.find((m) => m.keyId === keyCand.key.id && m.modelId === model);
+                const mat = s.keyModelMatrix?.find(
+                  (m) => m.keyId === keyCand.key.id && m.modelId === model
+                );
                 if (mat) {
                   mat.status = 'rpm_cooldown';
                   mat.cooldownUntil = untilIso;
@@ -2875,7 +3184,9 @@ async function invokeWithFailoverInternal(
               switchReason = `${keyCand.key.label} (${classified.reason}) -> váltás`;
             } else if (classified.kind === 'transient_5xx') {
               updateState((s) => {
-                const keyRef = s.settings.providerKeys[provider].find((k) => k.id === keyCand.key.id);
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
                 if (keyRef) {
                   keyRef.failureCount += 1;
                   keyRef.lastError = msg;
@@ -2884,7 +3195,9 @@ async function invokeWithFailoverInternal(
               switchReason = `${keyCand.key.label} 5xx átmeneti hiba -> következő`;
             } else {
               updateState((s) => {
-                const keyRef = s.settings.providerKeys[provider].find((k) => k.id === keyCand.key.id);
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
                 if (keyRef) {
                   keyRef.failureCount += 1;
                   keyRef.lastError = msg;
@@ -2907,7 +3220,8 @@ async function invokeWithFailoverInternal(
   // All models, keys & local Ollama exhausted -> Enqueue cleanly instead of throwing unhandled exception!
   const latestState = getState();
   const readyAtIso = findEarliestReadyAtIso(latestState);
-  const errorSummary = failureSummaries.join(' | ') || 'Minden elérhető AI modell és kulcs ideiglenesen kimerült.';
+  const errorSummary =
+    failureSummaries.join(' | ') || 'Minden elérhető AI modell és kulcs ideiglenesen kimerült.';
   const queueId = `llmq-${crypto.randomUUID().slice(0, 8)}`;
 
   if (!fromQueueRetry) {
@@ -3014,7 +3328,13 @@ export async function listOllamaModelsViaRouter(fetchFn: typeof fetch = fetch): 
   try {
     const resp = await fetchFn(`${ollamaUrl}/api/tags`, { signal: AbortSignal.timeout(3500) });
     if (!resp.ok) {
-      return { ollamaUrl, ok: false, status: resp.status, models: [], error: `Ollama HTTP ${resp.status}` };
+      return {
+        ollamaUrl,
+        ok: false,
+        status: resp.status,
+        models: [],
+        error: `Ollama HTTP ${resp.status}`,
+      };
     }
     const data = (await resp.json()) as {
       models?: Array<{
@@ -3050,5 +3370,3 @@ export async function deleteOllamaModelViaRouter(
   });
   return { ok: resp.ok, status: resp.status };
 }
-
-

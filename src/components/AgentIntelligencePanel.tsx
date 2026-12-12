@@ -36,7 +36,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
   const { tx, intlLocale } = useLocale();
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [subSection, setSubSection] = useState<'goals_eisenhower' | 'reflection_postmortem' | 'planning_context' | 'uncertainty_handoff'>('goals_eisenhower');
+  const [subSection, setSubSection] = useState<
+    'goals_eisenhower' | 'reflection_postmortem' | 'planning_context' | 'uncertainty_handoff'
+  >('goals_eisenhower');
 
   const [goals, setGoals] = useState<HierarchicalGoalNode[]>([]);
   const [reflections, setReflections] = useState<AgentReflectionNote[]>([]);
@@ -149,7 +151,10 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
     }
   };
 
-  const handleGoalStatus = async (goalId: string, status: NonNullable<HierarchicalGoalNode['status']>) => {
+  const handleGoalStatus = async (
+    goalId: string,
+    status: NonNullable<HierarchicalGoalNode['status']>
+  ) => {
     const res = await fetch(`/api/batch03/agents/goals/${goalId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -231,7 +236,11 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
     const res = await fetch('/api/batch03/agents/duration-estimate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category: durCategory, taskTitle: durTitle, baselineMinutes: durBaseline }),
+      body: JSON.stringify({
+        category: durCategory,
+        taskTitle: durTitle,
+        baselineMinutes: durBaseline,
+      }),
     });
     if (res.ok) {
       setDurTitle('');
@@ -305,7 +314,12 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
     const res = await fetch('/api/batch03/agents/handoffs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromAgentId: hoFrom, toAgentId: hoTo, taskTitle: hoTitle, summary: hoSummary }),
+      body: JSON.stringify({
+        fromAgentId: hoFrom,
+        toAgentId: hoTo,
+        taskTitle: hoTitle,
+        summary: hoSummary,
+      }),
     });
     if (res.ok) {
       setHoTitle('');
@@ -323,7 +337,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
             {tx('Ágens-intelligencia, Tervezés és Önreflexió')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Célfák, Eisenhower prioritások, A/B terv verifikációval, kontextus-csomagoló és átadási napló.')}
+            {tx(
+              'Célfák, Eisenhower prioritások, A/B terv verifikációval, kontextus-csomagoló és átadási napló.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -360,7 +376,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {subSection === 'goals_eisenhower' && (
@@ -383,7 +401,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   value={goalHorizon}
-                  onChange={(e) => setGoalHorizon(e.target.value as HierarchicalGoalNode['horizon'])}
+                  onChange={(e) =>
+                    setGoalHorizon(e.target.value as HierarchicalGoalNode['horizon'])
+                  }
                   className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
                 >
                   <option value="weekly">{tx('Heti')}</option>
@@ -398,7 +418,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 >
                   <option value="">{tx('Főcél (nincs szülő)')}</option>
                   {goals.map((g) => (
-                    <option key={g.id} value={g.id}>{g.title}</option>
+                    <option key={g.id} value={g.id}>
+                      {g.title}
+                    </option>
                   ))}
                 </select>
                 <select
@@ -408,7 +430,9 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 >
                   <option value="">{tx('Nincs előfeltétel')}</option>
                   {goals.map((g) => (
-                    <option key={g.id} value={g.id}>{tx('Előfeltétel')}: {g.title}</option>
+                    <option key={g.id} value={g.id}>
+                      {tx('Előfeltétel')}: {g.title}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -424,13 +448,23 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 <p className="text-xs text-slate-500">{tx('Még nincs felvett célfa csomópont.')}</p>
               ) : (
                 goals.map((g) => (
-                  <div key={g.id} className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-1">
+                  <div
+                    key={g.id}
+                    className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-1"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{g.title}</span>
-                      <span className="font-mono tabular-nums text-slate-500">{g.status || 'pending'} · {g.progressPercent}%</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {g.title}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-500">
+                        {g.status || 'pending'} · {g.progressPercent}%
+                      </span>
                     </div>
                     <div className="text-[11px] text-slate-500 font-mono">
-                      {g.horizon} {g.dependsOnGoalIds && g.dependsOnGoalIds.length > 0 ? `· függ: ${g.dependsOnGoalIds.join(', ')}` : ''}
+                      {g.horizon}{' '}
+                      {g.dependsOnGoalIds && g.dependsOnGoalIds.length > 0
+                        ? `· függ: ${g.dependsOnGoalIds.join(', ')}`
+                        : ''}
                     </div>
                     <div className="flex gap-1.5 pt-1">
                       <button
@@ -480,12 +514,30 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
               />
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <label className="space-y-1">
-                  <span className="text-slate-500">{tx('Sürgősség (1-10)')}: {eisUrgency}</span>
-                  <input type="range" min={1} max={10} value={eisUrgency} onChange={(e) => setEisUrgency(Number(e.target.value))} className="w-full" />
+                  <span className="text-slate-500">
+                    {tx('Sürgősség (1-10)')}: {eisUrgency}
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={eisUrgency}
+                    onChange={(e) => setEisUrgency(Number(e.target.value))}
+                    className="w-full"
+                  />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-500">{tx('Fontosság (1-10)')}: {eisImportance}</span>
-                  <input type="range" min={1} max={10} value={eisImportance} onChange={(e) => setEisImportance(Number(e.target.value))} className="w-full" />
+                  <span className="text-slate-500">
+                    {tx('Fontosság (1-10)')}: {eisImportance}
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={eisImportance}
+                    onChange={(e) => setEisImportance(Number(e.target.value))}
+                    className="w-full"
+                  />
                 </label>
               </div>
               <button
@@ -497,10 +549,17 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
             </form>
             <div className="space-y-1.5 max-h-80 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
               {eisenhowerItems.map((it) => (
-                <div key={it.id} className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
+                <div
+                  key={it.id}
+                  className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
+                >
                   <div className="flex justify-between gap-2 font-mono tabular-nums">
-                    <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">{it.title}</span>
-                    <span className="text-slate-500">{it.quadrant} · {it.priorityScore}p</span>
+                    <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">
+                      {it.title}
+                    </span>
+                    <span className="text-slate-500">
+                      {it.quadrant} · {it.priorityScore}p
+                    </span>
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">{it.recommendedAction}</div>
                 </div>
@@ -527,12 +586,16 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                   className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
                 >
                   {agents.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
                   ))}
                 </select>
                 <select
                   value={reflOutcome}
-                  onChange={(e) => setReflOutcome(e.target.value as 'success' | 'partial' | 'failed')}
+                  onChange={(e) =>
+                    setReflOutcome(e.target.value as 'success' | 'partial' | 'failed')
+                  }
                   className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
                 >
                   <option value="success">{tx('Sikeres')}</option>
@@ -540,20 +603,56 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                   <option value="failed">{tx('Sikertelen')}</option>
                 </select>
               </div>
-              <input type="text" value={reflTitle} onChange={(e) => setReflTitle(e.target.value)} placeholder={tx('Feladat címe')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <input type="text" value={reflWell} onChange={(e) => setReflWell(e.target.value)} placeholder={tx('Mi ment jól?')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <input type="text" value={reflWrong} onChange={(e) => setReflWrong(e.target.value)} placeholder={tx('Mi ment rosszul / elakadás?')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <input type="text" value={reflLesson} onChange={(e) => setReflLesson(e.target.value)} placeholder={tx('Tanulság a következő alkalomra')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <input
+                type="text"
+                value={reflTitle}
+                onChange={(e) => setReflTitle(e.target.value)}
+                placeholder={tx('Feladat címe')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <input
+                type="text"
+                value={reflWell}
+                onChange={(e) => setReflWell(e.target.value)}
+                placeholder={tx('Mi ment jól?')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <input
+                type="text"
+                value={reflWrong}
+                onChange={(e) => setReflWrong(e.target.value)}
+                placeholder={tx('Mi ment rosszul / elakadás?')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <input
+                type="text"
+                value={reflLesson}
+                onChange={(e) => setReflLesson(e.target.value)}
+                placeholder={tx('Tanulság a következő alkalomra')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
                 {tx('Önreflexió Mentése')}
               </button>
             </form>
             <div className="space-y-2 max-h-60 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
               {reflections.map((r) => (
-                <div key={r.id} className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
-                  <div className="font-semibold text-slate-900 dark:text-slate-100">{r.taskTitle} · {r.outcome}</div>
-                  <div className="text-slate-600 dark:text-slate-300 mt-0.5">+ {r.wentWell} | - {r.wentWrong}</div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">{r.lessonLearned}</div>
+                <div
+                  key={r.id}
+                  className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
+                >
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {r.taskTitle} · {r.outcome}
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 mt-0.5">
+                    + {r.wentWell} | - {r.wentWrong}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                    {r.lessonLearned}
+                  </div>
                 </div>
               ))}
             </div>
@@ -567,19 +666,39 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
               </h3>
             </div>
             <form onSubmit={handleGeneratePostMortem} className="space-y-2">
-              <input type="text" value={pmTitle} onChange={(e) => setPmTitle(e.target.value)} placeholder={tx('Bukott feladat neve')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <textarea rows={2} value={pmError} onChange={(e) => setPmError(e.target.value)} placeholder={tx('Hibaüzenet vagy tünet (pl. ETIMEDOUT / 403 Unauthorized)...')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <input
+                type="text"
+                value={pmTitle}
+                onChange={(e) => setPmTitle(e.target.value)}
+                placeholder={tx('Bukott feladat neve')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <textarea
+                rows={2}
+                value={pmError}
+                onChange={(e) => setPmError(e.target.value)}
+                placeholder={tx('Hibaüzenet vagy tünet (pl. ETIMEDOUT / 403 Unauthorized)...')}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
                 {tx('Post-Mortem Generálása')}
               </button>
             </form>
             <div className="space-y-2 max-h-60 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
               {postMortems.map((pm) => (
-                <div key={pm.id} className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-1">
+                <div
+                  key={pm.id}
+                  className="p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-1"
+                >
                   <div className="font-semibold text-slate-900 dark:text-slate-100">{pm.title}</div>
                   <div className="text-slate-600 dark:text-slate-300">{pm.rootCause}</div>
                   <ul className="list-disc pl-4 text-[11px] text-slate-500">
-                    {pm.remediationSteps.map((s, idx) => <li key={idx}>{s}</li>)}
+                    {pm.remediationSteps.map((s, idx) => (
+                      <li key={idx}>{s}</li>
+                    ))}
                   </ul>
                 </div>
               ))}
@@ -598,20 +717,51 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                   {tx('Tanuló Feladat-időbecslő (Becsült vs Valós)')}
                 </h3>
               </div>
-              <form onSubmit={handleEstimateDuration} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input type="text" value={durCategory} onChange={(e) => setDurCategory(e.target.value)} placeholder={tx('Kategória')} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-                <input type="text" value={durTitle} onChange={(e) => setDurTitle(e.target.value)} placeholder={tx('Feladat')} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-                <input type="number" min={1} value={durBaseline} onChange={(e) => setDurBaseline(Number(e.target.value) || 15)} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums" />
-                <button type="submit" className="sm:col-span-3 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <form
+                onSubmit={handleEstimateDuration}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+              >
+                <input
+                  type="text"
+                  value={durCategory}
+                  onChange={(e) => setDurCategory(e.target.value)}
+                  placeholder={tx('Kategória')}
+                  className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                />
+                <input
+                  type="text"
+                  value={durTitle}
+                  onChange={(e) => setDurTitle(e.target.value)}
+                  placeholder={tx('Feladat')}
+                  className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  value={durBaseline}
+                  onChange={(e) => setDurBaseline(Number(e.target.value) || 15)}
+                  className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums"
+                />
+                <button
+                  type="submit"
+                  className="sm:col-span-3 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
                   {tx('Időbecslés Létrehozása')}
                 </button>
               </form>
               <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
                 {durationEstimates.map((d) => (
-                  <div key={d.id} className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs space-y-1 font-mono tabular-nums">
+                  <div
+                    key={d.id}
+                    className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs space-y-1 font-mono tabular-nums"
+                  >
                     <div className="flex justify-between">
-                      <span className="font-sans font-semibold">{d.taskTitle} ({d.category})</span>
-                      <span>{tx('Becsült')}: {d.estimatedMinutes}p · {d.learnedMultiplierAfter}x</span>
+                      <span className="font-sans font-semibold">
+                        {d.taskTitle} ({d.category})
+                      </span>
+                      <span>
+                        {tx('Becsült')}: {d.estimatedMinutes}p · {d.learnedMultiplierAfter}x
+                      </span>
                     </div>
                     {d.actualMinutes === null ? (
                       <div className="flex items-center gap-2">
@@ -619,7 +769,12 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                           type="number"
                           min={1}
                           value={actualMinutesMap[d.id] ?? d.estimatedMinutes}
-                          onChange={(e) => setActualMinutesMap((m) => ({ ...m, [d.id]: Number(e.target.value) || 1 }))}
+                          onChange={(e) =>
+                            setActualMinutesMap((m) => ({
+                              ...m,
+                              [d.id]: Number(e.target.value) || 1,
+                            }))
+                          }
                           className="w-20 px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
                         />
                         <button
@@ -648,16 +803,33 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 </h3>
               </div>
               <form onSubmit={handlePackContext} className="flex flex-wrap gap-2">
-                <input type="text" value={ctxQuery} onChange={(e) => setCtxQuery(e.target.value)} placeholder={tx('Keresési téma / kontextus')} className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-                <input type="number" min={50} max={32000} value={ctxBudget} onChange={(e) => setCtxBudget(Number(e.target.value) || 500)} className="w-24 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums" />
-                <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+                <input
+                  type="text"
+                  value={ctxQuery}
+                  onChange={(e) => setCtxQuery(e.target.value)}
+                  placeholder={tx('Keresési téma / kontextus')}
+                  className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                />
+                <input
+                  type="number"
+                  min={50}
+                  max={32000}
+                  value={ctxBudget}
+                  onChange={(e) => setCtxBudget(Number(e.target.value) || 500)}
+                  className="w-24 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
                   {tx('Csomagolás')}
                 </button>
               </form>
               {packedCtx && (
                 <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
                   <div className="font-mono tabular-nums text-slate-500">
-                    {packedCtx.usedTokens}/{packedCtx.tokenBudget} token · {packedCtx.items.length} {tx('kiválasztva')} · {packedCtx.droppedCount} {tx('kihagyva')}
+                    {packedCtx.usedTokens}/{packedCtx.tokenBudget} token · {packedCtx.items.length}{' '}
+                    {tx('kiválasztva')} · {packedCtx.droppedCount} {tx('kihagyva')}
                   </div>
                   <pre className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded text-[11px] max-h-44 overflow-auto whitespace-pre-wrap">
                     {packedCtx.compiledContext || tx('Nincs releváns találat a memóriában.')}
@@ -675,26 +847,56 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
               </h3>
             </div>
             <form onSubmit={handleAbPlan} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input type="text" value={planGoal} onChange={(e) => setPlanGoal(e.target.value)} placeholder={tx('Megoldandó cél')} className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <input type="text" value={planConstraints} onChange={(e) => setPlanConstraints(e.target.value)} placeholder={tx('Megkötések (opcionális)')} className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <input
+                type="text"
+                value={planGoal}
+                onChange={(e) => setPlanGoal(e.target.value)}
+                placeholder={tx('Megoldandó cél')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <input
+                type="text"
+                value={planConstraints}
+                onChange={(e) => setPlanConstraints(e.target.value)}
+                placeholder={tx('Megkötések (opcionális)')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
                 {tx('A/B Terv Készítése')}
               </button>
             </form>
             {abPlanRuns.slice(0, 2).map((run) => (
-              <div key={run.id} className="p-3 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-2">
+              <div
+                key={run.id}
+                className="p-3 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-2"
+              >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
                   {run.goal} — {tx('Ajánlott')}: {run.recommendedPlan}
                 </div>
                 <div className="text-slate-600 dark:text-slate-300">{run.comparisonSummary}</div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
                   <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded">
-                    <div className="font-semibold">A: {run.planA.strategyName} ({run.planA.confidencePct}%)</div>
-                    <ul className="list-disc pl-4 mt-1">{run.planA.steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    <div className="font-semibold">
+                      A: {run.planA.strategyName} ({run.planA.confidencePct}%)
+                    </div>
+                    <ul className="list-disc pl-4 mt-1">
+                      {run.planA.steps.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
                   </div>
                   <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded">
-                    <div className="font-semibold">B: {run.planB.strategyName} ({run.planB.confidencePct}%)</div>
-                    <ul className="list-disc pl-4 mt-1">{run.planB.steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    <div className="font-semibold">
+                      B: {run.planB.strategyName} ({run.planB.confidencePct}%)
+                    </div>
+                    <ul className="list-disc pl-4 mt-1">
+                      {run.planB.steps.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               </div>
@@ -714,22 +916,47 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 </h3>
               </div>
               <form onSubmit={handleUncertainty} className="space-y-2">
-                <input type="text" value={uncPrompt} onChange={(e) => setUncPrompt(e.target.value)} placeholder={tx('Ellenőrizendő parancs vagy művelet')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
+                <input
+                  type="text"
+                  value={uncPrompt}
+                  onChange={(e) => setUncPrompt(e.target.value)}
+                  placeholder={tx('Ellenőrizendő parancs vagy művelet')}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                />
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-500">{tx('Küszöb (%)')}:</span>
-                  <input type="number" min={30} max={95} value={uncThreshold} onChange={(e) => setUncThreshold(Number(e.target.value) || 70)} className="w-20 px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums" />
-                  <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+                  <input
+                    type="number"
+                    min={30}
+                    max={95}
+                    value={uncThreshold}
+                    onChange={(e) => setUncThreshold(Number(e.target.value) || 70)}
+                    className="w-20 px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  >
                     {tx('Magabiztosság Ellenőrzése')}
                   </button>
                 </div>
               </form>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
                 {uncertaintyChecks.map((u) => (
-                  <div key={u.id} className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs">
+                  <div
+                    key={u.id}
+                    className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs"
+                  >
                     <div className="font-mono tabular-nums">
-                      {u.confidencePct}% ({u.flaggedUncertain ? tx('Bizonytalan — ellenőrzés szükséges') : tx('Megbízható')})
+                      {u.confidencePct}% (
+                      {u.flaggedUncertain
+                        ? tx('Bizonytalan — ellenőrzés szükséges')
+                        : tx('Megbízható')}
+                      )
                     </div>
-                    <div className="text-slate-700 dark:text-slate-300 mt-0.5">{u.taskOrPrompt}</div>
+                    <div className="text-slate-700 dark:text-slate-300 mt-0.5">
+                      {u.taskOrPrompt}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -743,16 +970,34 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
                 </h3>
               </div>
               <form onSubmit={handleClarify} className="flex flex-wrap gap-2">
-                <input type="text" value={clarPrompt} onChange={(e) => setClarPrompt(e.target.value)} placeholder={tx('Pl. Töröld a régi mentéseket vagy időzítsd a riportot')} className="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-                <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+                <input
+                  type="text"
+                  value={clarPrompt}
+                  onChange={(e) => setClarPrompt(e.target.value)}
+                  placeholder={tx('Pl. Töröld a régi mentéseket vagy időzítsd a riportot')}
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
                   {tx('Hiányok Vizsgálata')}
                 </button>
               </form>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
                 {clarifyRuns.map((c) => (
-                  <div key={c.id} className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs">
-                    <div className="font-semibold">{c.needsClarification ? tx('Pontosítás kell') : tx('Egyértelmű kérés')}</div>
-                    {c.questions.map((q, idx) => <div key={idx} className="text-slate-600 dark:text-slate-300">? {q}</div>)}
+                  <div
+                    key={c.id}
+                    className="p-2 border border-slate-200 dark:border-slate-800 rounded text-xs"
+                  >
+                    <div className="font-semibold">
+                      {c.needsClarification ? tx('Pontosítás kell') : tx('Egyértelmű kérés')}
+                    </div>
+                    {c.questions.map((q, idx) => (
+                      <div key={idx} className="text-slate-600 dark:text-slate-300">
+                        ? {q}
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -767,26 +1012,64 @@ export const AgentIntelligencePanel: React.FC<Props> = ({ agents, onRefreshState
               </h3>
             </div>
             <form onSubmit={handleCreateHandoff} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-              <select value={hoFrom} onChange={(e) => setHoFrom(e.target.value)} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950">
-                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              <select
+                value={hoFrom}
+                onChange={(e) => setHoFrom(e.target.value)}
+                className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              >
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
               </select>
-              <select value={hoTo} onChange={(e) => setHoTo(e.target.value)} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950">
-                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              <select
+                value={hoTo}
+                onChange={(e) => setHoTo(e.target.value)}
+                className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              >
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
               </select>
-              <input type="text" value={hoTitle} onChange={(e) => setHoTitle(e.target.value)} placeholder={tx('Átadott feladat')} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <input type="text" value={hoSummary} onChange={(e) => setHoSummary(e.target.value)} placeholder={tx('Átadási összefoglaló')} className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950" />
-              <button type="submit" className="sm:col-span-4 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <input
+                type="text"
+                value={hoTitle}
+                onChange={(e) => setHoTitle(e.target.value)}
+                placeholder={tx('Átadott feladat')}
+                className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <input
+                type="text"
+                value={hoSummary}
+                onChange={(e) => setHoSummary(e.target.value)}
+                placeholder={tx('Átadási összefoglaló')}
+                className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+              />
+              <button
+                type="submit"
+                className="sm:col-span-4 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
                 {tx('Átadás Rögzítése')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-56 overflow-y-auto pt-2 border-t border-slate-200 dark:border-slate-800">
               {handoffLogs.map((h) => (
-                <div key={h.id} className="p-2.5 border border-slate-200 dark:border-slate-800 rounded text-xs">
+                <div
+                  key={h.id}
+                  className="p-2.5 border border-slate-200 dark:border-slate-800 rounded text-xs"
+                >
                   <div className="flex justify-between font-mono text-[11px] text-slate-500">
-                    <span>{h.fromAgentName} {'->'} {h.toAgentName} · {h.status}</span>
+                    <span>
+                      {h.fromAgentName} {'->'} {h.toAgentName} · {h.status}
+                    </span>
                     <span>{new Date(h.createdAt).toLocaleString(intlLocale)}</span>
                   </div>
-                  <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{h.taskTitle}</div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                    {h.taskTitle}
+                  </div>
                   <div className="text-slate-600 dark:text-slate-300">{h.summary}</div>
                 </div>
               ))}

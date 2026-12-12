@@ -50,7 +50,9 @@ interface Props {
 
 export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
-  const [subSection, setSubSection] = useState<'docs_qa' | 'facts_glossary' | 'graph_conflicts_export'>('docs_qa');
+  const [subSection, setSubSection] = useState<
+    'docs_qa' | 'facts_glossary' | 'graph_conflicts_export'
+  >('docs_qa');
   const [data, setData] = useState<KnowledgeOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -155,7 +157,11 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
         setWebUrl('');
         setStatusMsg({
           ok: true,
-          text: tx('Weboldal elmentve: {0} ({1} blokk)', json.record.title, json.record.chunksIndexed),
+          text: tx(
+            'Weboldal elmentve: {0} ({1} blokk)',
+            json.record.title,
+            json.record.chunksIndexed
+          ),
         });
         await Promise.all([loadOverview(), onRefreshState()]);
       }
@@ -394,7 +400,9 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               {tx('Személyes Tudásközpont & Dokumentum Q&A')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tx('PDF/DOCX betöltő · Weboldal mentő · Tények rólam · Fogalomtár · Tudásgráf · Ütközéskezelő')}
+              {tx(
+                'PDF/DOCX betöltő · Weboldal mentő · Tények rólam · Fogalomtár · Tudásgráf · Ütközéskezelő'
+              )}
             </p>
           </div>
           <button
@@ -489,7 +497,11 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               </h4>
               <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium border border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
                 <Upload className="h-3.5 w-3.5" />
-                <span>{busy === 'doc_upload' ? tx('Feldolgozás...') : tx('Fájl Kiválasztása & Indexelése')}</span>
+                <span>
+                  {busy === 'doc_upload'
+                    ? tx('Feldolgozás...')
+                    : tx('Fájl Kiválasztása & Indexelése')}
+                </span>
                 <input
                   type="file"
                   accept=".pdf,.docx,.md,.txt,.csv,.json,.html"
@@ -502,7 +514,9 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 />
               </label>
               {data.ragDocuments.length === 0 ? (
-                <div className="text-xs text-slate-500">{tx('Még nincs feltöltött dokumentum.')}</div>
+                <div className="text-xs text-slate-500">
+                  {tx('Még nincs feltöltött dokumentum.')}
+                </div>
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto">
                   {data.ragDocuments.map((d) => (
@@ -578,7 +592,9 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                     type="text"
                     value={qaQuestion}
                     onChange={(e) => setQaQuestion(e.target.value)}
-                    placeholder={tx('Kérdezz a feltöltött dokumentumokról, weboldalakról vagy tényekről...')}
+                    placeholder={tx(
+                      'Kérdezz a feltöltött dokumentumokról, weboldalakról vagy tényekről...'
+                    )}
                     className="flex-1 px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
                   />
                   <button
@@ -601,7 +617,9 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
 
               {qaAnswer && (
                 <div className="space-y-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs">
-                  <div className="whitespace-pre-wrap text-slate-800 dark:text-slate-200">{qaAnswer.answer}</div>
+                  <div className="whitespace-pre-wrap text-slate-800 dark:text-slate-200">
+                    {qaAnswer.answer}
+                  </div>
                   {qaAnswer.citations.length > 0 && (
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1">
                       {qaAnswer.citations.map((c) => (
@@ -649,8 +667,13 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {data.summaries.slice(0, 4).map((s) => (
-                    <div key={s.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1">
-                      <div className="font-medium text-slate-900 dark:text-slate-100">{s.headline}</div>
+                    <div
+                      key={s.id}
+                      className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1"
+                    >
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {s.headline}
+                      </div>
                       <pre className="whitespace-pre-wrap font-sans text-slate-600 dark:text-slate-300">
                         {s.summaryMarkdown.slice(0, 320)}
                       </pre>
@@ -673,7 +696,10 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 <UserCheck className="h-4 w-4 text-slate-600" />
                 {tx('Személyes Ténybank — „Tények rólam” (F013)')}
               </h4>
-              <form onSubmit={handleSaveFact} className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <form
+                onSubmit={handleSaveFact}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"
+              >
                 <input
                   type="text"
                   value={factCategory}
@@ -756,10 +782,17 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto">
                     {data.expirationReport.expiredFacts.map((f) => (
-                      <div key={f.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                      <div
+                        key={f.id}
+                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                      >
                         <div>
-                          <div className="font-medium">{f.factKey}: {f.factValue}</div>
-                          <div className="text-amber-700 dark:text-amber-400">{tx('Lejárt vagy régen ellenőrzött tény')}</div>
+                          <div className="font-medium">
+                            {f.factKey}: {f.factValue}
+                          </div>
+                          <div className="text-amber-700 dark:text-amber-400">
+                            {tx('Lejárt vagy régen ellenőrzött tény')}
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -771,7 +804,10 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                       </div>
                     ))}
                     {data.expirationReport.staleMemories.slice(0, 6).map((m) => (
-                      <div key={m.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                      <div
+                        key={m.id}
+                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                      >
                         <div className="truncate">
                           <div className="font-medium truncate">{m.entity}</div>
                           <div className="text-slate-500 truncate">{m.content.slice(0, 80)}</div>
@@ -824,7 +860,10 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 </form>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto">
                   {data.glossaryTerms.map((g) => (
-                    <div key={g.id} className="py-1.5 flex items-start justify-between gap-2 text-xs">
+                    <div
+                      key={g.id}
+                      className="py-1.5 flex items-start justify-between gap-2 text-xs"
+                    >
                       <div>
                         <span className="font-semibold">{g.term}</span>{' '}
                         <span className="text-slate-500">({g.domain})</span>: {g.definition}
@@ -872,20 +911,27 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 </select>
               </div>
               <div className="text-xs font-mono tabular-nums text-slate-500">
-                {tx('Személyek:')} {data.knowledgeGraph.counts.person ?? 0} ·{' '}
-                {tx('Eszközök:')} {data.knowledgeGraph.counts.device ?? 0} ·{' '}
-                {tx('Projektek:')} {data.knowledgeGraph.counts.project ?? 0} ·{' '}
-                {tx('Élek:')} {data.knowledgeGraph.counts.edges ?? 0}
+                {tx('Személyek:')} {data.knowledgeGraph.counts.person ?? 0} · {tx('Eszközök:')}{' '}
+                {data.knowledgeGraph.counts.device ?? 0} · {tx('Projektek:')}{' '}
+                {data.knowledgeGraph.counts.project ?? 0} · {tx('Élek:')}{' '}
+                {data.knowledgeGraph.counts.edges ?? 0}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
                 {graphNodes.slice(0, 30).map((n) => (
-                  <div key={n.id} className="py-1.5 flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={n.id}
+                    className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                  >
                     <div className="truncate">
                       <span className="font-mono text-slate-500 mr-1.5">[{n.kind}]</span>
-                      <span className="font-medium text-slate-900 dark:text-slate-100">{n.label}</span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">
+                        {n.label}
+                      </span>
                       {n.detail && <span className="text-slate-500 ml-1.5">· {n.detail}</span>}
                     </div>
-                    <span className="font-mono tabular-nums text-slate-500 shrink-0">w:{n.weight}</span>
+                    <span className="font-mono tabular-nums text-slate-500 shrink-0">
+                      w:{n.weight}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -904,32 +950,46 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               ) : (
                 <div className="space-y-3 max-h-64 overflow-y-auto">
                   {data.conflicts.map((c) => (
-                    <div key={c.id} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs space-y-2">
+                    <div
+                      key={c.id}
+                      className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs space-y-2"
+                    >
                       <div className="font-medium text-slate-900 dark:text-slate-100">
-                        {c.kind === 'contradiction' ? tx('Ellentmondás') : tx('Duplikátum')} · {c.reason}
+                        {c.kind === 'contradiction' ? tx('Ellentmondás') : tx('Duplikátum')} ·{' '}
+                        {c.reason}
                       </div>
                       <div className="grid grid-cols-1 gap-1 text-slate-600 dark:text-slate-300">
-                        <div>A ({c.entityA}): {c.contentA.slice(0, 120)}</div>
-                        <div>B ({c.entityB}): {c.contentB.slice(0, 120)}</div>
+                        <div>
+                          A ({c.entityA}): {c.contentA.slice(0, 120)}
+                        </div>
+                        <div>
+                          B ({c.entityB}): {c.contentB.slice(0, 120)}
+                        </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => void handleResolveConflict('merge', c.entryAId, c.entryBId)}
+                          onClick={() =>
+                            void handleResolveConflict('merge', c.entryAId, c.entryBId)
+                          }
                           className="px-2.5 py-1 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded whitespace-nowrap"
                         >
                           {tx('Egyesítés')}
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleResolveConflict('supersede', c.entryBId, c.entryAId)}
+                          onClick={() =>
+                            void handleResolveConflict('supersede', c.entryBId, c.entryAId)
+                          }
                           className="px-2.5 py-1 border border-slate-300 dark:border-slate-700 rounded whitespace-nowrap"
                         >
                           {tx('B Felülírja A-t')}
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleResolveConflict('keep_both', c.entryAId, c.entryBId)}
+                          onClick={() =>
+                            void handleResolveConflict('keep_both', c.entryAId, c.entryBId)
+                          }
                           className="px-2.5 py-1 border border-slate-300 dark:border-slate-700 rounded whitespace-nowrap"
                         >
                           {tx('Mindkettő Marad')}
@@ -979,8 +1039,10 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                 {exportedBundle && (
                   <div className="p-2.5 rounded bg-slate-50 dark:bg-slate-800/50 font-mono">
                     {new Date(exportedBundle.exportedAt).toLocaleString(intlLocale)} ·{' '}
-                    {exportedBundle.encrypted ? tx('Titkosított (AES-256-GCM)') : exportedBundle.format} ·{' '}
-                    {exportedBundle.counts.memories} {tx('memória')}
+                    {exportedBundle.encrypted
+                      ? tx('Titkosított (AES-256-GCM)')
+                      : exportedBundle.format}{' '}
+                    · {exportedBundle.counts.memories} {tx('memória')}
                   </div>
                 )}
               </div>
@@ -990,7 +1052,9 @@ export const KnowledgeHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                   rows={3}
                   value={importPayload}
                   onChange={(e) => setImportPayload(e.target.value)}
-                  placeholder={tx('Illessz be JSON, Markdown vagy titkosított tudáscsomagot az importáláshoz...')}
+                  placeholder={tx(
+                    'Illessz be JSON, Markdown vagy titkosított tudáscsomagot az importáláshoz...'
+                  )}
                   className="w-full p-2.5 font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-transparent"
                 />
                 <div className="flex gap-2">

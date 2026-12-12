@@ -12,7 +12,10 @@ class TypedEventBus extends EventEmitter {
   emitEvent<K extends keyof NovaEventMap>(event: K, payload: NovaEventMap[K]): boolean {
     return this.emit(event, payload);
   }
-  onEvent<K extends keyof NovaEventMap>(event: K, listener: (payload: NovaEventMap[K]) => void): this {
+  onEvent<K extends keyof NovaEventMap>(
+    event: K,
+    listener: (payload: NovaEventMap[K]) => void
+  ): this {
     return this.on(event, listener);
   }
 }

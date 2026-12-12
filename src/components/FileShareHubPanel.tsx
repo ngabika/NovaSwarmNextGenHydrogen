@@ -219,10 +219,16 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: searchQuery, searchContent: true, maxResults: 25 }),
       });
-      const d = (await r.json()) as { hits?: WorkspaceFileSearchHit[]; scannedFiles?: number; error?: string };
+      const d = (await r.json()) as {
+        hits?: WorkspaceFileSearchHit[];
+        scannedFiles?: number;
+        error?: string;
+      };
       if (!r.ok) throw new Error(d.error || 'Keresési hiba');
       setSearchHits(d.hits || []);
-      setStatusMsg(tx('{0} átvizsgált fájlban {1} találat.', d.scannedFiles || 0, (d.hits || []).length));
+      setStatusMsg(
+        tx('{0} átvizsgált fájlban {1} találat.', d.scannedFiles || 0, (d.hits || []).length)
+      );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -350,8 +356,8 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
       bundle.format === 'json'
         ? 'application/json'
         : bundle.format === 'html'
-        ? 'text/html'
-        : 'text/markdown';
+          ? 'text/html'
+          : 'text/markdown';
     const blob = new Blob([bundle.previewContent], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -362,7 +368,11 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
   };
 
   if (loading) {
-    return <div className="p-6 text-xs text-slate-500">{tx('Fájl- és adatmegosztási központ betöltése...')}</div>;
+    return (
+      <div className="p-6 text-xs text-slate-500">
+        {tx('Fájl- és adatmegosztási központ betöltése...')}
+      </div>
+    );
   }
 
   return (
@@ -374,7 +384,9 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             {tx('Fájl- és Adatmegosztás Központ (F271–F280)')}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            {tx('QR LAN megosztás, eszközök közti vágólap, Syncthing, SSRF-védett letöltő, munkaterületi fájlkereső, SHA-256 duplikátum-figyelő és jelentés-csomagok.')}
+            {tx(
+              'QR LAN megosztás, eszközök közti vágólap, Syncthing, SSRF-védett letöltő, munkaterületi fájlkereső, SHA-256 duplikátum-figyelő és jelentés-csomagok.'
+            )}
           </p>
         </div>
         <button
@@ -390,7 +402,11 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
       {statusMsg && (
         <div className="bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg flex items-center justify-between gap-2">
           <span>{statusMsg}</span>
-          <button type="button" onClick={() => setStatusMsg(null)} className="text-slate-300 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setStatusMsg(null)}
+            className="text-slate-300 hover:text-white"
+          >
             ×
           </button>
         </div>
@@ -403,7 +419,10 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             <Link2 className="h-4 w-4 text-slate-600" />
             {tx('Gyors LAN-megosztás (QR + Lejáró Ideiglenes Link, F271 & F278)')}
           </h3>
-          <form onSubmit={handleCreateShareLink} className="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs">
+          <form
+            onSubmit={handleCreateShareLink}
+            className="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs"
+          >
             <select
               value={shareKind}
               onChange={(e) => setShareKind(e.target.value as 'workspace_file' | 'text_snippet')}
@@ -430,7 +449,11 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               type="text"
               value={sharePathOrText}
               onChange={(e) => setSharePathOrText(e.target.value)}
-              placeholder={shareKind === 'workspace_file' ? tx('Relatív útvonal (pl. README.md)') : tx('Megosztandó szöveg...')}
+              placeholder={
+                shareKind === 'workspace_file'
+                  ? tx('Relatív útvonal (pl. README.md)')
+                  : tx('Megosztandó szöveg...')
+              }
               className="sm:col-span-4 px-2.5 py-1.5 border border-slate-300 rounded font-mono"
             />
             <input
@@ -462,19 +485,32 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {links.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Nincs még aktív ideiglenes megosztási link.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Nincs még aktív ideiglenes megosztási link.')}
+              </p>
             ) : (
               links.map((lk) => (
-                <div key={lk.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-3 text-xs">
+                <div
+                  key={lk.id}
+                  className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-3 text-xs"
+                >
                   <div className="flex items-center gap-3 min-w-0">
-                    <img src={lk.qrSvgDataUri} alt={lk.label} className="w-16 h-16 border border-slate-200 rounded bg-white shrink-0" />
+                    <img
+                      src={lk.qrSvgDataUri}
+                      alt={lk.label}
+                      className="w-16 h-16 border border-slate-200 rounded bg-white shrink-0"
+                    />
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-900 truncate">
                         {lk.label} {lk.revoked ? `(${tx('Visszavonva')})` : ''}
                       </div>
-                      <div className="font-mono text-[11px] text-slate-600 truncate">{lk.shareUrl}</div>
+                      <div className="font-mono text-[11px] text-slate-600 truncate">
+                        {lk.shareUrl}
+                      </div>
                       <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                        {tx('Letöltések:')} {lk.downloadsUsed}/{lk.maxDownloads} · {tx('Jelszó:')} {lk.hasPassword ? tx('Igen') : tx('Nem')} · {new Date(lk.expiresAt).toLocaleString(intlLocale)}
+                        {tx('Letöltések:')} {lk.downloadsUsed}/{lk.maxDownloads} · {tx('Jelszó:')}{' '}
+                        {lk.hasPassword ? tx('Igen') : tx('Nem')} ·{' '}
+                        {new Date(lk.expiresAt).toLocaleString(intlLocale)}
                       </div>
                     </div>
                   </div>
@@ -482,7 +518,9 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
                     <button
                       type="button"
                       onClick={async () => {
-                        await fetch(`/api/batch10/fileshare/link/${lk.id}/revoke`, { method: 'POST' });
+                        await fetch(`/api/batch10/fileshare/link/${lk.id}/revoke`, {
+                          method: 'POST',
+                        });
                         await loadOverview();
                       }}
                       className="text-slate-400 hover:text-red-600 shrink-0"
@@ -531,9 +569,14 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           <div className="space-y-1 max-h-32 overflow-y-auto">
             {clipboard.slice(0, 5).map((item) => (
-              <div key={item.id} className="p-2 bg-slate-50 border border-slate-200 rounded text-xs flex justify-between gap-2">
+              <div
+                key={item.id}
+                className="p-2 bg-slate-50 border border-slate-200 rounded text-xs flex justify-between gap-2"
+              >
                 <span className="truncate font-mono">{item.content}</span>
-                <span className="text-[11px] text-slate-500 shrink-0">{item.sourceDevice || item.kind}</span>
+                <span className="text-[11px] text-slate-500 shrink-0">
+                  {item.sourceDevice || item.kind}
+                </span>
               </div>
             ))}
           </div>
@@ -561,9 +604,16 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
               </button>
             </div>
             {syncthingFolders.map((f) => (
-              <div key={f.id} className="text-[11px] font-mono bg-slate-50 px-2.5 py-1.5 rounded flex justify-between">
-                <span>{f.label} ({f.localPath})</span>
-                <span>{f.syncState} · {f.completionPct}%</span>
+              <div
+                key={f.id}
+                className="text-[11px] font-mono bg-slate-50 px-2.5 py-1.5 rounded flex justify-between"
+              >
+                <span>
+                  {f.label} ({f.localPath})
+                </span>
+                <span>
+                  {f.syncState} · {f.completionPct}%
+                </span>
               </div>
             ))}
           </div>
@@ -596,7 +646,11 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             </div>
             <div className="flex items-center justify-between gap-2">
               <label className="inline-flex items-center gap-2 text-slate-600">
-                <input type="checkbox" checked={dlDryRun} onChange={(e) => setDlDryRun(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={dlDryRun}
+                  onChange={(e) => setDlDryRun(e.target.checked)}
+                />
                 <span>{tx('Dry-run ellenőrzés (csak biztonsági validáció)')}</span>
               </label>
               <button
@@ -610,8 +664,13 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
           </form>
           <div className="space-y-1 max-h-36 overflow-y-auto">
             {downloadJobs.slice(0, 5).map((j) => (
-              <div key={j.id} className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono flex justify-between gap-2">
-                <span className="truncate">[{j.status}] {j.fileName} — {j.detail}</span>
+              <div
+                key={j.id}
+                className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono flex justify-between gap-2"
+              >
+                <span className="truncate">
+                  [{j.status}] {j.fileName} — {j.detail}
+                </span>
                 <span>{j.bytesDownloaded} B</span>
               </div>
             ))}
@@ -653,8 +712,13 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
           {searchHits.length > 0 && (
             <div className="space-y-1 max-h-32 overflow-y-auto">
               {searchHits.slice(0, 8).map((h) => (
-                <div key={h.relativePath} className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono">
-                  <div className="font-semibold text-slate-900">{h.relativePath} ({h.matchedBy})</div>
+                <div
+                  key={h.relativePath}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono"
+                >
+                  <div className="font-semibold text-slate-900">
+                    {h.relativePath} ({h.matchedBy})
+                  </div>
                   {h.snippet && <div className="text-slate-600 truncate">{h.snippet}</div>}
                 </div>
               ))}
@@ -662,7 +726,11 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
           )}
           {dedupeResult && (
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono">
-              {tx('{0} fájl ellenőrizve -> {1} duplikátum-csoport.', dedupeResult.totalFilesScanned, dedupeResult.duplicateGroups.length)}
+              {tx(
+                '{0} fájl ellenőrizve -> {1} duplikátum-csoport.',
+                dedupeResult.totalFilesScanned,
+                dedupeResult.duplicateGroups.length
+              )}
             </div>
           )}
         </div>
@@ -675,7 +743,10 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             <ShieldCheck className="h-4 w-4 text-slate-600" />
             {tx('Mappa-megfigyelő & Képfeldolgozás (F277, F279)')}
           </h3>
-          <form onSubmit={handleAddWatchRule} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <form
+            onSubmit={handleAddWatchRule}
+            className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs"
+          >
             <input
               type="text"
               value={watchName}
@@ -724,9 +795,16 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             </button>
           </div>
           {watchRules.slice(0, 3).map((r) => (
-            <div key={r.id} className="text-[11px] font-mono bg-slate-50 px-2.5 py-1.5 rounded flex justify-between">
-              <span>{r.name} ({r.watchRelativeDir}/{r.filenameGlob})</span>
-              <span>{r.matchesCount} {tx('találat')}</span>
+            <div
+              key={r.id}
+              className="text-[11px] font-mono bg-slate-50 px-2.5 py-1.5 rounded flex justify-between"
+            >
+              <span>
+                {r.name} ({r.watchRelativeDir}/{r.filenameGlob})
+              </span>
+              <span>
+                {r.matchesCount} {tx('találat')}
+              </span>
             </div>
           ))}
 
@@ -737,7 +815,12 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
             </div>
             <label className="inline-flex items-center gap-2 px-3 py-1.5 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
               <span>{tx('Kép Feltöltése (PNG/JPEG/SVG)')}</span>
-              <input type="file" accept="image/*" onChange={(e) => void handleImageUpload(e)} className="hidden" />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleImageUpload(e)}
+                className="hidden"
+              />
             </label>
             {imageResults.slice(0, 3).map((im) => (
               <div key={im.id} className="text-[11px] font-mono bg-slate-50 p-2 rounded">
@@ -781,10 +864,15 @@ export const FileShareHubPanel: React.FC<Props> = ({ onRefreshState }) => {
 
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {reportBundles.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Még nem készült letölthető jelentés-csomag.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Még nem készült letölthető jelentés-csomag.')}
+              </p>
             ) : (
               reportBundles.map((b) => (
-                <div key={b.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs">
+                <div
+                  key={b.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs"
+                >
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900 truncate">{b.title}</div>
                     <div className="font-mono text-[11px] text-slate-500 tabular-nums">

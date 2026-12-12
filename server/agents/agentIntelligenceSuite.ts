@@ -70,14 +70,16 @@ export function createGoalTreeNode(input: {
     throw new Error('Körkörös függőség észlelve a célfában.');
   }
 
-  const milestones = (input.milestones && input.milestones.length > 0 ? input.milestones : ['Tervezés', 'Kivitelezés', 'Ellenőrzés']).map(
-    (m, idx, arr) => ({
-      id: `ms-${idx + 1}`,
-      title: m.trim(),
-      weight: Math.round(100 / arr.length),
-      done: false,
-    })
-  );
+  const milestones = (
+    input.milestones && input.milestones.length > 0
+      ? input.milestones
+      : ['Tervezés', 'Kivitelezés', 'Ellenőrzés']
+  ).map((m, idx, arr) => ({
+    id: `ms-${idx + 1}`,
+    title: m.trim(),
+    weight: Math.round(100 / arr.length),
+    done: false,
+  }));
 
   const hasOpenDep = deps.some((depId) => {
     const dep = goals.find((g) => g.id === depId);
@@ -93,7 +95,9 @@ export function createGoalTreeNode(input: {
     parentGoalId: input.parentGoalId || undefined,
     dependsOnGoalIds: deps,
     status: hasOpenDep ? 'blocked' : 'pending',
-    estimatedMinutes: input.estimatedMinutes ? Math.max(5, Math.round(input.estimatedMinutes)) : undefined,
+    estimatedMinutes: input.estimatedMinutes
+      ? Math.max(5, Math.round(input.estimatedMinutes))
+      : undefined,
     createdAt: new Date().toISOString(),
   };
 
@@ -225,13 +229,15 @@ export function evaluateConfidenceAndUncertainty(input: {
   if (!text) throw new Error('Feladat vagy prompt megadása kötelező.');
 
   const thresholdPct = Math.max(30, Math.min(95, Math.round(input.thresholdPct ?? 70)));
-  let confidencePct = typeof input.selfReportedConfidencePct === 'number' ? input.selfReportedConfidencePct : 82;
+  let confidencePct =
+    typeof input.selfReportedConfidencePct === 'number' ? input.selfReportedConfidencePct : 82;
 
   const heuristicPenalties: Array<{ regex: RegExp; penalty: number; check: string }> = [
     {
       regex: /(töröl|delete|rm -rf|drop|formáz|újraindít|reboot|leállít)/i,
       penalty: 25,
-      check: 'Erősítsd meg a pontos célobjektumot és készíts visszagörgetési mentést a módosítás előtt.',
+      check:
+        'Erősítsd meg a pontos célobjektumot és készíts visszagörgetési mentést a módosítás előtt.',
     },
     {
       regex: /(valami|valahol|talán|kb|esetleg|nem tudom|valószínű)/i,
@@ -249,7 +255,9 @@ export function evaluateConfidenceAndUncertainty(input: {
   if (typeof input.selfReportedConfidencePct !== 'number') {
     if (text.length < 18) {
       confidencePct -= 22;
-      verificationSteps.push('A leírás túl rövid: azonosítsd a bemeneti forrást és az elvárt kimenetet.');
+      verificationSteps.push(
+        'A leírás túl rövid: azonosítsd a bemeneti forrást és az elvárt kimenetet.'
+      );
     }
     for (const rule of heuristicPenalties) {
       if (rule.regex.test(text)) {
@@ -266,7 +274,9 @@ export function evaluateConfidenceAndUncertainty(input: {
   confidencePct = Math.max(5, Math.min(99, Math.round(confidencePct)));
   const flaggedUncertain = confidencePct < thresholdPct;
   if (flaggedUncertain && verificationSteps.length === 0) {
-    verificationSteps.push('Futtass dry-run / read-only ellenőrzést a tényleges végrehajtás előtt.');
+    verificationSteps.push(
+      'Futtass dry-run / read-only ellenőrzést a tényleges végrehajtás előtt.'
+    );
   }
 
   const record: UncertaintyCheckRecord = {
@@ -332,7 +342,10 @@ export function estimateTaskDuration(input: {
   return record;
 }
 
-export function completeTaskDuration(estimateId: string, actualMinutes: number): TaskDurationEstimateRecord {
+export function completeTaskDuration(
+  estimateId: string,
+  actualMinutes: number
+): TaskDurationEstimateRecord {
   const actual = Math.max(1, Math.round(Number(actualMinutes)));
   let updated!: TaskDurationEstimateRecord;
   updateState((s) => {
@@ -428,20 +441,35 @@ export async function generateAutomaticPostMortem(input: {
 }
 
 /** F006: Eisenhower Matrix Priority Engine */
-export function classifyEisenhowerQuadrant(urgency: number, importance: number): {
+export function classifyEisenhowerQuadrant(
+  urgency: number,
+  importance: number
+): {
   quadrant: EisenhowerQuadrant;
   recommendedAction: string;
 } {
   if (urgency >= 6 && importance >= 6) {
-    return { quadrant: 'Q1_do_now', recommendedAction: 'Azonnal végrehajtandó (kritikus és sürgős).' };
+    return {
+      quadrant: 'Q1_do_now',
+      recommendedAction: 'Azonnal végrehajtandó (kritikus és sürgős).',
+    };
   }
   if (urgency < 6 && importance >= 6) {
-    return { quadrant: 'Q2_schedule', recommendedAction: 'Ütemezendő fókuszidőbe (magas hosszú távú érték).' };
+    return {
+      quadrant: 'Q2_schedule',
+      recommendedAction: 'Ütemezendő fókuszidőbe (magas hosszú távú érték).',
+    };
   }
   if (urgency >= 6 && importance < 6) {
-    return { quadrant: 'Q3_delegate', recommendedAction: 'Delegálható vagy automatizálható rutin.' };
+    return {
+      quadrant: 'Q3_delegate',
+      recommendedAction: 'Delegálható vagy automatizálható rutin.',
+    };
   }
-  return { quadrant: 'Q4_eliminate', recommendedAction: 'Elhalasztható vagy törölhető alacsony értékű feladat.' };
+  return {
+    quadrant: 'Q4_eliminate',
+    recommendedAction: 'Elhalasztható vagy törölhető alacsony értékű feladat.',
+  };
 }
 
 export function scoreEisenhowerItem(input: {
@@ -479,7 +507,9 @@ export function scoreEisenhowerItem(input: {
 
 export function syncKanbanToEisenhower(): EisenhowerPriorityItem[] {
   const s = getState();
-  const existingLinked = new Set((s.eisenhowerItems || []).map((e) => e.linkedKanbanId).filter(Boolean));
+  const existingLinked = new Set(
+    (s.eisenhowerItems || []).map((e) => e.linkedKanbanId).filter(Boolean)
+  );
   const created: EisenhowerPriorityItem[] = [];
 
   for (const card of s.kanban.filter((k) => k.status !== 'done')) {
@@ -529,7 +559,11 @@ export function packContextWithinTokenBudget(params: {
 
   for (const mem of s.memories || []) {
     const excerpt = mem.content.slice(0, 420);
-    const rel = Number((lexicalOverlapScore(query, mem.content) * 0.7 + (mem.importanceScore || 0.5) * 0.3).toFixed(3));
+    const rel = Number(
+      (lexicalOverlapScore(query, mem.content) * 0.7 + (mem.importanceScore || 0.5) * 0.3).toFixed(
+        3
+      )
+    );
     candidates.push({
       source: 'memory',
       id: mem.id,
@@ -542,7 +576,9 @@ export function packContextWithinTokenBudget(params: {
 
   for (const fact of s.factVault || []) {
     const excerpt = `${fact.category}/${fact.factKey}: ${fact.factValue}`;
-    const rel = Number((lexicalOverlapScore(query, excerpt) * 0.75 + (fact.confidence || 0.8) * 0.25).toFixed(3));
+    const rel = Number(
+      (lexicalOverlapScore(query, excerpt) * 0.75 + (fact.confidence || 0.8) * 0.25).toFixed(3)
+    );
     candidates.push({
       source: 'fact',
       id: fact.id,
@@ -555,7 +591,9 @@ export function packContextWithinTokenBudget(params: {
 
   for (const doc of s.savedWebPages || []) {
     const excerpt = `${doc.title} — ${(doc.excerpt || doc.markdownContent || '').slice(0, 320)}`;
-    const rel = Number(lexicalOverlapScore(query, `${doc.title} ${doc.excerpt} ${doc.markdownContent}`).toFixed(3));
+    const rel = Number(
+      lexicalOverlapScore(query, `${doc.title} ${doc.excerpt} ${doc.markdownContent}`).toFixed(3)
+    );
     candidates.push({
       source: 'document',
       id: doc.id,
@@ -604,7 +642,9 @@ export async function generateAndVerifyAlternativePlans(input: {
   const goal = (input.goal || '').trim();
   if (!goal) throw new Error('A cél megadása kötelező az A/B tervekhez.');
 
-  const hasStrictSafety = /éles|prod|pi|adatbázis|törlés|biztonság|backup/i.test(`${goal} ${input.constraints || ''}`);
+  const hasStrictSafety = /éles|prod|pi|adatbázis|törlés|biztonság|backup/i.test(
+    `${goal} ${input.constraints || ''}`
+  );
 
   const planA = {
     label: 'A' as const,
@@ -614,7 +654,9 @@ export async function generateAndVerifyAlternativePlans(input: {
       'Közvetlen végrehajtás meglévő alapértelmezett sablonnal',
       'Azonnali füstteszt / állapot-visszaolvasás',
     ],
-    risks: hasStrictSafety ? ['Kevés köztes ellenőrzőpont éles környezetben'] : ['Korlátozott hibaelhárítási mélység'],
+    risks: hasStrictSafety
+      ? ['Kevés köztes ellenőrzőpont éles környezetben']
+      : ['Korlátozott hibaelhárítási mélység'],
     estimatedMinutes: 12,
     verificationChecks: ['Célobjektum létezik', 'Füstteszt átment'],
     verificationPassed: !hasStrictSafety,
@@ -637,7 +679,8 @@ export async function generateAndVerifyAlternativePlans(input: {
     confidencePct: 92,
   };
 
-  const recommendedPlan: 'A' | 'B' = planB.verificationPassed && (!planA.verificationPassed || hasStrictSafety) ? 'B' : 'A';
+  const recommendedPlan: 'A' | 'B' =
+    planB.verificationPassed && (!planA.verificationPassed || hasStrictSafety) ? 'B' : 'A';
 
   let comparisonSummary =
     recommendedPlan === 'B'
@@ -675,7 +718,10 @@ export async function generateAndVerifyAlternativePlans(input: {
 }
 
 /** F009: "Ask When Needed" Rule — Concise Clarifying Questions Only for Critical Gaps */
-export function analyzeClarifyingNeed(input: { prompt: string; knownContext?: string }): ClarifyingQuestionRecord {
+export function analyzeClarifyingNeed(input: {
+  prompt: string;
+  knownContext?: string;
+}): ClarifyingQuestionRecord {
   const prompt = (input.prompt || '').trim();
   if (!prompt) throw new Error('Prompt megadása kötelező.');
 
@@ -683,15 +729,26 @@ export function analyzeClarifyingNeed(input: { prompt: string; knownContext?: st
   const questions: string[] = [];
   const combined = `${prompt} ${input.knownContext || ''}`;
 
-  const mentionsDestructive = /(töröl|töröld|távolítsd el|formázd|írd felül|telepítsd át|kapcsold ki)/i.test(prompt);
-  const hasExplicitTarget = /(\/|[a-z0-9-]+\.[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|port\s+\d+|service|id[:=]|"[^"]+"|'[^']+')/i.test(combined);
+  const mentionsDestructive =
+    /(töröl|töröld|távolítsd el|formázd|írd felül|telepítsd át|kapcsold ki)/i.test(prompt);
+  const hasExplicitTarget =
+    /(\/|[a-z0-9-]+\.[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|port\s+\d+|service|id[:=]|"[^"]+"|'[^']+')/i.test(
+      combined
+    );
   if (mentionsDestructive && !hasExplicitTarget) {
     missingCriticalFields.push('célpont_azonosító');
-    questions.push('Melyik konkrét fájlon, eszközön vagy szolgáltatáson hajtsam végre a módosítást?');
+    questions.push(
+      'Melyik konkrét fájlon, eszközön vagy szolgáltatáson hajtsam végre a módosítást?'
+    );
   }
 
-  const mentionsSchedule = /(időzítsd|emlékeztess|minden nap|hetente|naponta|ütemezd)/i.test(prompt);
-  const hasTimeSpec = /(\d{1,2}:\d{2}|\d+\s*(óra|perc|másodperc|nap)|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap|napkelte|napnyugta)/i.test(combined);
+  const mentionsSchedule = /(időzítsd|emlékeztess|minden nap|hetente|naponta|ütemezd)/i.test(
+    prompt
+  );
+  const hasTimeSpec =
+    /(\d{1,2}:\d{2}|\d+\s*(óra|perc|másodperc|nap)|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap|napkelte|napnyugta)/i.test(
+      combined
+    );
   if (mentionsSchedule && !hasTimeSpec) {
     missingCriticalFields.push('időpont_vagy_gyakoriság');
     questions.push('Melyik időpontban vagy milyen gyakorisággal fusson az ütemezés?');

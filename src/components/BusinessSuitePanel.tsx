@@ -29,7 +29,13 @@ interface BusinessOverviewData {
   robotsRespectEnabled: boolean;
   clients: CrmContact[];
   docs: BusinessQuoteInvoice[];
-  contracts: Array<BusinessContractRecord & { daysRemaining: number; noticeDeadlineDate: string; alertActive: boolean }>;
+  contracts: Array<
+    BusinessContractRecord & {
+      daysRemaining: number;
+      noticeDeadlineDate: string;
+      alertActive: boolean;
+    }
+  >;
   rentalAssets: RentalAssetItem[];
   inventory: InventoryStockItem[];
   supportDrafts: SupportReplyDraftRecord[];
@@ -51,12 +57,11 @@ interface BusinessOverviewData {
 }
 
 type BusinessSection =
-  | 'crm_docs'
-  | 'rentals_inventory'
-  | 'contracts_prices_report'
-  | 'support_marketing_kanban';
+  'crm_docs' | 'rentals_inventory' | 'contracts_prices_report' | 'support_marketing_kanban';
 
-export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({ onRefreshState }) => {
+export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
+  onRefreshState,
+}) => {
   const { tx, intlLocale } = useLocale();
   const [section, setSection] = useState<BusinessSection>('crm_docs');
   const [data, setData] = useState<BusinessOverviewData | null>(null);
@@ -90,7 +95,9 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
   // F173 & F178
   const [ctrTitle, setCtrTitle] = useState('Flottabérleti keretszerződés');
   const [ctrParty, setCtrParty] = useState('Beta Szerviz Zrt.');
-  const [ctrEnd, setCtrEnd] = useState(() => new Date(Date.now() + 18 * 86_400_000).toISOString().slice(0, 10));
+  const [ctrEnd, setCtrEnd] = useState(() =>
+    new Date(Date.now() + 18 * 86_400_000).toISOString().slice(0, 10)
+  );
 
   const [prcLabel, setPrcLabel] = useState('Kompresszor 50L');
   const [prcUrl, setPrcUrl] = useState('https://example.com/kompresszor-50l');
@@ -99,8 +106,11 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
   // F176, F179, F180
   const [supCustomer, setSupCustomer] = useState('Nagy Eszter');
   const [supSubject, setSupSubject] = useState('Hétvégi gépátvétel');
-  const [supSummary, setSupSummary] = useState('Érdeklődöm, hogy szombaton délelőtt átvehető-e a szőnyegtisztító gép.');
-  const [supTemplate, setSupTemplate] = useState<SupportReplyDraftRecord['templateKind']>('rental_terms');
+  const [supSummary, setSupSummary] = useState(
+    'Érdeklődöm, hogy szombaton délelőtt átvehető-e a szőnyegtisztító gép.'
+  );
+  const [supTemplate, setSupTemplate] =
+    useState<SupportReplyDraftRecord['templateKind']>('rental_terms');
 
   const [mktTitle, setMktTitle] = useState('Tavaszi felújítás akció');
   const [mktPlatform, setMktPlatform] = useState<MarketingPostDraftRecord['platform']>('facebook');
@@ -152,7 +162,8 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
             {(rep?.paidRevenueHuf ?? 0).toLocaleString(intlLocale)} Ft
           </div>
           <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
-            {tx('Számlák:')} {rep?.paidInvoicesCount ?? 0} · {tx('Ajánlatok:')} {rep?.openQuotesCount ?? 0}
+            {tx('Számlák:')} {rep?.paidInvoicesCount ?? 0} · {tx('Ajánlatok:')}{' '}
+            {rep?.openQuotesCount ?? 0}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
@@ -178,7 +189,9 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
           </div>
           <div className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
             <ShieldAlert className="h-3 w-3" />
-            {data?.robotsRespectEnabled ? tx('robots.txt tiszteletben tartva') : tx('robots.txt ellenőrzés ki')}
+            {data?.robotsRespectEnabled
+              ? tx('robots.txt tiszteletben tartva')
+              : tx('robots.txt ellenőrzés ki')}
           </div>
         </div>
       </div>
@@ -187,10 +200,26 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
       <div className="flex flex-wrap gap-1.5 bg-white border border-slate-200 rounded-xl p-2">
         {(
           [
-            { id: 'crm_docs', label: tx('CRM & Számla/PDF'), icon: <FileText className="h-3.5 w-3.5" /> },
-            { id: 'rentals_inventory', label: tx('NovaRent Bérlés & Készlet'), icon: <Package className="h-3.5 w-3.5" /> },
-            { id: 'contracts_prices_report', label: tx('Szerződések, Árfigyelő & Riport'), icon: <BarChart3 className="h-3.5 w-3.5" /> },
-            { id: 'support_marketing_kanban', label: tx('Ügyfélszolgálat, Marketing & Kanban'), icon: <Kanban className="h-3.5 w-3.5" /> },
+            {
+              id: 'crm_docs',
+              label: tx('CRM & Számla/PDF'),
+              icon: <FileText className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'rentals_inventory',
+              label: tx('NovaRent Bérlés & Készlet'),
+              icon: <Package className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'contracts_prices_report',
+              label: tx('Szerződések, Árfigyelő & Riport'),
+              icon: <BarChart3 className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'support_marketing_kanban',
+              label: tx('Ügyfélszolgálat, Marketing & Kanban'),
+              icon: <Kanban className="h-3.5 w-3.5" />,
+            },
           ] as const
         ).map((tab) => (
           <button
@@ -208,7 +237,9 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {/* SECTION 1: CRM & Invoices */}
@@ -231,11 +262,38 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
               }}
               className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"
             >
-              <input type="text" value={cliName} onChange={(e) => setCliName(e.target.value)} placeholder={tx('Kapcsolattartó neve')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={cliCompany} onChange={(e) => setCliCompany(e.target.value)} placeholder={tx('Cégnév')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="email" value={cliEmail} onChange={(e) => setCliEmail(e.target.value)} placeholder={tx('E-mail')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={cliTaxId} onChange={(e) => setCliTaxId(e.target.value)} placeholder={tx('Adószám')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={cliName}
+                onChange={(e) => setCliName(e.target.value)}
+                placeholder={tx('Kapcsolattartó neve')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={cliCompany}
+                onChange={(e) => setCliCompany(e.target.value)}
+                placeholder={tx('Cégnév')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="email"
+                value={cliEmail}
+                onChange={(e) => setCliEmail(e.target.value)}
+                placeholder={tx('E-mail')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={cliTaxId}
+                onChange={(e) => setCliTaxId(e.target.value)}
+                placeholder={tx('Adószám')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Ügyfél mentése')}
               </button>
             </form>
@@ -249,7 +307,9 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
             <div className="space-y-1.5 max-h-56 overflow-y-auto text-xs">
               {(data?.clients || []).map((c) => (
                 <div key={c.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="font-semibold text-slate-900">{c.name} {c.company ? `· ${c.company}` : ''}</div>
+                  <div className="font-semibold text-slate-900">
+                    {c.name} {c.company ? `· ${c.company}` : ''}
+                  </div>
                   <div className="text-[11px] font-mono text-slate-500">
                     {c.email || '—'} {c.taxId ? `· ${c.taxId}` : ''}
                   </div>
@@ -272,7 +332,14 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                   {
                     docKind,
                     clientName: docClient,
-                    items: [{ description: docItemDesc, qty: Number(docQty) || 1, unitPriceNetHuf: Number(docPrice) || 0, vatRatePct: 27 }],
+                    items: [
+                      {
+                        description: docItemDesc,
+                        qty: Number(docQty) || 1,
+                        unitPriceNetHuf: Number(docPrice) || 0,
+                        vatRatePct: 27,
+                      },
+                    ],
                   },
                   tx('Bizonylat létrehozva (27% ÁFA).')
                 );
@@ -287,17 +354,49 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 <option value="invoice">{tx('Számla')}</option>
                 <option value="quote">{tx('Árajánlat')}</option>
               </select>
-              <input type="text" value={docClient} onChange={(e) => setDocClient(e.target.value)} placeholder={tx('Ügyfél / Vevő')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={docItemDesc} onChange={(e) => setDocItemDesc(e.target.value)} placeholder={tx('Tétel megnevezése')} className="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" min="1" value={docQty} onChange={(e) => setDocQty(e.target.value)} placeholder={tx('Mennyiség')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <input type="number" min="0" value={docPrice} onChange={(e) => setDocPrice(e.target.value)} placeholder={tx('Nettó egységár (Ft)')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={docClient}
+                onChange={(e) => setDocClient(e.target.value)}
+                placeholder={tx('Ügyfél / Vevő')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={docItemDesc}
+                onChange={(e) => setDocItemDesc(e.target.value)}
+                placeholder={tx('Tétel megnevezése')}
+                className="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                min="1"
+                value={docQty}
+                onChange={(e) => setDocQty(e.target.value)}
+                placeholder={tx('Mennyiség')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                min="0"
+                value={docPrice}
+                onChange={(e) => setDocPrice(e.target.value)}
+                placeholder={tx('Nettó egységár (Ft)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Bizonylat kiállítása')}
               </button>
             </form>
             <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
               {(data?.docs || []).map((d) => (
-                <div key={d.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                <div
+                  key={d.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2"
+                >
                   <div>
                     <div className="font-semibold text-slate-900">
                       {d.docNumber} · {d.clientName}
@@ -310,7 +409,14 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                     {d.status !== 'paid' && (
                       <button
                         type="button"
-                        onClick={() => void sendReq(`/api/batch07/business/docs/${d.id}/status`, 'PATCH', { status: 'paid' }, tx('Bizonylat fizetettként megjelölve.'))}
+                        onClick={() =>
+                          void sendReq(
+                            `/api/batch07/business/docs/${d.id}/status`,
+                            'PATCH',
+                            { status: 'paid' },
+                            tx('Bizonylat fizetettként megjelölve.')
+                          )
+                        }
                         className="px-2 py-1 text-[11px] bg-emerald-700 text-white rounded"
                       >
                         {tx('Fizetve')}
@@ -351,35 +457,76 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 await sendReq(
                   '/api/batch07/business/rentals',
                   'POST',
-                  { assetName: rentName, skuOrSerial: rentSku, dailyRateHuf: Number(rentRate), depositHuf: Number(rentDeposit) },
+                  {
+                    assetName: rentName,
+                    skuOrSerial: rentSku,
+                    dailyRateHuf: Number(rentRate),
+                    depositHuf: Number(rentDeposit),
+                  },
                   tx('Bérelhető eszköz rögzítve.')
                 );
               }}
               className="grid grid-cols-2 gap-2 text-xs"
             >
-              <input type="text" value={rentName} onChange={(e) => setRentName(e.target.value)} placeholder={tx('Eszköz neve')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={rentSku} onChange={(e) => setRentSku(e.target.value)} placeholder={tx('SKU / Sorozatszám')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <input type="number" value={rentRate} onChange={(e) => setRentRate(e.target.value)} placeholder={tx('Napidíj (Ft)')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <input type="number" value={rentDeposit} onChange={(e) => setRentDeposit(e.target.value)} placeholder={tx('Kaució (Ft)')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={rentName}
+                onChange={(e) => setRentName(e.target.value)}
+                placeholder={tx('Eszköz neve')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={rentSku}
+                onChange={(e) => setRentSku(e.target.value)}
+                placeholder={tx('SKU / Sorozatszám')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                value={rentRate}
+                onChange={(e) => setRentRate(e.target.value)}
+                placeholder={tx('Napidíj (Ft)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                value={rentDeposit}
+                onChange={(e) => setRentDeposit(e.target.value)}
+                placeholder={tx('Kaució (Ft)')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Eszköz a parkba')}
               </button>
             </form>
 
             <div className="space-y-2 max-h-64 overflow-y-auto text-xs">
               {(data?.rentalAssets || []).map((a) => (
-                <div key={a.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                <div
+                  key={a.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="font-semibold text-slate-900">
-                        {a.assetName} <span className="font-mono text-slate-500">({a.skuOrSerial})</span>
+                        {a.assetName}{' '}
+                        <span className="font-mono text-slate-500">({a.skuOrSerial})</span>
                       </div>
                       <div className="text-[11px] font-mono text-slate-600">
-                        {a.dailyRateHuf.toLocaleString(intlLocale)} Ft/nap · {tx('Kaució:')} {a.depositHuf.toLocaleString(intlLocale)} Ft
-                        {a.status === 'rented' && a.currentRenterName ? ` · ${tx('Bérlő:')} ${a.currentRenterName}` : ''}
+                        {a.dailyRateHuf.toLocaleString(intlLocale)} Ft/nap · {tx('Kaució:')}{' '}
+                        {a.depositHuf.toLocaleString(intlLocale)} Ft
+                        {a.status === 'rented' && a.currentRenterName
+                          ? ` · ${tx('Bérlő:')} ${a.currentRenterName}`
+                          : ''}
                       </div>
                     </div>
-                    <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${a.status === 'rented' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium ${a.status === 'rented' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}
+                    >
                       {a.status === 'rented' ? tx('Kiadva') : tx('Elérhető')}
                     </span>
                   </div>
@@ -388,7 +535,9 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                       <input
                         type="text"
                         value={checkoutRenter[a.id] || ''}
-                        onChange={(e) => setCheckoutRenter((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                        onChange={(e) =>
+                          setCheckoutRenter((prev) => ({ ...prev, [a.id]: e.target.value }))
+                        }
                         placeholder={tx('Bérlő neve...')}
                         className="flex-1 px-2 py-1 border border-slate-300 rounded bg-white"
                       />
@@ -400,8 +549,15 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                             setStatusMsg(tx('Add meg a bérlő nevét a kiadáshoz.'));
                             return;
                           }
-                          const dueReturnAt = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-                          void sendReq(`/api/batch07/business/rentals/${a.id}/checkout`, 'POST', { renterName, dueReturnAt }, tx('Eszköz kiadva bérlésre.'));
+                          const dueReturnAt = new Date(Date.now() + 3 * 86_400_000)
+                            .toISOString()
+                            .slice(0, 10);
+                          void sendReq(
+                            `/api/batch07/business/rentals/${a.id}/checkout`,
+                            'POST',
+                            { renterName, dueReturnAt },
+                            tx('Eszköz kiadva bérlésre.')
+                          );
                         }}
                         className="px-2.5 py-1 bg-slate-900 text-white rounded font-medium"
                       >
@@ -411,7 +567,14 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                   ) : (
                     <button
                       type="button"
-                      onClick={() => void sendReq(`/api/batch07/business/rentals/${a.id}/return`, 'POST', { conditionNote: tx('Tiszta, működő állapot') }, tx('Eszköz visszavéve.'))}
+                      onClick={() =>
+                        void sendReq(
+                          `/api/batch07/business/rentals/${a.id}/return`,
+                          'POST',
+                          { conditionNote: tx('Tiszta, működő állapot') },
+                          tx('Eszköz visszavéve.')
+                        )
+                      }
                       className="px-2.5 py-1 border border-slate-300 bg-white rounded font-medium hover:bg-slate-100"
                     >
                       {tx('Visszavétel')}
@@ -433,17 +596,49 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 await sendReq(
                   '/api/batch07/business/inventory',
                   'POST',
-                  { sku: invSku, name: invName, quantity: Number(invQty), minThreshold: Number(invMin) },
+                  {
+                    sku: invSku,
+                    name: invName,
+                    quantity: Number(invQty),
+                    minThreshold: Number(invMin),
+                  },
                   tx('Készlettétel mentve.')
                 );
               }}
               className="grid grid-cols-2 gap-2 text-xs"
             >
-              <input type="text" value={invSku} onChange={(e) => setInvSku(e.target.value)} placeholder="SKU" className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <input type="text" value={invName} onChange={(e) => setInvName(e.target.value)} placeholder={tx('Terméknév')} className="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" value={invQty} onChange={(e) => setInvQty(e.target.value)} placeholder={tx('Készlet')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <input type="number" value={invMin} onChange={(e) => setInvMin(e.target.value)} placeholder={tx('Min. küszöb')} className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={invSku}
+                onChange={(e) => setInvSku(e.target.value)}
+                placeholder="SKU"
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={invName}
+                onChange={(e) => setInvName(e.target.value)}
+                placeholder={tx('Terméknév')}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                value={invQty}
+                onChange={(e) => setInvQty(e.target.value)}
+                placeholder={tx('Készlet')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                value={invMin}
+                onChange={(e) => setInvMin(e.target.value)}
+                placeholder={tx('Min. küszöb')}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Készlet frissítése')}
               </button>
             </form>
@@ -451,18 +646,33 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
               {(data?.inventory || []).map((it) => {
                 const low = it.quantity <= it.minThreshold;
                 return (
-                  <div key={it.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                  <div
+                    key={it.id}
+                    className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                  >
                     <div>
-                      <div className="font-semibold text-slate-900">{it.name} ({it.sku})</div>
-                      <div className={`text-[11px] font-mono ${low ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>
-                        {it.quantity} {it.unit} · min {it.minThreshold} {low ? `· ${tx('ALACSONY KÉSZLET')}` : ''}
+                      <div className="font-semibold text-slate-900">
+                        {it.name} ({it.sku})
+                      </div>
+                      <div
+                        className={`text-[11px] font-mono ${low ? 'text-red-700 font-semibold' : 'text-slate-500'}`}
+                      >
+                        {it.quantity} {it.unit} · min {it.minThreshold}{' '}
+                        {low ? `· ${tx('ALACSONY KÉSZLET')}` : ''}
                       </div>
                     </div>
                     <div className="flex gap-1">
                       <button
                         type="button"
                         aria-label={tx('Készlet csökkentése: {0}', it.name)}
-                        onClick={() => void sendReq(`/api/batch07/business/inventory/${it.id}/adjust`, 'PATCH', { delta: -1 }, tx('Készlet csökkentve.'))}
+                        onClick={() =>
+                          void sendReq(
+                            `/api/batch07/business/inventory/${it.id}/adjust`,
+                            'PATCH',
+                            { delta: -1 },
+                            tx('Készlet csökkentve.')
+                          )
+                        }
                         className="px-2 py-1 border border-slate-300 bg-white rounded"
                       >
                         -1
@@ -470,7 +680,14 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                       <button
                         type="button"
                         aria-label={tx('Készlet növelése: {0}', it.name)}
-                        onClick={() => void sendReq(`/api/batch07/business/inventory/${it.id}/adjust`, 'PATCH', { delta: 1 }, tx('Készlet növelve.'))}
+                        onClick={() =>
+                          void sendReq(
+                            `/api/batch07/business/inventory/${it.id}/adjust`,
+                            'PATCH',
+                            { delta: 1 },
+                            tx('Készlet növelve.')
+                          )
+                        }
                         className="px-2 py-1 border border-slate-300 bg-white rounded"
                       >
                         +1
@@ -504,18 +721,42 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={ctrTitle} onChange={(e) => setCtrTitle(e.target.value)} placeholder={tx('Szerződés megnevezése')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={ctrParty} onChange={(e) => setCtrParty(e.target.value)} placeholder={tx('Partner')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="date" value={ctrEnd} onChange={(e) => setCtrEnd(e.target.value)} className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={ctrTitle}
+                onChange={(e) => setCtrTitle(e.target.value)}
+                placeholder={tx('Szerződés megnevezése')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={ctrParty}
+                onChange={(e) => setCtrParty(e.target.value)}
+                placeholder={tx('Partner')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="date"
+                value={ctrEnd}
+                onChange={(e) => setCtrEnd(e.target.value)}
+                className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Szerződés')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.contracts || []).map((c) => (
                 <div key={c.id} className="p-2 bg-slate-50 border border-slate-200 rounded">
-                  <div className="font-semibold">{c.title} · {c.counterparty}</div>
-                  <div className={`text-[11px] font-mono ${c.alertActive ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
+                  <div className="font-semibold">
+                    {c.title} · {c.counterparty}
+                  </div>
+                  <div
+                    className={`text-[11px] font-mono ${c.alertActive ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}
+                  >
                     {c.endDate} · {c.daysRemaining} d
                   </div>
                 </div>
@@ -534,16 +775,41 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 await sendReq(
                   '/api/batch07/business/price-monitor',
                   'POST',
-                  { label: prcLabel, productUrl: prcUrl, targetPriceHuf: Number(prcTarget) || undefined },
+                  {
+                    label: prcLabel,
+                    productUrl: prcUrl,
+                    targetPriceHuf: Number(prcTarget) || undefined,
+                  },
                   tx('Árellenőrzés lefutott.')
                 );
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={prcLabel} onChange={(e) => setPrcLabel(e.target.value)} placeholder={tx('Termék neve')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="url" value={prcUrl} onChange={(e) => setPrcUrl(e.target.value)} placeholder="https://..." className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" value={prcTarget} onChange={(e) => setPrcTarget(e.target.value)} placeholder={tx('Célár (Ft)')} className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg" />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <input
+                type="text"
+                value={prcLabel}
+                onChange={(e) => setPrcLabel(e.target.value)}
+                placeholder={tx('Termék neve')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="url"
+                value={prcUrl}
+                onChange={(e) => setPrcUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                value={prcTarget}
+                onChange={(e) => setPrcTarget(e.target.value)}
+                placeholder={tx('Célár (Ft)')}
+                className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('Ár & robots.txt ellenőrzés')}
               </button>
             </form>
@@ -611,17 +877,37 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 await sendReq(
                   '/api/batch07/business/support-draft',
                   'POST',
-                  { customerName: supCustomer, subject: supSubject, incomingSummary: supSummary, templateKind: supTemplate, useAi: false },
+                  {
+                    customerName: supCustomer,
+                    subject: supSubject,
+                    incomingSummary: supSummary,
+                    templateKind: supTemplate,
+                    useAi: false,
+                  },
                   tx('Válasz-vázlat elkészült.')
                 );
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={supCustomer} onChange={(e) => setSupCustomer(e.target.value)} placeholder={tx('Ügyfél neve')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="text" value={supSubject} onChange={(e) => setSupSubject(e.target.value)} placeholder={tx('Tárgy')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              <input
+                type="text"
+                value={supCustomer}
+                onChange={(e) => setSupCustomer(e.target.value)}
+                placeholder={tx('Ügyfél neve')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={supSubject}
+                onChange={(e) => setSupSubject(e.target.value)}
+                placeholder={tx('Tárgy')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
               <select
                 value={supTemplate}
-                onChange={(e) => setSupTemplate(e.target.value as SupportReplyDraftRecord['templateKind'])}
+                onChange={(e) =>
+                  setSupTemplate(e.target.value as SupportReplyDraftRecord['templateKind'])
+                }
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
               >
                 <option value="rental_terms">{tx('Bérlési feltételek')}</option>
@@ -630,16 +916,32 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 <option value="invoice_reminder">{tx('Számla emlékeztető')}</option>
                 <option value="custom">{tx('Egyéni válasz')}</option>
               </select>
-              <textarea rows={2} value={supSummary} onChange={(e) => setSupSummary(e.target.value)} placeholder={tx('Ügyfél megkeresése (untrusted input)...')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <textarea
+                rows={2}
+                value={supSummary}
+                onChange={(e) => setSupSummary(e.target.value)}
+                placeholder={tx('Ügyfél megkeresése (untrusted input)...')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('Válasz-vázlat generálása')}
               </button>
             </form>
             <div className="space-y-2 max-h-48 overflow-y-auto text-xs">
               {(data?.supportDrafts || []).map((sd) => (
-                <div key={sd.id} className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1">
-                  <div className="font-semibold">{sd.customerName} · {sd.subject}</div>
-                  <pre className="whitespace-pre-wrap font-sans text-[11px] text-slate-600">{sd.draftText}</pre>
+                <div
+                  key={sd.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1"
+                >
+                  <div className="font-semibold">
+                    {sd.customerName} · {sd.subject}
+                  </div>
+                  <pre className="whitespace-pre-wrap font-sans text-[11px] text-slate-600">
+                    {sd.draftText}
+                  </pre>
                 </div>
               ))}
             </div>
@@ -656,16 +958,29 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 await sendReq(
                   '/api/batch07/business/marketing-draft',
                   'POST',
-                  { campaignTitle: mktTitle, platform: mktPlatform, keyOffer: mktOffer, useAi: false },
+                  {
+                    campaignTitle: mktTitle,
+                    platform: mktPlatform,
+                    keyOffer: mktOffer,
+                    useAi: false,
+                  },
                   tx('Marketing poszt vázlat elkészült.')
                 );
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={mktTitle} onChange={(e) => setMktTitle(e.target.value)} placeholder={tx('Kampány címe')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              <input
+                type="text"
+                value={mktTitle}
+                onChange={(e) => setMktTitle(e.target.value)}
+                placeholder={tx('Kampány címe')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
               <select
                 value={mktPlatform}
-                onChange={(e) => setMktPlatform(e.target.value as MarketingPostDraftRecord['platform'])}
+                onChange={(e) =>
+                  setMktPlatform(e.target.value as MarketingPostDraftRecord['platform'])
+                }
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
               >
                 <option value="facebook">Facebook</option>
@@ -673,17 +988,33 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                 <option value="linkedin">LinkedIn</option>
                 <option value="newsletter">{tx('Hírlevél')}</option>
               </select>
-              <textarea rows={2} value={mktOffer} onChange={(e) => setMktOffer(e.target.value)} placeholder={tx('Fő ajánlat / üzenet...')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <textarea
+                rows={2}
+                value={mktOffer}
+                onChange={(e) => setMktOffer(e.target.value)}
+                placeholder={tx('Fő ajánlat / üzenet...')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Poszt vázlat')}
               </button>
             </form>
             <div className="space-y-2 max-h-48 overflow-y-auto text-xs">
               {(data?.marketingDrafts || []).map((md) => (
-                <div key={md.id} className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1">
-                  <div className="font-semibold">[{md.platform}] {md.headline}</div>
+                <div
+                  key={md.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1"
+                >
+                  <div className="font-semibold">
+                    [{md.platform}] {md.headline}
+                  </div>
                   <p className="text-[11px] text-slate-600">{md.bodyText}</p>
-                  <div className="text-[11px] font-mono text-slate-500">{md.hashtags.join(' ')}</div>
+                  <div className="text-[11px] font-mono text-slate-500">
+                    {md.hashtags.join(' ')}
+                  </div>
                 </div>
               ))}
             </div>
@@ -706,7 +1037,13 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={bizKanbanTitle} onChange={(e) => setBizKanbanTitle(e.target.value)} placeholder={tx('Üzleti feladat címe')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              <input
+                type="text"
+                value={bizKanbanTitle}
+                onChange={(e) => setBizKanbanTitle(e.target.value)}
+                placeholder={tx('Üzleti feladat címe')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              />
               <div className="flex gap-2">
                 <select
                   value={bizKanbanPriority}
@@ -718,14 +1055,20 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                   <option value="high">{tx('Magas')}</option>
                   <option value="critical">{tx('Kritikus')}</option>
                 </select>
-                <button type="submit" className="flex-1 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                <button
+                  type="submit"
+                  className="flex-1 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                >
                   {tx('+ Kártya')}
                 </button>
               </div>
             </form>
             <div className="space-y-2 max-h-56 overflow-y-auto text-xs">
               {(data?.kanbanCards || []).map((k) => (
-                <div key={k.id} className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1.5">
+                <div
+                  key={k.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1.5"
+                >
                   <div className="flex justify-between gap-2">
                     <span className="font-semibold text-slate-900">{k.title}</span>
                     <span className="font-mono text-[11px] text-slate-500">{k.status}</span>
@@ -735,9 +1078,18 @@ export const BusinessSuitePanel: React.FC<{ onRefreshState: () => Promise<void> 
                       <button
                         key={st}
                         type="button"
-                        onClick={() => void sendReq(`/api/batch07/business/kanban/${k.id}/move`, 'PATCH', { status: st }, tx('Kanban státusz frissítve.'))}
+                        onClick={() =>
+                          void sendReq(
+                            `/api/batch07/business/kanban/${k.id}/move`,
+                            'PATCH',
+                            { status: st },
+                            tx('Kanban státusz frissítve.')
+                          )
+                        }
                         className={`px-2 py-0.5 rounded text-[11px] border ${
-                          k.status === st ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'
+                          k.status === st
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white border-slate-300 text-slate-700'
                         }`}
                       >
                         {st}

@@ -32,21 +32,15 @@ import {
   suggestCommandRecovery,
   suggestRecipesFromPantry,
   upsertApiMockEndpoint,
-} from '../server/power/batch4OmniStudio';
+} from '../server/power/workbenchStudioEngine';
 import {
   closeWalDatabaseForTests,
   runSqliteMaintenance,
   searchWalFullText,
   syncMemoryToWal,
 } from '../server/state/sqliteWal';
-import {
-  createInitialState,
-  resetInMemoryStateForTests,
-} from '../server/state/store';
-import {
-  processTelegramInput,
-  splitTelegramMessageSafe,
-} from '../server/telegram/bot';
+import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
+import { processTelegramInput, splitTelegramMessageSafe } from '../server/telegram/bot';
 
 test('M161–M178: DAG scheduler, output compressor, recovery, JSON repair, adaptive temperature, cost route & checkpoints', () => {
   const state = createInitialState();
@@ -84,7 +78,10 @@ test('M161–M178: DAG scheduler, output compressor, recovery, JSON repair, adap
   assert.equal(recMissing.recoverable, true);
   assert.equal(recMissing.suggestedAlternative, 'python3 -m json.tool');
 
-  const recPort = suggestCommandRecovery('Error: listen EADDRINUSE: address already in use :::3000', 'npm start');
+  const recPort = suggestCommandRecovery(
+    'Error: listen EADDRINUSE: address already in use :::3000',
+    'npm start'
+  );
   assert.equal(recPort.recoverable, true);
 
   // M171 repairJsonPayload
@@ -259,7 +256,10 @@ test('Ú206, Ú218, Ú207, Ú208, Ú209, Ú210, Ú212: Mini-App Builder, API Moc
   assert.equal(exp[0].title, 'Személyi igazolvány');
 
   // Ú210 Price Watch HTML extraction + mocked check
-  assert.equal(extractPriceFromHtml('<meta property="product:price:amount" content="19990" />'), 19990);
+  assert.equal(
+    extractPriceFromHtml('<meta property="product:price:amount" content="19990" />'),
+    19990
+  );
   assert.equal(extractPriceFromHtml('<div>Akciós ár: 24 900 Ft</div>'), 24900);
   const pw = addPriceWatchItem({
     name: 'NVMe SSD',
@@ -309,7 +309,12 @@ test('Ú232, Ú234, Ú237, Ú244/Ú257, Ú254, Ú259, M245 & Ú161/M207: SVG, Ma
   assert.ok(xp1.streakDays >= 1);
 
   // Ú244 / Ú257 Burn-on-first-read Ephemeral Note
-  const note = createEphemeralNote({ title: 'API token', content: 'titok-123', oneTimeRead: true, ttlMinutes: 15 });
+  const note = createEphemeralNote({
+    title: 'API token',
+    content: 'titok-123',
+    oneTimeRead: true,
+    ttlMinutes: 15,
+  });
   const read1 = consumeEphemeralNote(note.token);
   assert.equal(read1.ok, true);
   assert.equal(read1.content, 'titok-123');

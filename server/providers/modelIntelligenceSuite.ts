@@ -34,7 +34,11 @@ import { classifyTaskType } from './smartRouting';
 export type InvokeFn = typeof invokeWithFailover;
 export type FetchFn = typeof fetch;
 
-function scoreResponseQualityHeuristic(prompt: string, response: string, latencyMs: number): number {
+function scoreResponseQualityHeuristic(
+  prompt: string,
+  response: string,
+  latencyMs: number
+): number {
   const clean = (response || '').trim();
   if (!clean) return 10;
   let score = 55;
@@ -54,11 +58,18 @@ function scoreResponseQualityHeuristic(prompt: string, response: string, latency
   return Math.max(10, Math.min(99, score));
 }
 
-function estimateCallCostUsd(provider: ProviderId, modelId: string, prompt: string, reply: string): number {
+function estimateCallCostUsd(
+  provider: ProviderId,
+  modelId: string,
+  prompt: string,
+  reply: string
+): number {
   const pricing = classifyModelPricing(modelId, provider);
   const inTok = estimateTokens(prompt);
   const outTok = estimateTokens(reply);
-  return Number((((inTok * pricing.inputCostPer1M) + (outTok * pricing.outputCostPer1M)) / 1_000_000).toFixed(6));
+  return Number(
+    ((inTok * pricing.inputCostPer1M + outTok * pricing.outputCostPer1M) / 1_000_000).toFixed(6)
+  );
 }
 
 /** F021: Model A/B Comparator */
@@ -123,8 +134,8 @@ export async function runModelAbComparison(params: {
     winner === 'tie'
       ? `Mindkét modell kiegyenlített eredményt adott (${sideA.score} vs ${sideB.score} pont).`
       : winner === 'A'
-      ? `Az A modell (${sideA.modelId}) jobb összpontszámot/válaszidőt ért el (${sideA.score} pont, ${sideA.latencyMs} ms vs ${sideB.score} pont, ${sideB.latencyMs} ms).`
-      : `A B modell (${sideB.modelId}) jobb összpontszámot/válaszidőt ért el (${sideB.score} pont, ${sideB.latencyMs} ms vs ${sideA.score} pont, ${sideA.latencyMs} ms).`;
+        ? `Az A modell (${sideA.modelId}) jobb összpontszámot/válaszidőt ért el (${sideA.score} pont, ${sideA.latencyMs} ms vs ${sideB.score} pont, ${sideB.latencyMs} ms).`
+        : `A B modell (${sideB.modelId}) jobb összpontszámot/válaszidőt ért el (${sideB.score} pont, ${sideB.latencyMs} ms vs ${sideA.score} pont, ${sideA.latencyMs} ms).`;
 
   const run: ModelAbComparisonRun = {
     id: `ab-${crypto.randomUUID().slice(0, 8)}`,
@@ -184,9 +195,16 @@ export function getKeyHealthForecasts(stateOverride?: NovaSwarmState): KeyHealth
 
     for (const key of entries || []) {
       const keyMatrix = matrix.filter((m) => m.keyId === key.id);
-      const rpmLimit = Math.max(1, key.rpmLimit || keyMatrix[0]?.rpmLimit || (provider === 'ollama' ? 120 : 15));
-      const keyLogs = logs.filter((l) => l.keyId === key.id || (l.provider === provider && !l.keyId));
-      const recentCalls = keyLogs.filter((l) => now - Date.parse(l.timestamp) <= recentWindowMs).length;
+      const rpmLimit = Math.max(
+        1,
+        key.rpmLimit || keyMatrix[0]?.rpmLimit || (provider === 'ollama' ? 120 : 15)
+      );
+      const keyLogs = logs.filter(
+        (l) => l.keyId === key.id || (l.provider === provider && !l.keyId)
+      );
+      const recentCalls = keyLogs.filter(
+        (l) => now - Date.parse(l.timestamp) <= recentWindowMs
+      ).length;
       const quotaUsed =
         quota?.limitRequests !== null && quota?.remainingRequests !== null
           ? Math.max(0, quota.limitRequests - quota.remainingRequests)
@@ -194,23 +212,34 @@ export function getKeyHealthForecasts(stateOverride?: NovaSwarmState): KeyHealth
       const rpmCurrent = key.requestsLastMinute ?? Math.round(recentCalls / 60);
       const callsPerMinute = recentCalls > 0 ? recentCalls / 60 : rpmCurrent;
       const dailyRequests = keyLogs.length > 0 ? keyLogs.length : quotaUsed;
-      const callsPerHour = Math.max(recentCalls, Math.round(dailyRequests / Math.max(1, new Date().getHours() || 1)));
+      const callsPerHour = Math.max(
+        recentCalls,
+        Math.round(dailyRequests / Math.max(1, new Date().getHours() || 1))
+      );
 
       const blockedCount = keyMatrix.filter(
         (m) => m.status === 'disabled_invalid' || m.status === 'daily_exhausted'
       ).length;
-      const hasInvalid = !key.enabled || key.failureCount >= 3 || (keyMatrix.length > 0 && blockedCount === keyMatrix.length);
+      const hasInvalid =
+        !key.enabled ||
+        key.failureCount >= 3 ||
+        (keyMatrix.length > 0 && blockedCount === keyMatrix.length);
 
       let estimatedMinutesToRpmExhaustion: number | null = null;
       if (callsPerMinute > 0.05 && rpmLimit > rpmCurrent) {
-        estimatedMinutesToRpmExhaustion = Math.max(1, Math.round((rpmLimit - rpmCurrent) / callsPerMinute));
+        estimatedMinutesToRpmExhaustion = Math.max(
+          1,
+          Math.round((rpmLimit - rpmCurrent) / callsPerMinute)
+        );
       } else if (rpmCurrent >= rpmLimit) {
         estimatedMinutesToRpmExhaustion = 0;
       }
 
       let estimatedHoursToDailyExhaustion: number | null = null;
       if (callsPerHour > 0 && dailyLimit > dailyRequests) {
-        estimatedHoursToDailyExhaustion = Number(((dailyLimit - dailyRequests) / callsPerHour).toFixed(1));
+        estimatedHoursToDailyExhaustion = Number(
+          ((dailyLimit - dailyRequests) / callsPerHour).toFixed(1)
+        );
       } else if (dailyRequests >= dailyLimit) {
         estimatedHoursToDailyExhaustion = 0;
       }
@@ -220,20 +249,23 @@ export function getKeyHealthForecasts(stateOverride?: NovaSwarmState): KeyHealth
 
       if (hasInvalid) {
         status = 'blocked';
-        recommendation = 'Kulcs letiltva vagy érvénytelen — ellenőrizd a szolgáltatói fiókot vagy adj hozzá tartalék kulcsot.';
+        recommendation =
+          'Kulcs letiltva vagy érvénytelen — ellenőrizd a szolgáltatói fiókot vagy adj hozzá tartalék kulcsot.';
       } else if (
         (estimatedHoursToDailyExhaustion !== null && estimatedHoursToDailyExhaustion <= 1.5) ||
         (estimatedMinutesToRpmExhaustion !== null && estimatedMinutesToRpmExhaustion <= 5)
       ) {
         status = 'critical';
-        recommendation = 'Közeli kvótakimerülés várható! Javasolt másodlagos kulcs vagy Takarékos mód aktiválása.';
+        recommendation =
+          'Közeli kvótakimerülés várható! Javasolt másodlagos kulcs vagy Takarékos mód aktiválása.';
       } else if (
         key.failureCount > 0 ||
         dailyRequests >= dailyLimit * 0.7 ||
         (estimatedHoursToDailyExhaustion !== null && estimatedHoursToDailyExhaustion <= 4)
       ) {
         status = 'warning';
-        recommendation = 'Emelkedő kihasználtság vagy átmeneti hiba — tartsd aktívan a fallback sorrendet.';
+        recommendation =
+          'Emelkedő kihasználtság vagy átmeneti hiba — tartsd aktívan a fallback sorrendet.';
       }
 
       forecasts.push({
@@ -330,7 +362,10 @@ export function getModelQualitySummary(stateOverride?: NovaSwarmState): Array<{
   count: number;
 }> {
   const ratings = (stateOverride ?? getState()).modelQualityRatings || [];
-  const groups = new Map<string, { provider: ProviderId; modelId: string; taskType: TaskType; sum: number; count: number }>();
+  const groups = new Map<
+    string,
+    { provider: ProviderId; modelId: string; taskType: TaskType; sum: number; count: number }
+  >();
   for (const r of ratings) {
     const key = `${r.provider}|${r.modelId}|${r.taskType}`;
     const existing = groups.get(key) || {
@@ -379,7 +414,9 @@ export async function continueInterruptedResponse(params: {
     'ollama';
   const candidateModel =
     params.continuationModelId ||
-    s.discoveredModels.find((m) => m.provider === candidateProvider && m.id !== params.failedModelId)?.id ||
+    s.discoveredModels.find(
+      (m) => m.provider === candidateProvider && m.id !== params.failedModelId
+    )?.id ||
     (candidateProvider === 'ollama' ? s.settings.ollamaModel : 'gemini-2.5-flash');
 
   const handoffPrompt = [
@@ -448,10 +485,19 @@ export function estimateTokensAndBudget(params: {
 
   const pricing = classifyModelPricing(modelId, provider);
   const promptTokens = estimateTokens(params.prompt || '');
-  const expectedOutputTokens = Math.max(64, Math.min(32768, Math.round(params.expectedOutputTokens || Math.max(256, Math.round(promptTokens * 0.6)))));
+  const expectedOutputTokens = Math.max(
+    64,
+    Math.min(
+      32768,
+      Math.round(params.expectedOutputTokens || Math.max(256, Math.round(promptTokens * 0.6)))
+    )
+  );
   const totalEstimatedTokens = promptTokens + expectedOutputTokens;
   const estimatedCostUsd = Number(
-    (((promptTokens * pricing.inputCostPer1M) + (expectedOutputTokens * pricing.outputCostPer1M)) / 1_000_000).toFixed(6)
+    (
+      (promptTokens * pricing.inputCostPer1M + expectedOutputTokens * pricing.outputCostPer1M) /
+      1_000_000
+    ).toFixed(6)
   );
   const dailySpendUsd = s.settings.dailySpendUsd || 0;
   const dailyCostLimitUsd = s.settings.dailyCostLimitUsd || 1;
@@ -463,7 +509,10 @@ export function estimateTokensAndBudget(params: {
   if (estimatedCostUsd > budgetGuardUsd) {
     withinBudget = false;
     warning = `A hívás becsült költsége ($${estimatedCostUsd.toFixed(4)}) meghaladja az egyedi hívás-költségkeretet ($${budgetGuardUsd.toFixed(2)}).`;
-  } else if (s.settings.dailyCostLimitEnabled && dailySpendUsd + estimatedCostUsd > dailyCostLimitUsd) {
+  } else if (
+    s.settings.dailyCostLimitEnabled &&
+    dailySpendUsd + estimatedCostUsd > dailyCostLimitUsd
+  ) {
     withinBudget = false;
     warning = `A hívás túllépné a napi költségkeretet ($${(dailySpendUsd + estimatedCostUsd).toFixed(4)} > $${dailyCostLimitUsd.toFixed(2)}).`;
   } else if (promptTokens > pricing.contextWindow) {
@@ -549,7 +598,8 @@ export function getModelProfileCards(stateOverride?: NovaSwarmState): ModelProfi
     if (m.provider === 'ollama' || m.tier === 'local') strengths.push('100% privát helyi futás');
     if (m.contextWindow >= 1000000) strengths.push('Extra hosszú kontextus (1M+)');
     if (m.isFree || m.tier === 'free') strengths.push('Díjmentes réteg');
-    if (/pro|opus|sonnet|gpt-4o|gpt-5|coder/i.test(m.id)) strengths.push('Komplex kódolás és tervezés');
+    if (/pro|opus|sonnet|gpt-4o|gpt-5|coder/i.test(m.id))
+      strengths.push('Komplex kódolás és tervezés');
     if (/flash|mini|haiku|3b|1\.5b/i.test(m.id)) strengths.push('Gyors válaszidő');
     if (strengths.length === 0) strengths.push('Általános szöveges és eszköz-feladatok');
 
@@ -586,7 +636,9 @@ function recommendQuantizationForRam(ramMb: number): string {
   return 'Nagy RAM (16+ GB): Q5_K_M / Q8_0 kvantálású 7B–14B modellek magas pontossághoz.';
 }
 
-export async function getLocalOllamaInventory(fetchFn: FetchFn = fetch): Promise<LocalOllamaInventoryReport> {
+export async function getLocalOllamaInventory(
+  fetchFn: FetchFn = fetch
+): Promise<LocalOllamaInventoryReport> {
   const ramTotalMb = Math.round(os.totalmem() / (1024 * 1024));
   const recommendation = recommendQuantizationForRam(ramTotalMb);
   const raw = await listOllamaModelsViaRouter(fetchFn);
@@ -609,7 +661,7 @@ export async function getLocalOllamaInventory(fetchFn: FetchFn = fetch): Promise
     return {
       name: m.name,
       sizeBytes: bytes,
-      sizeGb: Number((bytes / (1024 ** 3)).toFixed(2)),
+      sizeGb: Number((bytes / 1024 ** 3).toFixed(2)),
       quantization: m.details?.quantization_level || 'Q4_K_M',
       parameterSize: m.details?.parameter_size || 'ismeretlen',
       modifiedAt: m.modified_at || new Date().toISOString(),
@@ -620,7 +672,7 @@ export async function getLocalOllamaInventory(fetchFn: FetchFn = fetch): Promise
     ollamaUrl: raw.ollamaUrl,
     reachable: true,
     totalDiskBytes,
-    totalDiskGb: Number((totalDiskBytes / (1024 ** 3)).toFixed(2)),
+    totalDiskGb: Number((totalDiskBytes / 1024 ** 3).toFixed(2)),
     models,
     quantizationRecommendation: recommendation,
     ramTotalMb,
@@ -668,7 +720,11 @@ export async function deleteLocalOllamaModel(
   try {
     const resp = await deleteOllamaModelViaRouter(clean, fetchFn);
     if (!resp.ok) {
-      return { ok: false, modelName: clean, message: `Ollama törlés sikertelen: HTTP ${resp.status}` };
+      return {
+        ok: false,
+        modelName: clean,
+        message: `Ollama törlés sikertelen: HTTP ${resp.status}`,
+      };
     }
     appendAuditLog({
       type: 'action',
@@ -677,7 +733,11 @@ export async function deleteLocalOllamaModel(
       message: `Helyi Ollama modell törölve: ${clean}`,
       verifiedExecution: true,
     });
-    return { ok: true, modelName: clean, message: `A(z) ${clean} modell törölve a helyi tárhelyről.` };
+    return {
+      ok: true,
+      modelName: clean,
+      message: `A(z) ${clean} modell törölve a helyi tárhelyről.`,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -706,13 +766,15 @@ export function applyRoutingPreset(mode: RoutingPresetMode): {
     defaultPreset = 'fast';
     hybridLocalFirst = true;
     compactLocalPrompt = true;
-    summary = 'Takarékos mód aktív: helyi Ollama és költségmentes/gyors modellek élveznek elsőbbséget.';
+    summary =
+      'Takarékos mód aktív: helyi Ollama és költségmentes/gyors modellek élveznek elsőbbséget.';
   } else if (mode === 'balanced') {
     providerOrder = ['gemini', 'openrouter', 'ollama', 'openai', 'anthropic'];
     defaultPreset = 'precise';
     hybridLocalFirst = false;
     compactLocalPrompt = false;
-    summary = 'Kiegyensúlyozott mód aktív: automatikus feladattípus-alapú ár/minőség optimalizálás.';
+    summary =
+      'Kiegyensúlyozott mód aktív: automatikus feladattípus-alapú ár/minőség optimalizálás.';
   } else {
     providerOrder = ['anthropic', 'openai', 'gemini', 'openrouter', 'ollama'];
     defaultPreset = 'deep';
@@ -749,29 +811,42 @@ export function scanAndBypassProviderOutages(autoBypass = true): {
   providerOrder: ProviderId[];
 } {
   const s = getState();
-  const health = s.gatewayAnalytics.providerHealth || ({} as NonNullable<NovaSwarmState['gatewayAnalytics']['providerHealth']>);
+  const health =
+    s.gatewayAnalytics.providerHealth ||
+    ({} as NonNullable<NovaSwarmState['gatewayAnalytics']['providerHealth']>);
   const detected: ProviderOutageEvent[] = [];
   const unhealthyProviders = new Set<ProviderId>();
 
-  for (const provider of ['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'] as ProviderId[]) {
+  for (const provider of [
+    'gemini',
+    'openrouter',
+    'openai',
+    'anthropic',
+    'ollama',
+  ] as ProviderId[]) {
     const h = health[provider];
     const recentErrors = h?.failedCalls || 0;
     const calls = h?.totalCalls || 0;
     const errRate = calls > 0 ? recentErrors / calls : 0;
-    const isDown =
-      (calls >= 3 && errRate >= 0.5) ||
-      h?.circuitState === 'open';
+    const isDown = (calls >= 3 && errRate >= 0.5) || h?.circuitState === 'open';
 
     if (isDown) {
       unhealthyProviders.add(provider);
-      const existingActive = (s.providerOutages || []).find((o) => o.provider === provider && o.status !== 'recovered');
+      const existingActive = (s.providerOutages || []).find(
+        (o) => o.provider === provider && o.status !== 'recovered'
+      );
       if (!existingActive) {
-        const nextHealthy = (s.settings.providerOrder || []).find((p) => p !== provider && !unhealthyProviders.has(p));
+        const nextHealthy = (s.settings.providerOrder || []).find(
+          (p) => p !== provider && !unhealthyProviders.has(p)
+        );
         detected.push({
           id: `out-${crypto.randomUUID().slice(0, 8)}`,
           provider,
           status: recentErrors >= 5 || h?.circuitState === 'open' ? 'outage' : 'degraded',
-          reason: h?.circuitState === 'open' ? `Megszakító nyitva (${provider})` : `Magas hibaarány (${recentErrors}/${calls} hívás)`,
+          reason:
+            h?.circuitState === 'open'
+              ? `Megszakító nyitva (${provider})`
+              : `Magas hibaarány (${recentErrors}/${calls} hívás)`,
           bypassed: autoBypass,
           bypassTargetProvider: nextHealthy,
           detectedAt: new Date().toISOString(),
@@ -786,7 +861,13 @@ export function scanAndBypassProviderOutages(autoBypass = true): {
       st.providerOutages = [...detected, ...(st.providerOutages || [])].slice(0, 50);
     }
     if (autoBypass && unhealthyProviders.size > 0) {
-      const current = st.settings.providerOrder || ['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'];
+      const current = st.settings.providerOrder || [
+        'gemini',
+        'openrouter',
+        'openai',
+        'anthropic',
+        'ollama',
+      ];
       const healthy = current.filter((p) => !unhealthyProviders.has(p));
       const unhealthy = current.filter((p) => unhealthyProviders.has(p));
       st.settings.providerOrder = [...healthy, ...unhealthy];
@@ -806,11 +887,19 @@ export function toggleProviderOutageBypass(
   reason = 'Manuális szolgáltatói kikerülés'
 ): { outages: ProviderOutageEvent[]; providerOrder: ProviderId[] } {
   updateState((s) => {
-    const currentOrder = s.settings.providerOrder || ['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'];
+    const currentOrder = s.settings.providerOrder || [
+      'gemini',
+      'openrouter',
+      'openai',
+      'anthropic',
+      'ollama',
+    ];
     if (bypassed) {
       const filtered = currentOrder.filter((p) => p !== provider);
       s.settings.providerOrder = [...filtered, provider];
-      const existing = (s.providerOutages || []).find((o) => o.provider === provider && o.status !== 'recovered');
+      const existing = (s.providerOutages || []).find(
+        (o) => o.provider === provider && o.status !== 'recovered'
+      );
       if (existing) {
         existing.bypassed = true;
       } else {

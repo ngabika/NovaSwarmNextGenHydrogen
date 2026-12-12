@@ -80,8 +80,9 @@ function normalizeIp(rawIp: string): string {
 
 function ipToUint32(ip: string): number | null {
   const parts = ip.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
-  return (((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0);
+  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255))
+    return null;
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
 }
 
 export function isIpAllowedByList(clientIp: string | undefined, allowedIps?: string[]): boolean {
@@ -123,7 +124,8 @@ export function authenticateVirtualKey(
     return {
       ok: false,
       status: 401,
-      error: 'AI Gateway hitelesítés szükséges: hozz létre egy Virtuális Kulcsot vagy jelentkezz be operátorként.',
+      error:
+        'AI Gateway hitelesítés szükséges: hozz létre egy Virtuális Kulcsot vagy jelentkezz be operátorként.',
     };
   }
 
@@ -146,7 +148,11 @@ export function authenticateVirtualKey(
     }
   }
   if (!isIpAllowedByList(clientIp, match.allowedIps)) {
-    return { ok: false, status: 403, error: `Client IP '${clientIp || 'unknown'}' is not in allowedIps.` };
+    return {
+      ok: false,
+      status: 403,
+      error: `Client IP '${clientIp || 'unknown'}' is not in allowedIps.`,
+    };
   }
   if (match.maxBudgetUsd > 0 && match.spendUsd >= match.maxBudgetUsd) {
     return {
@@ -197,7 +203,12 @@ function parseProviderAndModel(requestedModel: string): {
   if (slashIdx > 0) {
     const prefix = requestedModel.slice(0, slashIdx).toLowerCase();
     const rest = requestedModel.slice(slashIdx + 1);
-    if (prefix === 'gemini' || prefix === 'openai' || prefix === 'anthropic' || prefix === 'ollama') {
+    if (
+      prefix === 'gemini' ||
+      prefix === 'openai' ||
+      prefix === 'anthropic' ||
+      prefix === 'ollama'
+    ) {
       return { provider: prefix, model: rest, complexity: 'complex' };
     }
     if (prefix === 'openrouter') {
@@ -206,9 +217,12 @@ function parseProviderAndModel(requestedModel: string): {
     // OpenRouter format like meta-llama/llama-3.3-70b-instruct:free
     return { provider: 'openrouter', model: requestedModel, complexity: 'complex' };
   }
-  if (requestedModel.startsWith('gemini-')) return { provider: 'gemini', model: requestedModel, complexity: 'complex' };
-  if (/^(gpt-|o1|o3|o4)/.test(requestedModel)) return { provider: 'openai', model: requestedModel, complexity: 'complex' };
-  if (requestedModel.startsWith('claude-')) return { provider: 'anthropic', model: requestedModel, complexity: 'complex' };
+  if (requestedModel.startsWith('gemini-'))
+    return { provider: 'gemini', model: requestedModel, complexity: 'complex' };
+  if (/^(gpt-|o1|o3|o4)/.test(requestedModel))
+    return { provider: 'openai', model: requestedModel, complexity: 'complex' };
+  if (requestedModel.startsWith('claude-'))
+    return { provider: 'anthropic', model: requestedModel, complexity: 'complex' };
   return { model: requestedModel, complexity: 'simple' };
 }
 
@@ -249,7 +263,12 @@ export function createOpenAiProxyRouter(
   router.use(requireAllowedHostMiddleware);
 
   router.get('/models', (req, res) => {
-    const auth = authenticateVirtualKey(req.headers.authorization, undefined, req.ip, req.headers.cookie);
+    const auth = authenticateVirtualKey(
+      req.headers.authorization,
+      undefined,
+      req.ip,
+      req.headers.cookie
+    );
     if (!auth.ok) return res.status(auth.status).json({ error: { message: auth.error } });
 
     const state = getState();
@@ -278,7 +297,12 @@ export function createOpenAiProxyRouter(
         tool_choice?: unknown;
       };
       const requestedModel = body.model || 'auto';
-      const auth = authenticateVirtualKey(req.headers.authorization, requestedModel, req.ip, req.headers.cookie);
+      const auth = authenticateVirtualKey(
+        req.headers.authorization,
+        requestedModel,
+        req.ip,
+        req.headers.cookie
+      );
       if (!auth.ok) return res.status(auth.status).json({ error: { message: auth.error } });
 
       const msgs = body.messages || [];
@@ -451,7 +475,12 @@ export function createOpenAiProxyRouter(
   });
 
   router.post('/embeddings', async (req, res) => {
-    const auth = authenticateVirtualKey(req.headers.authorization, undefined, req.ip, req.headers.cookie);
+    const auth = authenticateVirtualKey(
+      req.headers.authorization,
+      undefined,
+      req.ip,
+      req.headers.cookie
+    );
     if (!auth.ok) return res.status(auth.status).json({ error: { message: auth.error } });
 
     const body = req.body as { input?: string | string[]; model?: string };

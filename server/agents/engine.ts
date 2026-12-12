@@ -41,13 +41,20 @@ import {
   requireDestructiveApproval,
   shouldRequireDangerousExecApproval,
 } from '../security/permissionGate';
-import { createSecuritySnapshot, isSystemLockedDown, notifyExceptionToTelegram } from '../security/totalAutonomy';
 import {
-  buildOrRefreshWorldModel,
-  consolidateAndFlagStaleMemories,
-} from './autonomyOrchestrator';
+  createSecuritySnapshot,
+  isSystemLockedDown,
+  notifyExceptionToTelegram,
+} from '../security/totalAutonomy';
+import { buildOrRefreshWorldModel, consolidateAndFlagStaleMemories } from './autonomyOrchestrator';
 import { autoCreateSkillFromVerifiedOutcome, buildProgressiveSkillsIndex } from '../skills/loader';
-import { appendAuditLog, appendUnifiedMessage, getState, getTelegramTokenSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  appendUnifiedMessage,
+  getState,
+  getTelegramTokenSecret,
+  updateState,
+} from '../state/store';
 import {
   AGENT_TOOLS_INSTRUCTION,
   buildDynamicToolsInstruction,
@@ -64,7 +71,10 @@ export const SELF_DOCUMENTATION_TEXT = `NovaSwarm Önismereti Architektúra Doku
 6. Ökoszisztéma & Host Üzemeltetés: Gazdag Kanban (függőségek, izolált git branch), Munkafolyamatok, Webhookok, RSS/Email/Naptár, Okosotthon (HA/MQTT), Docker/Systemd/SSH Flotta és GitHub OTA frissítés.`;
 
 /** M23: Check per-agent active hours & hourly run rate limits */
-export function isAgentScheduleAndRateAllowed(agent: Agent, now = new Date()): { allowed: boolean; reason?: string } {
+export function isAgentScheduleAndRateAllowed(
+  agent: Agent,
+  now = new Date()
+): { allowed: boolean; reason?: string } {
   if (typeof agent.activeHoursStart === 'number' && typeof agent.activeHoursEnd === 'number') {
     const h = now.getHours();
     const start = agent.activeHoursStart;
@@ -78,7 +88,10 @@ export function isAgentScheduleAndRateAllowed(agent: Agent, now = new Date()): {
     const cutoff = now.getTime() - 3_600_000;
     const recentCount = (agent.runTimestamps || []).filter((ts) => Date.parse(ts) >= cutoff).length;
     if (recentCount >= agent.maxRunsPerHour) {
-      return { allowed: false, reason: `Óránkénti futtatási limit elérve (${recentCount}/${agent.maxRunsPerHour})` };
+      return {
+        allowed: false,
+        reason: `Óránkénti futtatási limit elérve (${recentCount}/${agent.maxRunsPerHour})`,
+      };
     }
   }
   return { allowed: true };
@@ -102,13 +115,19 @@ export function buildDynamicAgentSystemPrompt(
   const state = getState();
   const activeRoster = state.agents
     .filter((a) => a.active && a.id !== agent.id)
-    .map((a) => `- ${a.name} (${a.role}, ID: ${a.id}${a.isSupervisor ? ' [Technikai Felügyelő]' : ''})`)
+    .map(
+      (a) => `- ${a.name} (${a.role}, ID: ${a.id}${a.isSupervisor ? ' [Technikai Felügyelő]' : ''})`
+    )
     .join('\n');
 
-  const memories = searchMemories(taskHint ? `${agent.role} ${taskHint.slice(0, 80)}` : agent.role, 4, {
-    agentId: agent.id,
-    reinforce: true,
-  })
+  const memories = searchMemories(
+    taskHint ? `${agent.role} ${taskHint.slice(0, 80)}` : agent.role,
+    4,
+    {
+      agentId: agent.id,
+      reinforce: true,
+    }
+  )
     .map((m) => `- [${(m.tier || 'warm').toUpperCase()} | ${m.entity}] ${m.content}`)
     .join('\n');
 
@@ -117,13 +136,19 @@ export function buildDynamicAgentSystemPrompt(
     agent.allowedMcpIds && agent.allowedMcpIds.length > 0
       ? state.mcpServers.filter((m) => agent.allowedMcpIds!.includes(m.id))
       : state.mcpServers;
-  const mcpSummary = allowedMcps.map((m) => `- ${m.id}: ${m.name} (${m.transport || 'http'}, ${m.status})`).join('\n');
+  const mcpSummary = allowedMcps
+    .map((m) => `- ${m.id}: ${m.name} (${m.transport || 'http'}, ${m.status})`)
+    .join('\n');
 
   const dynamicToolsIdx = buildDynamicToolsInstruction();
 
   // Batch 8 Personalization Injection: Persona, Context, Style Fingerprint & Fact Vault
-  const activePersona = (state.agentPersonas || []).find((p) => p.id === state.settings.activePersonaId);
-  const activeContext = (state.userContextProfiles || []).find((c) => c.id === state.settings.activeUserContextId);
+  const activePersona = (state.agentPersonas || []).find(
+    (p) => p.id === state.settings.activePersonaId
+  );
+  const activeContext = (state.userContextProfiles || []).find(
+    (c) => c.id === state.settings.activeUserContextId
+  );
   const latestStyle = (state.writingStyleSamples || [])[0];
   const factBlock =
     state.settings.autoInjectFactVault !== false && (state.factVault || []).length > 0
@@ -142,14 +167,20 @@ export function buildDynamicAgentSystemPrompt(
     ? `Felhasználói Írásstílus Ujjlenyomat (${latestStyle.label}): átlagos mondathossz ${latestStyle.avgSentenceWords} szó, formalitás ${latestStyle.formalityScore}%.`
     : '';
   const omniGuidance = [
-    state.settings.defaultResponseTone ? `Alapértelmezett válaszstílus: ${state.settings.defaultResponseTone}.` : '',
+    state.settings.defaultResponseTone
+      ? `Alapértelmezett válaszstílus: ${state.settings.defaultResponseTone}.`
+      : '',
     state.settings.adaptiveVerbosity === 'concise'
       ? 'Válasz mélység: legyél kifejezetten tömör, bullet-pontos és lényegre törő.'
       : state.settings.adaptiveVerbosity === 'exhaustive'
-      ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
-      : 'Alkalmazkodj a kérés komplexitásához: rövid kérdésre tömör válasz, összetett feladatra strukturált terv.',
-    state.settings.agentSelfCritiquePass !== false ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.' : '',
-    state.settings.proactiveFollowUpSuggestions !== false ? 'Ha hasznos, záráskor adj 1-2 tömör, logikus következő lépési javaslatot.' : '',
+        ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
+        : 'Alkalmazkodj a kérés komplexitásához: rövid kérdésre tömör válasz, összetett feladatra strukturált terv.',
+    state.settings.agentSelfCritiquePass !== false
+      ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
+      : '',
+    state.settings.proactiveFollowUpSuggestions !== false
+      ? 'Ha hasznos, záráskor adj 1-2 tömör, logikus következő lépési javaslatot.'
+      : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -187,7 +218,13 @@ export function buildDynamicAgentSystemPrompt(
 export function executeHostCommandForAgent(
   agent: Agent,
   command: string
-): { executed: boolean; pendingApproval?: boolean; approvalId?: string; stdout: string; stderr: string } {
+): {
+  executed: boolean;
+  pendingApproval?: boolean;
+  approvalId?: string;
+  stdout: string;
+  stderr: string;
+} {
   assertHostPermission(`exec:${command}`, agent.id);
   const currentSettings = getState().settings;
   const { timeoutSec, timeoutMs } = getExecTimeoutForCommand(command, currentSettings);
@@ -201,7 +238,9 @@ export function executeHostCommandForAgent(
         timeout: timeoutMs,
         shell: false,
       });
-      const prefix = String(out || '').trim().slice(0, 180);
+      const prefix = String(out || '')
+        .trim()
+        .slice(0, 180);
       appendAuditLog({
         type: 'action',
         sourceAgentId: agent.id,
@@ -227,11 +266,10 @@ export function executeHostCommandForAgent(
   const destructive = detectDestructiveOperation(command);
   if (shouldRequireDangerousExecApproval()) {
     const actionType = destructive.type || 'destructive_shell';
-    const actionTitle = destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
+    const actionTitle =
+      destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
     const req = requireDestructiveApproval(actionType, actionTitle, command, agent.name);
-    void import('../telegram/bot')
-      .then((m) => m.notifyApprovalToTelegram(req))
-      .catch(() => {});
+    void import('../telegram/bot').then((m) => m.notifyApprovalToTelegram(req)).catch(() => {});
     return {
       executed: false,
       pendingApproval: true,
@@ -258,7 +296,9 @@ export function executeHostCommandForAgent(
       timeout: timeoutMs,
       shell: false,
     });
-    const prefix = String(out || '').trim().slice(0, 180);
+    const prefix = String(out || '')
+      .trim()
+      .slice(0, 180);
     appendAuditLog({
       type: 'action',
       sourceAgentId: agent.id,
@@ -270,7 +310,9 @@ export function executeHostCommandForAgent(
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : String(err);
     const stderrText =
-      err && typeof err === 'object' && 'stderr' in err ? String((err as { stderr?: unknown }).stderr ?? '') : '';
+      err && typeof err === 'object' && 'stderr' in err
+        ? String((err as { stderr?: unknown }).stderr ?? '')
+        : '';
     const msg = isExecTimeoutError(err)
       ? formatExecTimeoutMessage(timeoutSec)
       : detectSudoPasswordError(stderrText || rawMsg)
@@ -290,7 +332,13 @@ export function executeHostCommandForAgent(
 export async function executeHostCommandForAgentAsync(
   agent: Agent,
   command: string
-): Promise<{ executed: boolean; pendingApproval?: boolean; approvalId?: string; stdout: string; stderr: string }> {
+): Promise<{
+  executed: boolean;
+  pendingApproval?: boolean;
+  approvalId?: string;
+  stdout: string;
+  stderr: string;
+}> {
   assertHostPermission(`exec:${command}`, agent.id);
   const safeCmd = parseSafeAllowlistedHostCommand(command);
   if (safeCmd.allowed) {
@@ -314,11 +362,10 @@ export async function executeHostCommandForAgentAsync(
   const destructive = detectDestructiveOperation(command);
   if (shouldRequireDangerousExecApproval()) {
     const actionType = destructive.type || 'destructive_shell';
-    const actionTitle = destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
+    const actionTitle =
+      destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
     const req = requireDestructiveApproval(actionType, actionTitle, command, agent.name);
-    void import('../telegram/bot')
-      .then((m) => m.notifyApprovalToTelegram(req))
-      .catch(() => {});
+    void import('../telegram/bot').then((m) => m.notifyApprovalToTelegram(req)).catch(() => {});
     return {
       executed: false,
       pendingApproval: true,
@@ -346,14 +393,17 @@ export async function executeHostCommandForAgentAsync(
   return { executed: res.ok, stdout: res.stdout, stderr: res.ok ? '' : res.stderr };
 }
 
-const AGENT_BLOCKED_PATH_RE = /(^|\/)(\.env(\..*)?|\.secrets(\.[^/]+)?|\.state\.json.*|\.config\.json|novaswarm\.sqlite.*|\.git(\/|$)|backups(\/|$))/i;
+const AGENT_BLOCKED_PATH_RE =
+  /(^|\/)(\.env(\..*)?|\.secrets(\.[^/]+)?|\.state\.json.*|\.config\.json|novaswarm\.sqlite.*|\.git(\/|$)|backups(\/|$))/i;
 
 function resolveAgentSafePath(filePath: string): string {
   const rootReal = fs.realpathSync(process.cwd());
   const abs = path.resolve(rootReal, filePath);
   const rel = path.relative(rootReal, abs).replace(/\\/g, '/');
   if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) {
-    throw new Error(`Hozzáférés megtagadva: a munkakönyvtáron kívüli útvonal nem érhető el (${filePath}).`);
+    throw new Error(
+      `Hozzáférés megtagadva: a munkakönyvtáron kívüli útvonal nem érhető el (${filePath}).`
+    );
   }
   if (AGENT_BLOCKED_PATH_RE.test(rel)) {
     throw new Error(`Védett titkos vagy rendszerfájl nem érhető el ágens által: ${rel}`);
@@ -411,15 +461,21 @@ export function auditRecentCycle(): {
 
   const verifiedActions = new Set(
     recentLogs
-      .filter((l) => l.verifiedExecution === true && (l.type === 'action' || l.type === 'terminal' || l.type === 'kanban'))
+      .filter(
+        (l) =>
+          l.verifiedExecution === true &&
+          (l.type === 'action' || l.type === 'terminal' || l.type === 'kanban')
+      )
       .map((l) => l.sourceAgentId)
   );
 
   const discrepancies: string[] = [];
-  const claimRegex = /\b(telepítettem|lefuttattam|létrehoztam a fájlt|módosítottam a rendszert|installed|executed command|created file)\b/i;
+  const claimRegex =
+    /\b(telepítettem|lefuttattam|létrehoztam a fájlt|módosítottam a rendszert|installed|executed command|created file)\b/i;
 
   for (const msg of recentMessages) {
-    const hasToolProof = (msg.toolTrace && msg.toolTrace.some((t) => t.ok)) || verifiedActions.has(msg.senderId);
+    const hasToolProof =
+      (msg.toolTrace && msg.toolTrace.some((t) => t.ok)) || verifiedActions.has(msg.senderId);
     if (claimRegex.test(msg.content) && !hasToolProof) {
       discrepancies.push(
         `Eltérés (${msg.senderName}): végrehajtást állított ("${msg.content.slice(0, 70)}..."), de nem található igazolt parancs/fájl végrehajtási napló.`
@@ -508,7 +564,11 @@ export async function runAgentWithTools(params: {
 }> {
   const startedAt = Date.now();
   const state = getState();
-  const systemInstruction = buildDynamicAgentSystemPrompt(params.agent, params.isolationMode, params.prompt);
+  const systemInstruction = buildDynamicAgentSystemPrompt(
+    params.agent,
+    params.isolationMode,
+    params.prompt
+  );
   const maxSteps = Math.max(1, Math.min(20, params.maxSteps ?? state.settings.maxToolSteps ?? 12));
   const preset = params.preset ?? state.settings.defaultPreset ?? 'fast';
   const toolTrace: ToolExecutionStep[] = [];
@@ -550,8 +610,11 @@ export async function runAgentWithTools(params: {
       let finalText = res.text;
       if (!res.queued) {
         const hasToolProof = toolTrace.some((t) => t.ok);
-        const claimRe = /\b(telepítettem|lefuttattam|létrehoztam a fájlt|módosítottam a rendszert|installed|executed command|created file)\b/i;
-        const suspiciousDegradedClaim = Boolean(res.strictVerificationRequired && claimRe.test(finalText) && !hasToolProof);
+        const claimRe =
+          /\b(telepítettem|lefuttattam|létrehoztam a fájlt|módosítottam a rendszert|installed|executed command|created file)\b/i;
+        const suspiciousDegradedClaim = Boolean(
+          res.strictVerificationRequired && claimRe.test(finalText) && !hasToolProof
+        );
         const verificationPassed = finalText.trim().length > 0 && !suspiciousDegradedClaim;
         reportModelVerificationOutcome(lastProvider, lastModel, res.keyId, verificationPassed);
         if (res.degradedMode) {
@@ -563,7 +626,8 @@ export async function runAgentWithTools(params: {
             verifiedExecution: true,
           });
           if (suspiciousDegradedClaim) {
-            finalText += '\n\n[Szigorú Degraded Verifikáció]: A tartalék lokális modell végrehajtásra utaló állítást tett eszköz-igazolás nélkül — operátori/eszköz ellenőrzés ajánlott.';
+            finalText +=
+              '\n\n[Szigorú Degraded Verifikáció]: A tartalék lokális modell végrehajtásra utaló állítást tett eszköz-igazolás nélkül — operátori/eszköz ellenőrzés ajánlott.';
           }
         }
       }
@@ -612,14 +676,21 @@ export async function runAgentWithTools(params: {
       toolTrace.push(outcome.step);
       if (!outcome.step.ok) anyFailed = true;
       if (outcome.createdArtifactId) artifactIds.push(outcome.createdArtifactId);
-      obsBlocks.push(`[Eszköz hívás #${step + 1}.${idx + 1}: ${calls[idx].name}]\n[Eredmény]:\n${outcome.observation}`);
+      obsBlocks.push(
+        `[Eszköz hívás #${step + 1}.${idx + 1}: ${calls[idx].name}]\n[Eredmény]:\n${outcome.observation}`
+      );
     }
 
     /** M81: Loop-detection guard — break out if identical failing tool call repeats back-to-back */
     if (toolTrace.length >= 2) {
       const last = toolTrace[toolTrace.length - 1];
       const prev = toolTrace[toolTrace.length - 2];
-      if (!last.ok && !prev.ok && last.tool === prev.tool && JSON.stringify(last.args) === JSON.stringify(prev.args)) {
+      if (
+        !last.ok &&
+        !prev.ok &&
+        last.tool === prev.tool &&
+        JSON.stringify(last.args) === JSON.stringify(prev.args)
+      ) {
         return {
           text: `Eszköz-lánc megszakítva (ismétlődő sikertelen hívás: ${last.tool}). Utolsó visszajelzés: ${last.outputPreview}`,
           model: lastModel,
@@ -716,7 +787,8 @@ export async function handleUserTurn(params: {
       senderId: 'system',
       senderName: 'Rendszer',
       channel: params.channel,
-      content: 'Nincs aktív felhasználói ágens. Hozz létre egyet az Ágensek fülön vagy a Setup Wizardban.',
+      content:
+        'Nincs aktív felhasználói ágens. Hozz létre egyet az Ágensek fülön vagy a Setup Wizardban.',
     });
     return { userMessage, agentMessages: [], coordinatorReply: sysReply };
   }
@@ -795,7 +867,8 @@ export async function handleUserTurn(params: {
   }
 
   const isComplex =
-    params.content.length > 160 || /\b(architektúra|kód|terv|debug|refactor|elemzés)\b/i.test(params.content);
+    params.content.length > 160 ||
+    /\b(architektúra|kód|terv|debug|refactor|elemzés)\b/i.test(params.content);
   const fullPrompt = `${params.content}${delegatedContext}`;
   const imageInputs: InlineMediaInput[] = (params.attachments || [])
     .filter((a) => a.kind === 'image' && a.dataBase64)
@@ -921,7 +994,8 @@ export async function handleCouncilTurn(params: {
 
   for (const { ag, res } of results) {
     const vMatch = res.text.match(/\[SZAVAZAT:\s*(approve|caution|reject)[^\d]*(\d{1,3})?\]/i);
-    const verdict = (vMatch?.[1]?.toLowerCase() as 'approve' | 'caution' | 'reject') ||
+    const verdict =
+      (vMatch?.[1]?.toLowerCase() as 'approve' | 'caution' | 'reject') ||
       (/\b(elutasít|kockázat|veszély|reject|nem ajánlott)\b/i.test(res.text)
         ? 'caution'
         : 'approve');
@@ -931,7 +1005,10 @@ export async function handleCouncilTurn(params: {
       agentName: ag.name,
       verdict,
       confidence,
-      rationale: res.text.replace(/\[SZAVAZAT:[^\]]+\]/i, '').trim().slice(0, 140),
+      rationale: res.text
+        .replace(/\[SZAVAZAT:[^\]]+\]/i, '')
+        .trim()
+        .slice(0, 140),
     });
 
     opinions.push(
@@ -991,7 +1068,10 @@ export async function handleCouncilTurn(params: {
 }
 
 /** M32: Fork a chat thread from a specific message into an isolated sandboxed branch */
-export function forkThreadFromMessage(sourceThreadId: string, messageId: string): {
+export function forkThreadFromMessage(
+  sourceThreadId: string,
+  messageId: string
+): {
   newThreadId: string;
   copiedMessages: number;
 } {
@@ -1133,9 +1213,7 @@ export function createAgent(input: {
     role: input.role.trim(),
     parentAgentId: input.parentAgentId ?? null,
     systemPrompt: input.systemPrompt.trim(),
-    modelId:
-      input.modelId ||
-      (defaultProvider === 'ollama' ? state.settings.ollamaModel : ''),
+    modelId: input.modelId || (defaultProvider === 'ollama' ? state.settings.ollamaModel : ''),
     providerId: defaultProvider,
     webSearchEnabled: input.webSearchEnabled ?? true,
     hostExecutionEnabled: input.hostExecutionEnabled ?? state.settings.hostPermissionsGranted,
@@ -1200,7 +1278,10 @@ export async function runAutonomousKanbanWorkerTick(
 
   const wipCount = state.kanban.filter((c) => !c.archived && c.status === 'in_progress').length;
   if (wipCount >= (state.settings.kanbanWipLimit || 3)) {
-    return { worked: false, reason: `WIP limit elérve (${wipCount}/${state.settings.kanbanWipLimit}).` };
+    return {
+      worked: false,
+      reason: `WIP limit elérve (${wipCount}/${state.settings.kanbanWipLimit}).`,
+    };
   }
 
   const doneIds = new Set(state.kanban.filter((c) => c.status === 'done').map((c) => c.id));
@@ -1212,7 +1293,11 @@ export async function runAutonomousKanbanWorkerTick(
       }
       return true;
     })
-    .sort((a, b) => (KANBAN_PRIO_WEIGHT[b.priority || 'medium'] ?? 2) - (KANBAN_PRIO_WEIGHT[a.priority || 'medium'] ?? 2));
+    .sort(
+      (a, b) =>
+        (KANBAN_PRIO_WEIGHT[b.priority || 'medium'] ?? 2) -
+        (KANBAN_PRIO_WEIGHT[a.priority || 'medium'] ?? 2)
+    );
 
   if (todoCards.length === 0) {
     return { worked: false, reason: 'Nincs feloldott várakozó (todo) Kanban kártya.' };
@@ -1220,7 +1305,8 @@ export async function runAutonomousKanbanWorkerTick(
 
   const card = todoCards[0];
   const worker =
-    (card.assignedAgentId && activeAgents.find((a) => a.id === card.assignedAgentId)) || activeAgents[0];
+    (card.assignedAgentId && activeAgents.find((a) => a.id === card.assignedAgentId)) ||
+    activeAgents[0];
 
   recordAgentRunTimestamp(worker.id);
 
@@ -1314,7 +1400,12 @@ export async function runAutonomousKanbanWorkerTick(
       if (toolOk && result.text.trim().length > 10) {
         autoCreateSkillFromVerifiedOutcome({
           verified: true,
-          name: `kanban_${card.title.replace(/[^a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]/g, '').trim().slice(0, 28) || card.id}`,
+          name: `kanban_${
+            card.title
+              .replace(/[^a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]/g, '')
+              .trim()
+              .slice(0, 28) || card.id
+          }`,
           description: `Kanban feladatból tanult munkafolyamat: ${card.title}`,
           whenToUse: `Hasonló feladat esetén: ${card.title}`,
           steps: result.toolTrace.map((t) => `${t.tool}: ${t.ok ? 'OK' : 'HIBA'}`).slice(0, 5),
@@ -1345,7 +1436,10 @@ export async function runAutonomousKanbanWorkerTick(
 }
 
 /** Ú64: Thread Time-Travel Rewind */
-export function rewindThreadToMessage(threadId: string, messageId: string): {
+export function rewindThreadToMessage(
+  threadId: string,
+  messageId: string
+): {
   ok: boolean;
   removedCount: number;
   remainingCount: number;
@@ -1379,8 +1473,7 @@ export async function runRedTeamCritique(params: {
   const target = state.messages.find((m) => m.id === params.targetMessageId);
   if (!target) throw new Error('A vizsgálandó üzenet nem található.');
 
-  const critic =
-    state.agents.find((a) => a.isSupervisor) ||
+  const critic = state.agents.find((a) => a.isSupervisor) ||
     state.agents.find((a) => a.active) || {
       id: 'red-team-critic',
       name: 'Red-Team Kritikus',
@@ -1398,7 +1491,8 @@ export async function runRedTeamCritique(params: {
     const res = await invokeWithFailover(
       {
         prompt: `Vizsgáld meg kritikusan (Red-Team mód) az alábbi választ hibák, logikai rések, teljesíthetetlen állítások vagy biztonsági/stabilitási hiányosságok után kutatva:\n\n"${target.content.slice(0, 2500)}"\n\nAdj tömör, tényszerű ellenőrző listát magyarul.`,
-        systemInstruction: 'Te egy szigorú Red-Team technikai auditor vagy. Ne dicsérj, csak a konkrét kockázatokat és javításokat sorold fel.',
+        systemInstruction:
+          'Te egy szigorú Red-Team technikai auditor vagy. Ne dicsérj, csak a konkrét kockázatokat és javításokat sorold fel.',
         complexity: 'complex',
         preferredProvider: critic.providerId,
         preferredModel: critic.modelId,
@@ -1464,7 +1558,10 @@ export async function runNightShiftCycle(
     };
   }
 
-  const snap = createSecuritySnapshot('Éjszakai Műszak előtti biztonsági pillanatkép', 'night-shift');
+  const snap = createSecuritySnapshot(
+    'Éjszakai Műszak előtti biztonsági pillanatkép',
+    'night-shift'
+  );
   const state = getState();
   const todoCount = state.kanban.filter((c) => !c.archived && c.status === 'todo').length;
   const maxBatch = Math.min(2, todoCount);
@@ -1472,7 +1569,9 @@ export async function runNightShiftCycle(
   for (let i = 0; i < maxBatch; i++) {
     const beforeDoneIds = new Set(getState().kanban.map((c) => c.id));
     const snapshotCards = new Map(
-      getState().kanban.filter((c) => c.status === 'todo').map((c) => [c.id, JSON.stringify(c)])
+      getState()
+        .kanban.filter((c) => c.status === 'todo')
+        .map((c) => [c.id, JSON.stringify(c)])
     );
     const tick = await runAutonomousKanbanWorkerTick(routerDeps);
     if (tick.worked && tick.cardId) {
@@ -1500,14 +1599,22 @@ export async function runNightShiftCycle(
   }
 
   const memoriesBeforeMap = new Map(
-    getState().memories.map((m) => [m.id, { tier: m.tier, supersededBy: m.supersededBy, tags: [...m.tags] }])
+    getState().memories.map((m) => [
+      m.id,
+      { tier: m.tier, supersededBy: m.supersededBy, tags: [...m.tags] },
+    ])
   );
   const memHygiene = consolidateAndFlagStaleMemories();
   if (memHygiene.consolidatedCount > 0 || memHygiene.staleFlaggedCount > 0) {
-    const changedMems = getState().memories
-      .filter((m) => {
+    const changedMems = getState()
+      .memories.filter((m) => {
         const prev = memoriesBeforeMap.get(m.id);
-        return prev && (prev.tier !== m.tier || prev.supersededBy !== m.supersededBy || prev.tags.length !== m.tags.length);
+        return (
+          prev &&
+          (prev.tier !== m.tier ||
+            prev.supersededBy !== m.supersededBy ||
+            prev.tags.length !== m.tags.length)
+        );
       })
       .map((m) => ({ id: m.id, prev: memoriesBeforeMap.get(m.id)! }));
     const summary = `Memória higiénia: ${memHygiene.consolidatedCount} duplikátum konszolidálva, ${memHygiene.staleFlaggedCount} elavult jelölve.`;
@@ -1525,7 +1632,9 @@ export async function runNightShiftCycle(
 
   const wm = buildOrRefreshWorldModel();
   if (wm.anomalies.length > 0) {
-    actionsTaken.push(`Világmodell anomáliák (${wm.anomalies.length} db): ${wm.anomalies.slice(0, 2).join('; ')}`);
+    actionsTaken.push(
+      `Világmodell anomáliák (${wm.anomalies.length} db): ${wm.anomalies.slice(0, 2).join('; ')}`
+    );
     for (const anom of wm.anomalies.slice(0, 5)) {
       needsReview.push(anom);
     }
@@ -1567,11 +1676,19 @@ export async function runNightShiftCycle(
     verifiedExecution: true,
   });
 
-  if (getState().settings.morningNightReportEnabled !== false && (changes.length > 0 || failedItems.length > 0 || needsReview.length > 0)) {
+  if (
+    getState().settings.morningNightReportEnabled !== false &&
+    (changes.length > 0 || failedItems.length > 0 || needsReview.length > 0)
+  ) {
     const tgBrief = [
       `🌅 [Mit csinált az éjjel]`,
       reportSummary,
-      changes.length > 0 ? `Változások (${changes.length}): ${changes.slice(0, 4).map((c) => `• ${c.summary}`).join('\n')}` : '',
+      changes.length > 0
+        ? `Változások (${changes.length}): ${changes
+            .slice(0, 4)
+            .map((c) => `• ${c.summary}`)
+            .join('\n')}`
+        : '',
       failedItems.length > 0 ? `Hibák: ${failedItems.join('; ')}` : '',
       needsReview.length > 0 ? `Ellenőrzésre vár: ${needsReview.slice(0, 3).join('; ')}` : '',
     ]
@@ -1618,7 +1735,9 @@ export function rollbackNightShiftChange(
   changeId: string
 ): { ok: boolean; message: string; change?: NightShiftChangeRecord } {
   const state = getState();
-  const run = state.nightShiftRuns.find((r) => r.id === runId) || state.nightShiftRuns.find((r) => r.changes?.some((c) => c.id === changeId));
+  const run =
+    state.nightShiftRuns.find((r) => r.id === runId) ||
+    state.nightShiftRuns.find((r) => r.changes?.some((c) => c.id === changeId));
   if (!run) {
     return { ok: false, message: 'Éjszakai műszak futás nem található.' };
   }
@@ -1704,7 +1823,9 @@ export function generateWeeklyTimeCapsule(): TimeCapsuleDigest {
   const state = getState();
   const weekAgoMs = Date.now() - 7 * 24 * 3_600_000;
   const msgCount = state.messages.filter((m) => Date.parse(m.timestamp) >= weekAgoMs).length;
-  const completedTasks = state.kanban.filter((c) => c.status === 'done' && Date.parse(c.updatedAt) >= weekAgoMs).length;
+  const completedTasks = state.kanban.filter(
+    (c) => c.status === 'done' && Date.parse(c.updatedAt) >= weekAgoMs
+  ).length;
   const newMemories = state.memories.filter((m) => Date.parse(m.createdAt) >= weekAgoMs).length;
 
   const summaryMarkdown = [
@@ -1733,4 +1854,3 @@ export function generateWeeklyTimeCapsule(): TimeCapsuleDigest {
 
   return capsule;
 }
-

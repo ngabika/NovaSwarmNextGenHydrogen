@@ -19,7 +19,9 @@ function walkDir(dir: string, exts: string[]): string[] {
 describe('Features audit & TikTok Quiz Studio removal guard', () => {
   it('verifies TikTok Quiz Studio is completely removed while learning-note-quiz remains intact', () => {
     assert.equal(
-      FEATURE_MANIFEST.some((e) => e.id.includes('quiz-studio') || e.targetSubTab === 'quiz_studio'),
+      FEATURE_MANIFEST.some(
+        (e) => e.id.includes('quiz-studio') || e.targetSubTab === 'quiz_studio'
+      ),
       false,
       'quiz-studio must not be in FEATURE_MANIFEST'
     );
@@ -44,7 +46,11 @@ describe('Features audit & TikTok Quiz Studio removal guard', () => {
         tiktokHits.push(path.relative(process.cwd(), f));
       }
     }
-    assert.deepEqual(tiktokHits, [], `Unexpected tiktok references found: ${tiktokHits.join(', ')}`);
+    assert.deepEqual(
+      tiktokHits,
+      [],
+      `Unexpected tiktok references found: ${tiktokHits.join(', ')}`
+    );
 
     const installSh = fs.readFileSync(path.join(process.cwd(), 'install.sh'), 'utf8');
     assert.equal(installSh.includes('with-quiz-studio'), false);

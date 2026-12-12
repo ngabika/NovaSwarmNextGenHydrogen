@@ -51,13 +51,19 @@ describe('New Navigation Shell (AppDrawer + BottomNavBar)', () => {
     assert.ok(html.includes('Vészleállítás'));
     assert.ok(html.includes('Jelszó: beállítva'));
     for (const menu of MAIN_MENUS) {
-      assert.ok(html.includes(`data-testid="drawer-group-${menu.id}"`), `Missing drawer group ${menu.id}`);
+      assert.ok(
+        html.includes(`data-testid="drawer-group-${menu.id}"`),
+        `Missing drawer group ${menu.id}`
+      );
     }
     // Verify today group (open by default) renders its manifest items
     const todayItems = FEATURE_MANIFEST.filter((e) => e.mainMenu === 'today');
     assert.ok(todayItems.length > 0);
     for (const item of todayItems) {
-      assert.ok(html.includes(`data-testid="drawer-item-${item.id}"`), `Missing drawer item ${item.id}`);
+      assert.ok(
+        html.includes(`data-testid="drawer-item-${item.id}"`),
+        `Missing drawer item ${item.id}`
+      );
     }
   });
 });

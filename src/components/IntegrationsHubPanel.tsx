@@ -13,10 +13,7 @@ import {
   Tv,
   Wifi,
 } from 'lucide-react';
-import type {
-  IntegrationKind,
-  NovaSwarmState,
-} from '../../shared/types';
+import type { IntegrationKind, NovaSwarmState } from '../../shared/types';
 import { useLocale } from '../locales/translations';
 
 interface Props {
@@ -41,7 +38,9 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
 
   // F221 HA
   const [haDomainFilter, setHaDomainFilter] = useState('');
-  const [haEntities, setHaEntities] = useState<Array<{ entity_id: string; state: string; friendly_name: string }>>([]);
+  const [haEntities, setHaEntities] = useState<
+    Array<{ entity_id: string; state: string; friendly_name: string }>
+  >([]);
   const [haServiceEntity, setHaServiceEntity] = useState('light.nappali');
 
   // F222 MQTT
@@ -54,7 +53,9 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
   const [zigbeeSeconds, setZigbeeSeconds] = useState(60);
 
   // F224 ICS / F225 WebDAV / F226 Immich / F227 Paperless
-  const [icsInput, setIcsInput] = useState('BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:evt-1\nSUMMARY:Heti csapatmegbeszélés\nDTSTART:20260301T090000Z\nLOCATION:Iroda\nEND:VEVENT\nEND:VCALENDAR');
+  const [icsInput, setIcsInput] = useState(
+    'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:evt-1\nSUMMARY:Heti csapatmegbeszélés\nDTSTART:20260301T090000Z\nLOCATION:Iroda\nEND:VEVENT\nEND:VCALENDAR'
+  );
   const [webdavPath, setWebdavPath] = useState('/');
   const [immichQuery, setImmichQuery] = useState('');
   const [paperlessQuery, setPaperlessQuery] = useState('');
@@ -64,9 +65,15 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
   const [monName, setMonName] = useState('Prometheus Helyi');
   const [monKind, setMonKind] = useState<'prometheus' | 'uptime_kuma' | 'grafana'>('prometheus');
   const [monUrl, setMonUrl] = useState('http://127.0.0.1:9090/metrics');
-  const [monSample, setMonSample] = useState('up{job="novaswarm"} 1\nnode_load1 0.42\nup{job="nas"} 0');
+  const [monSample, setMonSample] = useState(
+    'up{job="novaswarm"} 1\nnode_load1 0.42\nup{job="nas"} 0'
+  );
 
-  const callApi = async <T,>(url: string, method: 'GET' | 'POST' = 'POST', body?: unknown): Promise<T> => {
+  const callApi = async <T,>(
+    url: string,
+    method: 'GET' | 'POST' = 'POST',
+    body?: unknown
+  ): Promise<T> => {
     setBusy(true);
     try {
       const res = await fetch(url, {
@@ -94,11 +101,16 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               {tx('Integrációk Hub (10 Helyi & Külső Rendszer)')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {tx('Home Assistant · MQTT · Zigbee2MQTT · CalDAV/ICS · Nextcloud/WebDAV · Immich · Paperless-ngx · Plex/Jellyfin · Pi-hole · Prometheus')}
+              {tx(
+                'Home Assistant · MQTT · Zigbee2MQTT · CalDAV/ICS · Nextcloud/WebDAV · Immich · Paperless-ngx · Plex/Jellyfin · Pi-hole · Prometheus'
+              )}
             </p>
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-            {tx('Végpontok:')} {(state.integrationEndpoints || []).length} · {tx('Védelem:')} {state.settings.integrationsWriteEnabled ? tx('Írás aktív') : tx('Csak olvasható alapmód')}
+            {tx('Végpontok:')} {(state.integrationEndpoints || []).length} · {tx('Védelem:')}{' '}
+            {state.settings.integrationsWriteEnabled
+              ? tx('Írás aktív')
+              : tx('Csak olvasható alapmód')}
           </div>
         </div>
 
@@ -206,7 +218,9 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {section === 'ha_mqtt_zigbee' && (
@@ -229,7 +243,10 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await callApi<{ entities: typeof haEntities; offlineFallback: boolean }>(
+                  const res = await callApi<{
+                    entities: typeof haEntities;
+                    offlineFallback: boolean;
+                  }>(
                     `/api/batch08/integrations/ha/entities?domain=${encodeURIComponent(haDomainFilter)}`,
                     'GET'
                   );
@@ -251,12 +268,16 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await callApi<{ message: string }>('/api/batch08/integrations/ha/service', 'POST', {
-                    domain: haServiceEntity.split('.')[0] || 'homeassistant',
-                    service: 'toggle',
-                    entityId: haServiceEntity,
-                    dryRun: true,
-                  });
+                  const res = await callApi<{ message: string }>(
+                    '/api/batch08/integrations/ha/service',
+                    'POST',
+                    {
+                      domain: haServiceEntity.split('.')[0] || 'homeassistant',
+                      service: 'toggle',
+                      entityId: haServiceEntity,
+                      dryRun: true,
+                    }
+                  );
                   setStatusMsg(res.message);
                 }}
                 className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
@@ -266,10 +287,15 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
             </div>
             <div className="text-xs space-y-1 max-h-40 overflow-y-auto">
               {haEntities.length === 0 ? (
-                <p className="text-slate-500">{tx('Nincs listázott entitás (kattints a Lekérés gombra).')}</p>
+                <p className="text-slate-500">
+                  {tx('Nincs listázott entitás (kattints a Lekérés gombra).')}
+                </p>
               ) : (
                 haEntities.slice(0, 12).map((e) => (
-                  <div key={e.entity_id} className="flex justify-between font-mono text-[11px] border-b border-slate-100 dark:border-slate-800 py-1">
+                  <div
+                    key={e.entity_id}
+                    className="flex justify-between font-mono text-[11px] border-b border-slate-100 dark:border-slate-800 py-1"
+                  >
                     <span className="truncate">{e.entity_id}</span>
                     <span className="font-semibold">{e.state}</span>
                   </div>
@@ -337,7 +363,9 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                     'POST',
                     { topic: mqttTopic, payload: mqttPayload }
                   );
-                  setStatusMsg(tx('MQTT üzenet fogadva ({0} trigger aktiválva).', res.triggeredBindings.length));
+                  setStatusMsg(
+                    tx('MQTT üzenet fogadva ({0} trigger aktiválva).', res.triggeredBindings.length)
+                  );
                 }}
                 className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
               >
@@ -374,10 +402,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 disabled={busy}
                 onClick={async () => {
                   try {
-                    const res = await callApi<{ message: string }>('/api/batch08/integrations/zigbee/permit-join', 'POST', {
-                      seconds: zigbeeSeconds,
-                      dryRun: true,
-                    });
+                    const res = await callApi<{ message: string }>(
+                      '/api/batch08/integrations/zigbee/permit-join',
+                      'POST',
+                      {
+                        seconds: zigbeeSeconds,
+                        dryRun: true,
+                      }
+                    );
                     setStatusMsg(res.message);
                   } catch (err) {
                     setStatusMsg(err instanceof Error ? err.message : tx('Hiba történt'));
@@ -392,7 +424,10 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               type="button"
               disabled={busy}
               onClick={async () => {
-                const res = await callApi<{ devices: Array<{ friendlyName: string }> }>('/api/batch08/integrations/zigbee/devices', 'GET');
+                const res = await callApi<{ devices: Array<{ friendlyName: string }> }>(
+                  '/api/batch08/integrations/zigbee/devices',
+                  'GET'
+                );
                 setStatusMsg(tx('Zigbee eszközök: {0} db.', res.devices.length));
               }}
               className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -406,7 +441,9 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 {(state.zigbeeDevices || []).slice(0, 6).map((d) => (
                   <div key={d.id} className="flex justify-between">
                     <span>{d.friendlyName}</span>
-                    <span>LQI {d.lqi} · {d.batteryPct ?? '-'}%</span>
+                    <span>
+                      LQI {d.lqi} · {d.batteryPct ?? '-'}%
+                    </span>
                   </div>
                 ))}
               </div>
@@ -433,10 +470,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               type="button"
               disabled={busy}
               onClick={async () => {
-                const res = await callApi<{ events: Array<{ summary: string }> }>('/api/batch08/integrations/caldav/sync', 'POST', {
-                  icsText: icsInput,
-                  sourceName: 'Helyi ICS',
-                });
+                const res = await callApi<{ events: Array<{ summary: string }> }>(
+                  '/api/batch08/integrations/caldav/sync',
+                  'POST',
+                  {
+                    icsText: icsInput,
+                    sourceName: 'Helyi ICS',
+                  }
+                );
                 setStatusMsg(tx('{0} ICS esemény feldolgozva.', res.events.length));
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg whitespace-nowrap shrink-0"
@@ -444,9 +485,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               {tx('ICS Események Beolvasása')}
             </button>
             {(state.caldavEvents || []).slice(0, 4).map((ev) => (
-              <div key={ev.id} className="text-xs border-b border-slate-100 dark:border-slate-800 pb-1">
+              <div
+                key={ev.id}
+                className="text-xs border-b border-slate-100 dark:border-slate-800 pb-1"
+              >
                 <div className="font-medium">{ev.summary}</div>
-                <div className="font-mono text-[11px] text-slate-500">{ev.startsAt} · {ev.location || ev.sourceName}</div>
+                <div className="font-mono text-[11px] text-slate-500">
+                  {ev.startsAt} · {ev.location || ev.sourceName}
+                </div>
               </div>
             ))}
           </div>
@@ -469,9 +515,13 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                   type="button"
                   disabled={busy}
                   onClick={async () => {
-                    const res = await callApi<{ files: Array<{ displayName: string }> }>('/api/batch08/integrations/webdav/list', 'POST', {
-                      remotePath: webdavPath,
-                    });
+                    const res = await callApi<{ files: Array<{ displayName: string }> }>(
+                      '/api/batch08/integrations/webdav/list',
+                      'POST',
+                      {
+                        remotePath: webdavPath,
+                      }
+                    );
                     setStatusMsg(tx('WebDAV elemek: {0} db.', res.files.length));
                   }}
                   className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
@@ -498,9 +548,13 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                   type="button"
                   disabled={busy}
                   onClick={async () => {
-                    const res = await callApi<{ assets: Array<{ id: string }> }>('/api/batch08/integrations/immich/search', 'POST', {
-                      query: immichQuery,
-                    });
+                    const res = await callApi<{ assets: Array<{ id: string }> }>(
+                      '/api/batch08/integrations/immich/search',
+                      'POST',
+                      {
+                        query: immichQuery,
+                      }
+                    );
                     setStatusMsg(tx('Immich találatok: {0} db.', res.assets.length));
                   }}
                   className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
@@ -527,9 +581,13 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                   type="button"
                   disabled={busy}
                   onClick={async () => {
-                    const res = await callApi<{ documents: Array<{ id: string }> }>('/api/batch08/integrations/paperless/search', 'POST', {
-                      query: paperlessQuery,
-                    });
+                    const res = await callApi<{ documents: Array<{ id: string }> }>(
+                      '/api/batch08/integrations/paperless/search',
+                      'POST',
+                      {
+                        query: paperlessQuery,
+                      }
+                    );
                     setStatusMsg(tx('Paperless dokumentumok: {0} db.', res.documents.length));
                   }}
                   className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
@@ -555,7 +613,10 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await callApi<{ sessions: Array<{ itemTitle: string }> }>('/api/batch08/integrations/media/sessions', 'GET');
+                  const res = await callApi<{ sessions: Array<{ itemTitle: string }> }>(
+                    '/api/batch08/integrations/media/sessions',
+                    'GET'
+                  );
                   setStatusMsg(tx('Aktív lejátszások: {0} db.', res.sessions.length));
                 }}
                 className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium whitespace-nowrap shrink-0"
@@ -566,10 +627,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await callApi<{ message: string }>('/api/batch08/integrations/media/scan', 'POST', {
-                    libraryName: 'Filmek',
-                    dryRun: true,
-                  });
+                  const res = await callApi<{ message: string }>(
+                    '/api/batch08/integrations/media/scan',
+                    'POST',
+                    {
+                      libraryName: 'Filmek',
+                      dryRun: true,
+                    }
+                  );
                   setStatusMsg(res.message);
                 }}
                 className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
@@ -586,8 +651,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               {tx('Pi-hole / AdGuard DNS Szűrés')}
             </h3>
             <div className="text-xs font-mono tabular-nums space-y-1">
-              <div>{tx('Lekérdezések (24ó):')} {(state.dnsFilterStats?.totalQueries24h ?? 0).toLocaleString(intlLocale)}</div>
-              <div>{tx('Blokkolt:')} {(state.dnsFilterStats?.blockedPct ?? 0).toLocaleString(intlLocale)}%</div>
+              <div>
+                {tx('Lekérdezések (24ó):')}{' '}
+                {(state.dnsFilterStats?.totalQueries24h ?? 0).toLocaleString(intlLocale)}
+              </div>
+              <div>
+                {tx('Blokkolt:')}{' '}
+                {(state.dnsFilterStats?.blockedPct ?? 0).toLocaleString(intlLocale)}%
+              </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <input
@@ -602,10 +673,14 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  const res = await callApi<{ message: string }>('/api/batch08/integrations/dns/pause', 'POST', {
-                    minutes: dnsPauseMin,
-                    dryRun: true,
-                  });
+                  const res = await callApi<{ message: string }>(
+                    '/api/batch08/integrations/dns/pause',
+                    'POST',
+                    {
+                      minutes: dnsPauseMin,
+                      dryRun: true,
+                    }
+                  );
                   setStatusMsg(res.message);
                 }}
                 className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
@@ -654,12 +729,21 @@ export const IntegrationsHubPanel: React.FC<Props> = ({ state, onRefreshState })
               type="button"
               disabled={busy}
               onClick={async () => {
-                const res = await callApi<{ target: { parsedMetrics: Array<unknown>; activeAlerts: number } }>(
-                  '/api/batch08/integrations/monitoring/scrape',
-                  'POST',
-                  { kind: monKind, name: monName, endpointUrl: monUrl, sampleMetricsText: monSample }
+                const res = await callApi<{
+                  target: { parsedMetrics: Array<unknown>; activeAlerts: number };
+                }>('/api/batch08/integrations/monitoring/scrape', 'POST', {
+                  kind: monKind,
+                  name: monName,
+                  endpointUrl: monUrl,
+                  sampleMetricsText: monSample,
+                });
+                setStatusMsg(
+                  tx(
+                    'Metrikák feldolgozva: {0} db · Riasztás: {1}.',
+                    res.target.parsedMetrics.length,
+                    res.target.activeAlerts
+                  )
                 );
-                setStatusMsg(tx('Metrikák feldolgozva: {0} db · Riasztás: {1}.', res.target.parsedMetrics.length, res.target.activeAlerts));
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg whitespace-nowrap shrink-0"
             >

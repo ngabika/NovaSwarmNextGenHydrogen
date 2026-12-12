@@ -5,11 +5,19 @@ import path from 'node:path';
 import tls from 'node:tls';
 import type { SshHostProfile, SslWatchTarget } from '../../shared/types';
 import { invokeWithFailover, listInstalledOllamaModelsViaRouter } from '../providers/router';
-import { assertHostPermission, requireDestructiveApproval, shouldRequireApproval } from '../security/permissionGate';
+import {
+  assertHostPermission,
+  requireDestructiveApproval,
+  shouldRequireApproval,
+} from '../security/permissionGate';
 import { detectActiveSandboxBackend } from '../sandbox/supervisorSandbox';
 import { appendAuditLog, getState, updateState } from '../state/store';
 
-function runSafeCmd(cmd: string, args: string[], timeout = 4000): { ok: boolean; stdout: string; stderr: string } {
+function runSafeCmd(
+  cmd: string,
+  args: string[],
+  timeout = 4000
+): { ok: boolean; stdout: string; stderr: string } {
   try {
     const res = spawnSync(cmd, args, { encoding: 'utf8', timeout });
     return {
@@ -114,7 +122,10 @@ export function readSafeEnvConfig(): Record<string, string> {
     const eq = trimmed.indexOf('=');
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    const val = trimmed
+      .slice(eq + 1)
+      .trim()
+      .replace(/^["']|["']$/g, '');
     if (ALLOWED_SAFE_ENV_KEYS.has(key)) {
       out[key] = val;
     }
@@ -146,7 +157,11 @@ export function updateSafeEnvConfig(updates: Record<string, string>): Record<str
     }
   }
 
-  fs.writeFileSync(envPath, `${nextLines.filter((l, i, arr) => i < arr.length - 1 || l !== '').join('\n')}\n`, 'utf8');
+  fs.writeFileSync(
+    envPath,
+    `${nextLines.filter((l, i, arr) => i < arr.length - 1 || l !== '').join('\n')}\n`,
+    'utf8'
+  );
   return readSafeEnvConfig();
 }
 
@@ -156,7 +171,12 @@ export function listDockerContainers(): {
   containers: Array<{ id: string; name: string; image: string; status: string; state: string }>;
   error?: string;
 } {
-  const res = runSafeCmd('docker', ['ps', '-a', '--format', '{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}|{{.State}}']);
+  const res = runSafeCmd('docker', [
+    'ps',
+    '-a',
+    '--format',
+    '{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}|{{.State}}',
+  ]);
   if (!res.ok) {
     return {
       available: false,
@@ -181,7 +201,10 @@ export function getDockerContainerLogs(containerId: string, lines = 60): string 
   return res.stdout || res.stderr || '(nincs log kimenet)';
 }
 
-export function controlDockerContainer(containerId: string, action: 'start' | 'stop' | 'restart'): {
+export function controlDockerContainer(
+  containerId: string,
+  action: 'start' | 'stop' | 'restart'
+): {
   ok: boolean;
   pendingApproval?: boolean;
   approvalId?: string;
@@ -196,7 +219,12 @@ export function controlDockerContainer(containerId: string, action: 'start' | 's
       `docker stop ${safeId}`,
       'Web UI'
     );
-    return { ok: false, pendingApproval: true, approvalId: req.id, message: `Jóváhagyási sorba téve: ${req.id}` };
+    return {
+      ok: false,
+      pendingApproval: true,
+      approvalId: req.id,
+      message: `Jóváhagyási sorba téve: ${req.id}`,
+    };
   }
   const res = runSafeCmd('docker', [action, safeId], 15000);
   appendAuditLog({
@@ -215,7 +243,13 @@ export function listSystemdUnits(): {
   units: Array<{ unit: string; load: string; active: string; sub: string; description: string }>;
   error?: string;
 } {
-  const res = runSafeCmd('systemctl', ['list-units', '--type=service', '--no-pager', '--plain', '--no-legend']);
+  const res = runSafeCmd('systemctl', [
+    'list-units',
+    '--type=service',
+    '--no-pager',
+    '--plain',
+    '--no-legend',
+  ]);
   if (!res.ok && !res.stdout) {
     return { available: false, units: [], error: res.stderr || 'systemd nem érhető el.' };
   }
@@ -299,10 +333,24 @@ export function scanLanDevices(): {
 
 /** Ú12: Tailscale / WireGuard VPN Status */
 export function getVpnStatus(): {
-  tailscale: { installed: boolean; running: boolean; ip?: string; dnsName?: string; peers: number; rawError?: string };
+  tailscale: {
+    installed: boolean;
+    running: boolean;
+    ip?: string;
+    dnsName?: string;
+    peers: number;
+    rawError?: string;
+  };
   wireguard: { installed: boolean; active: boolean; output?: string };
 } {
-  let tailscale: { installed: boolean; running: boolean; ip?: string; dnsName?: string; peers: number; rawError?: string } = {
+  let tailscale: {
+    installed: boolean;
+    running: boolean;
+    ip?: string;
+    dnsName?: string;
+    peers: number;
+    rawError?: string;
+  } = {
     installed: false,
     running: false,
     peers: 0,
@@ -351,16 +399,31 @@ export function getVpnStatus(): {
 /** Ú14: Disk Health (df, lsblk, smartctl) & External Rsync Backup */
 export function inspectDiskHealth(): {
   dfOutput: string;
-  blockDevices: Array<{ name: string; size: string; mountpoint: string | null; smartHealth?: string }>;
+  blockDevices: Array<{
+    name: string;
+    size: string;
+    mountpoint: string | null;
+    smartHealth?: string;
+  }>;
 } {
   const dfRes = runSafeCmd('df', ['-h']);
   const lsblkRes = runSafeCmd('lsblk', ['-J', '-o', 'NAME,SIZE,TYPE,MOUNTPOINT']);
-  const blockDevices: Array<{ name: string; size: string; mountpoint: string | null; smartHealth?: string }> = [];
+  const blockDevices: Array<{
+    name: string;
+    size: string;
+    mountpoint: string | null;
+    smartHealth?: string;
+  }> = [];
 
   if (lsblkRes.ok && lsblkRes.stdout) {
     try {
       const parsed = JSON.parse(lsblkRes.stdout) as {
-        blockdevices?: Array<{ name: string; size: string; type: string; mountpoint?: string | null }>;
+        blockdevices?: Array<{
+          name: string;
+          size: string;
+          type: string;
+          mountpoint?: string | null;
+        }>;
       };
       for (const dev of (parsed.blockdevices || []).slice(0, 12)) {
         let smartHealth: string | undefined;
@@ -474,7 +537,10 @@ export function executeSshProfileCommand(
 }
 
 /** Ú26: Real TLS/SSL Certificate Expiry Inspector via node:tls */
-export function checkSslCertificate(host: string, port = 443): Promise<{
+export function checkSslCertificate(
+  host: string,
+  port = 443
+): Promise<{
   host: string;
   port: number;
   issuer?: string;
@@ -482,7 +548,11 @@ export function checkSslCertificate(host: string, port = 443): Promise<{
   daysRemaining: number | null;
   error?: string;
 }> {
-  const cleanHost = host.trim().replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+  const cleanHost = host
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .split(':')[0];
   return new Promise((resolve) => {
     const socket = tls.connect(
       { host: cleanHost, port, servername: cleanHost, rejectUnauthorized: false, timeout: 5000 },
@@ -490,13 +560,22 @@ export function checkSslCertificate(host: string, port = 443): Promise<{
         const cert = socket.getPeerCertificate();
         socket.end();
         if (!cert || !cert.valid_to) {
-          resolve({ host: cleanHost, port, daysRemaining: null, error: 'Nem érkezett tanúsítvány adat.' });
+          resolve({
+            host: cleanHost,
+            port,
+            daysRemaining: null,
+            error: 'Nem érkezett tanúsítvány adat.',
+          });
           return;
         }
         const expMs = Date.parse(cert.valid_to);
-        const daysRemaining = Number.isNaN(expMs) ? null : Math.floor((expMs - Date.now()) / 86_400_000);
+        const daysRemaining = Number.isNaN(expMs)
+          ? null
+          : Math.floor((expMs - Date.now()) / 86_400_000);
         const rawIssuer = cert.issuer?.O || cert.issuer?.CN;
-        const issuer = Array.isArray(rawIssuer) ? rawIssuer.join(', ') : rawIssuer || 'Ismeretlen kibocsátó';
+        const issuer = Array.isArray(rawIssuer)
+          ? rawIssuer.join(', ')
+          : rawIssuer || 'Ismeretlen kibocsátó';
         resolve({
           host: cleanHost,
           port,
@@ -535,15 +614,20 @@ export async function checkAllSslTargets(): Promise<SslWatchTarget[]> {
 }
 
 /** M17: Isolated Git Branch Binding for Kanban cards */
-export function ensureKanbanGitBranch(cardId: string): { ok: boolean; branch: string; message: string } {
+export function ensureKanbanGitBranch(cardId: string): {
+  ok: boolean;
+  branch: string;
+  message: string;
+} {
   const state = getState();
   const card = state.kanban.find((c) => c.id === cardId);
   if (!card) throw new Error('Kanban kártya nem található.');
-  const slug = card.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32) || 'task';
+  const slug =
+    card.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32) || 'task';
   const branch = `kanban/${card.id}-${slug}`;
 
   if (!fs.existsSync(path.join(process.cwd(), '.git'))) {

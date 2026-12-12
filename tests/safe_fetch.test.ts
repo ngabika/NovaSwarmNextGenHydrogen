@@ -32,12 +32,18 @@ describe('safeFetch centralized outbound HTTP security layer', () => {
         // Ignore single-line comments and defensiveSuite HTML injection fixture string
         if (/^\s*\/\//.test(line)) continue;
         if (rel === 'server/security/defensiveSuite.ts' && line.includes('evil.invalid')) continue;
-        if (/\bfetch\s*\(|\bhttp\.request\s*\(|\bhttps\.request\s*\(|from\s+['"]undici['"]/.test(line)) {
+        if (
+          /\bfetch\s*\(|\bhttp\.request\s*\(|\bhttps\.request\s*\(|from\s+['"]undici['"]/.test(line)
+        ) {
           offenders.push(`${rel}:${i + 1}: ${line.trim()}`);
         }
       }
     }
-    assert.deepEqual(offenders, [], `Direct outbound HTTP found outside safeFetch.ts:\n${offenders.join('\n')}`);
+    assert.deepEqual(
+      offenders,
+      [],
+      `Direct outbound HTTP found outside safeFetch.ts:\n${offenders.join('\n')}`
+    );
   });
 
   it('normalizes obfuscated IPv4 encodings (decimal, hex, octal, short, IPv6-mapped)', () => {
@@ -70,7 +76,12 @@ describe('safeFetch centralized outbound HTTP security layer', () => {
     ];
     for (const url of blockedUrls) {
       await assert.rejects(
-        () => safeFetch(url, { profile: 'public', skipAudit: true, fetchImpl: async () => new Response('ok') }),
+        () =>
+          safeFetch(url, {
+            profile: 'public',
+            skipAudit: true,
+            fetchImpl: async () => new Response('ok'),
+          }),
         SafeFetchError,
         `Expected blocked URL: ${url}`
       );
@@ -102,7 +113,10 @@ describe('safeFetch centralized outbound HTTP security layer', () => {
     const mockFetch: typeof fetch = async (input, init) => {
       const u = String(input);
       if (u.startsWith('https://a.example.com/')) {
-        return new Response(null, { status: 302, headers: { location: 'https://b.example.com/final' } });
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://b.example.com/final' },
+        });
       }
       if (u.startsWith('https://b.example.com/')) {
         capturedHeaders = (init?.headers || {}) as Record<string, string>;

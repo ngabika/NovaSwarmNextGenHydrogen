@@ -61,7 +61,9 @@ function readBatteryInfo(): { percent: number | null; isCharging: boolean | null
     const capPath = path.join(batDir, 'capacity');
     const statPath = path.join(batDir, 'status');
     const percent = fs.existsSync(capPath) ? Number(fs.readFileSync(capPath, 'utf8').trim()) : null;
-    const statusStr = fs.existsSync(statPath) ? fs.readFileSync(statPath, 'utf8').trim().toLowerCase() : '';
+    const statusStr = fs.existsSync(statPath)
+      ? fs.readFileSync(statPath, 'utf8').trim().toLowerCase()
+      : '';
     const isCharging = statusStr ? statusStr === 'charging' || statusStr === 'full' : null;
     return {
       percent: percent !== null && !Number.isNaN(percent) ? percent : null,
@@ -269,7 +271,8 @@ export async function runHeartbeatTick(onAlert?: (msg: string) => Promise<void>)
 
   const issues: string[] = [];
   if (agedCards.length > 0) issues.push(`${agedCards.length} beakadt Kanban kártya`);
-  if (downTargets.length > 0) issues.push(`${downTargets.length} leállt uptime cél (${downTargets.join(', ')})`);
+  if (downTargets.length > 0)
+    issues.push(`${downTargets.length} leállt uptime cél (${downTargets.join(', ')})`);
   if (pendingApprovals > 0) issues.push(`${pendingApprovals} függő jóváhagyás`);
   const phoenixStatus = getPhoenixAutonomyStatus();
   if (phoenixStatus.staleWarning && phoenixStatus.warningMessage) {
@@ -526,7 +529,10 @@ export function evaluateOtaSignaturePolicy(): {
         timeout: 2500,
         shell: false,
       }).trim();
-      const latestTag = tagsOut.split('\n').map((s) => s.trim()).find(Boolean);
+      const latestTag = tagsOut
+        .split('\n')
+        .map((s) => s.trim())
+        .find(Boolean);
       if (latestTag) {
         execFileSync('git', ['verify-tag', latestTag], {
           cwd: process.cwd(),
@@ -804,7 +810,10 @@ export function getOtaGitDiff(): {
       commitsBehind: behind,
       stat,
       diff,
-      message: behind > 0 ? `${behind} új commit érhető el a GitHubról.` : 'A helyi tároló naprakész az origin/main ággal.',
+      message:
+        behind > 0
+          ? `${behind} új commit érhető el a GitHubról.`
+          : 'A helyi tároló naprakész az origin/main ággal.',
     };
   } catch (err) {
     return {
@@ -893,8 +902,18 @@ export function applyOtaUpdate(): {
         shell: false,
       });
     }
-    execFileSync('npm', ['run', 'lint'], { cwd: process.cwd(), encoding: 'utf8', timeout: 60000, shell: false });
-    execFileSync('npm', ['run', 'build'], { cwd: process.cwd(), encoding: 'utf8', timeout: 90000, shell: false });
+    execFileSync('npm', ['run', 'lint'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 60000,
+      shell: false,
+    });
+    execFileSync('npm', ['run', 'build'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 90000,
+      shell: false,
+    });
     const newCommit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
       cwd: process.cwd(),
       encoding: 'utf8',
@@ -926,8 +945,16 @@ export function applyOtaUpdate(): {
     const msg = err instanceof Error ? err.message : String(err);
     if (prevCommit && /^[0-9a-f]{7,40}$/i.test(prevCommit.trim())) {
       try {
-        execFileSync('git', ['reset', '--hard', prevCommit.trim()], { cwd: process.cwd(), stdio: 'ignore', timeout: 15000 });
-        execFileSync('npm', ['run', 'build'], { cwd: process.cwd(), stdio: 'ignore', timeout: 60000 });
+        execFileSync('git', ['reset', '--hard', prevCommit.trim()], {
+          cwd: process.cwd(),
+          stdio: 'ignore',
+          timeout: 15000,
+        });
+        execFileSync('npm', ['run', 'build'], {
+          cwd: process.cwd(),
+          stdio: 'ignore',
+          timeout: 60000,
+        });
       } catch {
         // rollback best effort
       }
@@ -949,13 +976,19 @@ export function applyOtaUpdate(): {
   }
 }
 
-export function speakOnHostSpeaker(text: string): { launched: boolean; engine?: string; reason?: string } {
+export function speakOnHostSpeaker(text: string): {
+  launched: boolean;
+  engine?: string;
+  reason?: string;
+} {
   const state = getState();
   if (!state.settings.ttsHostSpeakerEnabled) {
     return { launched: false, reason: 'Gazdagép hangszóró TTS kikapcsolva' };
   }
   const clean = text.replace(/[^\p{L}\p{N}\s.,!?-]/gu, ' ').slice(0, 400);
-  const lang = /^[a-z]{2}(?:-[a-zA-Z0-9]+)?$/.test(state.settings.language) ? state.settings.language : 'hu';
+  const lang = /^[a-z]{2}(?:-[a-zA-Z0-9]+)?$/.test(state.settings.language)
+    ? state.settings.language
+    : 'hu';
   const rawPiper = state.settings.piperTtsBinary?.trim() || 'piper';
   const safePiperBin = /^[a-zA-Z0-9_./-]+$/.test(rawPiper) ? rawPiper : null;
 

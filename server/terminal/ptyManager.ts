@@ -137,7 +137,9 @@ export function getTerminalRecording(sessionId: string): TerminalRecording | nul
   return archivedRecordings.get(sessionId) ?? null;
 }
 
-export function listTerminalRecordings(): Array<Omit<TerminalRecording, 'frames'> & { frameCount: number; active: boolean }> {
+export function listTerminalRecordings(): Array<
+  Omit<TerminalRecording, 'frames'> & { frameCount: number; active: boolean }
+> {
   const activeList = Array.from(sessions.values()).map((s) => ({
     sessionId: s.info.id,
     initiator: s.info.initiator,
@@ -285,7 +287,12 @@ export function createTerminalSession(params: {
   return info;
 }
 
-export function writeToTerminalSession(sessionId: string, data: string, actor = 'Felhasználó', agentId?: string): void {
+export function writeToTerminalSession(
+  sessionId: string,
+  data: string,
+  actor = 'Felhasználó',
+  agentId?: string
+): void {
   assertHostPermission('terminal_write', agentId);
   const session = sessions.get(sessionId);
   if (!session) {

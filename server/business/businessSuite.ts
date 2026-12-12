@@ -64,10 +64,10 @@ export function upsertBusinessCrmClient(input: {
   };
 
   updateState((st) => {
-    st.crmContacts = [
-      contact,
-      ...(st.crmContacts || []).filter((c) => c.id !== contact.id),
-    ].slice(0, 250);
+    st.crmContacts = [contact, ...(st.crmContacts || []).filter((c) => c.id !== contact.id)].slice(
+      0,
+      250
+    );
   });
   return contact;
 }
@@ -127,8 +127,7 @@ export function createQuoteOrInvoice(input: {
   const grossTotalHuf = Math.round(netTotalHuf + vatTotalHuf);
   const issueDate = new Date().toISOString().slice(0, 10);
   const dueDate =
-    input.dueDate?.trim() ||
-    new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10);
+    input.dueDate?.trim() || new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10);
   const seq = (getState().businessInvoicesQuotes || []).length + 1;
   const prefix = input.docKind === 'invoice' ? 'NR-SZ' : 'NR-AJ';
   const docNumber = `${prefix}-${issueDate.slice(0, 4)}-${String(seq).padStart(4, '0')}`;
@@ -191,10 +190,12 @@ export function buildMinimalInvoicePdfBuffer(doc: BusinessQuoteInvoice): Buffer 
     `Ugyfel: ${doc.clientName} ${doc.clientTaxId ? `[${doc.clientTaxId}]` : ''}`,
     `Datum: ${doc.issueDate}   Hatarido: ${doc.dueDate}   Statusz: ${doc.status}`,
     '----------------------------------------------------------------',
-    ...doc.items.slice(0, 12).map(
-      (it) =>
-        `${it.description} | ${it.qty} db x ${it.unitPriceNetHuf} ${doc.currency} (+${it.vatRatePct}% AFA)`
-    ),
+    ...doc.items
+      .slice(0, 12)
+      .map(
+        (it) =>
+          `${it.description} | ${it.qty} db x ${it.unitPriceNetHuf} ${doc.currency} (+${it.vatRatePct}% AFA)`
+      ),
     '----------------------------------------------------------------',
     `Netto: ${doc.netTotalHuf} ${doc.currency} | AFA: ${doc.vatTotalHuf} ${doc.currency} | Brutto: ${doc.grossTotalHuf} ${doc.currency}`,
   ];
@@ -252,7 +253,9 @@ export function addBusinessContract(input: {
     throw new Error('Szerződés neve, partner és lejárati dátum kötelező.');
   }
   const noticeDaysBefore = Math.max(1, Number(input.noticeDaysBefore ?? 30));
-  const daysLeft = Math.ceil((Date.parse(`${endDate.slice(0, 10)}T23:59:59Z`) - Date.now()) / 86_400_000);
+  const daysLeft = Math.ceil(
+    (Date.parse(`${endDate.slice(0, 10)}T23:59:59Z`) - Date.now()) / 86_400_000
+  );
 
   const rec: BusinessContractRecord = {
     id: `ctr-${crypto.randomUUID().slice(0, 8)}`,
@@ -276,7 +279,11 @@ export function addBusinessContract(input: {
 }
 
 export function listContractsWithDeadlines(nowMs = Date.now()): Array<
-  BusinessContractRecord & { daysRemaining: number; noticeDeadlineDate: string; alertActive: boolean }
+  BusinessContractRecord & {
+    daysRemaining: number;
+    noticeDeadlineDate: string;
+    alertActive: boolean;
+  }
 > {
   return (getState().businessContracts || []).map((c) => {
     const endMs = Date.parse(`${c.endDate.slice(0, 10)}T23:59:59Z`);
@@ -399,14 +406,17 @@ export function upsertInventoryStockItem(input: {
 
   let saved!: InventoryStockItem;
   updateState((st) => {
-    const existing = (st.inventoryStockItems || []).find((i) => i.sku.toLowerCase() === sku.toLowerCase());
+    const existing = (st.inventoryStockItems || []).find(
+      (i) => i.sku.toLowerCase() === sku.toLowerCase()
+    );
     if (existing) {
       existing.name = name;
       existing.category = (input.category || existing.category).trim();
       existing.quantity = Math.max(0, Number(input.quantity));
       existing.unit = (input.unit || existing.unit).trim();
       existing.minThreshold = Math.max(0, Number(input.minThreshold));
-      existing.unitCostHuf = input.unitCostHuf !== undefined ? Number(input.unitCostHuf) : existing.unitCostHuf;
+      existing.unitCostHuf =
+        input.unitCostHuf !== undefined ? Number(input.unitCostHuf) : existing.unitCostHuf;
       existing.location = input.location?.trim() || existing.location;
       existing.updatedAt = new Date().toISOString();
       saved = existing;
@@ -529,7 +539,9 @@ export function generateWeeklySalesReport(): {
   const rentals = s.rentalAssets || [];
   const activeRentalsCount = rentals.filter((r) => r.status === 'rented').length;
   const totalRentalsCompleted = rentals.reduce((acc, r) => acc + (r.totalRentalsCount || 0), 0);
-  const lowStockItemsCount = (s.inventoryStockItems || []).filter((i) => i.quantity <= i.minThreshold).length;
+  const lowStockItemsCount = (s.inventoryStockItems || []).filter(
+    (i) => i.quantity <= i.minThreshold
+  ).length;
   const expiringContractsCount = listContractsWithDeadlines().filter((c) => c.alertActive).length;
 
   const dailyRevenueBars = Array.from({ length: 7 }, (_, i) => {
@@ -664,13 +676,17 @@ export async function addOrCheckPublicPriceMonitor(
 
   if (!robotsAllowed) {
     lastStatus = 'robots_blocked';
-    lastExcerpt = 'A céloldal robots.txt fájlja tiltja az automatizált lekérdezést ezen az útvonalon.';
+    lastExcerpt =
+      'A céloldal robots.txt fájlja tiltja az automatizált lekérdezést ezen az útvonalon.';
   } else {
     try {
       const res = await fetchImpl(productUrl, { signal: AbortSignal.timeout(5000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const html = await res.text();
-      const plain = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      const plain = html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ');
       const priceMatch = plain.match(/(\d[\d\s.]{2,9})\s*(?:Ft|HUF)/i);
       if (priceMatch) {
         lastObservedPriceHuf = Number(priceMatch[1].replace(/[\s.]/g, ''));
@@ -735,7 +751,8 @@ export async function generateMarketingPostDraft(input: {
       const ai = await invokeWithFailover({
         taskType: 'simple_fast',
         complexity: 'simple',
-        systemInstruction: 'Írj rövid, figyelemfelkeltő magyar marketing posztot a megadott platformra. Első sor legyen a címsor.',
+        systemInstruction:
+          'Írj rövid, figyelemfelkeltő magyar marketing posztot a megadott platformra. Első sor legyen a címsor.',
         prompt: `Kampány: ${campaignTitle}\nPlatform: ${input.platform}\nAjánlat: ${keyOffer}`,
       });
       if (!ai.queued && ai.text?.trim()) {
@@ -773,7 +790,9 @@ export async function generateMarketingPostDraft(input: {
 // ============================================================================
 export function listBusinessKanbanCards(): KanbanCard[] {
   return (getState().kanban || []).filter(
-    (c) => !c.archived && (c.swimlane === 'business' || c.project === 'Vállalkozás' || c.project === 'NovaRent')
+    (c) =>
+      !c.archived &&
+      (c.swimlane === 'business' || c.project === 'Vállalkozás' || c.project === 'NovaRent')
   );
 }
 
@@ -804,7 +823,10 @@ export function createBusinessKanbanCard(input: {
   return card;
 }
 
-export function moveBusinessKanbanCard(id: string, status: KanbanCard['status']): KanbanCard | null {
+export function moveBusinessKanbanCard(
+  id: string,
+  status: KanbanCard['status']
+): KanbanCard | null {
   let updated: KanbanCard | null = null;
   updateState((st) => {
     const card = st.kanban.find((c) => c.id === id);

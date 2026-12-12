@@ -64,12 +64,17 @@ function sanitizeSlug(input: string): string {
 }
 
 /** M12: Lightweight entity-relation extraction (rule-based + wikilink synthesis) */
-export function extractRelationsFromMemory(entity: string, content: string, links: string[]): MemoryRelation[] {
+export function extractRelationsFromMemory(
+  entity: string,
+  content: string,
+  links: string[]
+): MemoryRelation[] {
   const rels: MemoryRelation[] = [];
   const seen = new Set<string>();
   const addRel = (target: string, relation: string) => {
     const clean = target.trim();
-    if (!clean || clean.toLowerCase() === entity.toLowerCase() || seen.has(`${clean}:${relation}`)) return;
+    if (!clean || clean.toLowerCase() === entity.toLowerCase() || seen.has(`${clean}:${relation}`))
+      return;
     seen.add(`${clean}:${relation}`);
     rels.push({ target: clean.slice(0, 60), relation });
   };
@@ -84,7 +89,8 @@ export function extractRelationsFromMemory(entity: string, content: string, link
     addRel(m[1], 'hivatkozik');
   }
 
-  const depRe = /\b(uses|depends on|runs on|hosts|integrates|használja|függ|futtatja|kezeli)\s+([A-Z0-9][a-zA-Z0-9_.-]{2,30})/gi;
+  const depRe =
+    /\b(uses|depends on|runs on|hosts|integrates|használja|függ|futtatja|kezeli)\s+([A-Z0-9][a-zA-Z0-9_.-]{2,30})/gi;
   while ((m = depRe.exec(content)) !== null) {
     addRel(m[2], m[1].toLowerCase());
   }
@@ -128,7 +134,8 @@ ${entry.links.length > 0 ? `## Kapcsolódó hivatkozások\n${linkLines}\n` : ''}
 }
 
 /** M11: Detect & resolve contradicting older memory on same entity */
-const CONTRADICTION_MARKERS = /\b(már nem|nem |helyett|frissítve|megváltozott|törölve|kikapcsolva|lecserélve|no longer|instead|replaced|deprecated|changed to|disabled)\b/i;
+const CONTRADICTION_MARKERS =
+  /\b(már nem|nem |helyett|frissítve|megváltozott|törölve|kikapcsolva|lecserélve|no longer|instead|replaced|deprecated|changed to|disabled)\b/i;
 
 export function addPersistentMemory(params: {
   content: string;
@@ -259,7 +266,8 @@ export function searchMemories(
       if (hay.includes(tok)) lexHits += 1;
     }
     const exactPhraseBonus = qLower.length >= 3 && hay.includes(qLower) ? 1.5 : 0;
-    const lexScore = qTokens.length > 0 ? lexHits / qTokens.length + exactPhraseBonus : exactPhraseBonus;
+    const lexScore =
+      qTokens.length > 0 ? lexHits / qTokens.length + exactPhraseBonus : exactPhraseBonus;
     return { entry: m, vecSim, lexScore };
   });
 
@@ -283,7 +291,11 @@ export function searchMemories(
       const salience = entry.salience ?? entry.importanceScore ?? 0.6;
       const tBoost = tierBoost[entry.tier ?? 'warm'] ?? 1.0;
       const supersededPenalty = entry.supersededBy ? 0.55 : 1.0;
-      const hybridScore = (rrf * 20 + Math.max(0, vecSim) * 0.6 + lexScore * 0.25) * (0.7 + salience * 0.3) * tBoost * supersededPenalty;
+      const hybridScore =
+        (rrf * 20 + Math.max(0, vecSim) * 0.6 + lexScore * 0.25) *
+        (0.7 + salience * 0.3) *
+        tBoost *
+        supersededPenalty;
       return {
         ...entry,
         score: Number(hybridScore.toFixed(4)),
@@ -300,7 +312,9 @@ export function searchMemories(
       for (const m of s.memories) {
         if (recalledIds.has(m.id)) {
           m.lastAccessedAt = now;
-          m.salience = Number(Math.min(1.0, (m.salience ?? m.importanceScore ?? 0.6) + 0.05).toFixed(3));
+          m.salience = Number(
+            Math.min(1.0, (m.salience ?? m.importanceScore ?? 0.6) + 0.05).toFixed(3)
+          );
         }
       }
     });
@@ -328,7 +342,9 @@ export async function searchMemoriesAsync(
   }
 
   const scored = baseResults.map((entry) => {
-    const semSim = entry.semanticEmbedding?.length ? cosineSimilarity(qSemantic, entry.semanticEmbedding) : 0;
+    const semSim = entry.semanticEmbedding?.length
+      ? cosineSimilarity(qSemantic, entry.semanticEmbedding)
+      : 0;
     return { entry, semSim };
   });
 
@@ -354,7 +370,9 @@ export async function searchMemoriesAsync(
       for (const m of s.memories) {
         if (recalledIds.has(m.id)) {
           m.lastAccessedAt = now;
-          m.salience = Number(Math.min(1.0, (m.salience ?? m.importanceScore ?? 0.6) + 0.05).toFixed(3));
+          m.salience = Number(
+            Math.min(1.0, (m.salience ?? m.importanceScore ?? 0.6) + 0.05).toFixed(3)
+          );
         }
       }
     });
@@ -363,7 +381,11 @@ export async function searchMemoriesAsync(
   return reranked;
 }
 
-export function runSalienceDecayAndTiering(): { decayed: number; cooledToCold: number; warmedToWarm: number } {
+export function runSalienceDecayAndTiering(): {
+  decayed: number;
+  cooledToCold: number;
+  warmedToWarm: number;
+} {
   const nowMs = Date.now();
   let decayed = 0;
   let cooledToCold = 0;
@@ -377,7 +399,9 @@ export function runSalienceDecayAndTiering(): { decayed: number; cooledToCold: n
       const currentSalience = m.salience ?? m.importanceScore ?? 0.7;
 
       if (ageDays >= 1) {
-        const nextSalience = Number(Math.max(0.15, currentSalience * Math.pow(0.96, Math.min(ageDays, 30))).toFixed(3));
+        const nextSalience = Number(
+          Math.max(0.15, currentSalience * Math.pow(0.96, Math.min(ageDays, 30))).toFixed(3)
+        );
         if (nextSalience !== currentSalience) {
           m.salience = nextSalience;
           decayed += 1;
@@ -397,12 +421,17 @@ export function runSalienceDecayAndTiering(): { decayed: number; cooledToCold: n
   return { decayed, cooledToCold, warmedToWarm };
 }
 
-export function preCompactThreadMemory(threadId: string, maxUncompacted = 28): {
+export function preCompactThreadMemory(
+  threadId: string,
+  maxUncompacted = 28
+): {
   compacted: boolean;
   savedMemoryId?: string;
 } {
   const state = getState();
-  const threadMsgs = state.messages.filter((m) => m.threadId === threadId && m.channel !== 'swarm_internal');
+  const threadMsgs = state.messages.filter(
+    (m) => m.threadId === threadId && m.channel !== 'swarm_internal'
+  );
   const thread = state.threads.find((t) => t.id === threadId);
   const alreadyCompacted = thread?.compactedCount ?? 0;
 
@@ -436,16 +465,38 @@ export function preCompactThreadMemory(threadId: string, maxUncompacted = 28): {
 }
 
 export function getMemoryGraphData(): {
-  nodes: Array<{ id: string; label: string; kind: 'entity' | 'tag' | 'link'; tier?: MemoryTier; weight: number }>;
-  edges: Array<{ source: string; target: string; kind: 'tagged' | 'wikilink' | 'relation'; label?: string }>;
+  nodes: Array<{
+    id: string;
+    label: string;
+    kind: 'entity' | 'tag' | 'link';
+    tier?: MemoryTier;
+    weight: number;
+  }>;
+  edges: Array<{
+    source: string;
+    target: string;
+    kind: 'tagged' | 'wikilink' | 'relation';
+    label?: string;
+  }>;
 } {
   const state = getState();
   const nodeMap = new Map<
     string,
-    { id: string; label: string; kind: 'entity' | 'tag' | 'link'; tier?: MemoryTier; weight: number }
+    {
+      id: string;
+      label: string;
+      kind: 'entity' | 'tag' | 'link';
+      tier?: MemoryTier;
+      weight: number;
+    }
   >();
   const edgeSet = new Set<string>();
-  const edges: Array<{ source: string; target: string; kind: 'tagged' | 'wikilink' | 'relation'; label?: string }> = [];
+  const edges: Array<{
+    source: string;
+    target: string;
+    kind: 'tagged' | 'wikilink' | 'relation';
+    label?: string;
+  }> = [];
 
   for (const m of state.memories.slice(0, 40)) {
     const entityId = `entity:${m.entity}`;
@@ -515,7 +566,9 @@ export function getMemoryGraphData(): {
   };
 }
 
-export function listObsidianNotes(vaultBaseDir = VAULT_DIR): Array<{ path: string; content: string }> {
+export function listObsidianNotes(
+  vaultBaseDir = VAULT_DIR
+): Array<{ path: string; content: string }> {
   if (!fs.existsSync(vaultBaseDir)) return [];
   const results: Array<{ path: string; content: string }> = [];
   const walk = (dir: string) => {
@@ -550,7 +603,10 @@ function resolveSafeVaultPath(relPath: string, vaultBaseDir = VAULT_DIR): string
   return abs;
 }
 
-export function readVaultNote(relPath: string, vaultBaseDir = VAULT_DIR): { path: string; content: string } {
+export function readVaultNote(
+  relPath: string,
+  vaultBaseDir = VAULT_DIR
+): { path: string; content: string } {
   const abs = resolveSafeVaultPath(relPath, vaultBaseDir);
   if (!fs.existsSync(abs)) {
     throw new Error(`Wiki jegyzet nem található: ${relPath}`);
@@ -561,7 +617,11 @@ export function readVaultNote(relPath: string, vaultBaseDir = VAULT_DIR): { path
   };
 }
 
-export function saveVaultNote(relPath: string, content: string, vaultBaseDir = VAULT_DIR): { path: string; content: string } {
+export function saveVaultNote(
+  relPath: string,
+  content: string,
+  vaultBaseDir = VAULT_DIR
+): { path: string; content: string } {
   const abs = resolveSafeVaultPath(relPath, vaultBaseDir);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, content, 'utf8');
@@ -609,7 +669,10 @@ export function restoreSupersededMemory(memoryId: string): MemoryEntry {
 }
 
 /** M47: Obsidian Vault Full-Text Search, Backlinks & Daily Note Generator */
-export function searchObsidianVault(query: string, vaultBaseDir = VAULT_DIR): Array<{
+export function searchObsidianVault(
+  query: string,
+  vaultBaseDir = VAULT_DIR
+): Array<{
   path: string;
   title: string;
   excerpt: string;
@@ -621,7 +684,10 @@ export function searchObsidianVault(query: string, vaultBaseDir = VAULT_DIR): Ar
     return notes.slice(0, 30).map((n) => ({
       path: n.path,
       title: n.content.match(/^#\s+(.+)$/m)?.[1] || path.basename(n.path, '.md'),
-      excerpt: n.content.replace(/^---[\s\S]*?---/, '').trim().slice(0, 180),
+      excerpt: n.content
+        .replace(/^---[\s\S]*?---/, '')
+        .trim()
+        .slice(0, 180),
       matches: 1,
     }));
   }
@@ -638,7 +704,10 @@ export function searchObsidianVault(query: string, vaultBaseDir = VAULT_DIR): Ar
       hits.push({
         path: note.path,
         title: note.content.match(/^#\s+(.+)$/m)?.[1] || path.basename(note.path, '.md'),
-        excerpt: note.content.slice(firstPos, firstPos + 200).replace(/\s+/g, ' ').trim(),
+        excerpt: note.content
+          .slice(firstPos, firstPos + 200)
+          .replace(/\s+/g, ' ')
+          .trim(),
         matches: count,
       });
     }
@@ -646,7 +715,10 @@ export function searchObsidianVault(query: string, vaultBaseDir = VAULT_DIR): Ar
   return hits.sort((a, b) => b.matches - a.matches).slice(0, 30);
 }
 
-export function getVaultBacklinks(targetNotePath: string, vaultBaseDir = VAULT_DIR): Array<{
+export function getVaultBacklinks(
+  targetNotePath: string,
+  vaultBaseDir = VAULT_DIR
+): Array<{
   sourcePath: string;
   context: string;
 }> {
@@ -665,7 +737,10 @@ export function getVaultBacklinks(targetNotePath: string, vaultBaseDir = VAULT_D
         const start = Math.max(0, m.index - 40);
         backlinks.push({
           sourcePath: n.path,
-          context: n.content.slice(start, start + 120).replace(/\s+/g, ' ').trim(),
+          context: n.content
+            .slice(start, start + 120)
+            .replace(/\s+/g, ' ')
+            .trim(),
         });
         break;
       }
@@ -719,8 +794,8 @@ export function mmrFilterMemories<T extends MemoryEntry & { score: number }>(
           cand.embedding?.length && sel.embedding?.length
             ? cosineSimilarity(cand.embedding, sel.embedding)
             : cand.content.toLowerCase() === sel.content.toLowerCase()
-            ? 1
-            : 0;
+              ? 1
+              : 0;
         if (sim > maxSim) maxSim = sim;
       }
       const mmrScore = lambda * rel - (1 - lambda) * maxSim;
@@ -733,4 +808,3 @@ export function mmrFilterMemories<T extends MemoryEntry & { score: number }>(
   }
   return selected;
 }
-

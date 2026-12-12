@@ -12,11 +12,18 @@ describe('Settings inventory & tier simplification', () => {
 
     const keys = Object.keys(getState().settings);
     const missing = keys.filter((k) => !md.includes(`\`${k}\``));
-    assert.deepEqual(missing, [], `Missing settings keys in docs/settings-inventory.md: ${missing.join(', ')}`);
+    assert.deepEqual(
+      missing,
+      [],
+      `Missing settings keys in docs/settings-inventory.md: ${missing.join(', ')}`
+    );
 
     const basicRows = md.split('\n').filter((l) => l.includes('| **Alap** |')).length;
     assert.ok(basicRows > 0 && basicRows <= 8, `Expected 1..8 basic settings, got ${basicRows}`);
-    assert.ok(basicRows <= keys.length * 0.5, `Expected main view settings reduced by >=50% (${basicRows} / ${keys.length})`);
+    assert.ok(
+      basicRows <= keys.length * 0.5,
+      `Expected main view settings reduced by >=50% (${basicRows} / ${keys.length})`
+    );
   });
 
   it('exposes novaswarm config get/set/list in CLI while protecting immutable security keys', () => {

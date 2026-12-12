@@ -12,7 +12,7 @@ import { createOpenAiProxyRouter } from '../server/gateway/openaiProxy';
 import {
   createAndSelfTestDynamicTool,
   executeIsolatedJsInSubprocess,
-} from '../server/power/batch5AutonomyEngine';
+} from '../server/power/autonomySchedulerEngine';
 import { executeDynamicTool } from '../server/power/universalSuite';
 import { detectStrongJsSandboxBackend } from '../server/sandbox/supervisorSandbox';
 import { createApiRouter } from '../server/routes/api';
@@ -82,7 +82,11 @@ function rawHttpRequest(opts: {
   });
 }
 
-function rawWsUpgradeProbe(opts: { port: number; hostHeader: string; path?: string }): Promise<string> {
+function rawWsUpgradeProbe(opts: {
+  port: number;
+  hostHeader: string;
+  path?: string;
+}): Promise<string> {
   return new Promise((resolve, reject) => {
     const sock = net.createConnection({ host: '127.0.0.1', port: opts.port }, () => {
       sock.write(
@@ -200,7 +204,10 @@ test('Pass 2 Fix 2 (KÖZEPES): POST /auth/login enforces IP brute-force lockout 
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const port = (server.address() as { port: number }).port;
@@ -235,7 +242,9 @@ test('Pass 2 Fix 2 (KÖZEPES): POST /auth/login enforces IP brute-force lockout 
 
     const secLogs = getState().auditLogs;
     assert.ok(
-      secLogs.some((l) => l.type === 'security' && l.message.includes('Sikertelen belépési kísérlet'))
+      secLogs.some(
+        (l) => l.type === 'security' && l.message.includes('Sikertelen belépési kísérlet')
+      )
     );
   } finally {
     setWebAuthPassword('');
@@ -263,7 +272,10 @@ test('Pass 2 Fix 3 (KÖZEPES): First-install /auth/password requires one-time se
 
     const app = express();
     app.use(express.json());
-    app.use('/api', createApiRouter(() => {}));
+    app.use(
+      '/api',
+      createApiRouter(() => {})
+    );
     const server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
     const port = (server.address() as { port: number }).port;
@@ -286,7 +298,11 @@ test('Pass 2 Fix 3 (KÖZEPES): First-install /auth/password requires one-time se
       const badCodeRes = await fetch(`http://127.0.0.1:${port}/api/auth/password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'ErosJelszo123!', setupCode: 'DEAD-BEEF-0000', enable: true }),
+        body: JSON.stringify({
+          password: 'ErosJelszo123!',
+          setupCode: 'DEAD-BEEF-0000',
+          enable: true,
+        }),
       });
       assert.equal(badCodeRes.status, 403);
 
@@ -357,7 +373,11 @@ test('Pass 2 Fix 4 (KÖZEPES): Shell exec blocks ; | && $() ` and ../ via allowl
   assert.equal(shouldRequireDangerousExecApproval(), true);
 
   for (const cmd of maliciousCommands) {
-    assert.equal(parseSafeAllowlistedHostCommand(cmd).allowed, false, `Must reject from allowlist: ${cmd}`);
+    assert.equal(
+      parseSafeAllowlistedHostCommand(cmd).allowed,
+      false,
+      `Must reject from allowlist: ${cmd}`
+    );
 
     const engRes = executeHostCommandForAgent(agent, cmd);
     assert.equal(engRes.executed, false);
@@ -388,9 +408,7 @@ test('Pass 2 Fix 4 (KÖZEPES): Shell exec blocks ; | && $() ` and ../ via allowl
   assert.equal(dangerRes.executed, true);
   assert.match(dangerRes.stdout, /DANGER_ZONE_OK/);
   assert.ok(
-    getState().auditLogs.some(
-      (l) => l.type === 'security' && l.message.includes('VESZÉLYES ZÓNA')
-    )
+    getState().auditLogs.some((l) => l.type === 'security' && l.message.includes('VESZÉLYES ZÓNA'))
   );
 });
 
@@ -419,8 +437,14 @@ test('Pass 2 Fix 5 (KÖZEPES): DNS rebinding Host allowlist returns 403 on evil.
     res.write('data: ok\n\n');
     res.end();
   });
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/v1', createOpenAiProxyRouter(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/v1',
+    createOpenAiProxyRouter(() => {})
+  );
 
   const server = http.createServer(app);
   server.on('upgrade', (request, socket) => {
@@ -538,9 +562,36 @@ test('Pass 2 Fix 6 (ALACSONY): 1mb/25mb JSON limits, /api & /burn rate limits, O
     assert.equal(pubBlocked.status, 429);
 
     // General /api rate limit (max=4; /api/rag/upload already counted as #1) triggers 429 on 5th request
-    assert.equal((await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 200);
-    assert.equal((await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 200);
-    assert.equal((await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 200);
+    assert.equal(
+      (
+        await fetch(`http://127.0.0.1:${port}/api/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      200
+    );
+    assert.equal(
+      (
+        await fetch(`http://127.0.0.1:${port}/api/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      200
+    );
+    assert.equal(
+      (
+        await fetch(`http://127.0.0.1:${port}/api/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      200
+    );
     const apiBlocked = await fetch(`http://127.0.0.1:${port}/api/settings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -561,7 +612,8 @@ test('Pass 2 Fix 6 (ALACSONY): 1mb/25mb JSON limits, /api & /burn rate limits, O
   assert.ok(sigPolicy.signatureWarning && sigPolicy.signatureWarning.includes('Aláíratlan'));
 
   const ota = await checkOtaUpdates(
-    (async () => new Response(JSON.stringify({ tag_name: 'v1.0.0' }), { status: 200 })) as typeof fetch
+    (async () =>
+      new Response(JSON.stringify({ tag_name: 'v1.0.0' }), { status: 200 })) as typeof fetch
   );
   assert.equal(ota.signatureVerificationActive, false);
   assert.ok(ota.signatureWarning);

@@ -17,8 +17,8 @@ import {
   createEphemeralNote,
   evaluateMathExpression,
   generateInteractiveQuizHtml,
-} from '../server/power/batch4OmniStudio';
-import { scanLanOpenPorts } from '../server/power/batch7UniverseEngine';
+} from '../server/power/workbenchStudioEngine';
+import { scanLanOpenPorts } from '../server/power/knowledgeOpsEngine';
 import { createApiRouter } from '../server/routes/api';
 import {
   ensureOneTimeSetupCode,
@@ -101,7 +101,10 @@ test('Audit Fix 3: CSRF & DNS-rebinding Origin/Host verification + loopback norm
     false
   );
   assert.equal(
-    verifySameOriginRequest({ referer: 'http://attacker.local/csrf.html', host: '192.168.1.10:3000' }),
+    verifySameOriginRequest({
+      referer: 'http://attacker.local/csrf.html',
+      host: '192.168.1.10:3000',
+    }),
     false
   );
   assert.equal(
@@ -122,8 +125,14 @@ test('Audit Fix 4: API CSRF protection, weak password rejection, onboarding lock
   const setupCode = ensureOneTimeSetupCode();
 
   const { server, baseUrl } = await startTestServer((app) => {
-    app.use('/api', createApiRouter(() => {}));
-    app.use('/v1', createOpenAiProxyRouter(() => {}));
+    app.use(
+      '/api',
+      createApiRouter(() => {})
+    );
+    app.use(
+      '/v1',
+      createOpenAiProxyRouter(() => {})
+    );
   });
 
   try {

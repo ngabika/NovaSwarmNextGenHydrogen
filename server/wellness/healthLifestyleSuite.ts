@@ -26,7 +26,8 @@ export const HEALTH_NON_MEDICAL_NOTICE_HU =
 export const HEALTH_VAULT_DIET_SECRET_KEY = 'health_diet_profile_enc';
 
 export interface EncryptedDietProfile {
-  dietType: 'mindenevő' | 'vegetáriánus' | 'vegán' | 'gluténmentes' | 'laktózmentes' | 'low_carb' | 'egyéb';
+  dietType:
+    'mindenevő' | 'vegetáriánus' | 'vegán' | 'gluténmentes' | 'laktózmentes' | 'low_carb' | 'egyéb';
   allergies: string[];
   dislikedIngredients: string[];
   dailyCalorieTarget: number;
@@ -121,16 +122,23 @@ export function importSleepAndStepsExport(input: {
     const arr = Array.isArray(parsed)
       ? parsed
       : Array.isArray((parsed as { records?: unknown[] }).records)
-      ? (parsed as { records: unknown[] }).records
-      : [parsed];
+        ? (parsed as { records: unknown[] }).records
+        : [parsed];
 
     for (const row of arr.slice(0, 365)) {
       const r = (row || {}) as Record<string, unknown>;
       const date = String(r.date || r.day || new Date().toISOString().slice(0, 10)).slice(0, 10);
       const steps = Math.max(0, Math.round(Number(r.steps ?? r.stepCount ?? 0)));
       const sleepHours = Math.max(0, Math.min(24, Number(r.sleepHours ?? r.sleep ?? 0)));
-      const sleepQualityPct = Math.max(0, Math.min(100, Math.round(Number(r.sleepQualityPct ?? r.quality ?? (sleepHours >= 7 ? 85 : 68)))));
-      const restingHrBpm = r.restingHrBpm !== undefined ? Math.round(Number(r.restingHrBpm)) : undefined;
+      const sleepQualityPct = Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(Number(r.sleepQualityPct ?? r.quality ?? (sleepHours >= 7 ? 85 : 68)))
+        )
+      );
+      const restingHrBpm =
+        r.restingHrBpm !== undefined ? Math.round(Number(r.restingHrBpm)) : undefined;
       records.push({
         id: `slp-${crypto.randomUUID().slice(0, 8)}`,
         date,
@@ -143,7 +151,11 @@ export function importSleepAndStepsExport(input: {
       });
     }
   } else {
-    const lines = raw.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = raw
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     const delim = lines[0]?.includes(';') ? ';' : ',';
     const firstCols = lines[0]?.split(delim).map((c) => c.trim().toLowerCase()) || [];
     const hasHeader = firstCols.some((c) => /date|dátum|steps|lépés|sleep|alvás/.test(c));
@@ -156,12 +168,20 @@ export function importSleepAndStepsExport(input: {
     for (const line of (hasHeader ? lines.slice(1) : lines).slice(0, 365)) {
       const cols = line.split(delim).map((c) => c.trim());
       if (cols.length < 2) continue;
-      const date = (cols[idxDate >= 0 ? idxDate : 0] || new Date().toISOString().slice(0, 10)).replace(/\./g, '-').slice(0, 10);
+      const date = (cols[idxDate >= 0 ? idxDate : 0] || new Date().toISOString().slice(0, 10))
+        .replace(/\./g, '-')
+        .slice(0, 10);
       const steps = Math.max(0, Math.round(Number(cols[idxSteps >= 0 ? idxSteps : 1] || 0)));
-      const sleepHours = Math.max(0, Math.min(24, Number((cols[idxSleep >= 0 ? idxSleep : 2] || '0').replace(',', '.'))));
+      const sleepHours = Math.max(
+        0,
+        Math.min(24, Number((cols[idxSleep >= 0 ? idxSleep : 2] || '0').replace(',', '.')))
+      );
       const sleepQualityPct = Math.max(
         0,
-        Math.min(100, Math.round(Number(cols[idxQuality >= 0 ? idxQuality : 3] || (sleepHours >= 7 ? 84 : 66))))
+        Math.min(
+          100,
+          Math.round(Number(cols[idxQuality >= 0 ? idxQuality : 3] || (sleepHours >= 7 ? 84 : 66)))
+        )
       );
       const hrVal = idxHr >= 0 && cols[idxHr] ? Math.round(Number(cols[idxHr])) : undefined;
       records.push({
@@ -205,11 +225,16 @@ export function logHydrationOrMeal(input: {
 }): HydrationMealEntry {
   const kind: 'water' | 'meal' = input.kind === 'meal' ? 'meal' : 'water';
   const waterMl = Math.max(0, Math.round(Number(input.waterMl || (kind === 'water' ? 250 : 0))));
-  const caloriesKcal = input.caloriesKcal !== undefined ? Math.max(0, Math.round(Number(input.caloriesKcal))) : undefined;
+  const caloriesKcal =
+    input.caloriesKcal !== undefined
+      ? Math.max(0, Math.round(Number(input.caloriesKcal)))
+      : undefined;
   if (kind === 'water' && waterMl <= 0) {
     throw new Error('Pozitív vízmennyiség (ml) megadása kötelező.');
   }
-  const label = String(input.label || (kind === 'water' ? `Víz (${waterMl} ml)` : 'Étkezés')).trim();
+  const label = String(
+    input.label || (kind === 'water' ? `Víz (${waterMl} ml)` : 'Étkezés')
+  ).trim();
   const entry: HydrationMealEntry = {
     id: `hyd-${crypto.randomUUID().slice(0, 8)}`,
     date: input.date?.trim() || new Date().toISOString().slice(0, 10),
@@ -217,7 +242,8 @@ export function logHydrationOrMeal(input: {
     label,
     waterMl,
     caloriesKcal,
-    proteinG: input.proteinG !== undefined ? Math.max(0, Math.round(Number(input.proteinG))) : undefined,
+    proteinG:
+      input.proteinG !== undefined ? Math.max(0, Math.round(Number(input.proteinG))) : undefined,
     carbsG: input.carbsG !== undefined ? Math.max(0, Math.round(Number(input.carbsG))) : undefined,
     fatG: input.fatG !== undefined ? Math.max(0, Math.round(Number(input.fatG))) : undefined,
     notes: input.notes?.trim() || undefined,
@@ -284,8 +310,12 @@ export function logWorkoutSession(input: {
     date: input.date?.trim() || new Date().toISOString().slice(0, 10),
     activityType: input.activityType || 'egyéb',
     durationMin,
-    distanceKm: input.distanceKm !== undefined ? Number(Number(input.distanceKm).toFixed(2)) : undefined,
-    caloriesBurned: input.caloriesBurned !== undefined ? Math.max(0, Math.round(Number(input.caloriesBurned))) : undefined,
+    distanceKm:
+      input.distanceKm !== undefined ? Number(Number(input.distanceKm).toFixed(2)) : undefined,
+    caloriesBurned:
+      input.caloriesBurned !== undefined
+        ? Math.max(0, Math.round(Number(input.caloriesBurned)))
+        : undefined,
     intensity: input.intensity || 'moderate',
     notes: input.notes?.trim() || undefined,
     createdAt: new Date().toISOString(),
@@ -365,7 +395,9 @@ export function generateWeeklyWellnessSummary(): {
     `- Napi átlagos vízfogyasztás: **${avgDailyWaterMl} ml**`,
     `- Edzések száma: **${workoutSessionsCount} alkalom** (**${totalWorkoutMinutes} perc** összesen)`,
     `- Naplózott vitamin/emlékeztető bevételek: **${medicationTakenLogsCount} alkalom**`,
-    avgMoodScore !== null ? `- Hangulat / Energia átlag: **${avgMoodScore}/5** · **${avgEnergyScore}/5**` : '- Hangulatnapló: nincs heti bejegyzés',
+    avgMoodScore !== null
+      ? `- Hangulat / Energia átlag: **${avgMoodScore}/5** · **${avgEnergyScore}/5**`
+      : '- Hangulatnapló: nincs heti bejegyzés',
   ].join('\n');
 
   return {
@@ -425,7 +457,10 @@ export function addHealthRecipe(input: {
   return recipe;
 }
 
-export function pushMissingIngredientsToShoppingList(recipeId: string, listName = 'Bevásárlólista'): {
+export function pushMissingIngredientsToShoppingList(
+  recipeId: string,
+  listName = 'Bevásárlólista'
+): {
   recipeTitle: string;
   addedItems: string[];
   alreadyInFridge: string[];
@@ -468,7 +503,9 @@ export function upsertFridgeItem(input: {
 }): FridgeInventoryItem {
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Alapanyag neve kötelező.');
-  const expiresAt = String(input.expiresAt || '').trim().slice(0, 10);
+  const expiresAt = String(input.expiresAt || '')
+    .trim()
+    .slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) {
     throw new Error('Érvényes lejárati dátum (ÉÉÉÉ-HH-NN) kötelező.');
   }
@@ -504,16 +541,19 @@ export function removeFridgeItem(id: string): boolean {
   return removed;
 }
 
-export function listFridgeAlerts(referenceDate = new Date().toISOString().slice(0, 10)): Array<
+export function listFridgeAlerts(
+  referenceDate = new Date().toISOString().slice(0, 10)
+): Array<
   FridgeInventoryItem & { alertLevel: 'expired' | 'soon_3d' | 'fresh'; daysRemaining: number }
 > {
   const refMs = Date.parse(`${referenceDate}T00:00:00Z`);
   return (getState().fridgeInventory || [])
     .map((item) => {
       const expMs = Date.parse(`${item.expiresAt}T00:00:00Z`);
-      const daysRemaining = Number.isFinite(expMs) && Number.isFinite(refMs)
-        ? Math.round((expMs - refMs) / 86_400_000)
-        : 999;
+      const daysRemaining =
+        Number.isFinite(expMs) && Number.isFinite(refMs)
+          ? Math.round((expMs - refMs) / 86_400_000)
+          : 999;
       const alertLevel: 'expired' | 'soon_3d' | 'fresh' =
         daysRemaining < 0 ? 'expired' : daysRemaining <= 3 ? 'soon_3d' : 'fresh';
       return { ...item, alertLevel, daysRemaining };
@@ -537,8 +577,14 @@ export function saveEncryptedDietProfile(input: {
     dietType: input.dietType || 'mindenevő',
     allergies: (input.allergies || []).map((a) => a.trim()).filter(Boolean),
     dislikedIngredients: (input.dislikedIngredients || []).map((a) => a.trim()).filter(Boolean),
-    dailyCalorieTarget: Math.max(900, Math.min(6000, Math.round(Number(input.dailyCalorieTarget || 2100)))),
-    dailyWaterTargetMl: Math.max(800, Math.min(6000, Math.round(Number(input.dailyWaterTargetMl || 2500)))),
+    dailyCalorieTarget: Math.max(
+      900,
+      Math.min(6000, Math.round(Number(input.dailyCalorieTarget || 2100)))
+    ),
+    dailyWaterTargetMl: Math.max(
+      800,
+      Math.min(6000, Math.round(Number(input.dailyWaterTargetMl || 2500)))
+    ),
     notes: input.notes?.trim() || undefined,
     updatedAt: new Date().toISOString(),
   };
@@ -573,7 +619,12 @@ export function generateDietMealPlan(days = 3): {
   excludedAllergensCount: number;
   usedCloudAi: false;
   expiringPriorityItems: string[];
-  plan: Array<{ day: number; suggestion: string; matchedIngredients: string[]; source: 'recipe_match' | 'fridge_priority' | 'fallback' }>;
+  plan: Array<{
+    day: number;
+    suggestion: string;
+    matchedIngredients: string[];
+    source: 'recipe_match' | 'fridge_priority' | 'fallback';
+  }>;
   nonMedicalNotice: string;
 } {
   const s = getState();
@@ -595,7 +646,12 @@ export function generateDietMealPlan(days = 3): {
   });
 
   const targetDays = Math.max(1, Math.min(7, Math.round(days)));
-  const plan: Array<{ day: number; suggestion: string; matchedIngredients: string[]; source: 'recipe_match' | 'fridge_priority' | 'fallback' }> = [];
+  const plan: Array<{
+    day: number;
+    suggestion: string;
+    matchedIngredients: string[];
+    source: 'recipe_match' | 'fridge_priority' | 'fallback';
+  }> = [];
 
   for (let d = 1; d <= targetDays; d += 1) {
     const pickedRecipe = safeRecipes[(d - 1) % Math.max(1, safeRecipes.length)];
@@ -616,9 +672,10 @@ export function generateDietMealPlan(days = 3): {
         .map((a) => a.name);
       plan.push({
         day: d,
-        suggestion: safeFridge.length > 0
-          ? `Hűtő-fókuszú tál: ${safeFridge.join(' + ')}`
-          : `Kiegyensúlyozott ${profile?.dietType || 'helyi'} menü (~${profile?.dailyCalorieTarget || 2100} kcal)`,
+        suggestion:
+          safeFridge.length > 0
+            ? `Hűtő-fókuszú tál: ${safeFridge.join(' + ')}`
+            : `Kiegyensúlyozott ${profile?.dietType || 'helyi'} menü (~${profile?.dailyCalorieTarget || 2100} kcal)`,
         matchedIngredients: safeFridge,
         source: safeFridge.length > 0 ? 'fridge_priority' : 'fallback',
       });
@@ -653,7 +710,10 @@ export async function fetchHungarianAirQualityAndPollen(opts?: {
   customApiUrl?: string;
   fetchFn?: typeof fetch;
   forceOfflineFallback?: boolean;
-}): Promise<{ snapshot: AirQualityPollenSnapshot; networkSource: 'live_open_meteo' | 'offline_cache' }> {
+}): Promise<{
+  snapshot: AirQualityPollenSnapshot;
+  networkSource: 'live_open_meteo' | 'offline_cache';
+}> {
   const location = opts?.location?.trim() || 'Budapest';
   const lat = typeof opts?.lat === 'number' && Number.isFinite(opts.lat) ? opts.lat : 47.4979;
   const lon = typeof opts?.lon === 'number' && Number.isFinite(opts.lon) ? opts.lon : 19.0402;
@@ -699,13 +759,17 @@ export async function fetchHungarianAirQualityAndPollen(opts?: {
         const mugwortPollen = firstNum(data.hourly?.mugwort_pollen);
         const maxPollen = Math.max(birchPollen, grassPollen, ragweedPollen, mugwortPollen);
         const level: AirQualityPollenSnapshot['level'] =
-          aqiEu >= 60 || maxPollen >= 50 ? 'poor' : aqiEu >= 30 || maxPollen >= 15 ? 'moderate' : 'good';
+          aqiEu >= 60 || maxPollen >= 50
+            ? 'poor'
+            : aqiEu >= 30 || maxPollen >= 15
+              ? 'moderate'
+              : 'good';
         const warningHu =
           level === 'poor'
             ? 'Magasabb pollen- vagy szállópor-terhelés — szellőztetés hajnalban/eső után javasolt.'
             : level === 'moderate'
-            ? 'Mérsékelt levegő- és pollenterhelés.'
-            : 'Jó levegőminőség és alacsony pollenértékek.';
+              ? 'Mérsékelt levegő- és pollenterhelés.'
+              : 'Jó levegőminőség és alacsony pollenértékek.';
         snapshot = {
           id: `air-${crypto.randomUUID().slice(0, 8)}`,
           location,
@@ -730,7 +794,12 @@ export async function fetchHungarianAirQualityAndPollen(opts?: {
 
   if (!snapshot) {
     snapshot = cached
-      ? { ...cached, id: `air-${crypto.randomUUID().slice(0, 8)}`, fetchedAt: new Date().toISOString(), source: 'offline_cache' }
+      ? {
+          ...cached,
+          id: `air-${crypto.randomUUID().slice(0, 8)}`,
+          fetchedAt: new Date().toISOString(),
+          source: 'offline_cache',
+        }
       : {
           id: `air-${crypto.randomUUID().slice(0, 8)}`,
           location,
@@ -772,7 +841,10 @@ export function logWellnessMoodEntry(input: {
     date: input.date?.trim() || new Date().toISOString().slice(0, 10),
     moodScore: clamp(Number(input.moodScore || 3)),
     energyScore: clamp(Number(input.energyScore || 3)),
-    tags: (input.tags || []).map((t) => t.trim()).filter(Boolean).slice(0, 8),
+    tags: (input.tags || [])
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 8),
     note: input.note?.trim() || undefined,
     nonDiagnostic: true,
     createdAt: new Date().toISOString(),

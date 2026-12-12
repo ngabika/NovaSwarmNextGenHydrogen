@@ -61,7 +61,7 @@ import {
   updatePromptCacheSettings,
 } from '../server/providers/modelIntelligenceSuite';
 import type { LlmInvokeResult } from '../server/providers/router';
-import { createBatch03Router } from '../server/routes/batch03Router';
+import { createBatch03Router } from '../server/routes/agentAutomationRouter';
 import { closeWalDatabaseForTests } from '../server/state/sqliteWal';
 import { getState, resetInMemoryStateForTests, updateState } from '../server/state/store';
 
@@ -98,7 +98,10 @@ after(() => {
 // ============================================================================
 
 test('F021 & F024: Model A/B comparator ranks richer response higher and logs quality ratings', async () => {
-  const fakeInvoke = async (req: { preferredProvider?: string; preferredModel?: string }): Promise<LlmInvokeResult> => {
+  const fakeInvoke = async (req: {
+    preferredProvider?: string;
+    preferredModel?: string;
+  }): Promise<LlmInvokeResult> => {
     const isB = req.preferredModel === 'model-b';
     return {
       text: isB
@@ -228,7 +231,11 @@ test('F028 & F030: Ollama inventory/pull/delete uses injectable fetch and outage
       return new Response(
         JSON.stringify({
           models: [
-            { name: 'qwen2.5:3b', size: 2_147_483_648, details: { quantization_level: 'Q4_K_M', parameter_size: '3B' } },
+            {
+              name: 'qwen2.5:3b',
+              size: 2_147_483_648,
+              details: { quantization_level: 'Q4_K_M', parameter_size: '3B' },
+            },
           ],
         }),
         { status: 200, headers: { 'content-type': 'application/json' } }
@@ -247,7 +254,10 @@ test('F028 & F030: Ollama inventory/pull/delete uses injectable fetch and outage
   assert.equal(pullRes.ok, true);
   const delRes = await deleteLocalOllamaModel('llama3.2:3b', fakeFetch as never);
   assert.equal(delRes.ok, true);
-  assert.ok(seenCalls.some((c) => c.includes('/api/pull')) && seenCalls.some((c) => c.includes('/api/delete')));
+  assert.ok(
+    seenCalls.some((c) => c.includes('/api/pull')) &&
+      seenCalls.some((c) => c.includes('/api/delete'))
+  );
 
   updateState((s) => {
     s.settings.providerOrder = ['openai', 'gemini', 'ollama'];
@@ -294,10 +304,7 @@ test('F001: Hierarchical goal tree prevents cycles, blocks incomplete dependenci
   assert.equal(child.status, 'blocked');
   assert.throws(() => updateGoalNodeStatus(child.id, 'completed'), /előfeltétel/);
 
-  assert.equal(
-    detectGoalDependencyCycle(getState().goalTrees || [], prereq.id, [child.id]),
-    true
-  );
+  assert.equal(detectGoalDependencyCycle(getState().goalTrees || [], prereq.id, [child.id]), true);
 
   updateGoalNodeStatus(prereq.id, 'completed');
   const refreshedChild = (getState().goalTrees || []).find((g) => g.id === child.id)!;
@@ -330,12 +337,20 @@ test('F002, F003, F004, F005: Self-reflection memory, uncertainty guard, adaptiv
   assert.equal(uncertain.proceedAllowed, false);
   assert.ok(uncertain.verificationSteps.length >= 2);
 
-  const est1 = estimateTaskDuration({ category: 'deploy', taskTitle: 'Pi frissítés #1', baselineMinutes: 20 });
+  const est1 = estimateTaskDuration({
+    category: 'deploy',
+    taskTitle: 'Pi frissítés #1',
+    baselineMinutes: 20,
+  });
   assert.equal(est1.estimatedMinutes, 20);
   completeTaskDuration(est1.id, 40);
   const multAfter = getCategoryMultiplier('deploy');
   assert.ok(multAfter > 1.2);
-  const est2 = estimateTaskDuration({ category: 'deploy', taskTitle: 'Pi frissítés #2', baselineMinutes: 20 });
+  const est2 = estimateTaskDuration({
+    category: 'deploy',
+    taskTitle: 'Pi frissítés #2',
+    baselineMinutes: 20,
+  });
   assert.ok(est2.estimatedMinutes > 20);
 
   const pm = await generateAutomaticPostMortem({
@@ -389,7 +404,10 @@ test('F006, F007, F008, F009, F010: Eisenhower+Kanban, greedy context packer, A/
       }
     );
   });
-  const packed = packContextWithinTokenBudget({ query: 'Raspberry Pi hőmérséklet', tokenBudget: 65 });
+  const packed = packContextWithinTokenBudget({
+    query: 'Raspberry Pi hőmérséklet',
+    tokenBudget: 65,
+  });
   assert.ok(packed.usedTokens <= 65);
   assert.ok(packed.items.some((it) => it.id === 'mem-pack-1'));
 
@@ -474,7 +492,13 @@ test('F051, F052, F053, F054, F057: 50 Hungarian templates, AND/OR/NOT tree eval
           id: 'c2',
           type: 'group',
           operator: 'NOT',
-          children: [{ id: 'c2-in', type: 'leaf', leaf: { kind: 'holiday', country: 'HU', mustBeHoliday: true } }],
+          children: [
+            {
+              id: 'c2-in',
+              type: 'leaf',
+              leaf: { kind: 'holiday', country: 'HU', mustBeHoliday: true },
+            },
+          ],
         },
       ],
     },
@@ -483,7 +507,16 @@ test('F051, F052, F053, F054, F057: 50 Hungarian templates, AND/OR/NOT tree eval
   const steps: Array<{ nodeId: string; label: string; result: boolean; detail: string }> = [];
   const matchedWorkday = evaluateCompoundConditionTree(
     compound.conditionTree,
-    { cpu: 88, ram: 40, temp: 50, disk: 30, daily_spend_usd: 0, now: new Date('2026-06-10T10:00:00Z'), lat: 47.5, lon: 19.0 },
+    {
+      cpu: 88,
+      ram: 40,
+      temp: 50,
+      disk: 30,
+      daily_spend_usd: 0,
+      now: new Date('2026-06-10T10:00:00Z'),
+      lat: 47.5,
+      lon: 19.0,
+    },
     steps
   );
   assert.equal(matchedWorkday, true);
@@ -514,7 +547,11 @@ test('F055: NOAA sunrise/sunset math & Hungarian fixed + Easter/Pentecost movabl
   const solar = computeSolarTimes(new Date('2026-06-21T12:00:00Z'), 47.4979, 19.0402);
   assert.ok(solar.sunset.getTime() > solar.sunrise.getTime());
 
-  const preview = getSolarAndHolidayPreview({ lat: 47.4979, lon: 19.0402, date: new Date('2026-03-15T12:00:00Z') });
+  const preview = getSolarAndHolidayPreview({
+    lat: 47.4979,
+    lon: 19.0402,
+    date: new Date('2026-03-15T12:00:00Z'),
+  });
   assert.equal(preview.isHungarianHoliday, true);
   assert.ok(preview.upcomingHolidays.length >= 1);
 });
@@ -590,7 +627,11 @@ test('F058, F059, F060: Bundle export strips secrets, 7-day dry-run simulates tr
     actionKind: 'telegram_notify',
     actionTarget: 'Értesítés AIzaSyDummySecretValue1234567890ABCD kulccsal',
     thresholdValue: 80,
-    conditionTree: { id: 'm1', type: 'leaf', leaf: { kind: 'metric', field: 'ram', op: '>=', value: 75 } },
+    conditionTree: {
+      id: 'm1',
+      type: 'leaf',
+      leaf: { kind: 'metric', field: 'ram', op: '>=', value: 75 },
+    },
   });
 
   const bundle = exportAutomationBundle();
@@ -628,7 +669,11 @@ test('F058, F059, F060: Bundle export strips secrets, 7-day dry-run simulates tr
         enabled: true,
         triggerKind: 'cpu_above',
         thresholdValue: 99,
-        conditionTree: { id: 'x1', type: 'leaf', leaf: { kind: 'metric', field: 'cpu', op: '>=', value: 99 } },
+        conditionTree: {
+          id: 'x1',
+          type: 'leaf',
+          leaf: { kind: 'metric', field: 'cpu', op: '>=', value: 99 },
+        },
         actionKind: 'log_only',
         actionTarget: 'none',
         cooldownMinutes: 60,
@@ -644,7 +689,11 @@ test('F058, F059, F060: Bundle export strips secrets, 7-day dry-run simulates tr
         enabled: true,
         triggerKind: 'cpu_above',
         thresholdValue: 1,
-        conditionTree: { id: 'x2', type: 'leaf', leaf: { kind: 'metric', field: 'cpu', op: '>=', value: 1 } },
+        conditionTree: {
+          id: 'x2',
+          type: 'leaf',
+          leaf: { kind: 'metric', field: 'cpu', op: '>=', value: 1 },
+        },
         actionKind: 'log_only',
         actionTarget: 'none',
         cooldownMinutes: 1,
@@ -685,7 +734,10 @@ test('Architecture Guard & Batch 03 HTTP Router roundtrip', async () => {
 
   const app = express();
   app.use(express.json());
-  app.use('/api/batch03', createBatch03Router(() => {}));
+  app.use(
+    '/api/batch03',
+    createBatch03Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));

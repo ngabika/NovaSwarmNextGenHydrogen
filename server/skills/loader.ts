@@ -45,7 +45,8 @@ function formatStrictSandboxStdout(res: StrictJsSandboxExecutionResult): string 
 }
 
 export function buildDefaultSkillTestCode(skillName: string, skillCode: string): string {
-  const exportsRun = /\bexport\s+(async\s+)?function\s+run\b|\bmodule\.exports\b|\bfunction\s+run\b/.test(skillCode);
+  const exportsRun =
+    /\bexport\s+(async\s+)?function\s+run\b|\bmodule\.exports\b|\bfunction\s+run\b/.test(skillCode);
   return [
     `// Automatikus Skill egységteszt (${skillName})`,
     exportsRun
@@ -116,7 +117,9 @@ function runSandboxAndTest(
   const sandboxDurationMs = Date.now() - startedAt;
 
   const testCode =
-    customTestCode && customTestCode.trim() ? customTestCode.trim() : buildDefaultSkillTestCode(name, code);
+    customTestCode && customTestCode.trim()
+      ? customTestCode.trim()
+      : buildDefaultSkillTestCode(name, code);
 
   const testStartedAt = Date.now();
   const testSandboxRes = runStrictJsSandbox({
@@ -155,7 +158,10 @@ function runSandboxAndTest(
   return { status, testCode, testPassed, sandboxReport, testReport };
 }
 
-export function createAndValidateSkill(input: CreateSkillInput, sandboxOptions?: SkillSandboxOptions): Skill {
+export function createAndValidateSkill(
+  input: CreateSkillInput,
+  sandboxOptions?: SkillSandboxOptions
+): Skill {
   const id = `skill-${crypto.randomUUID().slice(0, 8)}`;
   const fileName = `${toSafeSlug(input.name)}-${id.slice(-4)}.js`;
   const skillsDir = getSkillsDir();
@@ -167,7 +173,9 @@ export function createAndValidateSkill(input: CreateSkillInput, sandboxOptions?:
   fs.writeFileSync(absPath, input.code, 'utf8');
 
   const validated = runSandboxAndTest(input.name, input.code, input.testCode, sandboxOptions);
-  const pitfalls = Array.isArray(input.pitfalls) ? input.pitfalls.map((p) => p.trim()).filter(Boolean) : [];
+  const pitfalls = Array.isArray(input.pitfalls)
+    ? input.pitfalls.map((p) => p.trim()).filter(Boolean)
+    : [];
   const now = new Date().toISOString();
 
   const skill: Skill = {
@@ -264,8 +272,7 @@ export function autoCreateSkillFromVerifiedOutcome(
 
   const existing = state.skills.find(
     (sk) =>
-      (sk.sourceTaskHash && sk.sourceTaskHash === sourceTaskHash) ||
-      toSafeSlug(sk.name) === slug
+      (sk.sourceTaskHash && sk.sourceTaskHash === sourceTaskHash) || toSafeSlug(sk.name) === slug
   );
 
   if (existing) {
@@ -273,7 +280,10 @@ export function autoCreateSkillFromVerifiedOutcome(
     const now = new Date().toISOString();
     const skillsDir = getSkillsDir();
     if (!fs.existsSync(skillsDir)) fs.mkdirSync(skillsDir, { recursive: true });
-    const absPath = path.join(process.cwd(), existing.filePath || path.join('skills', `${slug}.js`));
+    const absPath = path.join(
+      process.cwd(),
+      existing.filePath || path.join('skills', `${slug}.js`)
+    );
     fs.writeFileSync(absPath, params.code, 'utf8');
 
     updateState((s) => {
@@ -294,7 +304,12 @@ export function autoCreateSkillFromVerifiedOutcome(
       target.inputSchema = params.inputSchema || target.inputSchema;
       target.exampleInput = params.exampleInput || target.exampleInput;
       target.exampleOutput = params.exampleOutput || target.exampleOutput;
-      target.tags = Array.from(new Set([...(target.tags || []), ...normalizeTags(params.tags, params.name, params.description)]));
+      target.tags = Array.from(
+        new Set([
+          ...(target.tags || []),
+          ...normalizeTags(params.tags, params.name, params.description),
+        ])
+      );
       target.sourceTaskHash = sourceTaskHash;
       target.updatedAt = now;
       updatedSkill = { ...target };
@@ -388,7 +403,11 @@ export function runSkillSelfTest(
   return updated;
 }
 
-export function recordSkillExecutionOutcome(skillId: string, ok: boolean, pitfallNote?: string): Skill | null {
+export function recordSkillExecutionOutcome(
+  skillId: string,
+  ok: boolean,
+  pitfallNote?: string
+): Skill | null {
   let updated: Skill | null = null;
   let becameDeprecated = false;
   const now = new Date().toISOString();
@@ -519,7 +538,12 @@ export function searchRelevantSkills(query: string, limit = 5): Skill[] {
   if (terms.length === 0) {
     return active
       .slice()
-      .sort((a, b) => (b.successCount ?? 0) + (b.usageCount ?? 0) - ((a.successCount ?? 0) + (a.usageCount ?? 0)))
+      .sort(
+        (a, b) =>
+          (b.successCount ?? 0) +
+          (b.usageCount ?? 0) -
+          ((a.successCount ?? 0) + (a.usageCount ?? 0))
+      )
       .slice(0, limit);
   }
 
@@ -596,10 +620,13 @@ export function updateSkill(
     if (patch.steps !== undefined) target.steps = patch.steps.map((x) => x.trim()).filter(Boolean);
     if (patch.exampleInput !== undefined) target.exampleInput = patch.exampleInput;
     if (patch.exampleOutput !== undefined) target.exampleOutput = patch.exampleOutput;
-    if (patch.tags !== undefined) target.tags = normalizeTags(patch.tags, target.name, target.description);
+    if (patch.tags !== undefined)
+      target.tags = normalizeTags(patch.tags, target.name, target.description);
     if (patch.deprecated !== undefined) {
       target.deprecated = patch.deprecated;
-      target.deprecatedReason = patch.deprecated ? (patch.deprecatedReason || 'Tulajdonos által elavultnak jelölve') : undefined;
+      target.deprecatedReason = patch.deprecated
+        ? patch.deprecatedReason || 'Tulajdonos által elavultnak jelölve'
+        : undefined;
     }
     if (revalidated) {
       target.code = nextCode;
@@ -776,8 +803,10 @@ export function buildProgressiveSkillsIndex(taskHint?: string): string {
       const pitfallsPart =
         s.pitfalls && s.pitfalls.length > 0 ? ` | Buktatók: ${s.pitfalls.join('; ')}` : '';
       const whenPart = s.whenToUse ? ` | Mikor használd: ${s.whenToUse}` : '';
-      const stepsPart = s.steps && s.steps.length > 0 ? ` | Lépések: ${s.steps.slice(0, 4).join(' -> ')}` : '';
-      const testBadge = s.testPassed === true ? 'teszt:OK' : s.testPassed === false ? 'teszt:HIBA' : 'teszt:-';
+      const stepsPart =
+        s.steps && s.steps.length > 0 ? ` | Lépések: ${s.steps.slice(0, 4).join(' -> ')}` : '';
+      const testBadge =
+        s.testPassed === true ? 'teszt:OK' : s.testPassed === false ? 'teszt:HIBA' : 'teszt:-';
       const scoreBadge = `siker:${s.successCount ?? 0}/hiba:${s.failureCount ?? 0}`;
       return `- ${s.name} (${s.id}, v${s.version ?? 1}): ${s.description || 'Egyedi skill'}${whenPart}${stepsPart} [fájl: ${s.filePath}, használat: ${s.usageCount ?? 0}, ${scoreBadge}, ${testBadge}]${pitfallsPart}`;
     })

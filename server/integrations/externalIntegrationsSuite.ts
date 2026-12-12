@@ -70,12 +70,18 @@ export async function upsertIntegrationEndpoint(input: {
   };
 
   updateState((st) => {
-    st.integrationEndpoints = [ep, ...(st.integrationEndpoints || []).filter((x) => x.id !== id)].slice(0, 40);
+    st.integrationEndpoints = [
+      ep,
+      ...(st.integrationEndpoints || []).filter((x) => x.id !== id),
+    ].slice(0, 40);
   });
   return ep;
 }
 
-function findEndpoint(kind: IntegrationKind, endpointId?: string): IntegrationEndpointConfig | undefined {
+function findEndpoint(
+  kind: IntegrationKind,
+  endpointId?: string
+): IntegrationEndpointConfig | undefined {
   const list = getState().integrationEndpoints || [];
   if (endpointId) return list.find((e) => e.id === endpointId && e.kind === kind);
   return list.find((e) => e.kind === kind && e.enabled);
@@ -84,11 +90,28 @@ function findEndpoint(kind: IntegrationKind, endpointId?: string): IntegrationEn
 async function safeIntegrationRequest(
   endpoint: IntegrationEndpointConfig | undefined,
   suffix: string,
-  init: { method?: string; body?: string; authStyle?: 'bearer' | 'basic' | 'token' | 'x-api-key'; headers?: Record<string, string> } = {},
+  init: {
+    method?: string;
+    body?: string;
+    authStyle?: 'bearer' | 'basic' | 'token' | 'x-api-key';
+    headers?: Record<string, string>;
+  } = {},
   fetchImpl: typeof fetch = fetch
-): Promise<{ ok: boolean; offlineFallback: boolean; status: number; text: string; reason?: string }> {
+): Promise<{
+  ok: boolean;
+  offlineFallback: boolean;
+  status: number;
+  text: string;
+  reason?: string;
+}> {
   if (!endpoint) {
-    return { ok: false, offlineFallback: true, status: 0, text: '', reason: 'Nincs még konfigurált végpont.' };
+    return {
+      ok: false,
+      offlineFallback: true,
+      status: 0,
+      text: '',
+      reason: 'Nincs még konfigurált végpont.',
+    };
   }
   const targetUrl = `${endpoint.baseUrl}${suffix.startsWith('/') ? suffix : `/${suffix}`}`;
   const ssrf = await validateSafeOutboundUrlAsync(targetUrl);
@@ -124,7 +147,10 @@ async function safeIntegrationRequest(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), getState().settings.integrationsDefaultTimeoutMs || 4500);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    getState().settings.integrationsDefaultTimeoutMs || 4500
+  );
   try {
     const res = await fetchImpl(targetUrl, {
       method: init.method || 'GET',
@@ -175,7 +201,11 @@ export async function listHomeAssistantEntities(
 }> {
   const ep = findEndpoint('home_assistant', input.endpointId);
   const res = await safeIntegrationRequest(ep, '/api/states', { authStyle: 'bearer' }, fetchImpl);
-  let rawList: Array<{ entity_id: string; state: string; attributes?: { friendly_name?: string } }> = [];
+  let rawList: Array<{
+    entity_id: string;
+    state: string;
+    attributes?: { friendly_name?: string };
+  }> = [];
 
   if (res.ok && res.text) {
     try {
@@ -204,7 +234,11 @@ export async function listHomeAssistantEntities(
       friendly_name: e.attributes?.friendly_name || e.entity_id,
       domain: e.entity_id.split('.')[0] || 'unknown',
     }))
-    .filter((e) => (!dom || e.domain === dom) && (!q || e.entity_id.toLowerCase().includes(q) || e.friendly_name.toLowerCase().includes(q)));
+    .filter(
+      (e) =>
+        (!dom || e.domain === dom) &&
+        (!q || e.entity_id.toLowerCase().includes(q) || e.friendly_name.toLowerCase().includes(q))
+    );
 
   return { offlineFallback: res.offlineFallback, entities };
 }
@@ -222,7 +256,8 @@ export async function callHomeAssistantServiceGuarded(
   const domain = (input.domain || '').trim();
   const service = (input.service || '').trim();
   const entityId = (input.entityId || '').trim();
-  if (!domain || !service || !entityId) throw new Error('HA domain, service és entityId megadása kötelező.');
+  if (!domain || !service || !entityId)
+    throw new Error('HA domain, service és entityId megadása kötelező.');
 
   const dryRun = input.dryRun !== false;
   const state = getState();
@@ -272,7 +307,9 @@ export async function callHomeAssistantServiceGuarded(
   return {
     executed: res.ok,
     dryRun: false,
-    message: res.ok ? `Végrehajtva: ${domain}.${service} -> ${entityId}` : res.reason || 'Home Assistant nem elérhető.',
+    message: res.ok
+      ? `Végrehajtva: ${domain}.${service} -> ${entityId}`
+      : res.reason || 'Home Assistant nem elérhető.',
   };
 }
 
@@ -316,7 +353,10 @@ export function ingestMqttTopicMessage(input: {
     for (const b of st.mqttTriggerBindings || []) {
       if (!b.enabled) continue;
       if (matchMqttTopicPattern(b.topicPattern, topic)) {
-        if (!b.payloadContains || msg.payload.toLowerCase().includes(b.payloadContains.toLowerCase())) {
+        if (
+          !b.payloadContains ||
+          msg.payload.toLowerCase().includes(b.payloadContains.toLowerCase())
+        ) {
           b.triggeredCount += 1;
           b.lastTriggeredAt = msg.receivedAt;
           triggeredBindings.push(b);
@@ -357,7 +397,10 @@ export function upsertMqttTriggerBinding(input: {
     triggeredCount: 0,
   };
   updateState((st) => {
-    st.mqttTriggerBindings = [binding, ...(st.mqttTriggerBindings || []).filter((x) => x.id !== binding.id)].slice(0, 30);
+    st.mqttTriggerBindings = [
+      binding,
+      ...(st.mqttTriggerBindings || []).filter((x) => x.id !== binding.id),
+    ].slice(0, 30);
   });
   return binding;
 }
@@ -404,25 +447,37 @@ export async function requestZigbeePermitJoin(
 ): Promise<{ allowed: boolean; seconds: number; dryRun: boolean; message: string }> {
   const seconds = Math.round(Number(input.seconds));
   if (!Number.isFinite(seconds) || seconds < 1 || seconds > 254) {
-    throw new Error('Biztonsági időkorlát: a Zigbee permit_join kizárólag 1–254 másodperc között engedélyezett.');
+    throw new Error(
+      'Biztonsági időkorlát: a Zigbee permit_join kizárólag 1–254 másodperc között engedélyezett.'
+    );
   }
   const dryRun = input.dryRun !== false;
   if (dryRun) {
-    return { allowed: true, seconds, dryRun: true, message: `Dry-run: Zigbee párosítás ${seconds} mp időablakkal.` };
+    return {
+      allowed: true,
+      seconds,
+      dryRun: true,
+      message: `Dry-run: Zigbee párosítás ${seconds} mp időablakkal.`,
+    };
   }
   if (getState().settings.integrationsWriteEnabled !== true) {
     return {
       allowed: false,
       seconds,
       dryRun: false,
-      message: 'Írási védelem aktív (integrationsWriteEnabled=false): engedélyezd a Beállításokban vagy használj dry-runt.',
+      message:
+        'Írási védelem aktív (integrationsWriteEnabled=false): engedélyezd a Beállításokban vagy használj dry-runt.',
     };
   }
   const ep = findEndpoint('zigbee2mqtt', input.endpointId);
   const res = await safeIntegrationRequest(
     ep,
     '/api/permit_join',
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: true, time: seconds }) },
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value: true, time: seconds }),
+    },
     fetchImpl
   );
   appendAuditLog({
@@ -435,7 +490,9 @@ export async function requestZigbeePermitJoin(
     allowed: true,
     seconds,
     dryRun: false,
-    message: res.ok ? `Zigbee párosítás aktív ${seconds} másodpercig.` : `Lokálisan naplózva (átjáró offline: ${res.reason || 'n/a'}).`,
+    message: res.ok
+      ? `Zigbee párosítás aktív ${seconds} másodpercig.`
+      : `Lokálisan naplózva (átjáró offline: ${res.reason || 'n/a'}).`,
   };
 }
 
@@ -505,16 +562,25 @@ export function parseWebdavPropfindXml(xmlText: string): WebdavFileItem[] {
   let m: RegExpExecArray | null;
   while ((m = respRe.exec(cleaned)) !== null) {
     const block = m[1];
-    const href = block.match(/<(?:\w+:)?href\b[^>]*>([\s\S]*?)<\/(?:\w+:)?href>/i)?.[1]?.trim() || '';
+    const href =
+      block.match(/<(?:\w+:)?href\b[^>]*>([\s\S]*?)<\/(?:\w+:)?href>/i)?.[1]?.trim() || '';
     const displayName =
-      block.match(/<(?:\w+:)?displayname\b[^>]*>([\s\S]*?)<\/(?:\w+:)?displayname>/i)?.[1]?.trim() ||
+      block
+        .match(/<(?:\w+:)?displayname\b[^>]*>([\s\S]*?)<\/(?:\w+:)?displayname>/i)?.[1]
+        ?.trim() ||
       href.split('/').filter(Boolean).pop() ||
       '/';
-    const sizeStr = block.match(/<(?:\w+:)?getcontentlength\b[^>]*>(\d+)<\/(?:\w+:)?getcontentlength>/i)?.[1] || '0';
+    const sizeStr =
+      block.match(/<(?:\w+:)?getcontentlength\b[^>]*>(\d+)<\/(?:\w+:)?getcontentlength>/i)?.[1] ||
+      '0';
     const contentType =
-      block.match(/<(?:\w+:)?getcontenttype\b[^>]*>([\s\S]*?)<\/(?:\w+:)?getcontenttype>/i)?.[1]?.trim() || 'application/octet-stream';
+      block
+        .match(/<(?:\w+:)?getcontenttype\b[^>]*>([\s\S]*?)<\/(?:\w+:)?getcontenttype>/i)?.[1]
+        ?.trim() || 'application/octet-stream';
     const lastModified =
-      block.match(/<(?:\w+:)?getlastmodified\b[^>]*>([\s\S]*?)<\/(?:\w+:)?getlastmodified>/i)?.[1]?.trim() || undefined;
+      block
+        .match(/<(?:\w+:)?getlastmodified\b[^>]*>([\s\S]*?)<\/(?:\w+:)?getlastmodified>/i)?.[1]
+        ?.trim() || undefined;
     const isCollection = /<(?:\w+:)?collection\s*\/?>/i.test(block);
     if (href) {
       items.push({
@@ -586,7 +652,9 @@ export async function searchImmichAssets(
 
   if (res.ok && res.text) {
     try {
-      const parsed = JSON.parse(res.text) as { assets?: { items?: Array<Record<string, unknown>> } };
+      const parsed = JSON.parse(res.text) as {
+        assets?: { items?: Array<Record<string, unknown>> };
+      };
       const items = parsed.assets?.items || [];
       const mapped: ImmichAssetItem[] = items.slice(0, 50).map((it, idx) => ({
         id: String(it.id || `imm-${idx}`),
@@ -619,7 +687,11 @@ export async function searchImmichAssets(
 // F227: Paperless-ngx integráció (OCR keresés + automatikus PII maszkolás)
 // ============================================================================
 export async function searchPaperlessDocuments(
-  input: { endpointId?: string; query?: string; sampleDocs?: Array<{ title: string; correspondent: string; tags: string[]; content: string }> } = {},
+  input: {
+    endpointId?: string;
+    query?: string;
+    sampleDocs?: Array<{ title: string; correspondent: string; tags: string[]; content: string }>;
+  } = {},
   fetchImpl: typeof fetch = fetch
 ): Promise<{ offlineFallback: boolean; documents: PaperlessDocItem[] }> {
   const q = (input.query || '').trim();
@@ -698,8 +770,12 @@ export async function listMediaServerSessions(
         const mapped: MediaServerSession[] = parsed.slice(0, 20).map((s, idx) => ({
           id: String(s.Id || `ms-${idx}`),
           serverKind: ep?.name.toLowerCase().includes('plex') ? 'plex' : 'jellyfin',
-          libraryName: String((s.NowPlayingItem as Record<string, unknown> | undefined)?.Type || 'Média'),
-          itemTitle: String((s.NowPlayingItem as Record<string, unknown> | undefined)?.Name || 'Lejátszás'),
+          libraryName: String(
+            (s.NowPlayingItem as Record<string, unknown> | undefined)?.Type || 'Média'
+          ),
+          itemTitle: String(
+            (s.NowPlayingItem as Record<string, unknown> | undefined)?.Name || 'Lejátszás'
+          ),
           userName: String(s.UserName || 'Felhasználó'),
           state: 'playing',
           progressPct: 0,
@@ -723,14 +799,25 @@ export async function triggerMediaLibraryScan(
 ): Promise<{ ok: boolean; dryRun: boolean; message: string }> {
   const dryRun = input.dryRun !== false;
   if (dryRun) {
-    return { ok: true, dryRun: true, message: `Dry-run: "${input.libraryName || 'Összes'}" médiakönyvtár frissítés szimulálva.` };
+    return {
+      ok: true,
+      dryRun: true,
+      message: `Dry-run: "${input.libraryName || 'Összes'}" médiakönyvtár frissítés szimulálva.`,
+    };
   }
   const ep = findEndpoint('media_server', input.endpointId);
-  const res = await safeIntegrationRequest(ep, '/Library/Refresh', { method: 'POST', authStyle: 'bearer' }, fetchImpl);
+  const res = await safeIntegrationRequest(
+    ep,
+    '/Library/Refresh',
+    { method: 'POST', authStyle: 'bearer' },
+    fetchImpl
+  );
   return {
     ok: res.ok,
     dryRun: false,
-    message: res.ok ? 'Médiakönyvtár szkennelés elindítva.' : `Szerver offline vagy nem konfigurált (${res.reason || 'n/a'}).`,
+    message: res.ok
+      ? 'Médiakönyvtár szkennelés elindítva.'
+      : `Szerver offline vagy nem konfigurált (${res.reason || 'n/a'}).`,
   };
 }
 
@@ -750,7 +837,10 @@ export async function fetchDnsFilterStats(
       const blocked = Number(parsed.num_blocked_filtering ?? parsed.ads_blocked_today ?? 0);
       const pct = total > 0 ? Number(((blocked / total) * 100).toFixed(2)) : 0;
       const stats: DnsFilterStats = {
-        provider: ep?.name.toLowerCase().includes('pi-hole') || ep?.name.toLowerCase().includes('pihole') ? 'pihole' : 'adguard',
+        provider:
+          ep?.name.toLowerCase().includes('pi-hole') || ep?.name.toLowerCase().includes('pihole')
+            ? 'pihole'
+            : 'adguard',
         totalQueries24h: total,
         blockedQueries24h: blocked,
         blockedPct: pct,
@@ -797,7 +887,12 @@ export async function pauseDnsFilterBlocking(
   await safeIntegrationRequest(
     ep,
     '/control/dns_config',
-    { method: 'POST', authStyle: 'basic', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ protection_enabled: false }) },
+    {
+      method: 'POST',
+      authStyle: 'basic',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ protection_enabled: false }),
+    },
     fetchImpl
   );
   let nextStats = getState().dnsFilterStats!;
@@ -836,7 +931,9 @@ export function parsePrometheusExposition(
   for (const rawLine of String(metricsText ?? '').split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    const m = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{[^}]*\})?\s+([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|NaN|Inf|-Inf)/);
+    const m = line.match(
+      /^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{[^}]*\})?\s+([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|NaN|Inf|-Inf)/
+    );
     if (!m) continue;
     const val = Number(m[3]);
     if (!Number.isFinite(val)) continue;
@@ -870,7 +967,10 @@ export async function scrapeMonitoringTarget(
   } else {
     const ep = findEndpoint('prometheus_monitoring', input.endpointId);
     const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), getState().settings.integrationsDefaultTimeoutMs || 4500);
+    const t = setTimeout(
+      () => controller.abort(),
+      getState().settings.integrationsDefaultTimeoutMs || 4500
+    );
     try {
       const secret = ep ? getNamedSecret(ep.vaultSecretKey) : '';
       const res = await fetchImpl(endpointUrl, {
@@ -895,7 +995,7 @@ export async function scrapeMonitoringTarget(
   }
 
   const activeAlerts = parsedMetrics.filter(
-    (m) => (m.name === 'up' && m.value === 0) || /alert|error|down/i.test(m.name) && m.value > 0
+    (m) => (m.name === 'up' && m.value === 0) || (/alert|error|down/i.test(m.name) && m.value > 0)
   ).length;
 
   const target: MonitoringMetricTarget = {
@@ -909,7 +1009,10 @@ export async function scrapeMonitoringTarget(
     lastScrapedAt: new Date().toISOString(),
   };
   updateState((st) => {
-    st.monitoringTargets = [target, ...(st.monitoringTargets || []).filter((x) => x.endpointUrl !== target.endpointUrl)].slice(0, 25);
+    st.monitoringTargets = [
+      target,
+      ...(st.monitoringTargets || []).filter((x) => x.endpointUrl !== target.endpointUrl),
+    ].slice(0, 25);
   });
   return target;
 }

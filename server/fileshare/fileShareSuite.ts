@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "fileShareSuite" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'fileShareSuite' });
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -16,10 +17,16 @@ import type {
   SyncthingFolderStatus,
   WorkspaceFileSearchHit,
 } from '../../shared/types';
-import { generateQrSvg } from '../power/batch7UniverseEngine';
+import { generateQrSvg } from '../power/knowledgeOpsEngine';
 import { maskPersonalDataForExport } from '../office/documentOfficeSuite';
 import { validateSafeOutboundUrlAsync } from '../security/egressAndCrypto';
-import { appendAuditLog, getNamedSecret, getState, setNamedSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getNamedSecret,
+  getState,
+  setNamedSecret,
+  updateState,
+} from '../state/store';
 
 function constantTimeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a, 'utf8');
@@ -68,7 +75,9 @@ export function resolveWorkspaceSafePath(rawRelativePath = '.'): {
   if (fs.existsSync(candidate)) {
     const real = fs.realpathSync(candidate);
     if (real !== root && !real.startsWith(root + path.sep)) {
-      throw new Error('Biztonsági hiba: Munkaterületen kívülre mutató szimbolikus hivatkozás tiltva.');
+      throw new Error(
+        'Biztonsági hiba: Munkaterületen kívülre mutató szimbolikus hivatkozás tiltva.'
+      );
     }
   } else {
     const parent = path.dirname(candidate);
@@ -81,7 +90,9 @@ export function resolveWorkspaceSafePath(rawRelativePath = '.'): {
   }
   const rel = path.relative(root, candidate).replace(/\\/g, '/') || '.';
   if (SENSITIVE_FILE_RE.test(rel)) {
-    throw new Error('Biztonsági hiba: titkos vagy kulcsfájlok közvetlen elérése/megosztása tiltva.');
+    throw new Error(
+      'Biztonsági hiba: titkos vagy kulcsfájlok közvetlen elérése/megosztása tiltva.'
+    );
   }
   return { root, resolved: candidate, relativePath: rel };
 }
@@ -127,7 +138,10 @@ export function createExpiringShareLink(input: {
   const ttlMin = Math.max(1, Math.min(7 * 24 * 60, Math.round(input.ttlMinutes ?? 60)));
   const maxDownloads = Math.max(1, Math.min(100, Math.round(input.maxDownloads ?? 5)));
   const expiresAt = new Date(Date.now() + ttlMin * 60_000).toISOString();
-  const baseUrl = (input.baseUrl || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  const baseUrl = (input.baseUrl || `http://localhost:${process.env.PORT || 3000}`).replace(
+    /\/+$/,
+    ''
+  );
   const shareUrl = `${baseUrl}/api/batch10/share/${token}`;
   const qr = generateQrSvg(shareUrl, { sizePx: 200 });
   const qrSvgDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`;
@@ -185,7 +199,11 @@ export function resolveExpiringShareLink(
   const st = getState();
   const matched = (st.expiringShareLinks || []).find((l) => constantTimeEqual(l.token, token));
   if (!matched) {
-    return { ok: false, statusCode: 404, error: 'A megosztási link nem található vagy törölve lett.' };
+    return {
+      ok: false,
+      statusCode: 404,
+      error: 'A megosztási link nem található vagy törölve lett.',
+    };
   }
   if (matched.revoked) {
     return { ok: false, statusCode: 410, error: 'A megosztási link visszavonva.' };
@@ -211,7 +229,11 @@ export function resolveExpiringShareLink(
   if (matched.kind === 'workspace_file' && matched.relativePath) {
     const safe = resolveWorkspaceSafePath(matched.relativePath);
     if (!fs.existsSync(safe.resolved) || !fs.statSync(safe.resolved).isFile()) {
-      return { ok: false, statusCode: 404, error: 'A megosztott fájl már nem létezik a munkaterületen.' };
+      return {
+        ok: false,
+        statusCode: 404,
+        error: 'A megosztott fájl már nem létezik a munkaterületen.',
+      };
     }
     filePath = safe.resolved;
     fileName = path.basename(safe.resolved);
@@ -395,10 +417,13 @@ export async function downloadUrlToWorkspace(input: {
 
   const st = getState();
   if (st.settings.downloadManagerAllowExternal === false) {
-    throw new Error('Biztonsági hiba: a külső letöltéskezelő jelenleg le van tiltva a beállításokban.');
+    throw new Error(
+      'Biztonsági hiba: a külső letöltéskezelő jelenleg le van tiltva a beállításokban.'
+    );
   }
 
-  const targetDir = (input.targetRelativeDir || 'data/downloads').trim().replace(/^[/\\]+/, '') || 'data/downloads';
+  const targetDir =
+    (input.targetRelativeDir || 'data/downloads').trim().replace(/^[/\\]+/, '') || 'data/downloads';
   const safeDir = resolveWorkspaceSafePath(targetDir);
   const urlObj = (() => {
     try {
@@ -409,15 +434,21 @@ export async function downloadUrlToWorkspace(input: {
   })();
 
   const fallbackName = path.basename(urlObj?.pathname || 'download.bin') || 'download.bin';
-  const safeFileName = (input.fileName?.trim() || fallbackName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'download.bin';
-  const safeTargetFile = resolveWorkspaceSafePath(path.posix.join(safeDir.relativePath, safeFileName));
+  const safeFileName =
+    (input.fileName?.trim() || fallbackName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) ||
+    'download.bin';
+  const safeTargetFile = resolveWorkspaceSafePath(
+    path.posix.join(safeDir.relativePath, safeFileName)
+  );
 
   const isPrivateOrLoopbackHost = (hostnameRaw: string): boolean => {
     const h = hostnameRaw.toLowerCase().replace(/^\[|\]$/g, '');
     if (h === 'localhost' || h === '::1' || h === '0.0.0.0' || h.endsWith('.local')) return true;
-    if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+    if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h))
+      return true;
     if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
-    if (/^(fc|fd)[0-9a-f]{2}:/i.test(h) || /^::ffff:(127\.|10\.|192\.168\.|169\.254\.)/i.test(h)) return true;
+    if (/^(fc|fd)[0-9a-f]{2}:/i.test(h) || /^::ffff:(127\.|10\.|192\.168\.|169\.254\.)/i.test(h))
+      return true;
     return false;
   };
 
@@ -581,7 +612,22 @@ export function searchWorkspaceFiles(input: {
       sizeBytes = stat.size;
       if (searchContent && stat.size <= 180_000) {
         const ext = path.extname(abs).toLowerCase();
-        if (['', '.ts', '.tsx', '.js', '.json', '.md', '.txt', '.yml', '.yaml', '.css', '.html', '.sh'].includes(ext)) {
+        if (
+          [
+            '',
+            '.ts',
+            '.tsx',
+            '.js',
+            '.json',
+            '.md',
+            '.txt',
+            '.yml',
+            '.yaml',
+            '.css',
+            '.html',
+            '.sh',
+          ].includes(ext)
+        ) {
           const text = fs.readFileSync(abs, 'utf8');
           const idx = text.toLowerCase().indexOf(q);
           if (idx >= 0) {
@@ -692,9 +738,7 @@ function globMatches(pattern: string, filename: string): boolean {
   return new RegExp(`^${escaped}$`, 'i').test(filename);
 }
 
-export function evaluateFolderWatchEvent(input: {
-  relativeFilePath: string;
-}): {
+export function evaluateFolderWatchEvent(input: { relativeFilePath: string }): {
   matchedRules: FolderWatchRule[];
   actionsTaken: string[];
 } {
@@ -776,12 +820,18 @@ function stripJpegExifApp1(buf: Buffer): { strippedBuffer: Buffer; stripped: boo
   return { strippedBuffer: Buffer.concat(chunks), stripped };
 }
 
-function inspectImageDimensions(buf: Buffer, fileName: string): {
+function inspectImageDimensions(
+  buf: Buffer,
+  fileName: string
+): {
   format: ImageProcessResult['format'];
   width: number | null;
   height: number | null;
 } {
-  if (buf.length >= 24 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+  if (
+    buf.length >= 24 &&
+    buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
     return { format: 'png', width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
   }
   if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
@@ -812,7 +862,11 @@ function inspectImageDimensions(buf: Buffer, fileName: string): {
       height: hMatch ? Number(hMatch[1]) : 256,
     };
   }
-  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
     return { format: 'webp', width: null, height: null };
   }
   return { format: 'unknown', width: null, height: null };
@@ -824,10 +878,13 @@ export function processUploadedImage(input: {
   captionHint?: string;
   saveToWorkspace?: boolean;
 }): ImageProcessResult {
-  const safeName = (input.fileName.trim() || 'upload.png').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  const safeName = (input.fileName.trim() || 'upload.png')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 80);
   const rawBuf = Buffer.from(input.dataBase64.replace(/^data:[^;]+;base64,/, ''), 'base64');
   if (rawBuf.byteLength === 0) throw new Error('Üres vagy érvénytelen képadat.');
-  if (rawBuf.byteLength > 8 * 1024 * 1024) throw new Error('A feltöltött kép meghaladja a 8 MB-os limitet.');
+  if (rawBuf.byteLength > 8 * 1024 * 1024)
+    throw new Error('A feltöltött kép meghaladja a 8 MB-os limitet.');
 
   const dims = inspectImageDimensions(rawBuf, safeName);
   let processedBuf: Buffer = Buffer.from(rawBuf);
@@ -851,7 +908,8 @@ export function processUploadedImage(input: {
     savedRelativePath = safeTarget.relativePath;
   }
 
-  const dimLabel = dims.width && dims.height ? `${dims.width}×${dims.height} px` : 'ismeretlen méret';
+  const dimLabel =
+    dims.width && dims.height ? `${dims.width}×${dims.height} px` : 'ismeretlen méret';
   const captionSummary = input.captionHint?.trim()
     ? `${input.captionHint.trim()} (${dims.format.toUpperCase()}, ${dimLabel}, EXIF tisztítva=${exifStripped ? 'igen' : 'n/a'})`
     : `Helyi képfeldolgozás kész: ${safeName} (${dims.format.toUpperCase()}, ${dimLabel}, ${processedBuf.byteLength} B).`;
@@ -884,9 +942,10 @@ export function buildDownloadableReportBundle(input: {
   maskPii?: boolean;
 }): ReportBundleRecord {
   const title = input.title.trim() || 'NovaSwarm Rendszer-jelentés';
-  const sections = (input.sections && input.sections.length > 0)
-    ? input.sections
-    : ['system_summary', 'kanban', 'security_audit', 'usage_budget'];
+  const sections =
+    input.sections && input.sections.length > 0
+      ? input.sections
+      : ['system_summary', 'kanban', 'security_audit', 'usage_budget'];
   const st = getState();
   const now = new Date().toISOString();
 
@@ -899,15 +958,26 @@ export function buildDownloadableReportBundle(input: {
         agentsCount: st.agents.length,
         activeKanban: st.kanban.filter((k) => !k.archived && k.status !== 'done').length,
         memoriesCount: st.memories.length,
-        autonomyProfile: st.settings.fullAutonomyProfileEnabled ? 'full' : st.settings.fullAutonomousMode ? 'autonomous' : 'safe',
+        autonomyProfile: st.settings.fullAutonomyProfileEnabled
+          ? 'full'
+          : st.settings.fullAutonomousMode
+            ? 'autonomous'
+            : 'safe',
       },
       kanban: sections.includes('kanban')
-        ? st.kanban.slice(0, 20).map((k) => ({ id: k.id, title: k.title, status: k.status, priority: k.priority }))
+        ? st.kanban
+            .slice(0, 20)
+            .map((k) => ({ id: k.id, title: k.title, status: k.status, priority: k.priority }))
         : undefined,
       security_audit: sections.includes('security_audit')
         ? {
             auditEntries: st.auditLogs.length,
-            recentEvents: st.auditLogs.slice(-10).map((a) => ({ type: a.type, agent: a.sourceAgentName, message: a.message, timestamp: a.timestamp })),
+            recentEvents: st.auditLogs.slice(-10).map((a) => ({
+              type: a.type,
+              agent: a.sourceAgentName,
+              message: a.message,
+              timestamp: a.timestamp,
+            })),
           }
         : undefined,
       usage_budget: sections.includes('usage_budget')
@@ -937,7 +1007,9 @@ export function buildDownloadableReportBundle(input: {
       `- Napi költés: $${st.settings.dailySpendUsd.toFixed(4)} / $${st.settings.dailyCostLimitUsd.toFixed(2)}`,
       '',
       '## Utolsó Audit Naplóbejegyzések',
-      ...st.auditLogs.slice(-8).map((a) => `- [${a.timestamp}] **${a.sourceAgentName}**: ${a.message}`),
+      ...st.auditLogs
+        .slice(-8)
+        .map((a) => `- [${a.timestamp}] **${a.sourceAgentName}**: ${a.message}`),
     ].join('\n');
   }
 

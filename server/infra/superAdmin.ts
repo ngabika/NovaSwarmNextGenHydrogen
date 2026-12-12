@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "superAdmin" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'superAdmin' });
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -9,27 +10,49 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseConnection } from '../../shared/types';
 import { detectActiveSandboxBackend } from '../sandbox/supervisorSandbox';
-import { assertHostPermission, requireDestructiveApproval, shouldRequireApproval } from '../security/permissionGate';
+import {
+  assertHostPermission,
+  requireDestructiveApproval,
+  shouldRequireApproval,
+} from '../security/permissionGate';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { executeSshProfileCommand } from './hostAdmin';
 
-function runSafe(cmd: string, args: string[], timeout = 5000): { ok: boolean; stdout: string; stderr: string } {
+function runSafe(
+  cmd: string,
+  args: string[],
+  timeout = 5000
+): { ok: boolean; stdout: string; stderr: string } {
   try {
     const res = spawnSync(cmd, args, { encoding: 'utf8', timeout });
-    return { ok: res.status === 0, stdout: (res.stdout || '').trim(), stderr: (res.stderr || '').trim() };
+    return {
+      ok: res.status === 0,
+      stdout: (res.stdout || '').trim(),
+      stderr: (res.stderr || '').trim(),
+    };
   } catch (err) {
     return { ok: false, stdout: '', stderr: err instanceof Error ? err.message : String(err) };
   }
 }
 
 /** M31: Real git worktree isolation per Kanban card */
-export function ensureKanbanWorktree(cardId: string): { ok: boolean; worktreePath: string; branch: string; message: string } {
+export function ensureKanbanWorktree(cardId: string): {
+  ok: boolean;
+  worktreePath: string;
+  branch: string;
+  message: string;
+} {
   assertHostPermission(`kanban_worktree:${cardId}`);
   const state = getState();
   const card = state.kanban.find((c) => c.id === cardId);
   if (!card) throw new Error('Kanban kártya nem található.');
 
-  const slug = card.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'task';
+  const slug =
+    card.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'task';
   const branch = card.gitBranch || `kanban/${card.id}-${slug}`;
   const relWorktree = `.worktrees/${card.id}-${slug}`;
   const absWorktree = path.resolve(process.cwd(), relWorktree);
@@ -54,7 +77,12 @@ export function ensureKanbanWorktree(cardId: string): { ok: boolean; worktreePat
   if (!fs.existsSync(absWorktree)) {
     const res = runSafe('git', ['worktree', 'add', '-B', branch, absWorktree], 10000);
     if (!res.ok) {
-      return { ok: false, worktreePath: relWorktree, branch, message: res.stderr || 'git worktree add sikertelen' };
+      return {
+        ok: false,
+        worktreePath: relWorktree,
+        branch,
+        message: res.stderr || 'git worktree add sikertelen',
+      };
     }
   }
   updateState((s) => {
@@ -64,7 +92,12 @@ export function ensureKanbanWorktree(cardId: string): { ok: boolean; worktreePat
       ref.worktreePath = relWorktree;
     }
   });
-  return { ok: true, worktreePath: relWorktree, branch, message: `Izolált worktree aktív: ${relWorktree} (${branch})` };
+  return {
+    ok: true,
+    worktreePath: relWorktree,
+    branch,
+    message: `Izolált worktree aktív: ${relWorktree} (${branch})`,
+  };
 }
 
 export function removeKanbanWorktree(cardId: string): { ok: boolean; message: string } {
@@ -82,14 +115,19 @@ export function removeKanbanWorktree(cardId: string): { ok: boolean; message: st
 }
 
 /** M52: OTA commit history selector & safe rollback */
-export function getOtaCommitHistory(limit = 10): Array<{ hash: string; shortHash: string; date: string; message: string }> {
+export function getOtaCommitHistory(
+  limit = 10
+): Array<{ hash: string; shortHash: string; date: string; message: string }> {
   if (!fs.existsSync(path.join(process.cwd(), '.git'))) return [];
   const res = runSafe('git', ['log', '-n', String(limit), '--pretty=format:%H|%h|%aI|%s'], 4000);
   if (!res.ok || !res.stdout) return [];
-  return res.stdout.split('\n').filter(Boolean).map((line) => {
-    const [hash, shortHash, date, ...msg] = line.split('|');
-    return { hash, shortHash, date, message: msg.join('|') };
-  });
+  return res.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, shortHash, date, ...msg] = line.split('|');
+      return { hash, shortHash, date, message: msg.join('|') };
+    });
 }
 
 export function rollbackOtaToCommit(commitHash: string): { ok: boolean; message: string } {
@@ -133,7 +171,11 @@ export function computeSecurityHardeningScore(): {
     {
       id: 'guardrails',
       label: 'AI Gateway Guardrails (Titok + Injection szűrés)',
-      ok: Boolean(s.settings.guardrailsEnabled && s.settings.guardrailBlockSecrets && s.settings.guardrailBlockPromptInjection),
+      ok: Boolean(
+        s.settings.guardrailsEnabled &&
+        s.settings.guardrailBlockSecrets &&
+        s.settings.guardrailBlockPromptInjection
+      ),
       points: 15,
       hint: 'Aktiváld a Guardrail titok- és prompt-injection védelmet a Gateway fülön.',
     },
@@ -168,7 +210,9 @@ export function computeSecurityHardeningScore(): {
     {
       id: 'env_vault',
       label: 'Titkosított Kulcstár (.secrets.vault.json)',
-      ok: fs.existsSync(path.join(process.cwd(), '.secrets.vault.json')) || Object.values(s.settings.providerKeys).every((arr) => arr.length === 0),
+      ok:
+        fs.existsSync(path.join(process.cwd(), '.secrets.vault.json')) ||
+        Object.values(s.settings.providerKeys).every((arr) => arr.length === 0),
       points: 10,
       hint: 'Minden API kulcs AES-256-GCM titkosítással kerül tárolásra.',
     },
@@ -183,9 +227,20 @@ export function computeSecurityHardeningScore(): {
 export async function executeSshFleetBulk(
   profileIds: string[],
   command: string
-): Promise<Array<{ profileId: string; name: string; host: string; ok: boolean; durationMs: number; output: string }>> {
+): Promise<
+  Array<{
+    profileId: string;
+    name: string;
+    host: string;
+    ok: boolean;
+    durationMs: number;
+    output: string;
+  }>
+> {
   assertHostPermission(`ssh_fleet_bulk:${command}`);
-  const profiles = getState().sshProfiles.filter((p) => profileIds.length === 0 || profileIds.includes(p.id));
+  const profiles = getState().sshProfiles.filter(
+    (p) => profileIds.length === 0 || profileIds.includes(p.id)
+  );
   return Promise.all(
     profiles.map(async (p) => {
       const t0 = Date.now();
@@ -222,14 +277,20 @@ export function inspectSystemdDependenciesAndResources(unit: string): {
   raw: string;
 } {
   const safe = unit.replace(/[^a-zA-Z0-9_.@-]/g, '');
-  const show = runSafe('systemctl', ['show', safe, '-p', 'MemoryCurrent,NRestarts,ActiveState,SubState']);
+  const show = runSafe('systemctl', [
+    'show',
+    safe,
+    '-p',
+    'MemoryCurrent,NRestarts,ActiveState,SubState',
+  ]);
   const deps = runSafe('systemctl', ['list-dependencies', safe, '--plain', '--no-pager']);
   let memoryMb: number | null = null;
   let restarts: number | null = null;
   const memMatch = show.stdout.match(/MemoryCurrent=(\d+)/);
   if (memMatch) {
     const bytes = Number(memMatch[1]);
-    if (Number.isFinite(bytes) && bytes < 1e15) memoryMb = Number((bytes / (1024 * 1024)).toFixed(1));
+    if (Number.isFinite(bytes) && bytes < 1e15)
+      memoryMb = Number((bytes / (1024 * 1024)).toFixed(1));
   }
   const restMatch = show.stdout.match(/NRestarts=(\d+)/);
   if (restMatch) restarts = Number(restMatch[1]);
@@ -238,7 +299,13 @@ export function inspectSystemdDependenciesAndResources(unit: string): {
     unit: safe,
     memoryMb,
     restarts,
-    dependencies: deps.ok ? deps.stdout.split('\n').slice(1, 20).map((l) => l.trim()).filter(Boolean) : [],
+    dependencies: deps.ok
+      ? deps.stdout
+          .split('\n')
+          .slice(1, 20)
+          .map((l) => l.trim())
+          .filter(Boolean)
+      : [],
     raw: show.stdout || show.stderr || 'systemd adat nem elérhető',
   };
 }
@@ -249,7 +316,13 @@ export async function exploreDatabase(params: {
   engine?: 'sqlite' | 'postgres';
   target?: string;
   sql: string;
-}): Promise<{ ok: boolean; columns: string[]; rows: Array<Record<string, unknown>>; rowCount: number; error?: string }> {
+}): Promise<{
+  ok: boolean;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  rowCount: number;
+  error?: string;
+}> {
   const state = getState();
   const conn: DatabaseConnection | undefined = params.connectionId
     ? state.databaseConnections.find((c) => c.id === params.connectionId)
@@ -259,7 +332,13 @@ export async function exploreDatabase(params: {
   const sql = params.sql.trim();
 
   if (!target || !sql) {
-    return { ok: false, columns: [], rows: [], rowCount: 0, error: 'Adatbázis útvonal/URI és SQL lekérdezés kötelező.' };
+    return {
+      ok: false,
+      columns: [],
+      rows: [],
+      rowCount: 0,
+      error: 'Adatbázis útvonal/URI és SQL lekérdezés kötelező.',
+    };
   }
   if (!/^(SELECT|PRAGMA|EXPLAIN|WITH|SHOW)\b/i.test(sql)) {
     return {
@@ -267,17 +346,32 @@ export async function exploreDatabase(params: {
       columns: [],
       rows: [],
       rowCount: 0,
-      error: 'Biztonsági védelem: csak írásvédett (SELECT / PRAGMA / EXPLAIN / SHOW) lekérdezések engedélyezettek az SQL Böngészőben.',
+      error:
+        'Biztonsági védelem: csak írásvédett (SELECT / PRAGMA / EXPLAIN / SHOW) lekérdezések engedélyezettek az SQL Böngészőben.',
     };
   }
 
   if (engine === 'sqlite') {
     const abs = path.resolve(process.cwd(), target);
     if (!fs.existsSync(abs)) {
-      return { ok: false, columns: [], rows: [], rowCount: 0, error: `SQLite fájl nem található: ${target}` };
+      return {
+        ok: false,
+        columns: [],
+        rows: [],
+        rowCount: 0,
+        error: `SQLite fájl nem található: ${target}`,
+      };
     }
     try {
-      const sqliteMod = (await import('node:sqlite')) as { DatabaseSync: new (p: string, opts?: { readOnly?: boolean }) => { prepare: (q: string) => { all: () => Array<Record<string, unknown>> }; close: () => void } };
+      const sqliteMod = (await import('node:sqlite')) as {
+        DatabaseSync: new (
+          p: string,
+          opts?: { readOnly?: boolean }
+        ) => {
+          prepare: (q: string) => { all: () => Array<Record<string, unknown>> };
+          close: () => void;
+        };
+      };
       const db = new sqliteMod.DatabaseSync(abs, { readOnly: true });
       try {
         const rows = db.prepare(sql).all().slice(0, 200);
@@ -287,14 +381,26 @@ export async function exploreDatabase(params: {
         db.close();
       }
     } catch (err) {
-      return { ok: false, columns: [], rows: [], rowCount: 0, error: err instanceof Error ? err.message : String(err) };
+      return {
+        ok: false,
+        columns: [],
+        rows: [],
+        rowCount: 0,
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
   }
 
   // Postgres via psql CLI
   const res = runSafe('psql', [target, '-AtF', '\t', '-c', sql], 8000);
   if (!res.ok) {
-    return { ok: false, columns: [], rows: [], rowCount: 0, error: res.stderr || 'psql parancs nem érhető el vagy sikertelen.' };
+    return {
+      ok: false,
+      columns: [],
+      rows: [],
+      rowCount: 0,
+      error: res.stderr || 'psql parancs nem érhető el vagy sikertelen.',
+    };
   }
   const lines = res.stdout.split('\n').filter(Boolean).slice(0, 200);
   const rows = lines.map((line, i) => ({ row: i + 1, value: line }));
@@ -308,7 +414,9 @@ export function inspectFirewallAndOpenPorts(): {
   firewallTool: 'ufw' | 'nft' | 'none';
 } {
   const ssRes = runSafe('ss', ['-tulpn']);
-  const portsOutput = ssRes.ok ? ssRes.stdout : runSafe('netstat', ['-tuln']).stdout || ssRes.stderr;
+  const portsOutput = ssRes.ok
+    ? ssRes.stdout
+    : runSafe('netstat', ['-tuln']).stdout || ssRes.stderr;
   const ufwRes = runSafe('ufw', ['status', 'verbose']);
   if (ufwRes.ok || /status:/i.test(ufwRes.stdout)) {
     return { portsOutput, firewallOutput: ufwRes.stdout || ufwRes.stderr, firewallTool: 'ufw' };
@@ -319,18 +427,29 @@ export function inspectFirewallAndOpenPorts(): {
   }
   return {
     portsOutput,
-    firewallOutput: 'Sem ufw, sem nftables nem olvasható root jogosultság nélkül ebben a környezetben.',
+    firewallOutput:
+      'Sem ufw, sem nftables nem olvasható root jogosultság nélkül ebben a környezetben.',
     firewallTool: 'none',
   };
 }
 
-export function proposeUfwRule(rule: string): { approvalId?: string; executed?: boolean; command: string; output?: string } {
+export function proposeUfwRule(rule: string): {
+  approvalId?: string;
+  executed?: boolean;
+  command: string;
+  output?: string;
+} {
   assertHostPermission(`ufw:${rule}`);
   const clean = rule.trim().replace(/[^a-zA-Z0-9 /.:_-]/g, '');
   if (!clean) throw new Error('Érvénytelen tűzfalszabály.');
   const cmd = `sudo ufw ${clean}`;
   if (shouldRequireApproval()) {
-    const req = requireDestructiveApproval('firewall_modify', `UFW tűzfalszabály: ${clean}`, cmd, 'Rendszeroperátor');
+    const req = requireDestructiveApproval(
+      'firewall_modify',
+      `UFW tűzfalszabály: ${clean}`,
+      cmd,
+      'Rendszeroperátor'
+    );
     return { approvalId: req.id, executed: false, command: cmd };
   }
   const args = clean.split(/\s+/).filter(Boolean);
@@ -347,14 +466,19 @@ export function inspectHardwareSensorsAndGpio(): {
 } {
   const thermalZones: Array<{ name: string; tempC: number }> = [];
   if (fs.existsSync('/sys/class/thermal')) {
-    for (const dir of fs.readdirSync('/sys/class/thermal').filter((d) => d.startsWith('thermal_zone'))) {
+    for (const dir of fs
+      .readdirSync('/sys/class/thermal')
+      .filter((d) => d.startsWith('thermal_zone'))) {
       try {
         const type = fs.existsSync(`/sys/class/thermal/${dir}/type`)
           ? fs.readFileSync(`/sys/class/thermal/${dir}/type`, 'utf8').trim()
           : dir;
         const raw = Number(fs.readFileSync(`/sys/class/thermal/${dir}/temp`, 'utf8').trim());
         if (Number.isFinite(raw) && raw > 0) {
-          thermalZones.push({ name: type, tempC: Number((raw > 1000 ? raw / 1000 : raw).toFixed(1)) });
+          thermalZones.push({
+            name: type,
+            tempC: Number((raw > 1000 ? raw / 1000 : raw).toFixed(1)),
+          });
         }
       } catch {
         // ignore unreadable zone
@@ -376,7 +500,9 @@ export function inspectHardwareSensorsAndGpio(): {
     },
     gpio: {
       available: gpioRes.ok,
-      output: gpioRes.ok ? gpioRes.stdout.slice(0, 3000) : 'gpioinfo (gpiod csomag) nincs telepítve vagy nincs GPIO chip.',
+      output: gpioRes.ok
+        ? gpioRes.stdout.slice(0, 3000)
+        : 'gpioinfo (gpiod csomag) nincs telepítve vagy nincs GPIO chip.',
     },
     i2c: {
       available: i2cRes.ok,
@@ -393,7 +519,11 @@ export async function runNetworkDiagnostics(targetHost: string): Promise<{
   tracerouteOutput: string;
   publicIp?: string;
 }> {
-  const cleanTarget = targetHost.trim().replace(/^https?:\/\//i, '').split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+  const cleanTarget = targetHost
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .replace(/[^a-zA-Z0-9._-]/g, '');
   if (!cleanTarget) throw new Error('Érvényes cél domain vagy IP szükséges.');
 
   let dnsAddresses: string[] = [];
@@ -410,7 +540,9 @@ export async function runNetworkDiagnostics(targetHost: string): Promise<{
 
   let publicIp: string | undefined;
   try {
-    const r = await __sf('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(3000) });
+    const r = await __sf('https://api.ipify.org?format=json', {
+      signal: AbortSignal.timeout(3000),
+    });
     if (r.ok) {
       const d = (await r.json()) as { ip?: string };
       publicIp = d.ip;
@@ -436,8 +568,12 @@ export function inspectLinuxCronAndTimers(): {
   const cronRes = runSafe('crontab', ['-l']);
   const timersRes = runSafe('systemctl', ['list-timers', '--all', '--no-pager']);
   return {
-    userCrontab: cronRes.ok ? cronRes.stdout || '(üres crontab)' : cronRes.stderr || 'crontab nem elérhető',
-    systemdTimers: timersRes.ok ? timersRes.stdout : timersRes.stderr || 'systemctl timers nem elérhető',
+    userCrontab: cronRes.ok
+      ? cronRes.stdout || '(üres crontab)'
+      : cronRes.stderr || 'crontab nem elérhető',
+    systemdTimers: timersRes.ok
+      ? timersRes.stdout
+      : timersRes.stderr || 'systemctl timers nem elérhető',
   };
 }
 
@@ -451,9 +587,13 @@ function resolveWorkspaceSafePath(relPath: string): string {
   return abs;
 }
 
-export function encryptFileAes256(relPath: string, passphrase: string): { outputPath: string; bytes: number } {
+export function encryptFileAes256(
+  relPath: string,
+  passphrase: string
+): { outputPath: string; bytes: number } {
   assertHostPermission(`file_encrypt:${relPath}`);
-  if (!passphrase || passphrase.length < 4) throw new Error('Legalább 4 karakteres jelszó szükséges.');
+  if (!passphrase || passphrase.length < 4)
+    throw new Error('Legalább 4 karakteres jelszó szükséges.');
   const abs = resolveWorkspaceSafePath(relPath);
   if (!fs.existsSync(abs)) throw new Error(`Fájl nem található: ${relPath}`);
   const plain = fs.readFileSync(abs);
@@ -469,7 +609,10 @@ export function encryptFileAes256(relPath: string, passphrase: string): { output
   return { outputPath: path.relative(process.cwd(), outAbs), bytes: payload.length };
 }
 
-export function decryptFileAes256(relEncPath: string, passphrase: string): { outputPath: string; bytes: number } {
+export function decryptFileAes256(
+  relEncPath: string,
+  passphrase: string
+): { outputPath: string; bytes: number } {
   assertHostPermission(`file_decrypt:${relEncPath}`);
   const abs = resolveWorkspaceSafePath(relEncPath);
   if (!fs.existsSync(abs)) throw new Error(`Titkosított fájl nem található: ${relEncPath}`);
@@ -504,12 +647,18 @@ export function inspectReverseProxyConfigs(): {
   return {
     nginxAvailable: runSafe('which', ['nginx']).ok,
     caddyAvailable: caddyCheck.ok,
-    nginxTestOutput: `${nginxCheck.stdout}\n${nginxCheck.stderr}`.trim() || 'nginx nem telepített vagy jogosultság szükséges',
+    nginxTestOutput:
+      `${nginxCheck.stdout}\n${nginxCheck.stderr}`.trim() ||
+      'nginx nem telepített vagy jogosultság szükséges',
     sites,
   };
 }
 
-export function generateReverseProxyTemplate(kind: 'nginx' | 'caddy', domain: string, upstreamPort = 3000): string {
+export function generateReverseProxyTemplate(
+  kind: 'nginx' | 'caddy',
+  domain: string,
+  upstreamPort = 3000
+): string {
   const cleanDomain = domain.trim() || 'novaswarm.local';
   const port = Number(upstreamPort) || 3000;
   if (kind === 'caddy') {

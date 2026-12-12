@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "deviceDiscoveryAndAdapters" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'deviceDiscoveryAndAdapters' });
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -60,7 +61,11 @@ export function extractTargetHost(rawTarget: string): string {
   return noPath.split(':')[0].toLowerCase();
 }
 
-export function isPrivateLanTarget(rawTarget: string): { allowed: boolean; host: string; reason?: string } {
+export function isPrivateLanTarget(rawTarget: string): {
+  allowed: boolean;
+  host: string;
+  reason?: string;
+} {
   const host = extractTargetHost(rawTarget);
   if (!host) {
     return { allowed: false, host: '', reason: 'Üres hálózati célpont.' };
@@ -91,10 +96,7 @@ export function isPrivateLanTarget(rawTarget: string): { allowed: boolean; host:
       return { allowed: false, host, reason: `Tiltott IP: ${host}` };
     }
     const isRfc1918 =
-      a === 10 ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a === 127;
+      a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a === 127;
     if (!isRfc1918) {
       return {
         allowed: false,
@@ -108,10 +110,18 @@ export function isPrivateLanTarget(rawTarget: string): { allowed: boolean; host:
   // IPv6 check: allow only loopback ::1, ULA fc00::/7, link-local fe80::/10
   if (host.includes(':')) {
     const cleanV6 = host.split('%')[0];
-    if (cleanV6 === '::1' || /^(fc|fd)[0-9a-f]{2}:/i.test(cleanV6) || /^fe[89ab][0-9a-f]:/i.test(cleanV6)) {
+    if (
+      cleanV6 === '::1' ||
+      /^(fc|fd)[0-9a-f]{2}:/i.test(cleanV6) ||
+      /^fe[89ab][0-9a-f]:/i.test(cleanV6)
+    ) {
       return { allowed: true, host };
     }
-    return { allowed: false, host, reason: `Publikus IPv6 cím tiltva LAN eszközvezérlésnél: ${host}` };
+    return {
+      allowed: false,
+      host,
+      reason: `Publikus IPv6 cím tiltva LAN eszközvezérlésnél: ${host}`,
+    };
   }
 
   // Hostname check: allow localhost, single-label mDNS/LAN names, or .local / .lan / .home / .internal
@@ -301,7 +311,11 @@ export function inferDeviceTypeAndAdapter(params: {
   if (ports.has(8123)) services.push('home-assistant');
 
   if (ports.has(8123) || text.includes('home assistant')) {
-    return { inferredType: 'Okosotthon központ (Home Assistant)', adapterType: 'home_assistant', services };
+    return {
+      inferredType: 'Okosotthon központ (Home Assistant)',
+      adapterType: 'home_assistant',
+      services,
+    };
   }
   if (ports.has(8006) || text.includes('proxmox')) {
     return { inferredType: 'Proxmox VE hipervizor', adapterType: 'proxmox', services };
@@ -310,15 +324,34 @@ export function inferDeviceTypeAndAdapter(params: {
     return { inferredType: 'Synology NAS', adapterType: 'synology_nas', services };
   }
   if (text.includes('shelly') || text.includes('tasmota') || text.includes('espressif')) {
-    return { inferredType: 'Okosrelé / IoT kapcsoló (Shelly/Tasmota)', adapterType: 'shelly_tasmota', services };
+    return {
+      inferredType: 'Okosrelé / IoT kapcsoló (Shelly/Tasmota)',
+      adapterType: 'shelly_tasmota',
+      services,
+    };
   }
   if (text.includes('philips') || text.includes('hue') || text.includes('signify')) {
     return { inferredType: 'Philips Hue Bridge / világítás', adapterType: 'philips_hue', services };
   }
-  if (text.includes('openwrt') || text.includes('luci') || text.includes('unifi') || text.includes('ubiquiti')) {
-    return { inferredType: 'Router / AP (OpenWrt / UniFi)', adapterType: 'openwrt_unifi', services };
+  if (
+    text.includes('openwrt') ||
+    text.includes('luci') ||
+    text.includes('unifi') ||
+    text.includes('ubiquiti')
+  ) {
+    return {
+      inferredType: 'Router / AP (OpenWrt / UniFi)',
+      adapterType: 'openwrt_unifi',
+      services,
+    };
   }
-  if (ports.has(631) || text.includes('printer') || text.includes('brother') || text.includes('epson') || text.includes('hp ')) {
+  if (
+    ports.has(631) ||
+    text.includes('printer') ||
+    text.includes('brother') ||
+    text.includes('epson') ||
+    text.includes('hp ')
+  ) {
     return { inferredType: 'Hálózati nyomtató (IPP)', adapterType: 'ipp_printer', services };
   }
   if (ports.has(1883)) {
@@ -334,7 +367,10 @@ export function inferDeviceTypeAndAdapter(params: {
 }
 
 export interface DiscoveryProbes {
-  arpReader?: () => { ok: boolean; devices: Array<{ ip: string; mac: string; iface: string; state: string }> };
+  arpReader?: () => {
+    ok: boolean;
+    devices: Array<{ ip: string; mac: string; iface: string; state: string }>;
+  };
   mdnsProbe?: () => Array<{ ip: string; hostname: string; service: string }>;
   ssdpProbe?: () => Promise<Array<{ ip: string; server: string }>>;
   tcpPortProbe?: (ip: string, port: number) => Promise<boolean>;
@@ -382,14 +418,19 @@ export async function discoverLanDevicesSafe(opts?: {
     }
   }
   if (opts?.targets && opts.targets.length > 0 && explicitTargets.length === 0) {
-    throw new Error(`LAN felderítés megtagadva: csak privát RFC1918 célpont engedélyezett (${rejectedTargets.join('; ')})`);
+    throw new Error(
+      `LAN felderítés megtagadva: csak privát RFC1918 célpont engedélyezett (${rejectedTargets.join('; ')})`
+    );
   }
 
   const arpRes = (opts?.probes?.arpReader || scanLanArpTable)();
   const mdnsList = (opts?.probes?.mdnsProbe || probeMdnsDefault)();
   const ssdpList = await (opts?.probes?.ssdpProbe || (() => probeSsdpDefault()))();
 
-  const candidateMap = new Map<string, { ip: string; mac: string; hostname?: string; extraBanner?: string }>();
+  const candidateMap = new Map<
+    string,
+    { ip: string; mac: string; hostname?: string; extraBanner?: string }
+  >();
   for (const t of explicitTargets) {
     candidateMap.set(t, { ip: t, mac: '00:00:00:00:00:00' });
   }
@@ -427,7 +468,8 @@ export async function discoverLanDevicesSafe(opts?: {
     }
   }
 
-  const tcpProbe = opts?.probes?.tcpPortProbe || ((ip: string, port: number) => probeTcpPort(ip, port));
+  const tcpProbe =
+    opts?.probes?.tcpPortProbe || ((ip: string, port: number) => probeTcpPort(ip, port));
   const httpProbe = opts?.probes?.httpBannerProbe || probeHttpBannerDefault;
 
   const now = new Date().toISOString();
@@ -457,7 +499,9 @@ export async function discoverLanDevicesSafe(opts?: {
     const safeBanner = httpBanner ? tagUntrustedContent(`LAN:${entry.ip}`, httpBanner) : undefined;
 
     const existing = (getState().lanDeviceInventory || []).find(
-      (d) => d.ip === entry.ip || (entry.mac !== '00:00:00:00:00:00' && d.mac.toLowerCase() === entry.mac.toLowerCase())
+      (d) =>
+        d.ip === entry.ip ||
+        (entry.mac !== '00:00:00:00:00:00' && d.mac.toLowerCase() === entry.mac.toLowerCase())
     );
     const hasVaultCred = existing ? Boolean(getDeviceCredentialSecret(existing.id)) : false;
 
@@ -496,7 +540,9 @@ export async function discoverLanDevicesSafe(opts?: {
   });
 
   if (newDevices.length > 0) {
-    const summaryList = newDevices.map((d) => `${d.ip} (${d.vendor} · ${d.adapterType})`).join(', ');
+    const summaryList = newDevices
+      .map((d) => `${d.ip} (${d.vendor} · ${d.adapterType})`)
+      .join(', ');
     appendAuditLog({
       type: 'system',
       sourceAgentId: 'lan-discovery',
@@ -535,7 +581,9 @@ export function saveDeviceCredentialsSafe(
   }
   const fieldsMask = Object.keys(cleanCreds);
   if (fieldsMask.length === 0) {
-    throw new Error('Legalább egy nem üres hitelesítő mező (pl. token, password, username) megadása kötelező.');
+    throw new Error(
+      'Legalább egy nem üres hitelesítő mező (pl. token, password, username) megadása kötelező.'
+    );
   }
 
   const dev = (getState().lanDeviceInventory || []).find((d) => d.id === deviceId);
@@ -608,11 +656,31 @@ function loadAdapterCredentialsMap(deviceId: string): Record<string, string> {
 }
 
 export interface AdapterTransportOverrides {
-  httpCall?: (url: string, init: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; data: unknown }>;
-  sshExec?: (opts: { host: string; username: string; password?: string; privateKeyPath?: string; command: string }) => Promise<{ ok: boolean; output: string }>;
-  mqttPublish?: (opts: { host: string; port: number; topic: string; payload: string; username?: string; password?: string }) => Promise<{ ok: boolean; message: string }>;
+  httpCall?: (
+    url: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string }
+  ) => Promise<{ ok: boolean; status: number; data: unknown }>;
+  sshExec?: (opts: {
+    host: string;
+    username: string;
+    password?: string;
+    privateKeyPath?: string;
+    command: string;
+  }) => Promise<{ ok: boolean; output: string }>;
+  mqttPublish?: (opts: {
+    host: string;
+    port: number;
+    topic: string;
+    payload: string;
+    username?: string;
+    password?: string;
+  }) => Promise<{ ok: boolean; message: string }>;
   wolSend?: (mac: string, broadcastIp?: string) => Promise<{ ok: boolean; message: string }>;
-  snmpRead?: (opts: { host: string; community: string; oid: string }) => Promise<{ ok: boolean; value: string }>;
+  snmpRead?: (opts: {
+    host: string;
+    community: string;
+    oid: string;
+  }) => Promise<{ ok: boolean; value: string }>;
   telegramSender?: (text: string) => Promise<unknown>;
 }
 
@@ -631,9 +699,13 @@ export interface DeviceAdapter {
   label: string;
   requiredCredentials: string[];
   connect: (ctx: AdapterExecutionContext) => Promise<{ ok: boolean; detail: string }>;
-  status: (ctx: AdapterExecutionContext) => Promise<{ ok: boolean; status: string; data?: Record<string, unknown> }>;
+  status: (
+    ctx: AdapterExecutionContext
+  ) => Promise<{ ok: boolean; status: string; data?: Record<string, unknown> }>;
   read: (ctx: AdapterExecutionContext) => Promise<{ ok: boolean; state: Record<string, unknown> }>;
-  act: (ctx: AdapterExecutionContext) => Promise<{ ok: boolean; result: string; appliedState?: Record<string, unknown> }>;
+  act: (
+    ctx: AdapterExecutionContext
+  ) => Promise<{ ok: boolean; result: string; appliedState?: Record<string, unknown> }>;
   undo: (ctx: AdapterExecutionContext) => Promise<{ ok: boolean; result: string }>;
 }
 
@@ -675,7 +747,8 @@ function makeHttpBearerAdapter(
   statusPath: string
 ): DeviceAdapter {
   const baseUrl = (dev: LanDeviceInventoryItem) => {
-    const scheme = defaultPort === 443 || defaultPort === 8006 || defaultPort === 8443 ? 'https' : 'http';
+    const scheme =
+      defaultPort === 443 || defaultPort === 8006 || defaultPort === 8443 ? 'https' : 'http';
     return `${scheme}://${dev.ip}:${defaultPort}`;
   };
   const headersFor = (creds: Record<string, string>): Record<string, string> => {
@@ -702,7 +775,11 @@ function makeHttpBearerAdapter(
         method: 'GET',
         headers: headersFor(ctx.credentials),
       });
-      return { ok: res.ok, status: res.ok ? 'online' : `http_${res.status}`, data: { response: res.data } };
+      return {
+        ok: res.ok,
+        status: res.ok ? 'online' : `http_${res.status}`,
+        data: { response: res.data },
+      };
     },
     async read(ctx) {
       const path = String(ctx.params.path || statusPath);
@@ -736,7 +813,8 @@ function makeHttpBearerAdapter(
       };
     },
     async undo(ctx) {
-      if (!ctx.priorState) return { ok: false, result: 'Nincs mentett korábbi állapot a visszavonáshoz.' };
+      if (!ctx.priorState)
+        return { ok: false, result: 'Nincs mentett korábbi állapot a visszavonáshoz.' };
       const undoPath = String(ctx.params.undoPath || ctx.priorState.path || statusPath);
       const httpFn = ctx.transport.httpCall || defaultHttpCall;
       const res = await httpFn(`${baseUrl(ctx.device)}${undoPath}`, {
@@ -773,14 +851,27 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       }
       const out = execFileSync(
         'ssh',
-        ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=4', '-o', 'StrictHostKeyChecking=accept-new', `${ctx.credentials.username}@${ctx.device.ip}`, 'echo ok'],
+        [
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=4',
+          '-o',
+          'StrictHostKeyChecking=accept-new',
+          `${ctx.credentials.username}@${ctx.device.ip}`,
+          'echo ok',
+        ],
         { encoding: 'utf8', timeout: 5000 }
       );
       return { ok: out.includes('ok'), detail: out.trim() };
     },
     async status(ctx) {
       const res = await this.connect(ctx);
-      return { ok: res.ok, status: res.ok ? 'online' : 'unreachable', data: { detail: res.detail } };
+      return {
+        ok: res.ok,
+        status: res.ok ? 'online' : 'unreachable',
+        data: { detail: res.detail },
+      };
     },
     async read(ctx) {
       const cmd = String(ctx.params.readCommand || 'uname -a && uptime');
@@ -795,7 +886,14 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       }
       const out = execFileSync(
         'ssh',
-        ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', `${ctx.credentials.username}@${ctx.device.ip}`, cmd],
+        [
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=5',
+          `${ctx.credentials.username}@${ctx.device.ip}`,
+          cmd,
+        ],
         { encoding: 'utf8', timeout: 6000 }
       );
       return { ok: true, state: { output: out.trim(), readCommand: cmd } };
@@ -804,7 +902,11 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       const command = String(ctx.params.command || ctx.action || '').trim();
       if (!command) return { ok: false, result: 'Hiányzó SSH parancs.' };
       if (ctx.dryRun) {
-        return { ok: true, result: `[DRY-RUN] SSH ${ctx.device.ip}: ${command}`, appliedState: { command } };
+        return {
+          ok: true,
+          result: `[DRY-RUN] SSH ${ctx.device.ip}: ${command}`,
+          appliedState: { command },
+        };
       }
       if (ctx.transport.sshExec) {
         const res = await ctx.transport.sshExec({
@@ -813,11 +915,22 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
           password: ctx.credentials.password,
           command,
         });
-        return { ok: res.ok, result: res.output, appliedState: { command, undoCommand: ctx.params.undoCommand } };
+        return {
+          ok: res.ok,
+          result: res.output,
+          appliedState: { command, undoCommand: ctx.params.undoCommand },
+        };
       }
       const out = execFileSync(
         'ssh',
-        ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', `${ctx.credentials.username}@${ctx.device.ip}`, command],
+        [
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=8',
+          `${ctx.credentials.username}@${ctx.device.ip}`,
+          command,
+        ],
         { encoding: 'utf8', timeout: 10000 }
       );
       return { ok: true, result: out.trim() || 'SSH parancs lefutott.', appliedState: { command } };
@@ -825,7 +938,11 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
     async undo(ctx) {
       const undoCmd = String(ctx.params.undoCommand || ctx.priorState?.undoCommand || '').trim();
       if (!undoCmd) {
-        return { ok: false, result: 'SSH visszavonáshoz szükséges az undoCommand vagy korábbi állapot-helyreállító parancs.' };
+        return {
+          ok: false,
+          result:
+            'SSH visszavonáshoz szükséges az undoCommand vagy korábbi állapot-helyreállító parancs.',
+        };
       }
       if (ctx.transport.sshExec) {
         const res = await ctx.transport.sshExec({
@@ -838,7 +955,14 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       }
       const out = execFileSync(
         'ssh',
-        ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', `${ctx.credentials.username}@${ctx.device.ip}`, undoCmd],
+        [
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=8',
+          `${ctx.credentials.username}@${ctx.device.ip}`,
+          undoCmd,
+        ],
         { encoding: 'utf8', timeout: 10000 }
       );
       return { ok: true, result: out.trim() || 'SSH visszavonó parancs végrehajtva.' };
@@ -860,7 +984,10 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
     async read(ctx) {
       return {
         ok: true,
-        state: { topic: String(ctx.params.topic || 'cmnd/device/POWER'), knownState: ctx.device.status },
+        state: {
+          topic: String(ctx.params.topic || 'cmnd/device/POWER'),
+          knownState: ctx.device.status,
+        },
       };
     },
     async act(ctx) {
@@ -880,8 +1007,14 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
         });
         return { ok: res.ok, result: res.message, appliedState: { topic, payload } };
       }
-      execFileSync('mosquitto_pub', ['-h', ctx.device.ip, '-t', topic, '-m', payload], { timeout: 3000 });
-      return { ok: true, result: `MQTT üzenet elküldve: ${topic} => ${payload}`, appliedState: { topic, payload } };
+      execFileSync('mosquitto_pub', ['-h', ctx.device.ip, '-t', topic, '-m', payload], {
+        timeout: 3000,
+      });
+      return {
+        ok: true,
+        result: `MQTT üzenet elküldve: ${topic} => ${payload}`,
+        appliedState: { topic, payload },
+      };
     },
     async undo(ctx) {
       const topic = String(ctx.priorState?.topic || ctx.params.topic || 'cmnd/device/POWER');
@@ -895,10 +1028,19 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
         });
         return { ok: res.ok, result: `MQTT visszavonva: ${res.message}` };
       }
-      return { ok: false, result: 'MQTT broker kliens (mosquitto_pub / transport) nem érhető el a visszavonáshoz.' };
+      return {
+        ok: false,
+        result: 'MQTT broker kliens (mosquitto_pub / transport) nem érhető el a visszavonáshoz.',
+      };
     },
   },
-  home_assistant: makeHttpBearerAdapter('home_assistant', 'Home Assistant', ['token'], 8123, '/api/'),
+  home_assistant: makeHttpBearerAdapter(
+    'home_assistant',
+    'Home Assistant',
+    ['token'],
+    8123,
+    '/api/'
+  ),
   snmp: {
     type: 'snmp',
     label: 'SNMP Olvasó Adapter (Read-Only)',
@@ -928,24 +1070,61 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
         });
         return { ok: res.ok, state: { oid, value: res.value } };
       }
-      const out = execFileSync('snmpget', ['-v2c', '-c', ctx.credentials.community, ctx.device.ip, oid], {
-        encoding: 'utf8',
-        timeout: 4000,
-      });
+      const out = execFileSync(
+        'snmpget',
+        ['-v2c', '-c', ctx.credentials.community, ctx.device.ip, oid],
+        {
+          encoding: 'utf8',
+          timeout: 4000,
+        }
+      );
       return { ok: true, state: { oid, value: out.trim() } };
     },
     async act() {
-      return { ok: false, result: 'Az SNMP adapter biztonsági okból szigorúan csak olvasási (read) módban működik.' };
+      return {
+        ok: false,
+        result: 'Az SNMP adapter biztonsági okból szigorúan csak olvasási (read) módban működik.',
+      };
     },
     async undo() {
       return { ok: false, result: 'Az SNMP adapter csak olvasási műveleteket támogat.' };
     },
   },
-  openwrt_unifi: makeHttpBearerAdapter('openwrt_unifi', 'OpenWrt / UniFi Router', ['token'], 443, '/api/status'),
-  proxmox: makeHttpBearerAdapter('proxmox', 'Proxmox VE API', ['token'], 8006, '/api2/json/version'),
-  synology_nas: makeHttpBearerAdapter('synology_nas', 'Synology NAS DSM', ['token'], 5000, '/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query'),
-  shelly_tasmota: makeHttpBearerAdapter('shelly_tasmota', 'Shelly / Tasmota IoT', [], 80, '/rpc/Shelly.GetStatus'),
-  philips_hue: makeHttpBearerAdapter('philips_hue', 'Philips Hue Bridge', ['apiKey'], 80, '/api/config'),
+  openwrt_unifi: makeHttpBearerAdapter(
+    'openwrt_unifi',
+    'OpenWrt / UniFi Router',
+    ['token'],
+    443,
+    '/api/status'
+  ),
+  proxmox: makeHttpBearerAdapter(
+    'proxmox',
+    'Proxmox VE API',
+    ['token'],
+    8006,
+    '/api2/json/version'
+  ),
+  synology_nas: makeHttpBearerAdapter(
+    'synology_nas',
+    'Synology NAS DSM',
+    ['token'],
+    5000,
+    '/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query'
+  ),
+  shelly_tasmota: makeHttpBearerAdapter(
+    'shelly_tasmota',
+    'Shelly / Tasmota IoT',
+    [],
+    80,
+    '/rpc/Shelly.GetStatus'
+  ),
+  philips_hue: makeHttpBearerAdapter(
+    'philips_hue',
+    'Philips Hue Bridge',
+    ['apiKey'],
+    80,
+    '/api/config'
+  ),
   ipp_printer: makeHttpBearerAdapter('ipp_printer', 'IPP Hálózati Nyomtató', [], 631, '/'),
   wol: {
     type: 'wol',
@@ -958,10 +1137,17 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       };
     },
     async status(ctx) {
-      return { ok: true, status: ctx.device.status, data: { mac: ctx.device.mac, ip: ctx.device.ip } };
+      return {
+        ok: true,
+        status: ctx.device.status,
+        data: { mac: ctx.device.mac, ip: ctx.device.ip },
+      };
     },
     async read(ctx) {
-      return { ok: true, state: { mac: ctx.device.mac, ip: ctx.device.ip, power: ctx.device.status } };
+      return {
+        ok: true,
+        state: { mac: ctx.device.mac, ip: ctx.device.ip, power: ctx.device.status },
+      };
     },
     async act(ctx) {
       if (ctx.dryRun) {
@@ -972,7 +1158,11 @@ export const DEVICE_ADAPTERS: Record<DeviceAdapterType, DeviceAdapter> = {
       return { ok: res.ok, result: res.message, appliedState: { wolSentTo: ctx.device.mac } };
     },
     async undo() {
-      return { ok: false, result: 'A Wake-on-LAN ébresztő csomag fizikailag nem vonható vissza UDP-n; leállításhoz használd az SSH/HTTP adaptert.' };
+      return {
+        ok: false,
+        result:
+          'A Wake-on-LAN ébresztő csomag fizikailag nem vonható vissza UDP-n; leállításhoz használd az SSH/HTTP adaptert.',
+      };
     },
   },
 };
@@ -1011,11 +1201,18 @@ export async function executeDeviceControl(params: {
     const guard = evaluateUntrustedActionGuard({
       hasUntrustedContext: Boolean(params.hasUntrustedContext),
       actionName: 'device_control',
-      actionArgsText: JSON.stringify({ deviceId: device.id, action: params.action, params: params.actionParams }),
+      actionArgsText: JSON.stringify({
+        deviceId: device.id,
+        action: params.action,
+        params: params.actionParams,
+      }),
       sourcePromptOrContext: device.bannerExcerpt || '',
     });
     if (!guard.allowed) {
-      return { ok: false, message: guard.reason || 'Kritikus Felülvizsgáló blokkolta a műveletet.' };
+      return {
+        ok: false,
+        message: guard.reason || 'Kritikus Felülvizsgáló blokkolta a műveletet.',
+      };
     }
   }
 
@@ -1097,7 +1294,9 @@ export async function executeDeviceControl(params: {
 
   const actRes = await adapter.act({ ...ctx, priorState });
   const safeResultSummary = redactLeakedSecrets(actRes.result).redacted.slice(0, 500);
-  const safeParamsSummary = redactLeakedSecrets(JSON.stringify(params.actionParams || {})).redacted.slice(0, 200);
+  const safeParamsSummary = redactLeakedSecrets(
+    JSON.stringify(params.actionParams || {})
+  ).redacted.slice(0, 200);
 
   const actionRecord: DeviceAdapterActionRecord = {
     id: `devact-${crypto.randomUUID().slice(0, 8)}`,
@@ -1208,9 +1407,11 @@ export async function undoDeviceAction(
 // ============================================================================
 
 export function inferRoomForDevice(dev: LanDeviceInventoryItem): string {
-  const hay = `${dev.hostname || ''} ${dev.vendor || ''} ${dev.adapterType} ${dev.bannerExcerpt || ''}`.toLowerCase();
+  const hay =
+    `${dev.hostname || ''} ${dev.vendor || ''} ${dev.adapterType} ${dev.bannerExcerpt || ''}`.toLowerCase();
   if (/tv|hue|living|nappali|chromecast|sonos|bravia|speaker/.test(hay)) return 'Nappali';
-  if (/nas|synology|proxmox|unifi|openwrt|router|printer|ipp|server|pi|switch|ssh/.test(hay)) return 'Dolgozószoba / Szerver';
+  if (/nas|synology|proxmox|unifi|openwrt|router|printer|ipp|server|pi|switch|ssh/.test(hay))
+    return 'Dolgozószoba / Szerver';
   if (/shelly|tasmota|konyha|kitchen|plug|coffee/.test(hay)) return 'Konyha';
   if (/bedroom|halo|háló|night/.test(hay)) return 'Hálószoba';
   return 'Általános';
@@ -1237,7 +1438,10 @@ export function assignDeviceToRoom(deviceId: string, room: string): LanDeviceInv
   return updated;
 }
 
-export function suggestRoomsForDevices(): { updatedCount: number; devices: LanDeviceInventoryItem[] } {
+export function suggestRoomsForDevices(): {
+  updatedCount: number;
+  devices: LanDeviceInventoryItem[];
+} {
   let updatedCount = 0;
   updateState((s) => {
     for (const dev of s.lanDeviceInventory || []) {
@@ -1279,7 +1483,9 @@ export function recordHabitAction(
   return evt;
 }
 
-export function detectHabitPatternsAndProposeAutomations(minOccurrences = 3): SmartHomeHabitProposal[] {
+export function detectHabitPatternsAndProposeAutomations(
+  minOccurrences = 3
+): SmartHomeHabitProposal[] {
   const s = getState();
   if (s.settings.smartHomeHabitLearningEnabled === false) return [];
 
@@ -1293,7 +1499,9 @@ export function detectHabitPatternsAndProposeAutomations(minOccurrences = 3): Sm
   }
 
   const existingKeys = new Set(
-    (s.smartHomeHabitProposals || []).map((p) => `${p.deviceId}|${p.action.toLowerCase()}|${p.hourOfDay}`)
+    (s.smartHomeHabitProposals || []).map(
+      (p) => `${p.deviceId}|${p.action.toLowerCase()}|${p.hourOfDay}`
+    )
   );
 
   const created: SmartHomeHabitProposal[] = [];
@@ -1330,7 +1538,10 @@ export function detectHabitPatternsAndProposeAutomations(minOccurrences = 3): Sm
 
   if (created.length > 0) {
     updateState((draft) => {
-      draft.smartHomeHabitProposals = [...created, ...(draft.smartHomeHabitProposals || [])].slice(0, 40);
+      draft.smartHomeHabitProposals = [...created, ...(draft.smartHomeHabitProposals || [])].slice(
+        0,
+        40
+      );
     });
     appendAuditLog({
       type: 'workflow',

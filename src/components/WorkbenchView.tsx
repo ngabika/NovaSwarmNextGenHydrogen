@@ -35,14 +35,14 @@ import type {
 import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 
-const Batch3DevOpsPanel = lazy(() =>
-  import('./Batch3DevOpsPanel').then((m) => ({ default: m.Batch3DevOpsPanel }))
+const DevOpsLabPanel = lazy(() =>
+  import('./DevOpsLabPanel').then((m) => ({ default: m.DevOpsLabPanel }))
 );
-const Batch3DataCreativePanel = lazy(() =>
-  import('./Batch3DataCreativePanel').then((m) => ({ default: m.Batch3DataCreativePanel }))
+const DataCreativeLabPanel = lazy(() =>
+  import('./DataCreativeLabPanel').then((m) => ({ default: m.DataCreativeLabPanel }))
 );
-const Batch4OmniWorkbenchPanel = lazy(() =>
-  import('./Batch4OmniWorkbenchPanel').then((m) => ({ default: m.Batch4OmniWorkbenchPanel }))
+const OmniWorkbenchLabPanel = lazy(() =>
+  import('./OmniWorkbenchLabPanel').then((m) => ({ default: m.OmniWorkbenchLabPanel }))
 );
 const DevToolsStudioPanel = lazy(() =>
   import('./DevToolsStudioPanel').then((m) => ({ default: m.DevToolsStudioPanel }))
@@ -151,7 +151,12 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
   const [apiUrl, setApiUrl] = useState('https://api.github.com/zen');
   const [apiHeaders, setApiHeaders] = useState('{"Accept":"application/json"}');
   const [apiBody, setApiBody] = useState('');
-  const [apiOut, setApiOut] = useState<{ status?: number; latencyMs?: number; body?: string; error?: string } | null>(null);
+  const [apiOut, setApiOut] = useState<{
+    status?: number;
+    latencyMs?: number;
+    body?: string;
+    error?: string;
+  } | null>(null);
   const [apiBusy, setApiBusy] = useState(false);
 
   // Ú33: DB Explorer
@@ -164,8 +169,12 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
   const [dbErr, setDbErr] = useState<string | null>(null);
 
   // Ú34 & Ú35: Diff & PR Review
-  const [diffLeft, setDiffLeft] = useState('const limit = 10;\nfunction run(x) {\n  return x * limit;\n}');
-  const [diffRight, setDiffRight] = useState('const limit = 25;\nfunction run(x) {\n  if (!x) return 0;\n  return x * limit;\n}');
+  const [diffLeft, setDiffLeft] = useState(
+    'const limit = 10;\nfunction run(x) {\n  return x * limit;\n}'
+  );
+  const [diffRight, setDiffRight] = useState(
+    'const limit = 25;\nfunction run(x) {\n  if (!x) return 0;\n  return x * limit;\n}'
+  );
   const [diffAi, setDiffAi] = useState(true);
   const [diffRows, setDiffRows] = useState<DiffRow[]>([]);
   const [diffSummary, setDiffSummary] = useState<string | null>(null);
@@ -190,7 +199,10 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
   // Ú54: Prompt Arena
   const [arenaPrompt, setArenaPrompt] = useState('');
   const [arenaTargets, setArenaTargets] = useState<Array<{ provider: ProviderId; model: string }>>([
-    { provider: state.settings.primaryProvider, model: state.discoveredModels[0]?.id || 'gemini-2.5-flash' },
+    {
+      provider: state.settings.primaryProvider,
+      model: state.discoveredModels[0]?.id || 'gemini-2.5-flash',
+    },
     { provider: state.settings.secondaryProvider, model: state.settings.ollamaModel },
   ]);
   const [arenaResults, setArenaResults] = useState<ArenaResult[]>([]);
@@ -202,21 +214,122 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
   );
 
   const tabs: Array<{ id: WorkbenchTab; label: string; icon: React.ReactNode; hint: string }> = [
-    { id: 'missions', label: tx('Küldetések ({0})', (state.missions || []).length), icon: <Rocket className="h-3.5 w-3.5" />, hint: tx('Nagyobb, több lépésből álló célok megadása, amelyeket az AI önállóan megtervez és lépésről lépésre végrehajt.') },
-    { id: 'tools', label: tx('Saját Eszközök ({0})', (state.dynamicTools || []).length), icon: <Wrench className="h-3.5 w-3.5" />, hint: tx('Itt készíthetsz saját gyorsműveleteket (például egy adott API lekérdezését), amiket az ágensek később használni tudnak.') },
-    { id: 'research', label: tx('Mélykutatás ({0})', (state.researchReports || []).length), icon: <Globe className="h-3.5 w-3.5" />, hint: tx('Átfogó webes kutatás indítása egy témáról, amely forrásokkal alátámasztott összefoglalót készít.') },
-    { id: 'api_sql', label: tx('API & Adatbázis'), icon: <Database className="h-3.5 w-3.5" />, hint: tx('Külső webcímek (API-k) tesztelése és helyi SQLite adatbázisok biztonságos, csak olvasható lekérdezése.') },
-    { id: 'diff_review', label: tx('Kód-összehasonlító'), icon: <GitCompare className="h-3.5 w-3.5" />, hint: tx('Két szöveg- vagy kódváltozat különbségeinek megmutatása és átnézése hibák szempontjából.') },
-    { id: 'lang_learn', label: tx('Nyelv & Tanulókártyák ({0})', dueCards.length), icon: <Languages className="h-3.5 w-3.5" />, hint: tx('Fordítás, ismétlésen alapuló tanulókártyák (SM-2) és formázott riportok készítése.') },
-    { id: 'arena', label: tx('Modell-összehasonlító'), icon: <Scale className="h-3.5 w-3.5" />, hint: tx('Ugyanazt a kérdést egyszerre több AI modellnek is felteheted, hogy lásd, melyik ad jobb választ.') },
-    { id: 'devops', label: tx('Fejlesztői Ellenőrző'), icon: <ShieldCheck className="h-3.5 w-3.5" />, hint: tx('Kódbázis áttekintő, sebezhetőség-kereső, regex/ütemező tesztelő és terheléspróba.') },
-    { id: 'dev_studio', label: tx('Fejlesztői Stúdió'), icon: <Code2 className="h-3.5 w-3.5" />, hint: tx('Git figyelés, sandbox diff review, engedélylistás tesztfuttató, Docker/Compose, naplóelemző, titokkereső, helyi CI és README generátor.') },
-    { id: 'learning_studio', label: tx('Tanulás & Tartalom'), icon: <GraduationCap className="h-3.5 w-3.5" />, hint: tx('SM-2 tanulókártyák, nyelvgyakorló beszélgetőtárs, URL/videó összefoglaló, olvasólista, kvízek, kutatási dossziék és tanulási tervek.') },
-    { id: 'media_studio', label: tx('Média & Kreatív Stúdió'), icon: <FileAudio className="h-3.5 w-3.5" />, hint: tx('Hangjegyzet-átírás, kép alt-szöveg, fotórendező, biztonságos méretezés, TTS, prezentációk, SVG képeslap és szövegírás.') },
-    { id: 'data_analytics', label: tx('Adat & Elemzés'), icon: <BarChart3 className="h-3.5 w-3.5" />, hint: tx('CSV/XML elemző, SVG grafikonok, csak olvasható SQLite, adattisztító, anomália- és trend-előrejelzés, KPI kártyák és Vault adatcsatlakozók.') },
-    { id: 'office_docs', label: tx('Dokumentumok & Irodai'), icon: <FileText className="h-3.5 w-3.5" />, hint: tx('PDF összefűzés/vágás/aláírás, dokumentum-sablonok, levél-szerkesztő, diff, HU személyes adat maszkolás, mapparendező és QR/vonalkód.') },
-    { id: 'data_creative', label: tx('Adat, QR & Képek'), icon: <Sparkles className="h-3.5 w-3.5" />, hint: tx('Táblázat-kezelés, grafikonrajzolás, offline QR kód generálás és képek GPS/EXIF adatainak törlése.') },
-    { id: 'omni_b4', label: tx('Kreatív & Okos Eszközök'), icon: <Flame className="h-3.5 w-3.5" />, hint: tx('További kreatív, írói, tervező és kísérleti eszközök gyűjteménye.') },
+    {
+      id: 'missions',
+      label: tx('Küldetések ({0})', (state.missions || []).length),
+      icon: <Rocket className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Nagyobb, több lépésből álló célok megadása, amelyeket az AI önállóan megtervez és lépésről lépésre végrehajt.'
+      ),
+    },
+    {
+      id: 'tools',
+      label: tx('Saját Eszközök ({0})', (state.dynamicTools || []).length),
+      icon: <Wrench className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Itt készíthetsz saját gyorsműveleteket (például egy adott API lekérdezését), amiket az ágensek később használni tudnak.'
+      ),
+    },
+    {
+      id: 'research',
+      label: tx('Mélykutatás ({0})', (state.researchReports || []).length),
+      icon: <Globe className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Átfogó webes kutatás indítása egy témáról, amely forrásokkal alátámasztott összefoglalót készít.'
+      ),
+    },
+    {
+      id: 'api_sql',
+      label: tx('API & Adatbázis'),
+      icon: <Database className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Külső webcímek (API-k) tesztelése és helyi SQLite adatbázisok biztonságos, csak olvasható lekérdezése.'
+      ),
+    },
+    {
+      id: 'diff_review',
+      label: tx('Kód-összehasonlító'),
+      icon: <GitCompare className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Két szöveg- vagy kódváltozat különbségeinek megmutatása és átnézése hibák szempontjából.'
+      ),
+    },
+    {
+      id: 'lang_learn',
+      label: tx('Nyelv & Tanulókártyák ({0})', dueCards.length),
+      icon: <Languages className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Fordítás, ismétlésen alapuló tanulókártyák (SM-2) és formázott riportok készítése.'
+      ),
+    },
+    {
+      id: 'arena',
+      label: tx('Modell-összehasonlító'),
+      icon: <Scale className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Ugyanazt a kérdést egyszerre több AI modellnek is felteheted, hogy lásd, melyik ad jobb választ.'
+      ),
+    },
+    {
+      id: 'devops',
+      label: tx('Fejlesztői Ellenőrző'),
+      icon: <ShieldCheck className="h-3.5 w-3.5" />,
+      hint: tx('Kódbázis áttekintő, sebezhetőség-kereső, regex/ütemező tesztelő és terheléspróba.'),
+    },
+    {
+      id: 'dev_studio',
+      label: tx('Fejlesztői Stúdió'),
+      icon: <Code2 className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Git figyelés, sandbox diff review, engedélylistás tesztfuttató, Docker/Compose, naplóelemző, titokkereső, helyi CI és README generátor.'
+      ),
+    },
+    {
+      id: 'learning_studio',
+      label: tx('Tanulás & Tartalom'),
+      icon: <GraduationCap className="h-3.5 w-3.5" />,
+      hint: tx(
+        'SM-2 tanulókártyák, nyelvgyakorló beszélgetőtárs, URL/videó összefoglaló, olvasólista, kvízek, kutatási dossziék és tanulási tervek.'
+      ),
+    },
+    {
+      id: 'media_studio',
+      label: tx('Média & Kreatív Stúdió'),
+      icon: <FileAudio className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Hangjegyzet-átírás, kép alt-szöveg, fotórendező, biztonságos méretezés, TTS, prezentációk, SVG képeslap és szövegírás.'
+      ),
+    },
+    {
+      id: 'data_analytics',
+      label: tx('Adat & Elemzés'),
+      icon: <BarChart3 className="h-3.5 w-3.5" />,
+      hint: tx(
+        'CSV/XML elemző, SVG grafikonok, csak olvasható SQLite, adattisztító, anomália- és trend-előrejelzés, KPI kártyák és Vault adatcsatlakozók.'
+      ),
+    },
+    {
+      id: 'office_docs',
+      label: tx('Dokumentumok & Irodai'),
+      icon: <FileText className="h-3.5 w-3.5" />,
+      hint: tx(
+        'PDF összefűzés/vágás/aláírás, dokumentum-sablonok, levél-szerkesztő, diff, HU személyes adat maszkolás, mapparendező és QR/vonalkód.'
+      ),
+    },
+    {
+      id: 'data_creative',
+      label: tx('Adat, QR & Képek'),
+      icon: <Sparkles className="h-3.5 w-3.5" />,
+      hint: tx(
+        'Táblázat-kezelés, grafikonrajzolás, offline QR kód generálás és képek GPS/EXIF adatainak törlése.'
+      ),
+    },
+    {
+      id: 'omni_b4',
+      label: tx('Kreatív & Okos Eszközök'),
+      icon: <Flame className="h-3.5 w-3.5" />,
+      hint: tx('További kreatív, írói, tervező és kísérleti eszközök gyűjteménye.'),
+    },
   ];
 
   return (
@@ -285,7 +398,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               {tx('Autonóm Küldetés Indítása (Terv → Eszközlánc → Összegzés)')}
             </h2>
             <p className="text-xs text-slate-500">
-              {tx('Adj meg egy összetett célt. A választott ágens önállóan alfeladatokra bontja, valós eszközökkel végrehajtja és összegzi.')}
+              {tx(
+                'Adj meg egy összetett célt. A választott ágens önállóan alfeladatokra bontja, valós eszközökkel végrehajtja és összegzi.'
+              )}
             </p>
             <select
               value={missionAgentId}
@@ -304,7 +419,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               rows={4}
               value={missionGoal}
               onChange={(e) => setMissionGoal(e.target.value)}
-              placeholder={tx('Pl. Kutasd fel a legújabb LTS Linux kernel újdonságokat, és készíts belőle rövid technikai összefoglalót...')}
+              placeholder={tx(
+                'Pl. Kutasd fel a legújabb LTS Linux kernel újdonságokat, és készíts belőle rövid technikai összefoglalót...'
+              )}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
             />
             <button
@@ -320,11 +437,16 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
             <h3 className="text-base font-semibold text-slate-900">{tx('Küldetés Napló')}</h3>
             {(state.missions || []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">{tx('Még nem futott autonóm küldetés.')}</p>
+              <p className="text-xs text-slate-500 py-8 text-center">
+                {tx('Még nem futott autonóm küldetés.')}
+              </p>
             ) : (
               <div className="space-y-3 max-h-[520px] overflow-y-auto">
                 {(state.missions || []).map((m) => (
-                  <div key={m.id} className="p-3.5 border border-slate-200 rounded-lg space-y-2 text-xs">
+                  <div
+                    key={m.id}
+                    className="p-3.5 border border-slate-200 rounded-lg space-y-2 text-xs"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">{m.goal}</span>
                       <span
@@ -332,8 +454,8 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                           m.status === 'completed'
                             ? 'text-emerald-700'
                             : m.status === 'failed'
-                            ? 'text-red-700'
-                            : 'text-amber-700'
+                              ? 'text-red-700'
+                              : 'text-amber-700'
                         }`}
                       >
                         {m.status}
@@ -344,9 +466,13 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                         <div key={idx} className="py-1.5 flex items-start justify-between gap-2">
                           <div>
                             <div className="font-medium text-slate-800">{st.title}</div>
-                            {st.detail && <div className="text-[11px] text-slate-500">{st.detail}</div>}
+                            {st.detail && (
+                              <div className="text-[11px] text-slate-500">{st.detail}</div>
+                            )}
                           </div>
-                          <span className="font-mono text-[11px] text-slate-500 shrink-0">{st.status}</span>
+                          <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                            {st.status}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -398,7 +524,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               {tx('Új Dinamikus Ágens Eszköz')}
             </h2>
             <p className="text-xs text-slate-500">
-              {tx('Az itt felvett eszközök azonnal elérhetővé válnak minden ágens tool-hívásában (ReAct ciklusban).')}
+              {tx(
+                'Az itt felvett eszközök azonnal elérhetővé válnak minden ágens tool-hívásában (ReAct ciklusban).'
+              )}
             </p>
             <input
               type="text"
@@ -445,13 +573,20 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
           </form>
 
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-            <h3 className="text-base font-semibold text-slate-900">{tx('Aktív Dinamikus Eszközök')}</h3>
+            <h3 className="text-base font-semibold text-slate-900">
+              {tx('Aktív Dinamikus Eszközök')}
+            </h3>
             {(state.dynamicTools || []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">{tx('Még nincs létrehozott egyedi eszköz.')}</p>
+              <p className="text-xs text-slate-500 py-8 text-center">
+                {tx('Még nincs létrehozott egyedi eszköz.')}
+              </p>
             ) : (
               <div className="space-y-2.5 max-h-[480px] overflow-y-auto">
                 {(state.dynamicTools || []).map((t) => (
-                  <div key={t.id} className="p-3 border border-slate-200 rounded-lg space-y-1.5 text-xs">
+                  <div
+                    key={t.id}
+                    className="p-3 border border-slate-200 rounded-lg space-y-1.5 text-xs"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <span className="font-mono font-semibold text-slate-900">{t.name}</span> ·{' '}
@@ -548,14 +683,20 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
 
           <div className="space-y-4 max-h-[540px] overflow-y-auto">
             {(state.researchReports || []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">{tx('Még nem készült mélykutatási jelentés.')}</p>
+              <p className="text-xs text-slate-500 py-8 text-center">
+                {tx('Még nem készült mélykutatási jelentés.')}
+              </p>
             ) : (
               (state.researchReports || []).map((rep) => (
-                <div key={rep.id} className="p-4 border border-slate-200 rounded-lg space-y-2.5 text-xs">
+                <div
+                  key={rep.id}
+                  className="p-4 border border-slate-200 rounded-lg space-y-2.5 text-xs"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-slate-900">{rep.query}</span>
                     <span className="font-mono tabular-nums text-slate-500">
-                      {new Date(rep.createdAt).toLocaleString(intlLocale)} · {rep.sources.length} {tx('forrás')}
+                      {new Date(rep.createdAt).toLocaleString(intlLocale)} · {rep.sources.length}{' '}
+                      {tx('forrás')}
                     </span>
                   </div>
                   <div className="text-[11px] font-mono text-slate-600">
@@ -601,7 +742,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                 className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
               >
                 {(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const).map((m) => (
-                  <option key={m} value={m}>{m}</option>
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
               </select>
               <input
@@ -678,7 +821,8 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
             {apiOut && (
               <div className="space-y-1">
                 <div className="text-[11px] font-mono tabular-nums text-slate-600">
-                  HTTP {apiOut.status ?? '-'} · {apiOut.latencyMs ?? 0}ms {apiOut.error ? `· ${apiOut.error}` : ''}
+                  HTTP {apiOut.status ?? '-'} · {apiOut.latencyMs ?? 0}ms{' '}
+                  {apiOut.error ? `· ${apiOut.error}` : ''}
                 </div>
                 <pre className="p-2.5 bg-slate-900 text-slate-100 rounded text-[11px] font-mono max-h-44 overflow-auto whitespace-pre-wrap">
                   {apiOut.body || apiOut.error}
@@ -688,7 +832,10 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
             {(state.savedApiRequests || []).length > 0 && (
               <div className="pt-2 border-t border-slate-100 space-y-1.5 max-h-40 overflow-y-auto">
                 {(state.savedApiRequests || []).map((req) => (
-                  <div key={req.id} className="flex items-center justify-between text-xs p-2 border border-slate-200 rounded">
+                  <div
+                    key={req.id}
+                    className="flex items-center justify-between text-xs p-2 border border-slate-200 rounded"
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -730,7 +877,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                 const r = await fetch('/api/db/connections', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ name: dbName.trim(), engine: dbEngine, target: dbTarget.trim() }),
+                  body: JSON.stringify({
+                    name: dbName.trim(),
+                    engine: dbEngine,
+                    target: dbTarget.trim(),
+                  }),
                 });
                 const d = (await r.json()) as { connection?: { id: string } };
                 if (d.connection) setDbConnId(d.connection.id);
@@ -762,7 +913,10 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                 placeholder={dbEngine === 'sqlite' ? tx('/útvonal/db.sqlite') : 'postgres://...'}
                 className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
               />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded whitespace-nowrap shrink-0">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded whitespace-nowrap shrink-0"
+              >
                 {tx('+ Kapcsolat')}
               </button>
             </form>
@@ -812,7 +966,10 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ connectionId: dbConnId, sql: dbSql }),
                 });
-                const d = (await r.json()) as { rows?: Array<Record<string, unknown>>; error?: string };
+                const d = (await r.json()) as {
+                  rows?: Array<Record<string, unknown>>;
+                  error?: string;
+                };
                 if (!r.ok) {
                   setDbErr(d.error || tx('SQL hiba'));
                   setDbRows([]);
@@ -832,7 +989,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200">
                       {Object.keys(dbRows[0]).map((col) => (
-                        <th key={col} className="py-1.5 px-2 font-semibold">{col}</th>
+                        <th key={col} className="py-1.5 px-2 font-semibold">
+                          {col}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -865,7 +1024,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               </h2>
               <div className="flex items-center gap-3">
                 <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
-                  <input type="checkbox" checked={diffAi} onChange={(e) => setDiffAi(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={diffAi}
+                    onChange={(e) => setDiffAi(e.target.checked)}
+                  />
                   {tx('AI Összegzés kérése')}
                 </label>
                 <button
@@ -874,7 +1037,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                     const r = await fetch('/api/diff/compare', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ leftText: diffLeft, rightText: diffRight, withAiSummary: diffAi }),
+                      body: JSON.stringify({
+                        leftText: diffLeft,
+                        rightText: diffRight,
+                        withAiSummary: diffAi,
+                      }),
                     });
                     const d = (await r.json()) as { rows?: DiffRow[]; aiSummary?: string };
                     setDiffRows(d.rows || []);
@@ -916,18 +1083,22 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                       row.type === 'added'
                         ? 'bg-emerald-50'
                         : row.type === 'removed'
-                        ? 'bg-red-50'
-                        : row.type === 'changed'
-                        ? 'bg-amber-50'
-                        : ''
+                          ? 'bg-red-50'
+                          : row.type === 'changed'
+                            ? 'bg-amber-50'
+                            : ''
                     }`}
                   >
                     <div className="pe-2 truncate">
-                      <span className="text-slate-400 me-2 tabular-nums">{row.leftLineNo ?? ' '}</span>
+                      <span className="text-slate-400 me-2 tabular-nums">
+                        {row.leftLineNo ?? ' '}
+                      </span>
                       {row.leftText}
                     </div>
                     <div className="ps-2 truncate">
-                      <span className="text-slate-400 me-2 tabular-nums">{row.rightLineNo ?? ' '}</span>
+                      <span className="text-slate-400 me-2 tabular-nums">
+                        {row.rightLineNo ?? ' '}
+                      </span>
                       {row.rightText}
                     </div>
                   </div>
@@ -946,7 +1117,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                 type="url"
                 value={prUrl}
                 onChange={(e) => setPrUrl(e.target.value)}
-                placeholder={tx('GitHub PR URL (pl. https://github.com/owner/repo/pull/12) vagy hagyd üresen lokális git diffhez')}
+                placeholder={tx(
+                  'GitHub PR URL (pl. https://github.com/owner/repo/pull/12) vagy hagyd üresen lokális git diffhez'
+                )}
                 className="flex-1 min-w-[260px] px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-lg"
               />
               <button
@@ -1029,7 +1202,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                   const r = await fetch('/api/translate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: trText, sourceLang: trSourceLang, targetLang: trTargetLang }),
+                    body: JSON.stringify({
+                      text: trText,
+                      sourceLang: trSourceLang,
+                      targetLang: trTargetLang,
+                    }),
                   });
                   const d = (await r.json()) as { translated?: string; error?: string };
                   setTrOut(d.translated || d.error || '');
@@ -1049,7 +1226,8 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-slate-700" />
-                  {tx('SM-2 Villámkártyák (')}{dueCards.length} {tx('esedékes)')}
+                  {tx('SM-2 Villámkártyák (')}
+                  {dueCards.length} {tx('esedékes)')}
                 </h2>
                 <a
                   href="/api/flashcards/export"
@@ -1070,7 +1248,10 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                     body: JSON.stringify({
                       front: fcFront.trim(),
                       back: fcBack.trim(),
-                      tags: fcTags.split(',').map((t) => t.trim()).filter(Boolean),
+                      tags: fcTags
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean),
                     }),
                   });
                   setFcFront('');
@@ -1079,13 +1260,33 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                 }}
                 className="grid grid-cols-1 sm:grid-cols-3 gap-2"
               >
-                <input type="text" value={fcFront} onChange={(e) => setFcFront(e.target.value)} placeholder={tx('Kérdés / Fogalom')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-                <input type="text" value={fcBack} onChange={(e) => setFcBack(e.target.value)} placeholder={tx('Válasz')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-                <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded">{tx('+ Kártya')}</button>
+                <input
+                  type="text"
+                  value={fcFront}
+                  onChange={(e) => setFcFront(e.target.value)}
+                  placeholder={tx('Kérdés / Fogalom')}
+                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                />
+                <input
+                  type="text"
+                  value={fcBack}
+                  onChange={(e) => setFcBack(e.target.value)}
+                  placeholder={tx('Válasz')}
+                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
+                >
+                  {tx('+ Kártya')}
+                </button>
               </form>
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {(state.flashcards || []).map((c) => (
-                  <div key={c.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1.5">
+                  <div
+                    key={c.id}
+                    className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1.5"
+                  >
                     <div className="flex justify-between gap-2">
                       <span className="font-semibold text-slate-900">{c.front}</span>
                       <button
@@ -1102,7 +1303,8 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                     <div className="text-slate-700">{c.back}</div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                        EF:{c.easeFactor.toFixed(2)} · {c.intervalDays} {tx('nap · Köv:')} {c.nextReviewAt.slice(0, 10)}
+                        EF:{c.easeFactor.toFixed(2)} · {c.intervalDays} {tx('nap · Köv:')}{' '}
+                        {c.nextReviewAt.slice(0, 10)}
                       </span>
                       <div className="flex gap-1">
                         {[0, 3, 4, 5].map((q) => (
@@ -1119,7 +1321,13 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                             }}
                             className="px-2 py-0.5 text-[11px] font-mono border border-slate-300 bg-white rounded hover:bg-slate-100"
                           >
-                            {q === 0 ? tx('Újra(0)') : q === 3 ? tx('Nehéz(3)') : q === 4 ? tx('Jó(4)') : tx('Könnyű(5)')}
+                            {q === 0
+                              ? tx('Újra(0)')
+                              : q === 3
+                                ? tx('Nehéz(3)')
+                                : q === 4
+                                  ? tx('Jó(4)')
+                                  : tx('Könnyű(5)')}
                           </button>
                         ))}
                       </div>
@@ -1136,13 +1344,23 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               {tx('Strukturált Munka-, Audit- és Nyomtatható Jelentés Generátor')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-              <select value={repKind} onChange={(e) => setRepKind(e.target.value as typeof repKind)} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white">
+              <select
+                value={repKind}
+                onChange={(e) => setRepKind(e.target.value as typeof repKind)}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+              >
                 <option value="worklog">{tx('Munkanapló')}</option>
                 <option value="audit">{tx('Biztonsági Audit')}</option>
                 <option value="invoice">{tx('Teljesítés / Számla melléklet')}</option>
                 <option value="meeting">{tx('Megbeszélés jegyzőkönyv')}</option>
               </select>
-              <input type="text" value={repTitle} onChange={(e) => setRepTitle(e.target.value)} placeholder={tx('Dokumentum címe')} className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
+              <input
+                type="text"
+                value={repTitle}
+                onChange={(e) => setRepTitle(e.target.value)}
+                placeholder={tx('Dokumentum címe')}
+                className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+              />
               <button
                 type="button"
                 onClick={async () => {
@@ -1210,7 +1428,9 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
               type="button"
               onClick={() =>
                 setArenaTargets((prev) =>
-                  prev.length < 3 ? [...prev, { provider: 'ollama', model: state.settings.ollamaModel }] : prev
+                  prev.length < 3
+                    ? [...prev, { provider: 'ollama', model: state.settings.ollamaModel }]
+                    : prev
                 )
               }
               className="px-2.5 py-1 text-xs border border-slate-300 rounded hover:bg-slate-50"
@@ -1226,14 +1446,20 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
                   value={t.provider}
                   onChange={(e) =>
                     setArenaTargets((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, provider: e.target.value as ProviderId } : x))
+                      prev.map((x, i) =>
+                        i === idx ? { ...x, provider: e.target.value as ProviderId } : x
+                      )
                     )
                   }
                   className="px-2 py-1.5 border border-slate-300 rounded bg-white"
                 >
-                  {(['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'] as ProviderId[]).map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
+                  {(['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'] as ProviderId[]).map(
+                    (p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    )
+                  )}
                 </select>
                 <input
                   type="text"
@@ -1283,9 +1509,14 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
           {arenaResults.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {arenaResults.map((res, idx) => (
-                <div key={idx} className="p-3.5 border border-slate-200 rounded-lg space-y-2 text-xs">
+                <div
+                  key={idx}
+                  className="p-3.5 border border-slate-200 rounded-lg space-y-2 text-xs"
+                >
                   <div className="flex items-center justify-between font-mono">
-                    <span className="font-semibold text-slate-900">{res.provider} / {res.model}</span>
+                    <span className="font-semibold text-slate-900">
+                      {res.provider} / {res.model}
+                    </span>
                     <span className="tabular-nums text-slate-500">{res.latencyMs}ms</span>
                   </div>
                   <div className="text-slate-700 whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
@@ -1299,50 +1530,96 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       )}
 
       {subTab === 'devops' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('DevOps & CVE modul betöltése...')}</div>}>
-          <Batch3DevOpsPanel />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('DevOps & CVE modul betöltése...')}
+            </div>
+          }
+        >
+          <DevOpsLabPanel />
         </Suspense>
       )}
 
       {subTab === 'dev_studio' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Fejlesztői Stúdió betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Fejlesztői Stúdió betöltése...')}</div>
+          }
+        >
           <DevToolsStudioPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'learning_studio' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Tanulás & Tartalom Stúdió betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Tanulás & Tartalom Stúdió betöltése...')}
+            </div>
+          }
+        >
           <LearningContentPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'media_studio' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Média & Kreatív Stúdió betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Média & Kreatív Stúdió betöltése...')}
+            </div>
+          }
+        >
           <MediaCreativePanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'data_analytics' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Adat & Elemzés Stúdió betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Adat & Elemzés Stúdió betöltése...')}
+            </div>
+          }
+        >
           <DataAnalyticsPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'office_docs' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Dokumentumok & Irodai műhely betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Dokumentumok & Irodai műhely betöltése...')}
+            </div>
+          }
+        >
           <DocumentOfficePanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'data_creative' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Adat & Kreatív Stúdió betöltése...')}</div>}>
-          <Batch3DataCreativePanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Adat & Kreatív Stúdió betöltése...')}
+            </div>
+          }
+        >
+          <DataCreativeLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
 
       {subTab === 'omni_b4' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Kreatív & Okos Eszközök betöltése...')}</div>}>
-          <Batch4OmniWorkbenchPanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Kreatív & Okos Eszközök betöltése...')}
+            </div>
+          }
+        >
+          <OmniWorkbenchLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
     </div>

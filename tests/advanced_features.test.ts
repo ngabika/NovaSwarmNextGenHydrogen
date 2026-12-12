@@ -3,7 +3,11 @@ import http from 'node:http';
 import test from 'node:test';
 import express from 'express';
 import { runAutonomousKanbanWorkerTick } from '../server/agents/engine';
-import { createOpenAiProxyRouter, createVirtualKey, revokeVirtualKey } from '../server/gateway/openaiProxy';
+import {
+  createOpenAiProxyRouter,
+  createVirtualKey,
+  revokeVirtualKey,
+} from '../server/gateway/openaiProxy';
 import { callMcpTool, listMcpTools, registerMcpServer } from '../server/mcp/manager';
 import { addPersistentMemoryAsync, searchMemoriesAsync } from '../server/memory/vectorStore';
 import { detectActiveSandboxBackend } from '../server/sandbox/supervisorSandbox';
@@ -113,7 +117,13 @@ test('MCP Manager lists and executes tools over real JSON-RPC 2.0 HTTP server', 
         );
         return;
       }
-      res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, error: { code: -32601, message: 'Method not found' } }));
+      res.end(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          error: { code: -32601, message: 'Method not found' },
+        })
+      );
     });
   });
 
@@ -220,7 +230,10 @@ test('OpenAI /v1/chat/completions proxy preserves native tool_calls and parses m
 
     assert.equal(res.status, 200);
     const json = (await res.json()) as {
-      choices: Array<{ finish_reason: string; message: { tool_calls?: Array<{ function: { name: string } }> } }>;
+      choices: Array<{
+        finish_reason: string;
+        message: { tool_calls?: Array<{ function: { name: string } }> };
+      }>;
     };
     assert.equal(json.choices[0].finish_reason, 'tool_calls');
     assert.equal(json.choices[0].message.tool_calls?.[0]?.function?.name, 'get_weather');
@@ -340,7 +353,12 @@ test('Ollama neural embeddings integrate into async hybrid memory search', async
 test('Sandbox backend detection returns an honest runtime isolation mode and OTA falls back to /commits/main', async () => {
   const backend = detectActiveSandboxBackend();
   assert.ok(
-    ['docker_no_network', 'bwrap_sandbox', 'unshare_net_sandbox', 'isolated_tmpfs_subprocess'].includes(backend)
+    [
+      'docker_no_network',
+      'bwrap_sandbox',
+      'unshare_net_sandbox',
+      'isolated_tmpfs_subprocess',
+    ].includes(backend)
   );
 
   const mockFetch = (async (url: unknown) => {

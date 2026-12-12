@@ -44,7 +44,7 @@ import {
 } from '../server/memory/knowledgeSuite';
 import { addPersistentMemoryAsync } from '../server/memory/vectorStore';
 import { extractTextFromDocxBuffer, listRagDocuments } from '../server/rag/documents';
-import { createBatch02Router } from '../server/routes/batch02Router';
+import { createBatch02Router } from '../server/routes/piOpsSecurityRouter';
 import {
   classifyAgentActionsByRisk,
   computeDetailedSecurityScore,
@@ -230,7 +230,8 @@ test('F084–F085: Detailed security score and high-risk action classification w
 });
 
 test('F086–F087: Secret masker redacts Bearer/API keys and outbound allowlist blocks unapproved hosts', () => {
-  const sample = 'GET https://api.example.com?api_key=supersecret99 Authorization: Bearer my-jwt-token-xyz';
+  const sample =
+    'GET https://api.example.com?api_key=supersecret99 Authorization: Bearer my-jwt-token-xyz';
   const masked = maskSecretsInLogsAndText(sample);
   assert.equal(masked.masked.includes('supersecret99'), false);
   assert.equal(masked.masked.includes('my-jwt-token-xyz'), false);
@@ -271,7 +272,11 @@ test('F088–F090: Audit search/CSV export + dual hash verification, offline CVE
   const bkpRes = runTempBackupRestoreVerification({ password: 'test-verify-password-123' });
   assert.equal(bkpRes.ok, true);
   assert.ok(bkpRes.archiveBytes > 50);
-  assert.equal(fs.existsSync(bkpRes.tempDirUsed), false, 'Temp verification directory must be cleaned up');
+  assert.equal(
+    fs.existsSync(bkpRes.tempDirUsed),
+    false,
+    'Temp verification directory must be cleaned up'
+  );
 });
 
 // ============================================================================
@@ -334,7 +339,9 @@ test('F073–F075: Maintenance window update rollback, DAG self-heal order, and 
     now: new Date('2026-12-07T03:30:00'),
     dryRun: false,
     _mockAptRunner: (mode) =>
-      mode === 'check' ? { ok: true, updates: ['openssl'] } : { ok: false, updates: ['openssl'], error: 'dpkg simulated error' },
+      mode === 'check'
+        ? { ok: true, updates: ['openssl'] }
+        : { ok: false, updates: ['openssl'], error: 'dpkg simulated error' },
   });
   assert.equal(rolledBackInside.inMaintenanceWindow, true);
   assert.equal(rolledBackInside.rolledBack, true);
@@ -376,7 +383,9 @@ test('F076–F080: Boot self-test/reboot gate, NUT UPS low-battery alert, perf p
   assert.ok(bootRes.selfTestReport);
   assert.equal(bootRes.scheduledRebootConfig.enabled, true);
 
-  const upsParsed = parseNutUpscOutput('ups.status: OB DISCHRG\nbattery.charge: 12\nbattery.runtime: 180\n');
+  const upsParsed = parseNutUpscOutput(
+    'ups.status: OB DISCHRG\nbattery.charge: 12\nbattery.runtime: 180\n'
+  );
   assert.equal(upsParsed.onBattery, true);
   assert.equal(upsParsed.batteryChargePct, 12);
 
@@ -412,7 +421,8 @@ test('F076–F080: Boot self-test/reboot gate, NUT UPS low-battery alert, perf p
         createdAt: new Date().toISOString(),
         category: 'test',
         contextTag: '/home/piuser/app',
-        redactedMessage: 'Leaked admin@example.com 192.168.10.22 Authorization: Bearer sk-secret-token-xyz123',
+        redactedMessage:
+          'Leaked admin@example.com 192.168.10.22 Authorization: Bearer sk-secret-token-xyz123',
       },
     ];
   });
@@ -430,7 +440,10 @@ test('F076–F080: Boot self-test/reboot gate, NUT UPS low-battery alert, perf p
 // ============================================================================
 
 test('F011–F012: Pure-Node DOCX extraction + indexing and SSRF-guarded web page saver', async () => {
-  const docxBuf = buildMinimalDocxBuffer('Raspberry Pi ZRAM 768 MB ajánlott profil dokumentáció.', true);
+  const docxBuf = buildMinimalDocxBuffer(
+    'Raspberry Pi ZRAM 768 MB ajánlott profil dokumentáció.',
+    true
+  );
   const extracted = extractTextFromDocxBuffer(docxBuf);
   assert.match(extracted, /ZRAM 768 MB/);
 
@@ -480,9 +493,15 @@ test('F013–F017: Fact vault CRUD, expiration/refresh, offline cited Q&A, perio
   const refreshed = verifyOrRefreshMemoryItem({ kind: 'fact', id: fact.id, extendDays: 90 });
   assert.equal(refreshed.ok, true);
   const afterExp = evaluateExpiringMemories({ staleAfterDays: 60 });
-  assert.equal(afterExp.expiredFacts.some((f) => f.id === fact.id), false);
+  assert.equal(
+    afterExp.expiredFacts.some((f) => f.id === fact.id),
+    false
+  );
 
-  const qa = await answerQuestionOverDocuments({ question: 'Mi az Otthoni NAS IP portja?', useLlm: false });
+  const qa = await answerQuestionOverDocuments({
+    question: 'Mi az Otthoni NAS IP portja?',
+    useLlm: false,
+  });
   assert.ok(qa.citations.length >= 1);
   assert.ok(qa.answer.includes('[1]'));
 
@@ -542,16 +561,21 @@ test('F018–F020: Rich knowledge graph, conflict resolution, and AES-256-GCM bu
   const resolved = resolveMemoryConflict({ action: 'supersede', keepId: m2Id, dropId: m1.id });
   assert.equal(resolved.ok, true);
   assert.equal(
-    detectDuplicatesAndContradictions().filter((c) => c.entryAId === m1.id || c.entryBId === m1.id).length,
+    detectDuplicatesAndContradictions().filter((c) => c.entryAId === m1.id || c.entryBId === m1.id)
+      .length,
     0
   );
 
   // Encrypted export & roundtrip import
-  const exported = exportKnowledgeBundle({ format: 'json', encryptionPassword: 'strong-pass-word-99' });
+  const exported = exportKnowledgeBundle({
+    format: 'json',
+    encryptionPassword: 'strong-pass-word-99',
+  });
   assert.equal(exported.encrypted, true);
 
   await assert.rejects(
-    () => importKnowledgeBundle({ payload: exported.payload, decryptionPassword: 'wrong-password' }),
+    () =>
+      importKnowledgeBundle({ payload: exported.payload, decryptionPassword: 'wrong-password' }),
     /sikertelen/i
   );
 
@@ -593,7 +617,10 @@ test('Architecture Guard: @google/genai is imported ONLY in server/providers/rou
 test('HTTP Smoke Test: Batch 02 router endpoints respond properly', async () => {
   const app = express();
   app.use(express.json());
-  app.use('/api/batch02', createBatch02Router(() => {}));
+  app.use(
+    '/api/batch02',
+    createBatch02Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -621,7 +648,10 @@ test('HTTP Smoke Test: Batch 02 router endpoints respond properly', async () => 
 
     const sampleRes = await fetch(`${base}/pi/health-history/sample`, { method: 'POST' });
     assert.equal(sampleRes.status, 200);
-    const sampleJson = (await sampleRes.json()) as { ok: boolean; history: { stats: { count: number } } };
+    const sampleJson = (await sampleRes.json()) as {
+      ok: boolean;
+      history: { stats: { count: number } };
+    };
     assert.equal(sampleJson.ok, true);
     assert.ok(sampleJson.history.stats.count >= 1);
 

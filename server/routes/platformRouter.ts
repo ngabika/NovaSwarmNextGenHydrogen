@@ -7,10 +7,7 @@ import type {
 } from '../../shared/types';
 import { runSqliteMaintenance } from '../state/sqliteWal';
 import { getState, updateState } from '../state/store';
-import {
-  getMultiLayerCacheStats,
-  invalidateCacheNamespace,
-} from '../platform/cacheLayer';
+import { getMultiLayerCacheStats, invalidateCacheNamespace } from '../platform/cacheLayer';
 import { getPlatformEventBusSnapshot, publishPlatformEvent } from '../platform/eventBus';
 import {
   cancelPriorityJob,
@@ -18,10 +15,7 @@ import {
   listPriorityJobs,
   processNextPriorityJobs,
 } from '../platform/jobQueue';
-import {
-  listPlatformMigrationsStatus,
-  runPlatformMigrations,
-} from '../platform/migrations';
+import { listPlatformMigrationsStatus, runPlatformMigrations } from '../platform/migrations';
 import {
   buildExtendedOpenApiSpec,
   createScopedApiToken,
@@ -300,7 +294,8 @@ export function createPlatformRouter(broadcastEvent: (type: string, payload?: un
   });
 
   router.post('/reliability/checkpoint', (req, res) => {
-    const label = typeof req.body?.label === 'string' ? req.body.label : 'Kézi frissítés előtti mentés';
+    const label =
+      typeof req.body?.label === 'string' ? req.body.label : 'Kézi frissítés előtti mentés';
     const checkpoint = createPreUpdateCheckpoint(label);
     broadcastEvent('state:updated');
     res.json({ ok: true, checkpoint });
@@ -378,7 +373,9 @@ export function createPlatformRouter(broadcastEvent: (type: string, payload?: un
   router.post('/tokens', (req, res) => {
     try {
       if (req.headers.authorization?.toLowerCase().startsWith('bearer nsw_')) {
-        return res.status(403).json({ error: 'Korlátozott külső token nem hozhat létre új tokent.' });
+        return res
+          .status(403)
+          .json({ error: 'Korlátozott külső token nem hozhat létre új tokent.' });
       }
       const label = String(req.body?.label || 'Olvasási API kulcs');
       const scopes = Array.isArray(req.body?.scopes)

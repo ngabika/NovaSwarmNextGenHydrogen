@@ -299,7 +299,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
     setBannerErr(errMsg);
   };
 
-  const handleInstallCatalogPlugin = async (item: ModuleCatalogItem, sourceOrigin: 'local_catalog' | 'trusted_url') => {
+  const handleInstallCatalogPlugin = async (
+    item: ModuleCatalogItem,
+    sourceOrigin: 'local_catalog' | 'trusted_url'
+  ) => {
     showFeedback(null, null);
     const res = await fetch('/api/platform/plugins/install', {
       method: 'POST',
@@ -370,15 +373,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
     }
   };
 
-  const filteredManifestEntries = useMemo(
-    () => searchFeatureManifest(capQuery),
-    [capQuery]
-  );
+  const filteredManifestEntries = useMemo(() => searchFeatureManifest(capQuery), [capQuery]);
 
-  const filteredChangelog = useMemo(
-    () => searchChangelog(changelogQuery),
-    [changelogQuery]
-  );
+  const filteredChangelog = useMemo(() => searchChangelog(changelogQuery), [changelogQuery]);
 
   const budgetByModuleId = useMemo(
     () => new Map((budget?.budgets || []).map((b) => [b.moduleId, b])),
@@ -389,9 +386,7 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
 
   const filteredPhraseOptions = useMemo(() => {
     const q = overrideSearch.trim().toLowerCase();
-    const list = q
-      ? HU_PHRASE_LIST.filter((p) => p.toLowerCase().includes(q))
-      : HU_PHRASE_LIST;
+    const list = q ? HU_PHRASE_LIST.filter((p) => p.toLowerCase().includes(q)) : HU_PHRASE_LIST;
     return list.slice(0, 60);
   }, [overrideSearch]);
 
@@ -488,7 +483,8 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   </span>
                 </div>
                 <div className="text-[11px] opacity-80">
-                  {tx('Aktív nehéz pluginok: {0}/{1} · Betöltött lusta modulok: {2} · Halasztott: {3}',
+                  {tx(
+                    'Aktív nehéz pluginok: {0}/{1} · Betöltött lusta modulok: {2} · Halasztott: {3}',
                     budget.activeHeavyPluginsCount,
                     budget.heavyModuleLimit,
                     lazyStatus.loaded.length,
@@ -507,7 +503,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
             <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl p-4 space-y-2.5">
               <h3 className="text-sm font-semibold text-amber-950 dark:text-amber-100 flex items-center gap-1.5">
                 <ShieldAlert className="h-4 w-4" />
-                {tx('Jóváhagyásra váró külső / magas kockázatú pluginok ({0})', pendingPlugins.length)}
+                {tx(
+                  'Jóváhagyásra váró külső / magas kockázatú pluginok ({0})',
+                  pendingPlugins.length
+                )}
               </h3>
               <div className="space-y-2">
                 {pendingPlugins.map((p) => (
@@ -516,7 +515,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="p-3 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
                     <div>
-                      <div className="font-semibold">{p.name} ({p.version})</div>
+                      <div className="font-semibold">
+                        {p.name} ({p.version})
+                      </div>
                       <div className="font-mono text-[11px] text-slate-500">
                         {p.sourceOrigin} · {p.riskLevel} · {p.requestedPermissions.join(', ')}
                       </div>
@@ -525,11 +526,14 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch(`/api/platform/plugins/${encodeURIComponent(p.id)}/approval`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ decision: 'approve' }),
-                          });
+                          await fetch(
+                            `/api/platform/plugins/${encodeURIComponent(p.id)}/approval`,
+                            {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ decision: 'approve' }),
+                            }
+                          );
                           await Promise.all([loadAll(), onRefreshState()]);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 text-white rounded font-medium"
@@ -540,11 +544,14 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch(`/api/platform/plugins/${encodeURIComponent(p.id)}/approval`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ decision: 'reject' }),
-                          });
+                          await fetch(
+                            `/api/platform/plugins/${encodeURIComponent(p.id)}/approval`,
+                            {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ decision: 'reject' }),
+                            }
+                          );
                           await Promise.all([loadAll(), onRefreshState()]);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-700 text-white rounded font-medium"
@@ -586,8 +593,13 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   disabled={!remoteUrl.trim()}
                   onClick={async () => {
                     showFeedback(null, null);
-                    const r = await fetch(`/api/platform/catalog?remoteUrl=${encodeURIComponent(remoteUrl.trim())}`);
-                    const d = (await r.json().catch(() => ({}))) as { remoteItems?: ModuleCatalogItem[]; error?: string };
+                    const r = await fetch(
+                      `/api/platform/catalog?remoteUrl=${encodeURIComponent(remoteUrl.trim())}`
+                    );
+                    const d = (await r.json().catch(() => ({}))) as {
+                      remoteItems?: ModuleCatalogItem[];
+                      error?: string;
+                    };
                     if (!r.ok) showFeedback(null, d.error || tx('Külső katalógus letöltési hiba'));
                     else setRemoteItems(d.remoteItems || []);
                   }}
@@ -606,9 +618,14 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-slate-100">
-                          {item.name} <span className="font-mono text-[11px] text-slate-500">v{item.version}</span>
+                          {item.name}{' '}
+                          <span className="font-mono text-[11px] text-slate-500">
+                            v{item.version}
+                          </span>
                         </div>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400">{item.description}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                          {item.description}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -621,9 +638,13 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     <div className="flex flex-wrap gap-2 font-mono text-[10px] text-slate-500">
                       <span>RAM: {item.resourceEstimate.ramMb} MB</span>
                       <span>CPU: {item.resourceEstimate.cpuPct}%</span>
-                      <span>{tx('Kockázat:')} {item.riskLevel}</span>
+                      <span>
+                        {tx('Kockázat:')} {item.riskLevel}
+                      </span>
                       {item.resourceEstimate.heavy && (
-                        <span className="text-amber-700 dark:text-amber-400 font-semibold">{tx('Nehéz modul')}</span>
+                        <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                          {tx('Nehéz modul')}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -635,8 +656,12 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-semibold">{item.name} (v{item.version})</div>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400">{item.description}</p>
+                        <div className="font-semibold">
+                          {item.name} (v{item.version})
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                          {item.description}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -671,7 +696,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-slate-100">
-                            {p.name} <span className="font-mono text-[11px] text-slate-500">v{p.version}</span>
+                            {p.name}{' '}
+                            <span className="font-mono text-[11px] text-slate-500">
+                              v{p.version}
+                            </span>
                           </div>
                           <div className="text-[11px] font-mono text-slate-500">
                             {p.kind} · {p.resourceEstimate.ramMb} MB RAM
@@ -716,7 +744,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       {confirmHeavyPluginId === p.id && (
                         <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 rounded text-[11px] flex flex-wrap items-center justify-between gap-2">
                           <span>
-                            {tx('Figyelem: ez egy nehéz modul ({0} MB RAM) alacsony memóriájú gépen.', p.resourceEstimate.ramMb)}
+                            {tx(
+                              'Figyelem: ez egy nehéz modul ({0} MB RAM) alacsony memóriájú gépen.',
+                              p.resourceEstimate.ramMb
+                            )}
                           </span>
                           <div className="flex gap-1.5">
                             <button
@@ -769,8 +800,12 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{fl.id}</div>
-                      {fl.description && <div className="text-[11px] text-slate-500">{fl.description}</div>}
+                      <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        {fl.id}
+                      </div>
+                      {fl.description && (
+                        <div className="text-[11px] text-slate-500">{fl.description}</div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <select
@@ -851,11 +886,15 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      const r = await fetch('/api/platform/reliability/self-test', { method: 'POST' });
+                      const r = await fetch('/api/platform/reliability/self-test', {
+                        method: 'POST',
+                      });
                       if (r.ok) {
                         const d = (await r.json()) as SelfTestRunReport;
                         setLastSelfTest(d);
-                        showFeedback(tx('Önteszt kész: {0}/{1} rendben.', d.passedCount, d.totalCount));
+                        showFeedback(
+                          tx('Önteszt kész: {0}/{1} rendben.', d.passedCount, d.totalCount)
+                        );
                       }
                     }}
                     className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg"
@@ -883,15 +922,21 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
               {lastSelfTest && (
                 <div className="space-y-1.5 text-xs">
                   <div className="font-mono text-[11px] text-slate-500">
-                    {new Date(lastSelfTest.ranAt).toLocaleString(intlLocale)} · {lastSelfTest.passedCount}/
-                    {lastSelfTest.totalCount}
+                    {new Date(lastSelfTest.ranAt).toLocaleString(intlLocale)} ·{' '}
+                    {lastSelfTest.passedCount}/{lastSelfTest.totalCount}
                   </div>
                   {lastSelfTest.checks.map((chk) => (
                     <div
                       key={chk.id}
                       className="p-2 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 font-mono text-[11px]"
                     >
-                      <span className={chk.ok ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-red-700 font-semibold'}>
+                      <span
+                        className={
+                          chk.ok
+                            ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                            : 'text-red-700 font-semibold'
+                        }
+                      >
                         {chk.ok ? '[PASS]' : '[FAIL]'} {chk.name}
                       </span>
                       <span className="text-slate-500 truncate">{chk.detail}</span>
@@ -903,11 +948,13 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
               {doctorReport && (
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
                   <div className="font-semibold">
-                    {tx('Egységes Doktor eredmény:')} {doctorReport.overallOk ? 'OK' : tx('Figyelmeztetés')}
+                    {tx('Egységes Doktor eredmény:')}{' '}
+                    {doctorReport.overallOk ? 'OK' : tx('Figyelmeztetés')}
                   </div>
                   <div className="font-mono text-[11px] text-slate-500">
-                    DAG: {doctorReport.serviceGraphOk ? 'OK' : 'CYCLE'} · DB: {doctorReport.dbIntegrityOk ? 'OK' : 'WARN'} ·{' '}
-                    {tx('Függő migráció:')} {doctorReport.migrationsPending}
+                    DAG: {doctorReport.serviceGraphOk ? 'OK' : 'CYCLE'} · DB:{' '}
+                    {doctorReport.dbIntegrityOk ? 'OK' : 'WARN'} · {tx('Függő migráció:')}{' '}
+                    {doctorReport.migrationsPending}
                   </div>
                   {doctorReport.recommendations.map((rec, idx) => (
                     <div key={idx} className="text-[11px] text-amber-800 dark:text-amber-300">
@@ -1002,7 +1049,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const r = await fetch('/api/platform/reliability/db-maintenance', { method: 'POST' });
+                        const r = await fetch('/api/platform/reliability/db-maintenance', {
+                          method: 'POST',
+                        });
                         if (r.ok) setDbMaintReport((await r.json()) as DbMaintenanceReport);
                       }}
                       className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded"
@@ -1027,17 +1076,26 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                 </div>
                 {dbMaintReport && (
                   <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 font-mono text-[11px]">
-                    quick: {dbMaintReport.quickCheck} · integrity: {dbMaintReport.integrityCheck} · saved:{' '}
-                    {dbMaintReport.savedBytes} B
+                    quick: {dbMaintReport.quickCheck} · integrity: {dbMaintReport.integrityCheck} ·
+                    saved: {dbMaintReport.savedBytes} B
                   </div>
                 )}
                 <div className="space-y-1 text-[11px] font-mono">
                   {migrations.map((m) => (
-                    <div key={m.version} className="flex justify-between gap-2 px-2 py-1 bg-slate-50 dark:bg-slate-800/60 rounded">
+                    <div
+                      key={m.version}
+                      className="flex justify-between gap-2 px-2 py-1 bg-slate-50 dark:bg-slate-800/60 rounded"
+                    >
                       <span>
                         v{m.version} · {m.name}
                       </span>
-                      <span className={m.status === 'applied' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700'}>
+                      <span
+                        className={
+                          m.status === 'applied'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700'
+                        }
+                      >
                         {m.status}
                       </span>
                     </div>
@@ -1051,7 +1109,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">{tx('Függőségek & Biztonsági Állapot (package.json)')}</h3>
+                <h3 className="text-sm font-semibold">
+                  {tx('Függőségek & Biztonsági Állapot (package.json)')}
+                </h3>
                 {depsReport && (
                   <span className="text-[11px] font-mono text-slate-500">
                     Node {depsReport.nodeVersion} · {depsReport.totalPackages} pkg
@@ -1065,7 +1125,13 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded flex justify-between gap-2 text-[11px]"
                   >
                     <span className="truncate">{dep.name}</span>
-                    <span className={dep.status === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700'}>
+                    <span
+                      className={
+                        dep.status === 'ok'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700'
+                      }
+                    >
                       {dep.installedVersion || dep.declaredRange} ({dep.status})
                     </span>
                   </div>
@@ -1073,7 +1139,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
               </div>
               {crashReports.length > 0 && (
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                  <div className="text-xs font-semibold">{tx('Helyi PII-mentes hibanapló ({0})', crashReports.length)}</div>
+                  <div className="text-xs font-semibold">
+                    {tx('Helyi PII-mentes hibanapló ({0})', crashReports.length)}
+                  </div>
                   {crashReports.slice(0, 4).map((cr) => (
                     <div key={cr.id} className="text-[11px] font-mono text-slate-500 truncate">
                       [{cr.category}] {cr.redactedMessage}
@@ -1093,7 +1161,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   type="button"
                   onClick={async () => {
                     const hidden = getHiddenModules().join(',');
-                    const r = await fetch(`/api/platform/reliability/config/export?hiddenModules=${encodeURIComponent(hidden)}`);
+                    const r = await fetch(
+                      `/api/platform/reliability/config/export?hiddenModules=${encodeURIComponent(hidden)}`
+                    );
                     if (r.ok) {
                       const d = await r.json();
                       setConfigExportJson(JSON.stringify(d, null, 2));
@@ -1132,10 +1202,15 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify(parsed),
                     });
-                    const d = (await r.json().catch(() => ({}))) as { appliedKeys?: string[]; error?: string };
+                    const d = (await r.json().catch(() => ({}))) as {
+                      appliedKeys?: string[];
+                      error?: string;
+                    };
                     if (!r.ok) showFeedback(null, d.error || tx('Import hiba'));
                     else {
-                      showFeedback(tx('Konfiguráció importálva ({0} kulcs).', d.appliedKeys?.length ?? 0));
+                      showFeedback(
+                        tx('Konfiguráció importálva ({0} kulcs).', d.appliedKeys?.length ?? 0)
+                      );
                       await Promise.all([loadAll(), onRefreshState()]);
                     }
                   } catch {
@@ -1166,10 +1241,14 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                 {serviceGraph && (
                   <span
                     className={`text-[11px] font-mono px-2 py-0.5 rounded ${
-                      serviceGraph.hasCycle ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      serviceGraph.hasCycle
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                     }`}
                   >
-                    {serviceGraph.hasCycle ? tx('CIKLUS ÉSZLELVE') : tx('Ciklusmentes · {0} MB', serviceGraph.totalEstimatedRamMb)}
+                    {serviceGraph.hasCycle
+                      ? tx('CIKLUS ÉSZLELVE')
+                      : tx('Ciklusmentes · {0} MB', serviceGraph.totalEstimatedRamMb)}
                   </span>
                 )}
               </div>
@@ -1187,7 +1266,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                         <div>
                           <div className="font-medium">{node.name}</div>
                           <div className="font-mono text-[10px] text-slate-500">
-                            {node.dependsOn.length > 0 ? `deps: ${node.dependsOn.join(', ')}` : 'root'} · {node.estimatedRamMb} MB
+                            {node.dependsOn.length > 0
+                              ? `deps: ${node.dependsOn.join(', ')}`
+                              : 'root'}{' '}
+                            · {node.estimatedRamMb} MB
                           </div>
                         </div>
                         <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
@@ -1241,7 +1323,11 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     await fetch('/api/platform/jobs', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ name: jobName, kind: 'noop_check', priority: jobPriority }),
+                      body: JSON.stringify({
+                        name: jobName,
+                        kind: 'noop_check',
+                        priority: jobPriority,
+                      }),
                     });
                     await loadAll();
                   }}
@@ -1282,7 +1368,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
           {/* Quotas, Profiler, Multi-Layer Cache & Event Bus */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
-              <h3 className="text-sm font-semibold">{tx('Teljesítmény Profiler & Ágens Kvóták')}</h3>
+              <h3 className="text-sm font-semibold">
+                {tx('Teljesítmény Profiler & Ágens Kvóták')}
+              </h3>
               {profiler && (
                 <div className="grid grid-cols-3 gap-2 text-xs font-mono">
                   <div className="p-2 bg-slate-50 dark:bg-slate-800/60 rounded border border-slate-200 dark:border-slate-700">
@@ -1309,7 +1397,8 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     >
                       <span className="truncate">{agName}</span>
                       <span>
-                        RAM {q.maxRamMb}MB · tok {q.usedDailyTokens}/{q.maxDailyTokens} · viol:{q.violations}
+                        RAM {q.maxRamMb}MB · tok {q.usedDailyTokens}/{q.maxDailyTokens} · viol:
+                        {q.violations}
                       </span>
                     </div>
                   );
@@ -1342,7 +1431,8 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="p-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded flex items-center justify-between gap-2"
                   >
                     <span>
-                      {layer.namespace}: {layer.entries}/{layer.maxEntries} · hit {layer.hitRatePct}%
+                      {layer.namespace}: {layer.entries}/{layer.maxEntries} · hit {layer.hitRatePct}
+                      %
                     </span>
                     <button
                       type="button"
@@ -1439,7 +1529,8 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
             {openApiPreview && (
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-mono space-y-1">
                 <div className="font-semibold">
-                  {openApiPreview.title} v{openApiPreview.version} · {openApiPreview.pathCount} végpont (/api/openapi.json)
+                  {openApiPreview.title} v{openApiPreview.version} · {openApiPreview.pathCount}{' '}
+                  végpont (/api/openapi.json)
                 </div>
                 <div className="text-[11px] text-slate-500 break-all">
                   {openApiPreview.pathsSample.join(' · ')}
@@ -1476,7 +1567,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       scopes: [newTokenScope, 'read:openapi'],
                     }),
                   });
-                  const d = (await r.json().catch(() => ({}))) as { rawToken?: string; error?: string };
+                  const d = (await r.json().catch(() => ({}))) as {
+                    rawToken?: string;
+                    error?: string;
+                  };
                   if (!r.ok) showFeedback(null, d.error || tx('Token létrehozási hiba'));
                   else {
                     setMintedRawToken(d.rawToken || null);
@@ -1535,7 +1629,10 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold flex items-center gap-1.5">
                 <BookOpen className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-                {tx('Mit tud a NovaSwarm? — Élő Képességkatalógus ({0})', filteredManifestEntries.length)}
+                {tx(
+                  'Mit tud a NovaSwarm? — Élő Képességkatalógus ({0})',
+                  filteredManifestEntries.length
+                )}
               </h3>
               <div className="relative w-full sm:w-72">
                 <Search className="h-3.5 w-3.5 text-slate-400 absolute start-2.5 top-2.5" />
@@ -1557,8 +1654,12 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-col justify-between gap-2 text-xs"
                   >
                     <div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{entry.name}</div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{entry.description}</div>
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                        {entry.name}
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                        {entry.description}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700">
                       <span className="font-mono text-[10px] text-slate-500">
@@ -1568,7 +1669,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                       {onNavigate && (
                         <button
                           type="button"
-                          onClick={() => onNavigate(entry.targetView, entry.targetSubTab, entry.targetInnerTab)}
+                          onClick={() =>
+                            onNavigate(entry.targetView, entry.targetSubTab, entry.targetInnerTab)
+                          }
                           className="text-[11px] font-semibold text-slate-900 dark:text-slate-100 hover:underline whitespace-nowrap"
                         >
                           {tx('Ugrás →')}
@@ -1604,7 +1707,9 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                     className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{ch.version}</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                        {ch.version}
+                      </span>
                       <span className="font-mono text-[11px] text-slate-500">{ch.date}</span>
                     </div>
                     <div className="font-semibold">{ch.title}</div>
@@ -1698,7 +1803,11 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const updated = setCustomPhraseOverride(overrideLang, selectedPhrase, overrideValue);
+                      const updated = setCustomPhraseOverride(
+                        overrideLang,
+                        selectedPhrase,
+                        overrideValue
+                      );
                       setOverridesMap(updated);
                       showFeedback(tx('Egyéni fordítás mentve ({0}).', overrideLang));
                     }}

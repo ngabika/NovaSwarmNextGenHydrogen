@@ -47,10 +47,34 @@ interface AgendaOverview {
   };
   weeklyReviews: WeeklyReviewSnapshot[];
   deadlines: {
-    overdue: Array<{ id: string; source: string; title: string; dueAt: string; hoursRemaining: number }>;
-    critical24h: Array<{ id: string; source: string; title: string; dueAt: string; hoursRemaining: number }>;
-    soon72h: Array<{ id: string; source: string; title: string; dueAt: string; hoursRemaining: number }>;
-    onTrack: Array<{ id: string; source: string; title: string; dueAt: string; hoursRemaining: number }>;
+    overdue: Array<{
+      id: string;
+      source: string;
+      title: string;
+      dueAt: string;
+      hoursRemaining: number;
+    }>;
+    critical24h: Array<{
+      id: string;
+      source: string;
+      title: string;
+      dueAt: string;
+      hoursRemaining: number;
+    }>;
+    soon72h: Array<{
+      id: string;
+      source: string;
+      title: string;
+      dueAt: string;
+      hoursRemaining: number;
+    }>;
+    onTrack: Array<{
+      id: string;
+      source: string;
+      title: string;
+      dueAt: string;
+      hoursRemaining: number;
+    }>;
     riskSummary: string;
   };
   meetingBriefs: MeetingBriefRecord[];
@@ -71,7 +95,8 @@ interface MorningPack {
   focusGuardActive: boolean;
 }
 
-type AgendaSection = 'morning_weekly' | 'gtd_capture' | 'focus_pomodoro' | 'deadlines_meetings_ideas';
+type AgendaSection =
+  'morning_weekly' | 'gtd_capture' | 'focus_pomodoro' | 'deadlines_meetings_ideas';
 
 export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
   onRefreshState,
@@ -99,12 +124,16 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
   const [pomoMins, setPomoMins] = useState(25);
 
   // F106 Weekly review
-  const [top3Text, setTop3Text] = useState('Biztonsági audit\nARM64 telepítés\nPénzügyi keretek áttekintése');
+  const [top3Text, setTop3Text] = useState(
+    'Biztonsági audit\nARM64 telepítés\nPénzügyi keretek áttekintése'
+  );
 
   // F108 Meeting prep
   const [mtgTitle, setMtgTitle] = useState('Heti projekt egyeztetés');
   const [mtgParticipants, setMtgParticipants] = useState('');
-  const [mtgNotes, setMtgNotes] = useState('- [ ] Szerver mentés ellenőrzése\n- [ ] Új API kulcs limit beállítása');
+  const [mtgNotes, setMtgNotes] = useState(
+    '- [ ] Szerver mentés ellenőrzése\n- [ ] Új API kulcs limit beállítása'
+  );
   const [mtgPromote, setMtgPromote] = useState(true);
 
   const loadOverview = useCallback(async () => {
@@ -138,10 +167,26 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
   };
 
   const navItems: Array<{ id: AgendaSection; label: string; icon: React.ReactNode }> = [
-    { id: 'gtd_capture', label: tx('GTD & Gyorsrögzítés'), icon: <ClipboardList className="h-3.5 w-3.5" /> },
-    { id: 'morning_weekly', label: tx('Reggeli csomag & Heti'), icon: <Sun className="h-3.5 w-3.5" /> },
-    { id: 'focus_pomodoro', label: tx('Fókusz & Pomodoro'), icon: <Timer className="h-3.5 w-3.5" /> },
-    { id: 'deadlines_meetings_ideas', label: tx('Határidők, Találkozó & Ötletek'), icon: <CalendarClock className="h-3.5 w-3.5" /> },
+    {
+      id: 'gtd_capture',
+      label: tx('GTD & Gyorsrögzítés'),
+      icon: <ClipboardList className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'morning_weekly',
+      label: tx('Reggeli csomag & Heti'),
+      icon: <Sun className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'focus_pomodoro',
+      label: tx('Fókusz & Pomodoro'),
+      icon: <Timer className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'deadlines_meetings_ideas',
+      label: tx('Határidők, Találkozó & Ötletek'),
+      icon: <CalendarClock className="h-3.5 w-3.5" />,
+    },
   ];
 
   const openGtd = (data?.gtdTasks || []).filter((t) => t.status === 'open');
@@ -156,7 +201,9 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
               {tx('Napirend, GTD és Produktivitás (F101–F110)')}
             </h3>
             <p className="text-xs text-slate-500">
-              {tx('Reggeli kezdőcsomag, ismétlődő GTD lista, csendes fókuszvédelem, Pomodoro, határidő-előrejelzés és ötlet-felidézés.')}
+              {tx(
+                'Reggeli kezdőcsomag, ismétlődő GTD lista, csendes fókuszvédelem, Pomodoro, határidő-előrejelzés és ötlet-felidézés.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -166,7 +213,9 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                  section === item.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  section === item.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {item.icon}
@@ -186,7 +235,9 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              {tx('F109: Gyorsrögzítés (támogatja a #projekt:név, #sürgős, #hetente, #ötlet címkéket)')}
+              {tx(
+                'F109: Gyorsrögzítés (támogatja a #projekt:név, #sürgős, #hetente, #ötlet címkéket)'
+              )}
             </h4>
             <div className="flex flex-wrap gap-2">
               <input
@@ -310,7 +361,10 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
               ) : (
                 <div className="space-y-2 max-h-80 overflow-y-auto">
                   {openGtd.map((t) => (
-                    <div key={t.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs">
+                    <div
+                      key={t.id}
+                      className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs"
+                    >
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 truncate">{t.title}</div>
                         <div className="text-[11px] text-slate-500">
@@ -331,7 +385,10 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
                             if (res) {
                               setStatusMsg(
                                 res.nextRecurring
-                                  ? tx('Elvégezve! Következő ismétlés ütemezve: {0}', res.nextRecurring.dueAt?.slice(0, 10) || '')
+                                  ? tx(
+                                      'Elvégezve! Következő ismétlés ütemezve: {0}',
+                                      res.nextRecurring.dueAt?.slice(0, 10) || ''
+                                    )
                                   : tx('GTD feladat lezárva.')
                               );
                             }
@@ -371,9 +428,12 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ pack: MorningPack }>('/api/batch05/agenda/morning-pack', {
-                    skipNetwork: false,
-                  });
+                  const res = await callPost<{ pack: MorningPack }>(
+                    '/api/batch05/agenda/morning-pack',
+                    {
+                      skipNetwork: false,
+                    }
+                  );
                   if (res?.pack) setMorningPack(res.pack);
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -384,37 +444,53 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             {morningPack ? (
               <div className="space-y-2 text-xs">
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="font-semibold text-slate-900">{morningPack.dateIso} — {morningPack.location}</div>
+                  <div className="font-semibold text-slate-900">
+                    {morningPack.dateIso} — {morningPack.location}
+                  </div>
                   <div className="text-slate-600 mt-0.5">{morningPack.weatherSummary}</div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="text-sm font-bold text-slate-900">{morningPack.todayEvents.length}</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {morningPack.todayEvents.length}
+                    </div>
                     <div className="text-[11px] text-slate-500">{tx('Mai esemény')}</div>
                   </div>
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="text-sm font-bold text-slate-900">{morningPack.openTasks.length}</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {morningPack.openTasks.length}
+                    </div>
                     <div className="text-[11px] text-slate-500">{tx('Nyitott teendő')}</div>
                   </div>
                   <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="text-sm font-bold text-amber-700">{morningPack.dueBillsCount}</div>
+                    <div className="text-sm font-bold text-amber-700">
+                      {morningPack.dueBillsCount}
+                    </div>
                     <div className="text-[11px] text-slate-500">{tx('Esedékes számla')}</div>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="text-xs text-slate-500 py-4">
-                {tx('Kattints a Csomag összeállítása gombra a mai időjárás, teendők, események és számlák összesítéséhez.')}
+                {tx(
+                  'Kattints a Csomag összeállítása gombra a mai időjárás, teendők, események és számlák összesítéséhez.'
+                )}
               </div>
             )}
 
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <h5 className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                 <Flame className="h-3.5 w-3.5 text-amber-500" />
-                {tx('F105: Szokáskövető szériák ({0} aktív)', data?.habitStats?.totalActiveStreaks ?? 0)}
+                {tx(
+                  'F105: Szokáskövető szériák ({0} aktív)',
+                  data?.habitStats?.totalActiveStreaks ?? 0
+                )}
               </h5>
               {(data?.habitStats?.habits || []).map((h) => (
-                <div key={h.id} className="flex items-center justify-between text-xs p-2 bg-slate-50 rounded">
+                <div
+                  key={h.id}
+                  className="flex items-center justify-between text-xs p-2 bg-slate-50 rounded"
+                >
                   <span>{h.name}</span>
                   <span className="font-mono tabular-nums text-slate-700">
                     {h.streak} {tx('nap')} · {h.completedLast7Days}/7
@@ -438,9 +514,15 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             <button
               type="button"
               onClick={async () => {
-                const res = await callPost<{ review: WeeklyReviewSnapshot }>('/api/batch05/agenda/weekly-review', {
-                  top3Priorities: top3Text.split('\n').map((l) => l.trim()).filter(Boolean),
-                });
+                const res = await callPost<{ review: WeeklyReviewSnapshot }>(
+                  '/api/batch05/agenda/weekly-review',
+                  {
+                    top3Priorities: top3Text
+                      .split('\n')
+                      .map((l) => l.trim())
+                      .filter(Boolean),
+                  }
+                );
                 if (res?.review) setStatusMsg(res.review.summaryText);
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
@@ -449,7 +531,10 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             </button>
             <div className="space-y-2 pt-2">
               {(data?.weeklyReviews || []).slice(0, 3).map((wr) => (
-                <div key={wr.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+                <div
+                  key={wr.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1"
+                >
                   <div className="font-semibold text-slate-900">{wr.summaryText}</div>
                   {wr.top3Priorities.length > 0 && (
                     <div className="text-[11px] text-slate-600">
@@ -473,18 +558,23 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs">
               <div>
                 <div className="font-semibold text-slate-900">
-                  {data?.focusGuard?.active ? tx('Fókuszvédelem AKTÍV (ágensek némítva)') : tx('Fókuszvédelem kikapcsolva')}
+                  {data?.focusGuard?.active
+                    ? tx('Fókuszvédelem AKTÍV (ágensek némítva)')
+                    : tx('Fókuszvédelem kikapcsolva')}
                 </div>
                 {data?.focusGuard?.until && (
                   <div className="text-[11px] text-slate-500">
-                    {tx('Érvényes eddig: {0}', new Date(data.focusGuard.until).toLocaleTimeString(intlLocale))}
+                    {tx(
+                      'Érvényes eddig: {0}',
+                      new Date(data.focusGuard.until).toLocaleTimeString(intlLocale)
+                    )}
                   </div>
                 )}
               </div>
               <button
                 type="button"
                 onClick={async () => {
-                  const next = !(data?.focusGuard?.active);
+                  const next = !data?.focusGuard?.active;
                   await callPost('/api/batch05/agenda/focus-guard', {
                     active: next,
                     durationMinutes: next ? focusMins : undefined,
@@ -553,12 +643,22 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ session: PomodoroTimerSession }>('/api/batch05/agenda/pomodoro/start', {
-                    taskTitle: pomoTitle,
-                    project: pomoProject || undefined,
-                    workMinutes: pomoMins,
-                  });
-                  if (res?.session) setStatusMsg(tx('Pomodoro elindítva: {0} ({1} perc)', res.session.taskTitle, res.session.workMinutes));
+                  const res = await callPost<{ session: PomodoroTimerSession }>(
+                    '/api/batch05/agenda/pomodoro/start',
+                    {
+                      taskTitle: pomoTitle,
+                      project: pomoProject || undefined,
+                      workMinutes: pomoMins,
+                    }
+                  );
+                  if (res?.session)
+                    setStatusMsg(
+                      tx(
+                        'Pomodoro elindítva: {0} ({1} perc)',
+                        res.session.taskTitle,
+                        res.session.workMinutes
+                      )
+                    );
                 }}
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
               >
@@ -568,15 +668,24 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             </div>
             <div className="space-y-2 pt-1">
               {runningPomodoros.map((p) => (
-                <div key={p.id} className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs">
+                <div
+                  key={p.id}
+                  className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs"
+                >
                   <div>
-                    <div className="font-semibold text-emerald-900">{p.taskTitle} ({p.workMinutes}p)</div>
+                    <div className="font-semibold text-emerald-900">
+                      {p.taskTitle} ({p.workMinutes}p)
+                    </div>
                     <div className="text-[11px] text-emerald-700">{tx('Fut...')}</div>
                   </div>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch05/agenda/pomodoro/${p.id}/stop`, { aborted: false })}
+                      onClick={() =>
+                        void callPost(`/api/batch05/agenda/pomodoro/${p.id}/stop`, {
+                          aborted: false,
+                        })
+                      }
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-emerald-700 text-white rounded"
                     >
                       <CheckCircle2 className="h-3 w-3" />
@@ -584,7 +693,11 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
                     </button>
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch05/agenda/pomodoro/${p.id}/stop`, { aborted: true })}
+                      onClick={() =>
+                        void callPost(`/api/batch05/agenda/pomodoro/${p.id}/stop`, {
+                          aborted: true,
+                        })
+                      }
                       className="inline-flex items-center gap-1 px-2 py-1 text-[11px] border border-rose-300 text-rose-700 bg-white rounded"
                     >
                       <Square className="h-3 w-3" />
@@ -604,10 +717,19 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
               {tx('F107: Határidő-figyelő & előrejelzés')}
             </h4>
-            <div className="text-xs font-medium text-slate-800">{data?.deadlines?.riskSummary || tx('Nincs adat')}</div>
+            <div className="text-xs font-medium text-slate-800">
+              {data?.deadlines?.riskSummary || tx('Nincs adat')}
+            </div>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {[...(data?.deadlines?.overdue || []), ...(data?.deadlines?.critical24h || []), ...(data?.deadlines?.soon72h || [])].map((d) => (
-                <div key={d.id} className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px]">
+              {[
+                ...(data?.deadlines?.overdue || []),
+                ...(data?.deadlines?.critical24h || []),
+                ...(data?.deadlines?.soon72h || []),
+              ].map((d) => (
+                <div
+                  key={d.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px]"
+                >
                   <div className="font-semibold text-slate-900">{d.title}</div>
                   <div className="text-slate-500 font-mono tabular-nums">
                     {d.source} · {d.hoursRemaining < 0 ? tx('Késésben') : `${d.hoursRemaining}ó`}
@@ -657,13 +779,22 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
                   '/api/batch05/agenda/meeting/prep',
                   {
                     title: mtgTitle,
-                    participants: mtgParticipants.split(',').map((s) => s.trim()).filter(Boolean),
+                    participants: mtgParticipants
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                     rawNotes: mtgNotes,
                     promoteActionItems: mtgPromote,
                   }
                 );
                 if (res?.brief) {
-                  setStatusMsg(tx('Dosszié kész ({0}), +{1} GTD feladat létrehozva.', res.brief.title, res.createdGtdIds.length));
+                  setStatusMsg(
+                    tx(
+                      'Dosszié kész ({0}), +{1} GTD feladat létrehozva.',
+                      res.brief.title,
+                      res.createdGtdIds.length
+                    )
+                  );
                 }
               }}
               className="w-full px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
@@ -675,16 +806,26 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
               <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
-              {tx('F110: Ötlet-felidéző várólista ({0})', data?.ideasResurface?.dueForReview?.length ?? 0)}
+              {tx(
+                'F110: Ötlet-felidéző várólista ({0})',
+                data?.ideasResurface?.dueForReview?.length ?? 0
+              )}
             </h4>
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {(data?.ideasResurface?.dueForReview || []).map((idea) => (
-                <div key={idea.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
+                <div
+                  key={idea.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5"
+                >
                   <div className="font-semibold text-slate-900">{idea.title}</div>
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, { action: 'promote_gtd' })}
+                      onClick={() =>
+                        void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, {
+                          action: 'promote_gtd',
+                        })
+                      }
                       className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-slate-900 text-white rounded"
                     >
                       <Sparkles className="h-3 w-3" />
@@ -692,14 +833,22 @@ export const AgendaProductivityPanel: React.FC<{ onRefreshState: () => Promise<v
                     </button>
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, { action: 'snooze_7d' })}
+                      onClick={() =>
+                        void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, {
+                          action: 'snooze_7d',
+                        })
+                      }
                       className="px-2 py-1 text-[11px] border border-slate-300 bg-white rounded"
                     >
                       {tx('Szundi 7 nap')}
                     </button>
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, { action: 'archive' })}
+                      onClick={() =>
+                        void callPost(`/api/batch05/agenda/ideas/${idea.id}/resurface`, {
+                          action: 'archive',
+                        })
+                      }
                       className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800"
                     >
                       {tx('Archiválás')}

@@ -119,7 +119,13 @@ export async function captionImageAccessible(input: {
   const ramTotalMb = Math.round(os.totalmem() / (1024 * 1024));
   const flagOn = isFeatureFlagEnabled('media.localVisionCaption');
 
-  let result: { altText: string; detailedDescription: string; tags: string[]; engine: string; localOnly: boolean } | null = null;
+  let result: {
+    altText: string;
+    detailedDescription: string;
+    tags: string[];
+    engine: string;
+    localOnly: boolean;
+  } | null = null;
   if ((flagOn || input.forceEnable || input.allowCloudFallback) && input.imageBase64) {
     const cleanB64 = input.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
     try {
@@ -134,12 +140,15 @@ export async function captionImageAccessible(input: {
   }
 
   if (!result) {
-    const sizeInfo = input.imageBase64 ? `${Math.round(Buffer.from(input.imageBase64, 'base64').length / 1024)} KB` : '0 KB';
+    const sizeInfo = input.imageBase64
+      ? `${Math.round(Buffer.from(input.imageBase64, 'base64').length / 1024)} KB`
+      : '0 KB';
     result = {
       altText: `${label} (${sizeInfo}, helyi alapértelmezett képleírás)`,
-      detailedDescription: !flagOn && ramTotalMb <= 2200
-        ? `A helyi vision modell 2 GB RAM (Pi) védelmi mód miatt alapértelmezésben kikapcsolva marad (${ramTotalMb} MB RAM). Kapcsold be a feature flaget vagy adj meg engedélyezett modellt.`
-        : `Helyi metaadat-alapú leírás: ${label} (${input.mimeType || 'image/png'}, ${sizeInfo}).`,
+      detailedDescription:
+        !flagOn && ramTotalMb <= 2200
+          ? `A helyi vision modell 2 GB RAM (Pi) védelmi mód miatt alapértelmezésben kikapcsolva marad (${ramTotalMb} MB RAM). Kapcsold be a feature flaget vagy adj meg engedélyezett modellt.`
+          : `Helyi metaadat-alapú leírás: ${label} (${input.mimeType || 'image/png'}, ${sizeInfo}).`,
       tags: ['alt-szöveg', 'lokális'],
       engine: flagOn ? 'metadata_fallback' : 'pi_ram_guard_metadata',
       localOnly: true,
@@ -270,7 +279,10 @@ export function resizeOrConvertImageSafe(input: {
     };
   }
 
-  const cleanB64 = String(input.imageBase64 || '').replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+  const cleanB64 = String(input.imageBase64 || '').replace(
+    /^data:image\/[a-zA-Z0-9+.-]+;base64,/,
+    ''
+  );
   const buf = Buffer.from(cleanB64, 'base64');
   if (buf.length < 8) {
     throw new Error('Érvényes kép adat (base64) vagy SVG szöveg szükséges.');
@@ -279,7 +291,13 @@ export function resizeOrConvertImageSafe(input: {
   // Extract PNG dimensions safely if PNG signature matches
   let sourceWidth: number | null = null;
   let sourceHeight: number | null = null;
-  if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+  if (
+    buf.length >= 24 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
     sourceWidth = buf.readUInt32BE(16);
     sourceHeight = buf.readUInt32BE(20);
   }
@@ -297,10 +315,14 @@ export function resizeOrConvertImageSafe(input: {
             stdio: 'ignore',
           });
         } else {
-          execFileSync('ffmpeg', ['-y', '-i', inPath, '-vf', `scale='min(${maxWidth},iw)':-1`, outPath], {
-            timeout: 10_000,
-            stdio: 'ignore',
-          });
+          execFileSync(
+            'ffmpeg',
+            ['-y', '-i', inPath, '-vf', `scale='min(${maxWidth},iw)':-1`, outPath],
+            {
+              timeout: 10_000,
+              stdio: 'ignore',
+            }
+          );
         }
         if (fs.existsSync(outPath)) {
           const outBuf = fs.readFileSync(outPath);
@@ -347,26 +369,69 @@ export function generateMoodPlaylist(input: {
 
   const tracks = isEnergy
     ? [
-        { title: 'Pulse Horizon (Instrumental)', artist: 'Nova Beats', bpmHint: 128, reason: 'Egyenletes edzéstempó' },
-        { title: 'Electric Trail', artist: 'Kinetix Lab', bpmHint: 132, reason: 'Kardió és futás fókusz' },
-        { title: 'Daybreak Sprint', artist: 'Solar Echo', bpmHint: 124, reason: 'Energikus átmenet' },
+        {
+          title: 'Pulse Horizon (Instrumental)',
+          artist: 'Nova Beats',
+          bpmHint: 128,
+          reason: 'Egyenletes edzéstempó',
+        },
+        {
+          title: 'Electric Trail',
+          artist: 'Kinetix Lab',
+          bpmHint: 132,
+          reason: 'Kardió és futás fókusz',
+        },
+        {
+          title: 'Daybreak Sprint',
+          artist: 'Solar Echo',
+          bpmHint: 124,
+          reason: 'Energikus átmenet',
+        },
       ]
     : isCalm
-    ? [
-        { title: 'Quiet Rain Over Pine', artist: 'Ambient Atelier', bpmHint: 72, reason: 'Zavarmentes fókusz' },
-        { title: 'Warm Analog Drift', artist: 'LoFi Harbor', bpmHint: 78, reason: 'Olvasás és kódolás mellé' },
-        { title: 'Nordic Dusk Piano', artist: 'Márk K.', bpmHint: 66, reason: 'Esti levezetés' },
-      ]
-    : [
-        { title: 'Steady Flow', artist: 'Studio 42', bpmHint: 96, reason: 'Kiegyensúlyozott háttérritmus' },
-        { title: 'Glass City Morning', artist: 'Vespera', bpmHint: 102, reason: 'Napi rutin mellé' },
-        { title: 'Lantern Walk', artist: 'Acoustica', bpmHint: 92, reason: 'Könnyed kreatív munka' },
-      ];
+      ? [
+          {
+            title: 'Quiet Rain Over Pine',
+            artist: 'Ambient Atelier',
+            bpmHint: 72,
+            reason: 'Zavarmentes fókusz',
+          },
+          {
+            title: 'Warm Analog Drift',
+            artist: 'LoFi Harbor',
+            bpmHint: 78,
+            reason: 'Olvasás és kódolás mellé',
+          },
+          { title: 'Nordic Dusk Piano', artist: 'Márk K.', bpmHint: 66, reason: 'Esti levezetés' },
+        ]
+      : [
+          {
+            title: 'Steady Flow',
+            artist: 'Studio 42',
+            bpmHint: 96,
+            reason: 'Kiegyensúlyozott háttérritmus',
+          },
+          {
+            title: 'Glass City Morning',
+            artist: 'Vespera',
+            bpmHint: 102,
+            reason: 'Napi rutin mellé',
+          },
+          {
+            title: 'Lantern Walk',
+            artist: 'Acoustica',
+            bpmHint: 92,
+            reason: 'Könnyed kreatív munka',
+          },
+        ];
 
   const m3uText = [
     '#EXTM3U',
     `#PLAYLIST:${mood} — ${activity}`,
-    ...tracks.map((t) => `#EXTINF:210,${t.artist} - ${t.title}\n${t.artist.toLowerCase().replace(/\s+/g, '_')}-${t.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.mp3`),
+    ...tracks.map(
+      (t) =>
+        `#EXTINF:210,${t.artist} - ${t.title}\n${t.artist.toLowerCase().replace(/\s+/g, '_')}-${t.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.mp3`
+    ),
   ].join('\n');
 
   const record: PlaylistSuggestionRecord = {
@@ -388,10 +453,7 @@ export function generateMoodPlaylist(input: {
 // F146: Szövegfelolvasó (TTS) helyi motorral (piper / espeak-ng, shell:false)
 // ============================================================================
 
-export function synthesizeSpeechLocalOnly(input: {
-  text: string;
-  language?: string;
-}): {
+export function synthesizeSpeechLocalOnly(input: { text: string; language?: string }): {
   ok: boolean;
   engine: string;
   audioBase64?: string;
@@ -400,7 +462,9 @@ export function synthesizeSpeechLocalOnly(input: {
   text: string;
   note: string;
 } {
-  const text = String(input.text || '').trim().slice(0, 1200);
+  const text = String(input.text || '')
+    .trim()
+    .slice(0, 1200);
   if (!text) throw new Error('Felolvasandó szöveg megadása kötelező.');
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-tts-'));
@@ -480,11 +544,31 @@ export async function generatePresentationOutline(input: {
   const slideCount = Math.max(3, Math.min(12, Math.round(Number(input.slideCount || 5))));
 
   const templates = [
-    { title: `${topic} — Bevezetés és célkitűzés`, bullets: [`Miért fontos a(z) ${topic}?`, `Célcsoport: ${audience}`], notes: 'Nyitó üdvözlés és a probléma felvázolása.' },
-    { title: 'Jelenlegi helyzet és kihívások', bullets: ['Fő szűk keresztmetszetek', 'Mérhető kiindulópontok'], notes: 'Mutass rá egy konkrét hétköznapi példára.' },
-    { title: 'Javasolt megoldás és architektúra', bullets: ['Központi működési elv', 'Biztonsági és költség előnyök'], notes: 'Hangsúlyozd az egyszerű fenntarthatóságot.' },
-    { title: 'Megvalósítási ütemterv', bullets: ['1. fázis: Alapok és tesztek', '2. fázis: Automatizálás és finomhangolás'], notes: 'Emelj ki gyors eredményeket az első héten.' },
-    { title: 'Összefoglalás és következő lépések', bullets: ['Legfontosabb tanulságok', 'Kérdések és közös döntés'], notes: 'Kérj visszajelzést a hallgatóságtól.' },
+    {
+      title: `${topic} — Bevezetés és célkitűzés`,
+      bullets: [`Miért fontos a(z) ${topic}?`, `Célcsoport: ${audience}`],
+      notes: 'Nyitó üdvözlés és a probléma felvázolása.',
+    },
+    {
+      title: 'Jelenlegi helyzet és kihívások',
+      bullets: ['Fő szűk keresztmetszetek', 'Mérhető kiindulópontok'],
+      notes: 'Mutass rá egy konkrét hétköznapi példára.',
+    },
+    {
+      title: 'Javasolt megoldás és architektúra',
+      bullets: ['Központi működési elv', 'Biztonsági és költség előnyök'],
+      notes: 'Hangsúlyozd az egyszerű fenntarthatóságot.',
+    },
+    {
+      title: 'Megvalósítási ütemterv',
+      bullets: ['1. fázis: Alapok és tesztek', '2. fázis: Automatizálás és finomhangolás'],
+      notes: 'Emelj ki gyors eredményeket az első héten.',
+    },
+    {
+      title: 'Összefoglalás és következő lépések',
+      bullets: ['Legfontosabb tanulságok', 'Kérdések és közös döntés'],
+      notes: 'Kérj visszajelzést a hallgatóságtól.',
+    },
   ];
 
   let slides = Array.from({ length: slideCount }, (_, i) => {
@@ -505,7 +589,10 @@ export async function generatePresentationOutline(input: {
         prompt: `Készíts ${slideCount} pontos magyar dia-cím listát "${topic}" témában (${audience} számára), soronként számozva.`,
       });
       if (!ai.queued && ai.text) {
-        const lines = ai.text.split('\n').map((l) => l.replace(/^[\d.)\-*\s]+/, '').trim()).filter(Boolean);
+        const lines = ai.text
+          .split('\n')
+          .map((l) => l.replace(/^[\d.)\-*\s]+/, '').trim())
+          .filter(Boolean);
         if (lines.length >= 3) {
           slides = slides.map((sl, idx) => ({ ...sl, title: lines[idx] || sl.title }));
         }
@@ -565,12 +652,14 @@ export function normalizeMediaTagsAndMetadata(input: {
 } {
   const rawName = String(input.filename || 'dokumentum').trim();
   const ext = path.extname(rawName);
-  const base = path.basename(rawName, ext)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'file';
+  const base =
+    path
+      .basename(rawName, ext)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'file';
   const normalizedFilename = `${base}${ext.toLowerCase()}`;
 
   const tagSet = new Set<string>();
@@ -578,7 +667,11 @@ export function normalizeMediaTagsAndMetadata(input: {
     const clean = t.trim().toLowerCase().replace(/\s+/g, '-');
     if (clean) tagSet.add(clean);
   }
-  const yearStr = input.year ? String(input.year).replace(/[^0-9]/g, '').slice(0, 4) : String(new Date().getFullYear());
+  const yearStr = input.year
+    ? String(input.year)
+        .replace(/[^0-9]/g, '')
+        .slice(0, 4)
+    : String(new Date().getFullYear());
   if (yearStr) tagSet.add(yearStr);
 
   const metadata: Record<string, string> = {
@@ -619,7 +712,10 @@ export function generateGreetingCardSvg(input: {
   const message = String(input.message || 'Sok sikert és boldog pillanatokat!').trim();
   const palette = input.palette || 'emerald_pine';
 
-  const themes: Record<GreetingCardRecord['palette'], { bg: string; border: string; title: string; body: string }> = {
+  const themes: Record<
+    GreetingCardRecord['palette'],
+    { bg: string; border: string; title: string; body: string }
+  > = {
     warm_gold: { bg: '#fffbeb', border: '#d97706', title: '#92400e', body: '#451a03' },
     emerald_pine: { bg: '#ecfdf5', border: '#059669', title: '#065f46', body: '#064e3b' },
     royal_indigo: { bg: '#eef2ff', border: '#4f46e5', title: '#312e81', body: '#1e1b4b' },

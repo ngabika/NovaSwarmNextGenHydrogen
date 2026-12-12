@@ -50,23 +50,23 @@ import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 import type { UiComplexityMode } from '../utils/uiPrefs';
 
-const Batch3InfraClusterPanel = lazy(() =>
-  import('./Batch3InfraClusterPanel').then((m) => ({ default: m.Batch3InfraClusterPanel }))
+const InfraClusterLabPanel = lazy(() =>
+  import('./InfraClusterLabPanel').then((m) => ({ default: m.InfraClusterLabPanel }))
 );
-const Batch4HardwareNetPanel = lazy(() =>
-  import('./Batch4HardwareNetPanel').then((m) => ({ default: m.Batch4HardwareNetPanel }))
+const HardwareNetLabPanel = lazy(() =>
+  import('./HardwareNetLabPanel').then((m) => ({ default: m.HardwareNetLabPanel }))
 );
-const Batch5MigrationAndAutoPanel = lazy(() =>
-  import('./Batch5MigrationAndAutoPanel').then((m) => ({ default: m.Batch5MigrationAndAutoPanel }))
+const MigrationAutopilotLabPanel = lazy(() =>
+  import('./MigrationAutopilotLabPanel').then((m) => ({ default: m.MigrationAutopilotLabPanel }))
 );
-const Batch6ApexLabPanel = lazy(() =>
-  import('./Batch6ApexLabPanel').then((m) => ({ default: m.Batch6ApexLabPanel }))
+const AutonomyRulesLabPanel = lazy(() =>
+  import('./AutonomyRulesLabPanel').then((m) => ({ default: m.AutonomyRulesLabPanel }))
 );
-const Batch7UniverseLabPanel = lazy(() =>
-  import('./Batch7UniverseLabPanel').then((m) => ({ default: m.Batch7UniverseLabPanel }))
+const KnowledgeOpsLabPanel = lazy(() =>
+  import('./KnowledgeOpsLabPanel').then((m) => ({ default: m.KnowledgeOpsLabPanel }))
 );
-const Batch8SingularityPanel = lazy(() =>
-  import('./Batch8SingularityPanel').then((m) => ({ default: m.Batch8SingularityPanel }))
+const EcosystemBlueprintsLabPanel = lazy(() =>
+  import('./EcosystemBlueprintsLabPanel').then((m) => ({ default: m.EcosystemBlueprintsLabPanel }))
 );
 const AutonomyCenterView = lazy(() =>
   import('./AutonomyCenterView').then((m) => ({ default: m.AutonomyCenterView }))
@@ -74,9 +74,7 @@ const AutonomyCenterView = lazy(() =>
 const PlatformFoundationsPanel = lazy(() =>
   import('./PlatformFoundationsPanel').then((m) => ({ default: m.PlatformFoundationsPanel }))
 );
-const PiOpsPanel = lazy(() =>
-  import('./PiOpsPanel').then((m) => ({ default: m.PiOpsPanel }))
-);
+const PiOpsPanel = lazy(() => import('./PiOpsPanel').then((m) => ({ default: m.PiOpsPanel })));
 const TestingQualityPanel = lazy(() =>
   import('./TestingQualityPanel').then((m) => ({ default: m.TestingQualityPanel }))
 );
@@ -130,7 +128,21 @@ export const SystemOpsView: React.FC<Props> = ({
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
-  const [subTab, setSubTab] = useState<'ops' | 'pi_ops' | 'platform' | 'autonomy_center' | 'selfmod' | 'infra' | 'pi_hw_b4' | 'b5_migrate' | 'b6_apex' | 'b7_universe' | 'b8_omni' | 'qa_studio' | 'diagnostics'>('ops');
+  const [subTab, setSubTab] = useState<
+    | 'ops'
+    | 'pi_ops'
+    | 'platform'
+    | 'autonomy_center'
+    | 'selfmod'
+    | 'infra'
+    | 'pi_hw_b4'
+    | 'b5_migrate'
+    | 'b6_apex'
+    | 'b7_universe'
+    | 'b8_omni'
+    | 'qa_studio'
+    | 'diagnostics'
+  >('ops');
 
   useEffect(() => {
     const id = requestedSubTab?.id;
@@ -164,9 +176,13 @@ export const SystemOpsView: React.FC<Props> = ({
   const [ota, setOta] = useState<OtaVersionStatus | null>(null);
   const [otaDiff, setOtaDiff] = useState<string | null>(null);
   const [otaApplyMsg, setOtaApplyMsg] = useState<string | null>(null);
-  const [otaCommits, setOtaCommits] = useState<Array<{ hash: string; shortHash: string; date: string; message: string }>>([]);
+  const [otaCommits, setOtaCommits] = useState<
+    Array<{ hash: string; shortHash: string; date: string; message: string }>
+  >([]);
   const [docs, setDocs] = useState<string>('');
-  const [gitHistory, setGitHistory] = useState<Array<{ hash: string; date: string; message: string }>>([]);
+  const [gitHistory, setGitHistory] = useState<
+    Array<{ hash: string; date: string; message: string }>
+  >([]);
   const [selectedDiff, setSelectedDiff] = useState<string | null>(null);
   const [proofResult, setProofResult] = useState<string | null>(null);
 
@@ -206,38 +222,80 @@ export const SystemOpsView: React.FC<Props> = ({
     error?: string;
   } | null>(null);
   const [systemdAnalysis, setSystemdAnalysis] = useState<string | null>(null);
-  const [systemdDetails, setSystemdDetails] = useState<{ unit: string; memoryMb: number | null; restarts: number | null; dependencies: string[]; raw: string } | null>(null);
+  const [systemdDetails, setSystemdDetails] = useState<{
+    unit: string;
+    memoryMb: number | null;
+    restarts: number | null;
+    dependencies: string[];
+    raw: string;
+  } | null>(null);
   const [lanData, setLanData] = useState<{
     devices: Array<{ ip: string; mac: string; iface: string; state?: string }>;
     method: string;
   } | null>(null);
   const [vpnData, setVpnData] = useState<{
-    tailscale?: { installed: boolean; running: boolean; ip?: string; dnsName?: string; peers: number; rawError?: string };
+    tailscale?: {
+      installed: boolean;
+      running: boolean;
+      ip?: string;
+      dnsName?: string;
+      peers: number;
+      rawError?: string;
+    };
     wireguard?: { installed: boolean; active: boolean; output?: string };
   } | null>(null);
   const [diskData, setDiskData] = useState<{
     dfOutput: string;
-    blockDevices: Array<{ name: string; size: string; mountpoint: string | null; smartHealth?: string }>;
+    blockDevices: Array<{
+      name: string;
+      size: string;
+      mountpoint: string | null;
+      smartHealth?: string;
+    }>;
   } | null>(null);
   const [rsyncTarget, setRsyncTarget] = useState(settings.backupRsyncTarget || '');
   const [infraMsg, setInfraMsg] = useState<string | null>(null);
 
   // SuperAdmin Linux tools state
-  const [fwData, setFwData] = useState<{ portsOutput: string; firewallOutput: string; firewallTool: string } | null>(null);
+  const [fwData, setFwData] = useState<{
+    portsOutput: string;
+    firewallOutput: string;
+    firewallTool: string;
+  } | null>(null);
   const [fwRule, setFwRule] = useState('allow 3000/tcp');
-  const [hwSensors, setHwSensors] = useState<{ thermalZones: Array<{ name: string; tempC: number }>; piVcgencmd: { available: boolean; temp?: string; throttled?: string }; gpio: { available: boolean; output: string }; i2c: { available: boolean; buses: string } } | null>(null);
+  const [hwSensors, setHwSensors] = useState<{
+    thermalZones: Array<{ name: string; tempC: number }>;
+    piVcgencmd: { available: boolean; temp?: string; throttled?: string };
+    gpio: { available: boolean; output: string };
+    i2c: { available: boolean; buses: string };
+  } | null>(null);
   const [netTarget, setNetTarget] = useState('1.1.1.1');
-  const [netResult, setNetResult] = useState<{ target: string; dnsAddresses: string[]; pingOutput: string; tracerouteOutput: string; publicIp?: string } | null>(null);
-  const [linuxCron, setLinuxCron] = useState<{ userCrontab: string; systemdTimers: string } | null>(null);
+  const [netResult, setNetResult] = useState<{
+    target: string;
+    dnsAddresses: string[];
+    pingOutput: string;
+    tracerouteOutput: string;
+    publicIp?: string;
+  } | null>(null);
+  const [linuxCron, setLinuxCron] = useState<{ userCrontab: string; systemdTimers: string } | null>(
+    null
+  );
   const [vaultPath, setVaultPath] = useState('');
   const [vaultPass, setVaultPass] = useState('');
   const [vaultResult, setVaultResult] = useState<string | null>(null);
-  const [proxyData, setProxyData] = useState<{ nginxAvailable: boolean; caddyAvailable: boolean; nginxTestOutput: string; sites: string[] } | null>(null);
+  const [proxyData, setProxyData] = useState<{
+    nginxAvailable: boolean;
+    caddyAvailable: boolean;
+    nginxTestOutput: string;
+    sites: string[];
+  } | null>(null);
   const [proxyKind, setProxyKind] = useState<'caddy' | 'nginx'>('caddy');
   const [proxyDomain, setProxyDomain] = useState('novaswarm.local');
   const [proxyPort, setProxyPort] = useState(3000);
   const [proxyTplOut, setProxyTplOut] = useState('');
-  const [composeStack, setComposeStack] = useState<'searxng' | 'mosquitto' | 'ntfy' | 'uptime_kuma' | 'postgres'>('searxng');
+  const [composeStack, setComposeStack] = useState<
+    'searxng' | 'mosquitto' | 'ntfy' | 'uptime_kuma' | 'postgres'
+  >('searxng');
   const [composeYaml, setComposeYaml] = useState('');
 
   // SSH Fleet (Ú15, M55)
@@ -519,19 +577,95 @@ export const SystemOpsView: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-200/70 rounded-lg">
           {(
             [
-              { id: 'ops', label: tx('Üzemeltetés & Mentés'), hint: tx('Jóváhagyásra váró műveletek, uptime és SSL figyelés, valamint teljes biztonsági mentések és visszaállítás.') },
-              { id: 'pi_ops', label: tx('Pi Üzemeltetés'), hint: tx('Tárhely-elhasználódás, hőfok/feszültség előrejelzés, öngyógyítás, tisztító, NUT UPS és 30 napos napló.') },
-              { id: 'platform', label: tx('Platform & Modul-áruház'), hint: tx('Bővítmény-piactér szigorú sandboxszal, Feature Flagek, SQLite migrációk, OpenAPI tokenek, Önteszt és „Mit tud?” katalógus.') },
-              { id: 'autonomy_center', label: tx('Autonómia központ'), hint: tx('Totális autonómia garanciák, LOCKDOWN vészleállító, biztonsági visszaállítási pontok, LAN felderítés és döntési napló.') },
-              { id: 'selfmod', label: tx('Önfejlesztés & Frissítés'), hint: tx('A program önmódosító előzményei és hivatalos GitHub frissítések ellenőrzése vagy telepítése.') },
-              { id: 'infra', label: tx('Szerver & Konténerek'), hint: tx('Docker konténerek, Linux szolgáltatások (systemd), helyi eszközök, VPN és távoli SSH gépek kezelése.') },
-              { id: 'pi_hw_b4', label: tx('Hardver & Fájlok'), hint: tx('Hőmérséklet, Raspberry Pi szenzorok, behatolás-szűrő, okosmérő, fájlböngésző és saját állapotdobozok.') },
-              { id: 'b5_migrate', label: tx('Költöztető & Önhangolás'), hint: tx('Egygombos átköltöztetés másik Linux gépre SSH-n keresztül, és hardverhez igazított teljesítmény-optimalizálás.') },
-              { id: 'b6_apex', label: tx('Hálózat & Tartalék'), hint: tx('Haladó hálózati eszközök, tartalék csomópontok és megbízhatósági ellenőrzések.') },
-              { id: 'b7_universe', label: tx('Életvitel & Automaták'), hint: tx('Napi rutinokat segítő gyors automaták, árfolyam- és üzemmód-vezérlők.') },
-              { id: 'b8_omni', label: tx('Tudás & Tervező Stúdió'), hint: tx('Személyiségek (personák), ténybank, döntési mátrixok, célfák és további segédeszközök.') },
-              { id: 'qa_studio', label: tx('Tesztelés & Minőség'), hint: tx('300/300 funkció önteszt-jegyzék, kaosz-tesztek, Pi benchmark, CI biztonság és hatáselemző.') },
-              { id: 'diagnostics', label: tx('Diagnosztika & Naplók'), hint: tx('Biztonsági pontszám, környezeti változók, ütemezett feladatok, hibakereső és aláírt auditnapló export.') },
+              {
+                id: 'ops',
+                label: tx('Üzemeltetés & Mentés'),
+                hint: tx(
+                  'Jóváhagyásra váró műveletek, uptime és SSL figyelés, valamint teljes biztonsági mentések és visszaállítás.'
+                ),
+              },
+              {
+                id: 'pi_ops',
+                label: tx('Pi Üzemeltetés'),
+                hint: tx(
+                  'Tárhely-elhasználódás, hőfok/feszültség előrejelzés, öngyógyítás, tisztító, NUT UPS és 30 napos napló.'
+                ),
+              },
+              {
+                id: 'platform',
+                label: tx('Platform & Modul-áruház'),
+                hint: tx(
+                  'Bővítmény-piactér szigorú sandboxszal, Feature Flagek, SQLite migrációk, OpenAPI tokenek, Önteszt és „Mit tud?” katalógus.'
+                ),
+              },
+              {
+                id: 'autonomy_center',
+                label: tx('Autonómia központ'),
+                hint: tx(
+                  'Totális autonómia garanciák, LOCKDOWN vészleállító, biztonsági visszaállítási pontok, LAN felderítés és döntési napló.'
+                ),
+              },
+              {
+                id: 'selfmod',
+                label: tx('Önfejlesztés & Frissítés'),
+                hint: tx(
+                  'A program önmódosító előzményei és hivatalos GitHub frissítések ellenőrzése vagy telepítése.'
+                ),
+              },
+              {
+                id: 'infra',
+                label: tx('Szerver & Konténerek'),
+                hint: tx(
+                  'Docker konténerek, Linux szolgáltatások (systemd), helyi eszközök, VPN és távoli SSH gépek kezelése.'
+                ),
+              },
+              {
+                id: 'pi_hw_b4',
+                label: tx('Hardver & Fájlok'),
+                hint: tx(
+                  'Hőmérséklet, Raspberry Pi szenzorok, behatolás-szűrő, okosmérő, fájlböngésző és saját állapotdobozok.'
+                ),
+              },
+              {
+                id: 'b5_migrate',
+                label: tx('Költöztető & Önhangolás'),
+                hint: tx(
+                  'Egygombos átköltöztetés másik Linux gépre SSH-n keresztül, és hardverhez igazított teljesítmény-optimalizálás.'
+                ),
+              },
+              {
+                id: 'b6_apex',
+                label: tx('Hálózat & Tartalék'),
+                hint: tx(
+                  'Haladó hálózati eszközök, tartalék csomópontok és megbízhatósági ellenőrzések.'
+                ),
+              },
+              {
+                id: 'b7_universe',
+                label: tx('Életvitel & Automaták'),
+                hint: tx('Napi rutinokat segítő gyors automaták, árfolyam- és üzemmód-vezérlők.'),
+              },
+              {
+                id: 'b8_omni',
+                label: tx('Tudás & Tervező Stúdió'),
+                hint: tx(
+                  'Személyiségek (personák), ténybank, döntési mátrixok, célfák és további segédeszközök.'
+                ),
+              },
+              {
+                id: 'qa_studio',
+                label: tx('Tesztelés & Minőség'),
+                hint: tx(
+                  '300/300 funkció önteszt-jegyzék, kaosz-tesztek, Pi benchmark, CI biztonság és hatáselemző.'
+                ),
+              },
+              {
+                id: 'diagnostics',
+                label: tx('Diagnosztika & Naplók'),
+                hint: tx(
+                  'Biztonsági pontszám, környezeti változók, ütemezett feladatok, hibakereső és aláírt auditnapló export.'
+                ),
+              },
             ] as const
           ).map((tabItem) => (
             <div key={tabItem.id} className="inline-flex items-center gap-0.5">
@@ -539,7 +673,9 @@ export const SystemOpsView: React.FC<Props> = ({
                 type="button"
                 onClick={() => setSubTab(tabItem.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  subTab === tabItem.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  subTab === tabItem.id
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {tabItem.label}
@@ -618,7 +754,11 @@ export const SystemOpsView: React.FC<Props> = ({
                         : 'bg-red-50 border-red-300 text-red-800'
                     }`}
                   >
-                    {sudoLocal ? (sudoLocal.hasNopasswd ? tx('RENDBEN') : tx('HIÁNYZIK')) : tx('Ellenőrzés...')}
+                    {sudoLocal
+                      ? sudoLocal.hasNopasswd
+                        ? tx('RENDBEN')
+                        : tx('HIÁNYZIK')
+                      : tx('Ellenőrzés...')}
                   </span>
                   <button
                     type="button"
@@ -644,7 +784,8 @@ export const SystemOpsView: React.FC<Props> = ({
                 </div>
               </div>
               <p className="text-xs text-slate-700">
-                {sudoLocal?.message || tx('Jelszó nélküli sudo (sudo -n true) állapot ellenőrzése...')}
+                {sudoLocal?.message ||
+                  tx('Jelszó nélküli sudo (sudo -n true) állapot ellenőrzése...')}
               </p>
               {sudoLocal && !sudoLocal.hasNopasswd && (
                 <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
@@ -687,7 +828,11 @@ export const SystemOpsView: React.FC<Props> = ({
                   {tx('Legutóbbi pillanatkép:')}{' '}
                   <span className="font-mono font-semibold">
                     {phoenixAutonomy?.lastSnapshotAt
-                      ? tx('{0} ({1} órája)', new Date(phoenixAutonomy.lastSnapshotAt).toLocaleString(intlLocale), phoenixAutonomy.ageHours ?? 0)
+                      ? tx(
+                          '{0} ({1} órája)',
+                          new Date(phoenixAutonomy.lastSnapshotAt).toLocaleString(intlLocale),
+                          phoenixAutonomy.ageHours ?? 0
+                        )
                       : tx('Még nincs rögzített Phoenix mentés')}
                   </span>
                 </div>
@@ -721,16 +866,23 @@ export const SystemOpsView: React.FC<Props> = ({
                 <div>
                   {tx('Állapot:')}{' '}
                   <span className="font-mono font-semibold">
-                    {settings.heartbeatEnabled ? tx('Aktív ({0} perc)', settings.heartbeatIntervalMinutes) : tx('Kikapcsolva')}
+                    {settings.heartbeatEnabled
+                      ? tx('Aktív ({0} perc)', settings.heartbeatIntervalMinutes)
+                      : tx('Kikapcsolva')}
                   </span>
                 </div>
                 {settings.lastHeartbeatAt && (
                   <div className="font-mono tabular-nums text-[11px] text-slate-500">
-                    {tx('Utolsó: {0}', new Date(settings.lastHeartbeatAt).toLocaleString(intlLocale))}
+                    {tx(
+                      'Utolsó: {0}',
+                      new Date(settings.lastHeartbeatAt).toLocaleString(intlLocale)
+                    )}
                   </div>
                 )}
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono text-slate-800">
-                  {hbResult || settings.lastHeartbeatSummary || tx('Még nem futott heartbeat ciklus.')}
+                  {hbResult ||
+                    settings.lastHeartbeatSummary ||
+                    tx('Még nem futott heartbeat ciklus.')}
                 </div>
               </div>
             </div>
@@ -764,7 +916,10 @@ export const SystemOpsView: React.FC<Props> = ({
                 </div>
               </div>
 
-              <form onSubmit={handleAddUptimeTarget} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <form
+                onSubmit={handleAddUptimeTarget}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-2"
+              >
                 <input
                   type="text"
                   value={upName}
@@ -825,7 +980,9 @@ export const SystemOpsView: React.FC<Props> = ({
                     className="flex flex-wrap items-center justify-between gap-2 text-xs p-2 bg-slate-50 border border-slate-200 rounded"
                   >
                     <div className="min-w-0">
-                      <span className={`font-mono font-bold uppercase me-2 ${u.status === 'up' ? 'text-emerald-700' : 'text-red-700'}`}>
+                      <span
+                        className={`font-mono font-bold uppercase me-2 ${u.status === 'up' ? 'text-emerald-700' : 'text-red-700'}`}
+                      >
                         {u.status}
                       </span>
                       <span className="font-semibold text-slate-900">{u.name}</span>{' '}
@@ -852,12 +1009,22 @@ export const SystemOpsView: React.FC<Props> = ({
                     className="flex flex-wrap items-center justify-between gap-2 text-xs p-2 bg-slate-50 border border-slate-200 rounded"
                   >
                     <div className="font-mono">
-                      <span className="font-semibold text-slate-900">SSL {s.host}:{s.port}</span>
+                      <span className="font-semibold text-slate-900">
+                        SSL {s.host}:{s.port}
+                      </span>
                       {s.issuer ? ` · ${s.issuer}` : ''}
                     </div>
                     <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
-                      <span className={(s.daysRemaining ?? 99) < 14 ? 'text-amber-700 font-semibold' : 'text-emerald-700'}>
-                        {s.daysRemaining !== undefined && s.daysRemaining !== null ? tx('{0} nap', s.daysRemaining) : s.lastError || tx('Ellenőrzés...')}
+                      <span
+                        className={
+                          (s.daysRemaining ?? 99) < 14
+                            ? 'text-amber-700 font-semibold'
+                            : 'text-emerald-700'
+                        }
+                      >
+                        {s.daysRemaining !== undefined && s.daysRemaining !== null
+                          ? tx('{0} nap', s.daysRemaining)
+                          : s.lastError || tx('Ellenőrzés...')}
                       </span>
                       <button
                         type="button"
@@ -892,17 +1059,27 @@ export const SystemOpsView: React.FC<Props> = ({
                 </button>
               </div>
               {pendingApprovals.length === 0 ? (
-                <p className="text-xs text-slate-500">{tx('Nincs függőben lévő visszafordíthatatlan művelet.')}</p>
+                <p className="text-xs text-slate-500">
+                  {tx('Nincs függőben lévő visszafordíthatatlan művelet.')}
+                </p>
               ) : (
                 <div className="space-y-2.5">
                   {pendingApprovals.map((app) => (
-                    <div key={app.id} className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2">
+                    <div
+                      key={app.id}
+                      className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2"
+                    >
                       <div className="text-sm font-semibold text-slate-900">{app.title}</div>
                       <div className="text-xs font-mono text-slate-700">{app.commandOrTarget}</div>
-                      {app.impactSummary && <div className="text-xs text-amber-900">{app.impactSummary}</div>}
+                      {app.impactSummary && (
+                        <div className="text-xs text-amber-900">{app.impactSummary}</div>
+                      )}
                       {app.expiresAt && (
                         <div className="text-[11px] font-mono text-slate-500">
-                          {tx('Lejárat: {0}', new Date(app.expiresAt).toLocaleTimeString(intlLocale))}
+                          {tx(
+                            'Lejárat: {0}',
+                            new Date(app.expiresAt).toLocaleTimeString(intlLocale)
+                          )}
                         </div>
                       )}
                       <div className="flex gap-2">
@@ -946,11 +1123,16 @@ export const SystemOpsView: React.FC<Props> = ({
               </div>
               <div className="space-y-2 max-h-[240px] overflow-y-auto">
                 {backups.map((b) => (
-                  <div key={b.id} className="flex items-center justify-between text-xs p-2.5 bg-slate-50 border border-slate-200 rounded">
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between text-xs p-2.5 bg-slate-50 border border-slate-200 rounded"
+                  >
                     <div>
                       <div className="font-mono text-slate-800">{b.fileName}</div>
                       <div className="text-slate-500">
-                        {b.destination === 'local_and_drive' ? tx('Lokális + Google Drive') : tx('Lokális')}
+                        {b.destination === 'local_and_drive'
+                          ? tx('Lokális + Google Drive')
+                          : tx('Lokális')}
                       </div>
                     </div>
                     <button
@@ -981,7 +1163,9 @@ export const SystemOpsView: React.FC<Props> = ({
                 <div>
                   {tx('Supervisor dry-run mód:')}{' '}
                   <span className="font-semibold text-slate-900">
-                    {sandboxCapabilities?.supervisorBackend || sandboxBackend || 'isolated_tmpfs_subprocess'}
+                    {sandboxCapabilities?.supervisorBackend ||
+                      sandboxBackend ||
+                      'isolated_tmpfs_subprocess'}
                   </span>
                 </div>
                 <div>
@@ -1001,12 +1185,18 @@ export const SystemOpsView: React.FC<Props> = ({
                   Node <code>--permission</code>:{' '}
                   <span
                     className={`font-semibold ${
-                      sandboxCapabilities?.nodePermissionSupported ? 'text-emerald-700' : 'text-amber-700'
+                      sandboxCapabilities?.nodePermissionSupported
+                        ? 'text-emerald-700'
+                        : 'text-amber-700'
                     }`}
                   >
                     {sandboxCapabilities
                       ? sandboxCapabilities.nodePermissionSupported
-                        ? tx('{0} (Node {1})', sandboxCapabilities.nodePermissionFlag || '', sandboxCapabilities.nodeVersion || '')
+                        ? tx(
+                            '{0} (Node {1})',
+                            sandboxCapabilities.nodePermissionFlag || '',
+                            sandboxCapabilities.nodeVersion || ''
+                          )
                         : tx('nem támogatott (Node {0})', sandboxCapabilities.nodeVersion || '')
                       : '—'}
                   </span>
@@ -1046,14 +1236,27 @@ export const SystemOpsView: React.FC<Props> = ({
           {ota && (
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2">
               <div className="font-mono">
-                {tx('Helyi:')} {ota.currentVersion} {ota.localCommit ? `(${ota.localCommit})` : ''} · {tx('Távoli')} ({ota.source}):{' '}
-                {ota.latestVersion ?? 'N/A'} · {tx('Lemaradás: {0} commit', ota.commitsBehind ?? 0)} ·{' '}
-                <span className={ota.updateAvailable ? 'font-bold text-amber-800' : 'font-bold text-emerald-700'}>
+                {tx('Helyi:')} {ota.currentVersion} {ota.localCommit ? `(${ota.localCommit})` : ''}{' '}
+                · {tx('Távoli')} ({ota.source}): {ota.latestVersion ?? 'N/A'} ·{' '}
+                {tx('Lemaradás: {0} commit', ota.commitsBehind ?? 0)} ·{' '}
+                <span
+                  className={
+                    ota.updateAvailable ? 'font-bold text-amber-800' : 'font-bold text-emerald-700'
+                  }
+                >
                   {ota.updateAvailable ? tx('FRISSÍTÉS ELÉRHETŐ') : tx('Naprakész')}
                 </span>
                 {' · '}
-                <span className={ota.signatureVerificationActive ? 'font-semibold text-emerald-700' : 'font-semibold text-amber-700'}>
-                  {ota.signatureVerificationActive ? tx('GPG-ellenőrzés aktív') : tx('Aláíratlan csatorna')}
+                <span
+                  className={
+                    ota.signatureVerificationActive
+                      ? 'font-semibold text-emerald-700'
+                      : 'font-semibold text-amber-700'
+                  }
+                >
+                  {ota.signatureVerificationActive
+                    ? tx('GPG-ellenőrzés aktív')
+                    : tx('Aláíratlan csatorna')}
                 </span>
               </div>
               {ota.signatureWarning && (
@@ -1078,7 +1281,9 @@ export const SystemOpsView: React.FC<Props> = ({
                   {tx('Frissítés Alkalmazása (GitHub OTA)')}
                 </button>
               </div>
-              {otaApplyMsg && <div className="font-mono text-[11px] text-slate-800">{otaApplyMsg}</div>}
+              {otaApplyMsg && (
+                <div className="font-mono text-[11px] text-slate-800">{otaApplyMsg}</div>
+              )}
               {otaDiff && (
                 <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[11px] font-mono max-h-40 overflow-auto whitespace-pre-wrap">
                   {otaDiff}
@@ -1089,11 +1294,18 @@ export const SystemOpsView: React.FC<Props> = ({
 
           {otaCommits.length > 0 && (
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
-              <div className="font-semibold text-slate-800">{tx('Frissítési Verzió-előzmények & Visszaállás')}</div>
+              <div className="font-semibold text-slate-800">
+                {tx('Frissítési Verzió-előzmények & Visszaállás')}
+              </div>
               <div className="space-y-1 max-h-36 overflow-y-auto">
                 {otaCommits.map((c) => (
-                  <div key={c.hash} className="flex items-center justify-between gap-2 font-mono text-[11px] bg-white border border-slate-200 px-2.5 py-1.5 rounded">
-                    <span className="truncate">{c.shortHash} · {c.date.slice(0, 10)} · {c.message}</span>
+                  <div
+                    key={c.hash}
+                    className="flex items-center justify-between gap-2 font-mono text-[11px] bg-white border border-slate-200 px-2.5 py-1.5 rounded"
+                  >
+                    <span className="truncate">
+                      {c.shortHash} · {c.date.slice(0, 10)} · {c.message}
+                    </span>
                     <button
                       type="button"
                       onClick={async () => {
@@ -1134,7 +1346,10 @@ export const SystemOpsView: React.FC<Props> = ({
                 onChange={(e) => setSelfModContent(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded"
               />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-800 text-white rounded">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-800 text-white rounded"
+              >
                 {tx('Módosítás Alkalmazása (Commit + Verify)')}
               </button>
             </form>
@@ -1186,7 +1401,10 @@ export const SystemOpsView: React.FC<Props> = ({
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
                 />
               </div>
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium border border-slate-300 bg-white rounded hover:bg-slate-50">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium border border-slate-300 bg-white rounded hover:bg-slate-50"
+              >
                 {tx('Scoped Patch Alkalmazása')}
               </button>
             </form>
@@ -1200,7 +1418,10 @@ export const SystemOpsView: React.FC<Props> = ({
             </div>
             <div className="max-h-48 overflow-y-auto space-y-1.5">
               {gitHistory.map((c) => (
-                <div key={c.hash} className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono p-2 bg-slate-50 border border-slate-200 rounded">
+                <div
+                  key={c.hash}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono p-2 bg-slate-50 border border-slate-200 rounded"
+                >
                   <span className="truncate text-slate-700">
                     {c.hash.slice(0, 7)} · {c.message}
                   </span>
@@ -1234,7 +1455,11 @@ export const SystemOpsView: React.FC<Props> = ({
 
       {subTab === 'infra' && (
         <div className="space-y-6">
-          {infraMsg && <div className="p-2.5 bg-slate-900 text-white rounded-lg text-xs font-mono">{infraMsg}</div>}
+          {infraMsg && (
+            <div className="p-2.5 bg-slate-900 text-white rounded-lg text-xs font-mono">
+              {infraMsg}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Docker (Ú9) */}
@@ -1255,11 +1480,16 @@ export const SystemOpsView: React.FC<Props> = ({
               {!dockerData ? (
                 <p className="text-xs text-slate-500">{tx('Betöltés...')}</p>
               ) : !dockerData.available ? (
-                <p className="text-xs text-slate-500 font-mono">{dockerData.error || tx('Docker CLI nem érhető el ezen a gépen.')}</p>
+                <p className="text-xs text-slate-500 font-mono">
+                  {dockerData.error || tx('Docker CLI nem érhető el ezen a gépen.')}
+                </p>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto">
                   {dockerData.containers.map((c) => (
-                    <div key={c.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs flex flex-wrap justify-between gap-2">
+                    <div
+                      key={c.id}
+                      className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs flex flex-wrap justify-between gap-2"
+                    >
                       <div>
                         <div className="font-semibold text-slate-900">{c.name}</div>
                         <div className="font-mono text-[11px] text-slate-500">
@@ -1272,7 +1502,9 @@ export const SystemOpsView: React.FC<Props> = ({
                             key={act}
                             type="button"
                             onClick={async () => {
-                              const r = await fetch(`/api/infra/docker/${c.id}/${act}`, { method: 'POST' });
+                              const r = await fetch(`/api/infra/docker/${c.id}/${act}`, {
+                                method: 'POST',
+                              });
                               const d = (await r.json()) as { message?: string; error?: string };
                               setInfraMsg(d.message || d.error || act);
                               await loadInfra();
@@ -1314,11 +1546,16 @@ export const SystemOpsView: React.FC<Props> = ({
               {!systemdData ? (
                 <p className="text-xs text-slate-500">{tx('Betöltés...')}</p>
               ) : !systemdData.available ? (
-                <p className="text-xs text-slate-500 font-mono">{systemdData.error || tx('Systemctl nem érhető el.')}</p>
+                <p className="text-xs text-slate-500 font-mono">
+                  {systemdData.error || tx('Systemctl nem érhető el.')}
+                </p>
               ) : (
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {systemdData.units.slice(0, 20).map((u) => (
-                    <div key={u.unit} className="p-2 bg-slate-50 border border-slate-200 rounded text-xs flex justify-between gap-2">
+                    <div
+                      key={u.unit}
+                      className="p-2 bg-slate-50 border border-slate-200 rounded text-xs flex justify-between gap-2"
+                    >
                       <div className="min-w-0">
                         <div className="font-mono font-semibold text-slate-900 truncate">
                           {u.unit} ({u.active}/{u.sub})
@@ -1329,7 +1566,9 @@ export const SystemOpsView: React.FC<Props> = ({
                         <button
                           type="button"
                           onClick={async () => {
-                            const r = await fetch(`/api/infra/systemd/${encodeURIComponent(u.unit)}/details`);
+                            const r = await fetch(
+                              `/api/infra/systemd/${encodeURIComponent(u.unit)}/details`
+                            );
                             const d = await r.json();
                             setSystemdDetails(d);
                           }}
@@ -1341,7 +1580,10 @@ export const SystemOpsView: React.FC<Props> = ({
                           type="button"
                           onClick={async () => {
                             setSystemdAnalysis(tx('Elemzés ({0})...', u.unit));
-                            const r = await fetch(`/api/infra/systemd/${encodeURIComponent(u.unit)}/analyze`, { method: 'POST' });
+                            const r = await fetch(
+                              `/api/infra/systemd/${encodeURIComponent(u.unit)}/analyze`,
+                              { method: 'POST' }
+                            );
                             const d = (await r.json()) as { aiAnalysis?: string; logs?: string };
                             setSystemdAnalysis(d.aiAnalysis || d.logs || tx('Kész.'));
                           }}
@@ -1357,7 +1599,9 @@ export const SystemOpsView: React.FC<Props> = ({
               {systemdDetails && (
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs space-y-1 font-mono">
                   <div className="font-semibold text-slate-900">
-                    {systemdDetails.unit} · RAM: {systemdDetails.memoryMb !== null ? `${systemdDetails.memoryMb} MB` : 'n/a'} · {tx('Újraindítások:')} {systemdDetails.restarts ?? 'n/a'}
+                    {systemdDetails.unit} · RAM:{' '}
+                    {systemdDetails.memoryMb !== null ? `${systemdDetails.memoryMb} MB` : 'n/a'} ·{' '}
+                    {tx('Újraindítások:')} {systemdDetails.restarts ?? 'n/a'}
                   </div>
                   {systemdDetails.dependencies.length > 0 && (
                     <div className="text-[11px] text-slate-600 max-h-24 overflow-y-auto">
@@ -1381,7 +1625,9 @@ export const SystemOpsView: React.FC<Props> = ({
                 <Network className="h-4 w-4 text-slate-700" />
                 {tx('Helyi Hálózat (LAN ARP/Szomszédok)')}
               </h3>
-              <div className="text-[11px] font-mono text-slate-500">{tx('Forrás:')} {lanData?.method || '-'}</div>
+              <div className="text-[11px] font-mono text-slate-500">
+                {tx('Forrás:')} {lanData?.method || '-'}
+              </div>
               <div className="space-y-1 max-h-44 overflow-y-auto font-mono text-[11px]">
                 {(lanData?.devices || []).map((d, i) => (
                   <div key={i} className="p-1.5 bg-slate-50 border border-slate-200 rounded">
@@ -1402,7 +1648,11 @@ export const SystemOpsView: React.FC<Props> = ({
                   {vpnData?.tailscale
                     ? vpnData.tailscale.installed
                       ? vpnData.tailscale.running
-                        ? tx('Fut ({0}, {1} peer)', vpnData.tailscale.ip || 'IP n/a', vpnData.tailscale.peers)
+                        ? tx(
+                            'Fut ({0}, {1} peer)',
+                            vpnData.tailscale.ip || 'IP n/a',
+                            vpnData.tailscale.peers
+                          )
                         : tx('Telepítve (nem fut)')
                       : tx('Nincs telepítve')
                     : tx('Betöltés...')}
@@ -1435,9 +1685,16 @@ export const SystemOpsView: React.FC<Props> = ({
               </h3>
               <div className="space-y-1 max-h-28 overflow-y-auto font-mono text-[11px]">
                 {(diskData?.blockDevices || []).map((b, i) => (
-                  <div key={i} className="flex justify-between gap-2 p-1 bg-slate-50 border border-slate-200 rounded">
-                    <span className="truncate">/dev/{b.name} {b.mountpoint ? `(${b.mountpoint})` : ''}</span>
-                    <span className="shrink-0">{b.size} {b.smartHealth ? `· ${b.smartHealth}` : ''}</span>
+                  <div
+                    key={i}
+                    className="flex justify-between gap-2 p-1 bg-slate-50 border border-slate-200 rounded"
+                  >
+                    <span className="truncate">
+                      /dev/{b.name} {b.mountpoint ? `(${b.mountpoint})` : ''}
+                    </span>
+                    <span className="shrink-0">
+                      {b.size} {b.smartHealth ? `· ${b.smartHealth}` : ''}
+                    </span>
                   </div>
                 ))}
                 {diskData?.dfOutput && (
@@ -1490,13 +1747,22 @@ export const SystemOpsView: React.FC<Props> = ({
                       body: JSON.stringify({ profileIds: [], command: sshCmd }),
                     });
                     const d = (await r.json()) as {
-                      results?: Array<{ name: string; host: string; ok: boolean; durationMs: number; output: string }>;
+                      results?: Array<{
+                        name: string;
+                        host: string;
+                        ok: boolean;
+                        durationMs: number;
+                        output: string;
+                      }>;
                       error?: string;
                     };
                     if (d.results) {
                       setSshOut(
                         d.results
-                          .map((res) => `=== ${res.name} (${res.host}) [${res.ok ? 'OK' : 'ERR'} ${res.durationMs}ms] ===\n${res.output}`)
+                          .map(
+                            (res) =>
+                              `=== ${res.name} (${res.host}) [${res.ok ? 'OK' : 'ERR'} ${res.durationMs}ms] ===\n${res.output}`
+                          )
                           .join('\n\n')
                       );
                     } else {
@@ -1517,7 +1783,12 @@ export const SystemOpsView: React.FC<Props> = ({
                 await fetch('/api/infra/ssh', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ name: sshName, host: sshHost, port: sshPort, username: sshUser }),
+                  body: JSON.stringify({
+                    name: sshName,
+                    host: sshHost,
+                    port: sshPort,
+                    username: sshUser,
+                  }),
                 });
                 setSshName('');
                 setSshHost('');
@@ -1525,21 +1796,58 @@ export const SystemOpsView: React.FC<Props> = ({
               }}
               className="grid grid-cols-1 sm:grid-cols-5 gap-2"
             >
-              <input type="text" value={sshName} onChange={(e) => setSshName(e.target.value)} placeholder={tx('Profil neve (pl. NAS)')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-              <input type="text" value={sshHost} onChange={(e) => setSshHost(e.target.value)} placeholder="192.168.1.50" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-              <input type="text" value={sshUser} onChange={(e) => setSshUser(e.target.value)} placeholder={tx('Felhasználó')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-              <input type="number" value={sshPort} onChange={(e) => setSshPort(Number(e.target.value))} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded">{tx('+ SSH Profil')}</button>
+              <input
+                type="text"
+                value={sshName}
+                onChange={(e) => setSshName(e.target.value)}
+                placeholder={tx('Profil neve (pl. NAS)')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+              />
+              <input
+                type="text"
+                value={sshHost}
+                onChange={(e) => setSshHost(e.target.value)}
+                placeholder="192.168.1.50"
+                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+              />
+              <input
+                type="text"
+                value={sshUser}
+                onChange={(e) => setSshUser(e.target.value)}
+                placeholder={tx('Felhasználó')}
+                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+              />
+              <input
+                type="number"
+                value={sshPort}
+                onChange={(e) => setSshPort(Number(e.target.value))}
+                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
+              >
+                {tx('+ SSH Profil')}
+              </button>
             </form>
             <div className="flex gap-2 items-center">
               <span className="text-xs text-slate-500">{tx('Távoli parancs:')}</span>
-              <input type="text" value={sshCmd} onChange={(e) => setSshCmd(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
+              <input
+                type="text"
+                value={sshCmd}
+                onChange={(e) => setSshCmd(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+              />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {sshProfiles.map((p) => (
-                <div key={p.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded flex items-center justify-between text-xs">
+                <div
+                  key={p.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded flex items-center justify-between text-xs"
+                >
                   <div className="font-mono">
-                    <span className="font-semibold text-slate-900">{p.name}</span> · {p.username}@{p.host}:{p.port}
+                    <span className="font-semibold text-slate-900">{p.name}</span> · {p.username}@
+                    {p.host}:{p.port}
                   </div>
                   <div className="flex gap-1.5">
                     <button
@@ -1572,7 +1880,11 @@ export const SystemOpsView: React.FC<Props> = ({
                 </div>
               ))}
             </div>
-            {sshOut && <pre className="p-2.5 bg-slate-900 text-slate-100 rounded text-[11px] font-mono max-h-40 overflow-auto whitespace-pre-wrap">{sshOut}</pre>}
+            {sshOut && (
+              <pre className="p-2.5 bg-slate-900 text-slate-100 rounded text-[11px] font-mono max-h-40 overflow-auto whitespace-pre-wrap">
+                {sshOut}
+              </pre>
+            )}
           </div>
 
           {/* SuperAdmin Linux Suite: Firewall (Ú37), Hardware/GPIO (Ú38), Network Diag (Ú39), Cron/Timers (Ú40) */}
@@ -1591,19 +1903,38 @@ export const SystemOpsView: React.FC<Props> = ({
                     body: JSON.stringify({ rule: fwRule }),
                   });
                   const d = (await r.json()) as { command?: string; error?: string };
-                  setInfraMsg(d.command ? tx('Jóváhagyási sorba téve: {0}', d.command) : d.error || tx('Hiba'));
+                  setInfraMsg(
+                    d.command ? tx('Jóváhagyási sorba téve: {0}', d.command) : d.error || tx('Hiba')
+                  );
                   await onRefreshState();
                 }}
                 className="flex gap-2"
               >
-                <input type="text" value={fwRule} onChange={(e) => setFwRule(e.target.value)} placeholder="allow 3000/tcp" className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 rounded" />
-                <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white rounded whitespace-nowrap shrink-0">{tx('UFW Szabály Javaslata')}</button>
+                <input
+                  type="text"
+                  value={fwRule}
+                  onChange={(e) => setFwRule(e.target.value)}
+                  placeholder="allow 3000/tcp"
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 rounded"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 bg-slate-900 text-white rounded whitespace-nowrap shrink-0"
+                >
+                  {tx('UFW Szabály Javaslata')}
+                </button>
               </form>
               {fwData && (
                 <div className="space-y-2">
-                  <div className="font-mono text-slate-600">{tx('Aktív tűzfal:')} {fwData.firewallTool}</div>
-                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-32 overflow-auto">{fwData.firewallOutput}</pre>
-                  <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-32 overflow-auto">{fwData.portsOutput}</pre>
+                  <div className="font-mono text-slate-600">
+                    {tx('Aktív tűzfal:')} {fwData.firewallTool}
+                  </div>
+                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-32 overflow-auto">
+                    {fwData.firewallOutput}
+                  </pre>
+                  <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-32 overflow-auto">
+                    {fwData.portsOutput}
+                  </pre>
                 </div>
               )}
             </div>
@@ -1617,7 +1948,10 @@ export const SystemOpsView: React.FC<Props> = ({
                 <div className="space-y-2 font-mono text-[11px]">
                   <div className="flex flex-wrap gap-2">
                     {hwSensors.thermalZones.map((tz, i) => (
-                      <span key={i} className="px-2 py-1 bg-slate-50 border border-slate-200 rounded tabular-nums">
+                      <span
+                        key={i}
+                        className="px-2 py-1 bg-slate-50 border border-slate-200 rounded tabular-nums"
+                      >
                         {tz.name}: {tz.tempC}°C
                       </span>
                     ))}
@@ -1628,7 +1962,8 @@ export const SystemOpsView: React.FC<Props> = ({
                     </div>
                   )}
                   <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] max-h-28 overflow-auto">
-                    GPIO: {hwSensors.gpio.output}{'\n'}I2C: {hwSensors.i2c.buses}
+                    GPIO: {hwSensors.gpio.output}
+                    {'\n'}I2C: {hwSensors.i2c.buses}
                   </pre>
                 </div>
               ) : (
@@ -1653,8 +1988,19 @@ export const SystemOpsView: React.FC<Props> = ({
                 }}
                 className="flex gap-2"
               >
-                <input type="text" value={netTarget} onChange={(e) => setNetTarget(e.target.value)} placeholder={tx('1.1.1.1 vagy github.com')} className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 rounded" />
-                <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white rounded whitespace-nowrap shrink-0">{tx('Diagnosztika')}</button>
+                <input
+                  type="text"
+                  value={netTarget}
+                  onChange={(e) => setNetTarget(e.target.value)}
+                  placeholder={tx('1.1.1.1 vagy github.com')}
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 rounded"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 bg-slate-900 text-white rounded whitespace-nowrap shrink-0"
+                >
+                  {tx('Diagnosztika')}
+                </button>
               </form>
               {netResult && (
                 <pre className="p-2.5 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-44 overflow-auto whitespace-pre-wrap">
@@ -1670,8 +2016,12 @@ export const SystemOpsView: React.FC<Props> = ({
               </h3>
               {linuxCron ? (
                 <div className="space-y-2">
-                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-24 overflow-auto">{linuxCron.userCrontab}</pre>
-                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-28 overflow-auto">{linuxCron.systemdTimers}</pre>
+                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-24 overflow-auto">
+                    {linuxCron.userCrontab}
+                  </pre>
+                  <pre className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] font-mono max-h-28 overflow-auto">
+                    {linuxCron.systemdTimers}
+                  </pre>
                 </div>
               ) : (
                 <p className="text-slate-500">{tx('Betöltés...')}</p>
@@ -1686,8 +2036,20 @@ export const SystemOpsView: React.FC<Props> = ({
                 <KeyRound className="h-4 w-4 text-slate-700" />
                 {tx('AES-256-GCM Fájl Széf (`.nsenc`)')}
               </h3>
-              <input type="text" value={vaultPath} onChange={(e) => setVaultPath(e.target.value)} placeholder={tx('Relatív fájlútvonal (pl. README.md)')} className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded" />
-              <input type="password" value={vaultPass} onChange={(e) => setVaultPass(e.target.value)} placeholder={tx('Titkosítási jelszó (min. 4 kar.)')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              <input
+                type="text"
+                value={vaultPath}
+                onChange={(e) => setVaultPath(e.target.value)}
+                placeholder={tx('Relatív fájlútvonal (pl. README.md)')}
+                className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded"
+              />
+              <input
+                type="password"
+                value={vaultPass}
+                onChange={(e) => setVaultPass(e.target.value)}
+                placeholder={tx('Titkosítási jelszó (min. 4 kar.)')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded"
+              />
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -1697,8 +2059,16 @@ export const SystemOpsView: React.FC<Props> = ({
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ relPath: vaultPath, passphrase: vaultPass }),
                     });
-                    const d = (await r.json()) as { outputPath?: string; bytes?: number; error?: string };
-                    setVaultResult(d.outputPath ? tx('Titkosítva: {0} ({1} B)', d.outputPath, d.bytes ?? 0) : d.error || tx('Hiba'));
+                    const d = (await r.json()) as {
+                      outputPath?: string;
+                      bytes?: number;
+                      error?: string;
+                    };
+                    setVaultResult(
+                      d.outputPath
+                        ? tx('Titkosítva: {0} ({1} B)', d.outputPath, d.bytes ?? 0)
+                        : d.error || tx('Hiba')
+                    );
                   }}
                   className="flex-1 px-2.5 py-1.5 bg-slate-900 text-white rounded font-medium"
                 >
@@ -1712,15 +2082,25 @@ export const SystemOpsView: React.FC<Props> = ({
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ relEncPath: vaultPath, passphrase: vaultPass }),
                     });
-                    const d = (await r.json()) as { outputPath?: string; bytes?: number; error?: string };
-                    setVaultResult(d.outputPath ? tx('Visszafejtve: {0} ({1} B)', d.outputPath, d.bytes ?? 0) : d.error || tx('Hiba'));
+                    const d = (await r.json()) as {
+                      outputPath?: string;
+                      bytes?: number;
+                      error?: string;
+                    };
+                    setVaultResult(
+                      d.outputPath
+                        ? tx('Visszafejtve: {0} ({1} B)', d.outputPath, d.bytes ?? 0)
+                        : d.error || tx('Hiba')
+                    );
                   }}
                   className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded font-medium hover:bg-slate-50"
                 >
                   {tx('Visszafejtés')}
                 </button>
               </div>
-              {vaultResult && <div className="font-mono text-[11px] text-slate-700">{vaultResult}</div>}
+              {vaultResult && (
+                <div className="font-mono text-[11px] text-slate-700">{vaultResult}</div>
+              )}
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5 text-xs">
@@ -1730,16 +2110,32 @@ export const SystemOpsView: React.FC<Props> = ({
               </h3>
               {proxyData && (
                 <div className="font-mono text-[11px] text-slate-600">
-                  Nginx: {proxyData.nginxAvailable ? tx('OK') : tx('nincs')} · Caddy: {proxyData.caddyAvailable ? tx('OK') : tx('nincs')} · {tx('Oldalak:')} {proxyData.sites.length}
+                  Nginx: {proxyData.nginxAvailable ? tx('OK') : tx('nincs')} · Caddy:{' '}
+                  {proxyData.caddyAvailable ? tx('OK') : tx('nincs')} · {tx('Oldalak:')}{' '}
+                  {proxyData.sites.length}
                 </div>
               )}
               <div className="grid grid-cols-3 gap-1.5">
-                <select value={proxyKind} onChange={(e) => setProxyKind(e.target.value as 'caddy' | 'nginx')} className="px-2 py-1.5 border border-slate-300 rounded bg-white">
+                <select
+                  value={proxyKind}
+                  onChange={(e) => setProxyKind(e.target.value as 'caddy' | 'nginx')}
+                  className="px-2 py-1.5 border border-slate-300 rounded bg-white"
+                >
                   <option value="caddy">Caddy</option>
                   <option value="nginx">Nginx</option>
                 </select>
-                <input type="text" value={proxyDomain} onChange={(e) => setProxyDomain(e.target.value)} className="px-2 py-1.5 font-mono border border-slate-300 rounded" />
-                <input type="number" value={proxyPort} onChange={(e) => setProxyPort(Number(e.target.value))} className="px-2 py-1.5 font-mono border border-slate-300 rounded" />
+                <input
+                  type="text"
+                  value={proxyDomain}
+                  onChange={(e) => setProxyDomain(e.target.value)}
+                  className="px-2 py-1.5 font-mono border border-slate-300 rounded"
+                />
+                <input
+                  type="number"
+                  value={proxyPort}
+                  onChange={(e) => setProxyPort(Number(e.target.value))}
+                  className="px-2 py-1.5 font-mono border border-slate-300 rounded"
+                />
               </div>
               <button
                 type="button"
@@ -1747,7 +2143,11 @@ export const SystemOpsView: React.FC<Props> = ({
                   const r = await fetch('/api/infra/proxy/template', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ kind: proxyKind, domain: proxyDomain, upstreamPort: proxyPort }),
+                    body: JSON.stringify({
+                      kind: proxyKind,
+                      domain: proxyDomain,
+                      upstreamPort: proxyPort,
+                    }),
                   });
                   const d = (await r.json()) as { template?: string };
                   setProxyTplOut(d.template || '');
@@ -1756,7 +2156,11 @@ export const SystemOpsView: React.FC<Props> = ({
               >
                 {tx('Konfig Sablon Generálása')}
               </button>
-              {proxyTplOut && <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-32 overflow-auto">{proxyTplOut}</pre>}
+              {proxyTplOut && (
+                <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-32 overflow-auto">
+                  {proxyTplOut}
+                </pre>
+              )}
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5 text-xs">
@@ -1765,11 +2169,17 @@ export const SystemOpsView: React.FC<Props> = ({
                 <span>{tx('Docker Compose Sablon Generátor')}</span>
                 <InfoHint
                   label={tx('Docker Compose generátor')}
-                  text={tx('Kész konfigurációs fájlokat állít elő népszerű otthoni szerver programok (pl. kereső, MQTT, adatbázis) gyors indításához.')}
+                  text={tx(
+                    'Kész konfigurációs fájlokat állít elő népszerű otthoni szerver programok (pl. kereső, MQTT, adatbázis) gyors indításához.'
+                  )}
                 />
               </h3>
               <div className="flex gap-2">
-                <select value={composeStack} onChange={(e) => setComposeStack(e.target.value as typeof composeStack)} className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded bg-white">
+                <select
+                  value={composeStack}
+                  onChange={(e) => setComposeStack(e.target.value as typeof composeStack)}
+                  className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded bg-white"
+                >
                   <option value="searxng">{tx('SearXNG (Privát Kereső)')}</option>
                   <option value="mosquitto">{tx('Mosquitto (MQTT Broker)')}</option>
                   <option value="ntfy">{tx('ntfy (Push Értesítő)')}</option>
@@ -1792,12 +2202,22 @@ export const SystemOpsView: React.FC<Props> = ({
                   {tx('YAML Készítése')}
                 </button>
               </div>
-              {composeYaml && <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-36 overflow-auto">{composeYaml}</pre>}
+              {composeYaml && (
+                <pre className="p-2 bg-slate-900 text-slate-100 rounded text-[10px] font-mono max-h-36 overflow-auto">
+                  {composeYaml}
+                </pre>
+              )}
             </div>
           </div>
 
-          <Suspense fallback={<div className="p-4 text-xs text-slate-500">{tx('Cluster & Hálózati modul betöltése...')}</div>}>
-            <Batch3InfraClusterPanel clusterNodes={clusterNodes} onRefreshState={onRefreshState} />
+          <Suspense
+            fallback={
+              <div className="p-4 text-xs text-slate-500">
+                {tx('Cluster & Hálózati modul betöltése...')}
+              </div>
+            }
+          >
+            <InfraClusterLabPanel clusterNodes={clusterNodes} onRefreshState={onRefreshState} />
           </Suspense>
         </div>
       )}
@@ -1825,7 +2245,9 @@ export const SystemOpsView: React.FC<Props> = ({
                       <span className={c.ok ? 'text-emerald-800' : 'text-amber-800'}>
                         [{c.ok ? tx('OK') : tx('HIÁNY')}] {c.label}
                       </span>
-                      <span className="font-mono tabular-nums shrink-0">{c.ok ? c.points : 0}/{c.points}p</span>
+                      <span className="font-mono tabular-nums shrink-0">
+                        {c.ok ? c.points : 0}/{c.points}p
+                      </span>
                     </div>
                     {!c.ok && <div className="text-[11px] text-slate-500 mt-0.5">{c.hint}</div>}
                   </div>
@@ -1840,7 +2262,9 @@ export const SystemOpsView: React.FC<Props> = ({
                   <span>{tx('Rendszer Gyorsjavító & Öngyógyítás')}</span>
                   <InfoHint
                     label={tx('Rendszer gyorsjavító')}
-                    text={tx('Egy kattintással ellenőrzi az adatbázist, a kulcsok állapotát és elhárítja a kisebb elakadásokat.')}
+                    text={tx(
+                      'Egy kattintással ellenőrzi az adatbázist, a kulcsok állapotát és elhárítja a kisebb elakadásokat.'
+                    )}
                   />
                 </h3>
                 <button
@@ -1861,17 +2285,33 @@ export const SystemOpsView: React.FC<Props> = ({
                 <div className="space-y-2">
                   <div className="font-mono text-slate-600">{doctorData.uptimeSummary}</div>
                   {doctorData.healedActions.map((a, i) => (
-                    <div key={i} className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-900">{a}</div>
+                    <div
+                      key={i}
+                      className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-900"
+                    >
+                      {a}
+                    </div>
                   ))}
                   {doctorData.warnings.map((w, i) => (
-                    <div key={i} className="p-2 bg-amber-50 border border-amber-200 rounded text-amber-900">{w}</div>
+                    <div
+                      key={i}
+                      className="p-2 bg-amber-50 border border-amber-200 rounded text-amber-900"
+                    >
+                      {w}
+                    </div>
                   ))}
                   {doctorData.healedActions.length === 0 && doctorData.warnings.length === 0 && (
-                    <div className="p-2 bg-slate-50 border border-slate-200 rounded text-slate-700">{tx('Minden alrendszer egészséges.')}</div>
+                    <div className="p-2 bg-slate-50 border border-slate-200 rounded text-slate-700">
+                      {tx('Minden alrendszer egészséges.')}
+                    </div>
                   )}
                 </div>
               ) : (
-                <p className="text-slate-500">{tx('Indítsd el a Raj Auto-Doktort az API kulcs cooldown-ok, memória salience és uptime célok azonnali javításához.')}</p>
+                <p className="text-slate-500">
+                  {tx(
+                    'Indítsd el a Raj Auto-Doktort az API kulcs cooldown-ok, memória salience és uptime célok azonnali javításához.'
+                  )}
+                </p>
               )}
             </div>
 
@@ -1880,7 +2320,11 @@ export const SystemOpsView: React.FC<Props> = ({
                 <Lock className="h-4 w-4 text-slate-700" />
                 {tx('Jelszó Entrópia & HIBP k-Anonymity Ellenőrző')}
               </h3>
-              <p className="text-[11px] text-slate-500">{tx('Csak a SHA-1 hash első 5 karaktere hagyja el a gépet; nyílt szövegű jelszó soha nem kerül továbbításra.')}</p>
+              <p className="text-[11px] text-slate-500">
+                {tx(
+                  'Csak a SHA-1 hash első 5 karaktere hagyja el a gépet; nyílt szövegű jelszó soha nem kerül továbbításra.'
+                )}
+              </p>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -1894,13 +2338,33 @@ export const SystemOpsView: React.FC<Props> = ({
                 }}
                 className="flex gap-2"
               >
-                <input type="password" value={pwInput} onChange={(e) => setPwInput(e.target.value)} placeholder={tx('Tesztelendő jelszó...')} className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded" />
-                <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white rounded font-medium whitespace-nowrap shrink-0">{tx('Ellenőrzés')}</button>
+                <input
+                  type="password"
+                  value={pwInput}
+                  onChange={(e) => setPwInput(e.target.value)}
+                  placeholder={tx('Tesztelendő jelszó...')}
+                  className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 bg-slate-900 text-white rounded font-medium whitespace-nowrap shrink-0"
+                >
+                  {tx('Ellenőrzés')}
+                </button>
               </form>
               {pwResult && (
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-1 font-mono text-[11px] tabular-nums">
-                  <div>{tx('Hossz:')} {pwResult.length} {tx('kar.')} · {tx('Entrópia:')} {pwResult.entropyBits} bit ({pwResult.strengthLabel})</div>
-                  <div className={pwResult.breached ? 'text-red-700 font-semibold' : 'text-emerald-800 font-semibold'}>
+                  <div>
+                    {tx('Hossz:')} {pwResult.length} {tx('kar.')} · {tx('Entrópia:')}{' '}
+                    {pwResult.entropyBits} bit ({pwResult.strengthLabel})
+                  </div>
+                  <div
+                    className={
+                      pwResult.breached
+                        ? 'text-red-700 font-semibold'
+                        : 'text-emerald-800 font-semibold'
+                    }
+                  >
                     {pwResult.hibpChecked
                       ? pwResult.breached
                         ? tx('VESZÉLY: {0} adatszivárgásban szerepelt!', pwResult.breachCount)
@@ -1931,11 +2395,19 @@ export const SystemOpsView: React.FC<Props> = ({
               {diagData ? (
                 <div className="space-y-1.5 text-xs">
                   <div className="font-mono text-slate-500">
-                    {tx('Ellenőrizve:')} {new Date(diagData.checkedAt).toLocaleTimeString(intlLocale)}
+                    {tx('Ellenőrizve:')}{' '}
+                    {new Date(diagData.checkedAt).toLocaleTimeString(intlLocale)}
                   </div>
                   {(diagData.checks || []).map((chk, idx) => (
-                    <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2 font-mono">
-                      <span className={chk.ok ? 'text-emerald-800 font-semibold' : 'text-amber-800 font-semibold'}>
+                    <div
+                      key={idx}
+                      className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2 font-mono"
+                    >
+                      <span
+                        className={
+                          chk.ok ? 'text-emerald-800 font-semibold' : 'text-amber-800 font-semibold'
+                        }
+                      >
                         [{chk.ok ? tx('OK') : 'WARN'}] {chk.name}
                       </span>
                       <span className="text-slate-600 truncate">{chk.detail}</span>
@@ -1950,7 +2422,9 @@ export const SystemOpsView: React.FC<Props> = ({
             {/* M26 Safe .env Config Editor */}
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-slate-900">{tx('Biztonságos .env Konfig (Titkok maszkázva)')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">
+                  {tx('Biztonságos .env Konfig (Titkok maszkázva)')}
+                </h3>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1971,7 +2445,9 @@ export const SystemOpsView: React.FC<Props> = ({
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {Object.entries(envVars).map(([k, v]) => (
                   <div key={k} className="grid grid-cols-5 gap-2 items-center text-xs">
-                    <span className="col-span-2 font-mono font-semibold text-slate-700 truncate">{k}</span>
+                    <span className="col-span-2 font-mono font-semibold text-slate-700 truncate">
+                      {k}
+                    </span>
                     <input
                       type="text"
                       value={v}
@@ -1993,17 +2469,44 @@ export const SystemOpsView: React.FC<Props> = ({
               </h3>
               <form onSubmit={handleAddCron} className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <input type="text" value={cronName} onChange={(e) => setCronName(e.target.value)} placeholder={tx('Feladat neve')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-                  <input type="text" value={cronExpr} onChange={(e) => setCronExpr(e.target.value)} placeholder="0 8 * * *" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
+                  <input
+                    type="text"
+                    value={cronName}
+                    onChange={(e) => setCronName(e.target.value)}
+                    placeholder={tx('Feladat neve')}
+                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                  />
+                  <input
+                    type="text"
+                    value={cronExpr}
+                    onChange={(e) => setCronExpr(e.target.value)}
+                    placeholder="0 8 * * *"
+                    className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+                  />
                 </div>
-                <input type="text" value={cronPrompt} onChange={(e) => setCronPrompt(e.target.value)} placeholder={tx('Ágens prompt...')} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-                <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded">{tx('Cron Feladat Mentése')}</button>
+                <input
+                  type="text"
+                  value={cronPrompt}
+                  onChange={(e) => setCronPrompt(e.target.value)}
+                  placeholder={tx('Ágens prompt...')}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
+                >
+                  {tx('Cron Feladat Mentése')}
+                </button>
               </form>
               <div className="space-y-1.5">
                 {cronTasks.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between text-xs p-2 bg-slate-50 border border-slate-200 rounded">
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between text-xs p-2 bg-slate-50 border border-slate-200 rounded"
+                  >
                     <div>
-                      <span className="font-semibold">{c.name}</span> · <span className="font-mono">{c.cronExpression}</span>
+                      <span className="font-semibold">{c.name}</span> ·{' '}
+                      <span className="font-mono">{c.cronExpression}</span>
                     </div>
                     <button
                       type="button"
@@ -2019,19 +2522,39 @@ export const SystemOpsView: React.FC<Props> = ({
                 ))}
               </div>
               <div className="pt-3 border-t border-slate-200 space-y-2">
-                <div className="text-xs font-semibold text-slate-700">{tx('Telegram Parancs Paritás')}</div>
+                <div className="text-xs font-semibold text-slate-700">
+                  {tx('Telegram Parancs Paritás')}
+                </div>
                 <form onSubmit={handleTelegramCmd} className="flex gap-2">
-                  <input type="text" value={tgCmd} onChange={(e) => setTgCmd(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-                  <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded">{tx('Futtatás')}</button>
+                  <input
+                    type="text"
+                    value={tgCmd}
+                    onChange={(e) => setTgCmd(e.target.value)}
+                    className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
+                  >
+                    {tx('Futtatás')}
+                  </button>
                 </form>
-                {tgReply && <pre className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono whitespace-pre-wrap">{tgReply}</pre>}
+                {tgReply && (
+                  <pre className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono whitespace-pre-wrap">
+                    {tgReply}
+                  </pre>
+                )}
               </div>
             </div>
 
             <div className="lg:col-span-7 space-y-6">
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
-                <h3 className="text-base font-semibold text-slate-900">{tx('Beépített Önismereti Dokumentáció')}</h3>
-                <pre className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-40 overflow-y-auto">{docs}</pre>
+                <h3 className="text-base font-semibold text-slate-900">
+                  {tx('Beépített Önismereti Dokumentáció')}
+                </h3>
+                <pre className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans max-h-40 overflow-y-auto">
+                  {docs}
+                </pre>
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
@@ -2059,18 +2582,26 @@ export const SystemOpsView: React.FC<Props> = ({
                   </div>
                 </div>
                 <div className="max-h-[240px] overflow-y-auto space-y-1.5">
-                  {auditLogs.slice(-30).reverse().map((log) => (
-                    <div key={log.id} className="text-xs p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-3">
-                      <div>
-                        <span className="font-mono font-semibold text-slate-700">[{log.type}]</span>{' '}
-                        <span className="font-medium text-slate-900">{log.sourceAgentName}:</span>{' '}
-                        <span className="text-slate-700">{log.message}</span>
+                  {auditLogs
+                    .slice(-30)
+                    .reverse()
+                    .map((log) => (
+                      <div
+                        key={log.id}
+                        className="text-xs p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-3"
+                      >
+                        <div>
+                          <span className="font-mono font-semibold text-slate-700">
+                            [{log.type}]
+                          </span>{' '}
+                          <span className="font-medium text-slate-900">{log.sourceAgentName}:</span>{' '}
+                          <span className="text-slate-700">{log.message}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
+                          {new Date(log.timestamp).toLocaleTimeString(intlLocale)}
+                        </span>
                       </div>
-                      <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
-                        {new Date(log.timestamp).toLocaleTimeString(intlLocale)}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </div>
             </div>
@@ -2078,28 +2609,52 @@ export const SystemOpsView: React.FC<Props> = ({
         </div>
       )}
       {subTab === 'pi_hw_b4' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Hardver & Fájlok betöltése...')}</div>}>
-          <Batch4HardwareNetPanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Hardver & Fájlok betöltése...')}</div>
+          }
+        >
+          <HardwareNetLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
       {subTab === 'b5_migrate' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Költöztető & Optimalizáló betöltése...')}</div>}>
-          <Batch5MigrationAndAutoPanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Költöztető & Optimalizáló betöltése...')}
+            </div>
+          }
+        >
+          <MigrationAutopilotLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
       {subTab === 'b6_apex' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Labor & Hálózat betöltése...')}</div>}>
-          <Batch6ApexLabPanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Labor & Hálózat betöltése...')}</div>
+          }
+        >
+          <AutonomyRulesLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
       {subTab === 'b7_universe' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Eszköztár & Készségek betöltése...')}</div>}>
-          <Batch7UniverseLabPanel state={state} onRefreshState={onRefreshState} />
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Eszköztár & Készségek betöltése...')}
+            </div>
+          }
+        >
+          <KnowledgeOpsLabPanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
       {subTab === 'b8_omni' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Képesség Stúdió betöltése...')}</div>}>
-          <Batch8SingularityPanel
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Képesség Stúdió betöltése...')}</div>
+          }
+        >
+          <EcosystemBlueprintsLabPanel
             state={state}
             requestedInnerTab={requestedInnerTab}
             onRefreshState={onRefreshState}
@@ -2107,12 +2662,22 @@ export const SystemOpsView: React.FC<Props> = ({
         </Suspense>
       )}
       {subTab === 'pi_ops' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Pi Rendszerüzemeltetési modul betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Pi Rendszerüzemeltetési modul betöltése...')}
+            </div>
+          }
+        >
           <PiOpsPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
       {subTab === 'platform' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Betöltés folyamatban...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Betöltés folyamatban...')}</div>
+          }
+        >
           <PlatformFoundationsPanel
             state={state}
             requestedInnerTab={requestedInnerTab}
@@ -2122,7 +2687,11 @@ export const SystemOpsView: React.FC<Props> = ({
         </Suspense>
       )}
       {subTab === 'autonomy_center' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Autonómia központ betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">{tx('Autonómia központ betöltése...')}</div>
+          }
+        >
           <AutonomyCenterView
             requestedSubTab={requestedSubTab}
             uiComplexityMode={uiComplexityMode}
@@ -2133,7 +2702,13 @@ export const SystemOpsView: React.FC<Props> = ({
         </Suspense>
       )}
       {subTab === 'qa_studio' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Tesztelés és minőségstúdió betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Tesztelés és minőségstúdió betöltése...')}
+            </div>
+          }
+        >
           <TestingQualityPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}

@@ -42,7 +42,10 @@ export function getOfflineQueue(storage: StorageLike | null = getStorage()): Off
   }
 }
 
-function saveOfflineQueue(items: OfflineQueuedAction[], storage: StorageLike | null = getStorage()): void {
+function saveOfflineQueue(
+  items: OfflineQueuedAction[],
+  storage: StorageLike | null = getStorage()
+): void {
   if (!storage) return;
   try {
     storage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items.slice(-50)));
@@ -75,12 +78,17 @@ export function removeOfflineAction(
   return next;
 }
 
-export function clearOfflineQueue(storage: StorageLike | null = getStorage()): OfflineQueuedAction[] {
+export function clearOfflineQueue(
+  storage: StorageLike | null = getStorage()
+): OfflineQueuedAction[] {
   saveOfflineQueue([], storage);
   return [];
 }
 
-export type OfflineFetchFn = (input: string, init?: RequestInit) => Promise<{ ok: boolean; status: number }>;
+export type OfflineFetchFn = (
+  input: string,
+  init?: RequestInit
+) => Promise<{ ok: boolean; status: number }>;
 
 export async function flushOfflineQueue(
   fetchFn: OfflineFetchFn = fetch,

@@ -85,7 +85,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
   );
 
   // F067 Drift, F068 Secrets, F070 Docs
-  const [driftExpected, setDriftExpected] = useState('PORT=3000\nNODE_ENV=production\nAPI_SECRET=expected');
+  const [driftExpected, setDriftExpected] = useState(
+    'PORT=3000\nNODE_ENV=production\nAPI_SECRET=expected'
+  );
   const [driftActual, setDriftActual] = useState('PORT=3000\nNODE_ENV=development');
   const [driftOut, setDriftOut] = useState<{
     driftCount: number;
@@ -131,10 +133,22 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
 
   const navItems: Array<{ id: DevSection; label: string; icon: React.ReactNode }> = [
     { id: 'git_ci', label: tx('Git & Helyi CI'), icon: <GitBranch className="h-3.5 w-3.5" /> },
-    { id: 'sandbox_review', label: tx('Sandbox Review'), icon: <ShieldAlert className="h-3.5 w-3.5" /> },
-    { id: 'test_deps', label: tx('Teszt & Függőségek'), icon: <Terminal className="h-3.5 w-3.5" /> },
+    {
+      id: 'sandbox_review',
+      label: tx('Sandbox Review'),
+      icon: <ShieldAlert className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'test_deps',
+      label: tx('Teszt & Függőségek'),
+      icon: <Terminal className="h-3.5 w-3.5" />,
+    },
     { id: 'docker_logs', label: tx('Docker & Naplóelemző'), icon: <Box className="h-3.5 w-3.5" /> },
-    { id: 'drift_secret_docs', label: tx('Drift, Titkok & Docs'), icon: <KeyRound className="h-3.5 w-3.5" /> },
+    {
+      id: 'drift_secret_docs',
+      label: tx('Drift, Titkok & Docs'),
+      icon: <KeyRound className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -146,7 +160,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               {tx('Fejlesztői Stúdió (F061–F070)')}
             </h3>
             <p className="text-xs text-slate-500">
-              {tx('Sandboxolt diff-elemzés, engedélylistás tesztfuttató, helyi Pi CI, titokvédelem és automatikus dokumentáció.')}
+              {tx(
+                'Sandboxolt diff-elemzés, engedélylistás tesztfuttató, helyi Pi CI, titokvédelem és automatikus dokumentáció.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -156,7 +172,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                  section === item.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  section === item.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {item.icon}
@@ -205,10 +223,13 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ entry: WatchedRepo }>('/api/batch05/devtools/git/watch', {
-                    slug: repoSlug,
-                    branch: repoBranch,
-                  });
+                  const res = await callPost<{ entry: WatchedRepo }>(
+                    '/api/batch05/devtools/git/watch',
+                    {
+                      slug: repoSlug,
+                      branch: repoBranch,
+                    }
+                  );
                   if (res?.entry) setStatusMsg(tx('Figyelt repó mentve: {0}', res.entry.slug));
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -218,9 +239,12 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ summaryMarkdown: string }>('/api/batch05/devtools/git/summary', {
-                    commitsOrDiffText: gitDiffPaste,
-                  });
+                  const res = await callPost<{ summaryMarkdown: string }>(
+                    '/api/batch05/devtools/git/summary',
+                    {
+                      commitsOrDiffText: gitDiffPaste,
+                    }
+                  );
                   if (res?.summaryMarkdown) setGitSummaryOut(res.summaryMarkdown);
                 }}
                 className="px-3 py-1.5 text-xs font-medium border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
@@ -235,7 +259,10 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             )}
             <div className="space-y-1.5 pt-2 border-t border-slate-100">
               {(data?.watchedRepos || []).map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-2 text-xs p-2 bg-slate-50 rounded-lg">
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between gap-2 text-xs p-2 bg-slate-50 rounded-lg"
+                >
                   <div className="min-w-0 truncate">
                     <span className="font-semibold text-slate-800">{r.slug}</span>{' '}
                     <span className="text-slate-500">({r.branch})</span>
@@ -295,13 +322,19 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               <button
                 type="button"
                 onClick={async () => {
-                  const commands = ciCmds.split(',').map((s) => s.trim()).filter(Boolean);
-                  const res = await callPost<{ pipeline: LocalCiPipeline }>('/api/batch05/devtools/ci/pipelines', {
-                    name: ciName,
-                    branch: ciBranch,
-                    commands,
-                    autoOnPush: true,
-                  });
+                  const commands = ciCmds
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const res = await callPost<{ pipeline: LocalCiPipeline }>(
+                    '/api/batch05/devtools/ci/pipelines',
+                    {
+                      name: ciName,
+                      branch: ciBranch,
+                      commands,
+                      autoOnPush: true,
+                    }
+                  );
                   if (res?.pipeline) setStatusMsg(tx('CI folyamat mentve: {0}', res.pipeline.name));
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -311,7 +344,10 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             </div>
             <div className="space-y-2 pt-2 border-t border-slate-100">
               {(data?.ciPipelines || []).map((p) => (
-                <div key={p.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 text-xs">
+                <div
+                  key={p.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 text-xs"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="font-semibold text-slate-900">
                       {p.name} <span className="font-normal text-slate-500">({p.branch})</span>
@@ -324,7 +360,13 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                           { dryRun: ciDryRun }
                         );
                         if (res?.pipeline) {
-                          setStatusMsg(tx('CI lefutott ({0}): {1}', res.pipeline.name, res.pipeline.lastStatus || 'never'));
+                          setStatusMsg(
+                            tx(
+                              'CI lefutott ({0}): {1}',
+                              res.pipeline.name,
+                              res.pipeline.lastStatus || 'never'
+                            )
+                          );
                         }
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-emerald-600 text-white rounded-md whitespace-nowrap shrink-0"
@@ -333,7 +375,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                       {tx('Futtatás')}
                     </button>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-600">{p.commands.join(' && ')}</div>
+                  <div className="font-mono text-[11px] text-slate-600">
+                    {p.commands.join(' && ')}
+                  </div>
                   {p.lastOutput && (
                     <div className="text-[11px] font-mono text-slate-700 bg-white p-2 rounded border border-slate-200 max-h-24 overflow-y-auto whitespace-pre-wrap">
                       {p.lastOutput}
@@ -377,13 +421,22 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
           <button
             type="button"
             onClick={async () => {
-              const res = await callPost<{ record: DevCodeReviewRun }>('/api/batch05/devtools/review', {
-                title: revTitle,
-                targetLabel: revTarget,
-                diffText: revDiff,
-              });
+              const res = await callPost<{ record: DevCodeReviewRun }>(
+                '/api/batch05/devtools/review',
+                {
+                  title: revTitle,
+                  targetLabel: revTarget,
+                  diffText: revDiff,
+                }
+              );
               if (res?.record) {
-                setStatusMsg(tx('Review kész ({0}): {1} találat', res.record.sandboxStatus, res.record.staticFindings.length));
+                setStatusMsg(
+                  tx(
+                    'Review kész ({0}): {1} találat',
+                    res.record.sandboxStatus,
+                    res.record.staticFindings.length
+                  )
+                );
               }
             }}
             className="px-4 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -393,15 +446,22 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
 
           <div className="space-y-2 pt-2">
             {(data?.codeReviews || []).slice(0, 5).map((rev) => (
-              <div key={rev.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
+              <div
+                key={rev.id}
+                className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{rev.title} — {rev.targetLabel}</span>
+                  <span className="font-semibold text-slate-900">
+                    {rev.title} — {rev.targetLabel}
+                  </span>
                   <span className="px-2 py-0.5 text-[11px] font-mono bg-slate-200 text-slate-800 rounded tabular-nums">
                     +{rev.linesAdded}/-{rev.linesRemoved} · sandbox={rev.sandboxStatus}
                   </span>
                 </div>
                 {rev.staticFindings.length === 0 ? (
-                  <div className="text-emerald-700 text-[11px]">{tx('Nem található kritikus statikus minta.')}</div>
+                  <div className="text-emerald-700 text-[11px]">
+                    {tx('Nem található kritikus statikus minta.')}
+                  </div>
                 ) : (
                   <ul className="space-y-1">
                     {rev.staticFindings.map((f, idx) => (
@@ -446,17 +506,22 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               rows={3}
               value={testRawLog}
               onChange={(e) => setTestRawLog(e.target.value)}
-              placeholder={tx('Vagy illessz be egy hiba-naplót azonnali magyar gyökérok-magyarázathoz...')}
+              placeholder={tx(
+                'Vagy illessz be egy hiba-naplót azonnali magyar gyökérok-magyarázathoz...'
+              )}
               className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"
             />
             <button
               type="button"
               onClick={async () => {
-                const res = await callPost<{ record: DevTestRunRecord }>('/api/batch05/devtools/test', {
-                  preset: testPreset,
-                  dryRun: testDryRun,
-                  rawLogText: testRawLog.trim() || undefined,
-                });
+                const res = await callPost<{ record: DevTestRunRecord }>(
+                  '/api/batch05/devtools/test',
+                  {
+                    preset: testPreset,
+                    dryRun: testDryRun,
+                    rawLogText: testRawLog.trim() || undefined,
+                  }
+                );
                 if (res?.record) setStatusMsg(res.record.explanation || null);
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -465,15 +530,24 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             </button>
             <div className="space-y-1.5 pt-2">
               {(data?.testRuns || []).slice(0, 4).map((tr) => (
-                <div key={tr.id} className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] space-y-1">
+                <div
+                  key={tr.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] space-y-1"
+                >
                   <div className="flex items-center justify-between font-mono">
-                    <span className={tr.passed ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
+                    <span
+                      className={
+                        tr.passed ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'
+                      }
+                    >
                       {tr.passed ? 'PASS' : 'FAIL'} · {tr.command}
                     </span>
                     <span className="tabular-nums text-slate-500">{tr.durationMs}ms</span>
                   </div>
                   <div className="text-slate-700">{tr.explanation}</div>
-                  {tr.suggestedFix && <div className="text-amber-800 font-mono">{tr.suggestedFix}</div>}
+                  {tr.suggestedFix && (
+                    <div className="text-amber-800 font-mono">{tr.suggestedFix}</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -497,10 +571,13 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ prMarkdownDraft: string }>('/api/batch05/devtools/deps/pr-draft', {
-                    ecosystem: depsEco,
-                    manifestText: depsManifest.trim() || undefined,
-                  });
+                  const res = await callPost<{ prMarkdownDraft: string }>(
+                    '/api/batch05/devtools/deps/pr-draft',
+                    {
+                      ecosystem: depsEco,
+                      manifestText: depsManifest.trim() || undefined,
+                    }
+                  );
                   if (res?.prMarkdownDraft) setDepsDraftOut(res.prMarkdownDraft);
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -537,19 +614,27 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             </div>
             <div className="space-y-2">
               {(data?.docker?.containers || []).map((c) => (
-                <div key={c.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div
+                  key={c.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900 truncate">{c.name}</div>
-                    <div className="text-[11px] text-slate-500 font-mono truncate">{c.image} · {c.status}</div>
+                    <div className="text-[11px] text-slate-500 font-mono truncate">
+                      {c.image} · {c.status}
+                    </div>
                   </div>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await callPost<{ logs?: string; message: string }>('/api/batch05/devtools/docker/control', {
-                          containerId: c.name,
-                          action: 'logs',
-                        });
+                        const res = await callPost<{ logs?: string; message: string }>(
+                          '/api/batch05/devtools/docker/control',
+                          {
+                            containerId: c.name,
+                            action: 'logs',
+                          }
+                        );
                         if (res?.logs) setDockerLogsOut(res.logs);
                         else if (res?.message) setStatusMsg(res.message);
                       }}
@@ -560,11 +645,14 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await callPost<{ message: string }>('/api/batch05/devtools/docker/control', {
-                          containerId: c.name,
-                          action: 'restart',
-                          dryRun: true,
-                        });
+                        const res = await callPost<{ message: string }>(
+                          '/api/batch05/devtools/docker/control',
+                          {
+                            containerId: c.name,
+                            action: 'restart',
+                            dryRun: true,
+                          }
+                        );
                         if (res?.message) setStatusMsg(res.message);
                       }}
                       className="px-2 py-1 text-[11px] bg-slate-900 text-white rounded"
@@ -578,7 +666,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
                   <div className="font-semibold text-slate-800">{data.docker.composeFile}</div>
                   <div className="text-[11px] text-slate-600 mt-1">
-                    {data.docker.composeServices.map((s) => `${s.name} (${s.image || 'custom'})`).join(' · ')}
+                    {data.docker.composeServices
+                      .map((s) => `${s.name} (${s.image || 'custom'})`)
+                      .join(' · ')}
                   </div>
                 </div>
               )}
@@ -598,7 +688,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             <div className="flex items-center gap-2">
               <select
                 value={logSourceKind}
-                onChange={(e) => setLogSourceKind(e.target.value as 'journalctl' | 'nginx' | 'custom')}
+                onChange={(e) =>
+                  setLogSourceKind(e.target.value as 'journalctl' | 'nginx' | 'custom')
+                }
                 className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
               >
                 <option value="custom">{tx('Beillesztett napló')}</option>
@@ -608,12 +700,22 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost<{ record: DevLogAnalysisRecord }>('/api/batch05/devtools/logs/analyze', {
-                    sourceKind: logSourceKind,
-                    rawLogText: logSourceKind === 'custom' ? logPaste : undefined,
-                  });
+                  const res = await callPost<{ record: DevLogAnalysisRecord }>(
+                    '/api/batch05/devtools/logs/analyze',
+                    {
+                      sourceKind: logSourceKind,
+                      rawLogText: logSourceKind === 'custom' ? logPaste : undefined,
+                    }
+                  );
                   if (res?.record) {
-                    setStatusMsg(tx('Elemezve: {0} sor, {1} hiba, {2} anomália', res.record.totalLines, res.record.errorCount, res.record.anomalies.length));
+                    setStatusMsg(
+                      tx(
+                        'Elemezve: {0} sor, {1} hiba, {2} anomália',
+                        res.record.totalLines,
+                        res.record.errorCount,
+                        res.record.anomalies.length
+                      )
+                    );
                   }
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap shrink-0"
@@ -629,9 +731,13 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             />
             <div className="space-y-1.5">
               {(data?.logAnalyses || []).slice(0, 3).map((la) => (
-                <div key={la.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] space-y-1">
+                <div
+                  key={la.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] space-y-1"
+                >
                   <div className="font-mono text-slate-800 tabular-nums">
-                    {la.sourceKind} · {la.totalLines} {tx('sor')} · {la.errorCount} ERR · {la.warningCount} WARN
+                    {la.sourceKind} · {la.totalLines} {tx('sor')} · {la.errorCount} ERR ·{' '}
+                    {la.warningCount} WARN
                   </div>
                   {la.anomalies.map((an, idx) => (
                     <div key={idx} className="text-rose-700 font-medium">
@@ -671,7 +777,12 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
                 const res = await callPost<{
                   driftCount: number;
                   checkedKeysCount: number;
-                  items: Array<{ key: string; status: string; expectedPreview: string; actualPreview: string }>;
+                  items: Array<{
+                    key: string;
+                    status: string;
+                    expectedPreview: string;
+                    actualPreview: string;
+                  }>;
                 }>('/api/batch05/devtools/drift', {
                   expectedText: driftExpected,
                   actualText: driftActual,
@@ -684,7 +795,9 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             </button>
             {driftOut && (
               <div className="space-y-1 text-[11px] font-mono">
-                <div className="text-slate-700">{tx('Eltérések: {0} / {1}', driftOut.driftCount, driftOut.checkedKeysCount)}</div>
+                <div className="text-slate-700">
+                  {tx('Eltérések: {0} / {1}', driftOut.driftCount, driftOut.checkedKeysCount)}
+                </div>
                 {driftOut.items.map((it) => (
                   <div key={it.key} className="p-1.5 bg-amber-50 border border-amber-200 rounded">
                     [{it.status}] {it.key}: {it.expectedPreview} → {it.actualPreview}
@@ -715,12 +828,21 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             <button
               type="button"
               onClick={async () => {
-                const res = await callPost<{ result: DevSecretScanResult }>('/api/batch05/devtools/secrets/scan', {
-                  scanSubdir: secretScanDir,
-                  textContent: secretScanText.trim() ? secretScanText : undefined,
-                });
+                const res = await callPost<{ result: DevSecretScanResult }>(
+                  '/api/batch05/devtools/secrets/scan',
+                  {
+                    scanSubdir: secretScanDir,
+                    textContent: secretScanText.trim() ? secretScanText : undefined,
+                  }
+                );
                 if (res?.result) {
-                  setStatusMsg(tx('Titokkeresés kész ({0} fájl): {1} találat', res.result.scannedFilesCount, res.result.findingsCount));
+                  setStatusMsg(
+                    tx(
+                      'Titokkeresés kész ({0} fájl): {1} találat',
+                      res.result.scannedFilesCount,
+                      res.result.findingsCount
+                    )
+                  );
                 }
               }}
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
@@ -729,12 +851,17 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             </button>
             <div className="space-y-1.5">
               {(data?.secretScans || []).slice(0, 3).map((sc) => (
-                <div key={sc.id} className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px]">
+                <div
+                  key={sc.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px]"
+                >
                   <div className="font-semibold text-slate-800 flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                     {sc.targetLabel} ({new Date(sc.scannedAt).toLocaleTimeString(intlLocale)})
                   </div>
-                  <div className="text-slate-600">{tx('Fájlok: {0} · Találatok: {1}', sc.scannedFilesCount, sc.findingsCount)}</div>
+                  <div className="text-slate-600">
+                    {tx('Fájlok: {0} · Találatok: {1}', sc.scannedFilesCount, sc.findingsCount)}
+                  </div>
                   {sc.findings.slice(0, 3).map((f, i) => (
                     <div key={i} className="font-mono text-rose-700 truncate">
                       {f.file}:{f.line} [{f.rule}] {f.maskedPreview}
@@ -760,9 +887,12 @@ export const DevToolsStudioPanel: React.FC<{ onRefreshState: () => Promise<void>
             <button
               type="button"
               onClick={async () => {
-                const res = await callPost<{ markdownDraft: string }>('/api/batch05/devtools/docs/draft', {
-                  targetDir: docsTargetDir,
-                });
+                const res = await callPost<{ markdownDraft: string }>(
+                  '/api/batch05/devtools/docs/draft',
+                  {
+                    targetDir: docsTargetDir,
+                  }
+                );
                 if (res?.markdownDraft) setDocsOut(res.markdownDraft);
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"

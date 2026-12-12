@@ -38,7 +38,10 @@ function escapeXml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function generateQrSvgSafe(payload: string, label?: string): { svg: string; dataUrl: string } {
+export function generateQrSvgSafe(
+  payload: string,
+  label?: string
+): { svg: string; dataUrl: string } {
   const hash = crypto.createHash('sha256').update(payload).digest();
   const size = 21;
   const cell = 6;
@@ -52,11 +55,7 @@ export function generateQrSvgSafe(payload: string, label?: string): { svg: strin
     const lr = r >= size - 7 ? r - (size - 7) : r;
     const lc = c >= size - 7 ? c - (size - 7) : c;
     return (
-      lr === 0 ||
-      lr === 6 ||
-      lc === 0 ||
-      lc === 6 ||
-      (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4)
+      lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4)
     );
   };
 
@@ -75,7 +74,9 @@ export function generateQrSvgSafe(payload: string, label?: string): { svg: strin
         dark = ((byteVal >> (bitIdx % 8)) & 1) === 1;
       }
       if (dark) {
-        rects.push(`<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" fill="#0f172a" />`);
+        rects.push(
+          `<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" fill="#0f172a" />`
+        );
       }
     }
   }
@@ -226,10 +227,15 @@ export function addApplianceMaintLog(input: {
 }): ApplianceMaintenanceLog {
   const applianceName = (input.applianceName || '').trim();
   if (!applianceName) throw new Error('Háztartási gép neve kötelező.');
-  const lastServicedAt = (input.lastServicedAt || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const lastServicedAt = (input.lastServicedAt || new Date().toISOString().slice(0, 10)).slice(
+    0,
+    10
+  );
   const intervalDays = Math.max(7, Math.round(Number(input.intervalDays) || 180));
   const nextMs = Date.parse(`${lastServicedAt}T12:00:00Z`) + intervalDays * 86_400_000;
-  const nextDueAt = Number.isFinite(nextMs) ? new Date(nextMs).toISOString().slice(0, 10) : lastServicedAt;
+  const nextDueAt = Number.isFinite(nextMs)
+    ? new Date(nextMs).toISOString().slice(0, 10)
+    : lastServicedAt;
 
   const entry: ApplianceMaintenanceLog = {
     id: `app-${crypto.randomUUID().slice(0, 8)}`,
@@ -256,7 +262,9 @@ export function markApplianceServicedToday(id: string): ApplianceMaintenanceLog 
     if (!item) return;
     const today = new Date().toISOString().slice(0, 10);
     item.lastServicedAt = today;
-    item.nextDueAt = new Date(Date.now() + item.intervalDays * 86_400_000).toISOString().slice(0, 10);
+    item.nextDueAt = new Date(Date.now() + item.intervalDays * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     item.updatedAt = new Date().toISOString();
     updated = item;
   });
@@ -340,7 +348,13 @@ export function addGiftBirthdayReminder(input: {
     nextEventDate: computeNextAnnualOccurrence(cleanMmdd),
     budgetHuf: input.budgetHuf ? Number(input.budgetHuf) : undefined,
     ideas: input.initialIdea?.trim()
-      ? [{ id: `gi-${crypto.randomUUID().slice(0, 6)}`, text: input.initialIdea.trim(), bought: false }]
+      ? [
+          {
+            id: `gi-${crypto.randomUUID().slice(0, 6)}`,
+            text: input.initialIdea.trim(),
+            bought: false,
+          },
+        ]
       : [],
     notes: input.notes?.trim() || undefined,
     createdAt: new Date().toISOString(),
@@ -361,7 +375,11 @@ export function toggleOrAddGiftIdea(
     const r = (st.giftBirthdayReminders || []).find((x) => x.id === reminderId);
     if (!r) return;
     if (opts.ideaText?.trim()) {
-      r.ideas.push({ id: `gi-${crypto.randomUUID().slice(0, 6)}`, text: opts.ideaText.trim(), bought: false });
+      r.ideas.push({
+        id: `gi-${crypto.randomUUID().slice(0, 6)}`,
+        text: opts.ideaText.trim(),
+        bought: false,
+      });
     }
     if (opts.toggleIdeaId) {
       const idea = r.ideas.find((i) => i.id === opts.toggleIdeaId);
@@ -387,7 +405,12 @@ export function addRoomQrInventoryItem(input: {
   if (!room || !itemName) throw new Error('Helyiség és tárgynév megadása kötelező.');
 
   const qrCodeId = `NS-QR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const payload = JSON.stringify({ qrCodeId, room, itemName, ts: new Date().toISOString().slice(0, 10) });
+  const payload = JSON.stringify({
+    qrCodeId,
+    room,
+    itemName,
+    ts: new Date().toISOString().slice(0, 10),
+  });
   const { svg, dataUrl } = generateQrSvgSafe(payload, `${room}: ${itemName}`);
 
   const item: RoomQrInventoryItem = {
@@ -455,7 +478,9 @@ export function addWarrantyItem(input: {
   return item;
 }
 
-export function listWarrantiesWithAlerts(nowMs = Date.now()): Array<
+export function listWarrantiesWithAlerts(
+  nowMs = Date.now()
+): Array<
   WarrantyTrackerItem & { daysRemaining: number; status: 'expired' | 'expiring_soon' | 'active' }
 > {
   return (getState().warrantyTrackerItems || []).map((w) => {
@@ -465,8 +490,8 @@ export function listWarrantiesWithAlerts(nowMs = Date.now()): Array<
       daysRemaining < 0
         ? 'expired'
         : daysRemaining <= Math.max(7, w.alertDaysBefore)
-        ? 'expiring_soon'
-        : 'active';
+          ? 'expiring_soon'
+          : 'active';
     return { ...w, daysRemaining, status };
   });
 }
@@ -558,7 +583,16 @@ export function createOrUpdateFamilyRoleProfile(input: {
 
   const defaultSectionsByRole: Record<FamilyMemberRole, string[]> = {
     owner: ['all'],
-    adult: ['calendar', 'shopping', 'appliances', 'pets', 'inventory', 'warranties', 'checklists', 'gifts'],
+    adult: [
+      'calendar',
+      'shopping',
+      'appliances',
+      'pets',
+      'inventory',
+      'warranties',
+      'checklists',
+      'gifts',
+    ],
     kid: ['calendar', 'homework', 'shopping', 'pets'],
     guest: ['calendar', 'shopping'],
   };
@@ -579,7 +613,9 @@ export function createOrUpdateFamilyRoleProfile(input: {
   updateState((st) => {
     st.familyRoleProfiles = [
       profile,
-      ...(st.familyRoleProfiles || []).filter((p) => p.displayName.toLowerCase() !== displayName.toLowerCase()),
+      ...(st.familyRoleProfiles || []).filter(
+        (p) => p.displayName.toLowerCase() !== displayName.toLowerCase()
+      ),
     ].slice(0, 15);
   });
   return profile;

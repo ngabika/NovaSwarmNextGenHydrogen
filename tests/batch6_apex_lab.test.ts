@@ -15,7 +15,7 @@ import {
   runLanSentinelAndSpeedtest,
   selectBestMeshNode,
   trustLanMacAddress,
-} from '../server/power/batch6ApexEngine';
+} from '../server/power/autonomyRulesEngine';
 import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 
 test('parseReminderDelayMs parses relative Hungarian/English expressions and HH:MM clock times', () => {
@@ -83,7 +83,10 @@ test('AutonomyRule engine matches thresholds and strictly enforces cooldown wind
 
   // Immediate re-evaluation must respect 15-minute cooldown
   const eval2 = await evaluateAutonomyRules({ cpuPercent: 95, ramPercent: 20 });
-  assert.equal(eval2.triggered.some((t) => t.ruleId === rule.id), false);
+  assert.equal(
+    eval2.triggered.some((t) => t.ruleId === rule.id),
+    false
+  );
 });
 
 test('Swarm Mesh selector prioritizes online GPU node with lowest latency and falls back cleanly', async () => {
@@ -123,7 +126,10 @@ test('Swarm Mesh selector prioritizes online GPU node with lowest latency and fa
       headers: { 'Content-Type': 'application/json' },
     })) as unknown as typeof fetch;
 
-  const rec = await dispatchSwarmMeshTask({ prompt: 'Teszteld a GPU-t', preferredRole: 'gpu_ollama' }, mockFetch);
+  const rec = await dispatchSwarmMeshTask(
+    { prompt: 'Teszteld a GPU-t', preferredRole: 'gpu_ollama' },
+    mockFetch
+  );
   assert.equal(rec.status, 'ok');
   assert.equal(rec.nodeName, 'RTX Workstation');
   assert.ok(rec.responsePreview.includes('Mesh GPU Válasz OK'));
@@ -138,7 +144,10 @@ test('LAN Sentinel, Trust MAC, Forensic Snapshot, and 1-Tap QuickMacro run clean
 
   const mockSpeedFetch = (async () =>
     new Response(new Uint8Array(64_000), { status: 200 })) as unknown as typeof fetch;
-  const net = await runLanSentinelAndSpeedtest({ runSpeedtest: true, notifyUnknown: false }, mockSpeedFetch);
+  const net = await runLanSentinelAndSpeedtest(
+    { runSpeedtest: true, notifyUnknown: false },
+    mockSpeedFetch
+  );
   assert.ok(net.record.checkedAt.length > 10);
   assert.ok(net.record.downloadMbps !== null && net.record.downloadMbps > 0);
 
@@ -159,9 +168,9 @@ test('LAN Sentinel, Trust MAC, Forensic Snapshot, and 1-Tap QuickMacro run clean
 
 test('Zero banned brand terms exist in Batch 6 modules', () => {
   const files = [
-    'server/power/batch6ApexEngine.ts',
-    'server/routes/universalV6Router.ts',
-    'src/components/Batch6ApexLabPanel.tsx',
+    'server/power/autonomyRulesEngine.ts',
+    'server/routes/autonomyRulesLabRouter.ts',
+    'src/components/AutonomyRulesLabPanel.tsx',
   ];
   const banned = /\b(marveen|openclaw|litellm|binance)\b/i;
   for (const rel of files) {

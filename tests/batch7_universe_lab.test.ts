@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { addPersistentMemory, mmrFilterMemories, searchMemories, stripAccents } from '../server/memory/vectorStore';
+import {
+  addPersistentMemory,
+  mmrFilterMemories,
+  searchMemories,
+  stripAccents,
+} from '../server/memory/vectorStore';
 import { estimateMigrationDryRun } from '../server/infra/sshHostMigrator';
 import {
   addFixedExpense,
@@ -19,8 +24,12 @@ import {
   processDueCountdownTimers,
   setOperatingMode,
   toggleFixedExpensePaid,
-} from '../server/power/batch7UniverseEngine';
-import { buildCompactLocalSystemPrompt, parseSelfHealingJson, withOllamaMutex } from '../server/providers/router';
+} from '../server/power/knowledgeOpsEngine';
+import {
+  buildCompactLocalSystemPrompt,
+  parseSelfHealingJson,
+  withOllamaMutex,
+} from '../server/providers/router';
 import { closeWalDatabaseForTests, runSqliteMaintenance } from '../server/state/sqliteWal';
 import {
   appendAuditLog,
@@ -194,8 +203,18 @@ test('Fuel log, Fixed expenses summary, Diff, Regex/Cron, and Scaffold helpers c
 
 test('Shadow Pattern Miner, SQLite quick_check, Extended Memory Diagnostics, Migration Dry-Run & Telegram HTML escape', () => {
   resetInMemoryStateForTests(createInitialState());
-  appendAuditLog({ type: 'system', sourceAgentId: 'a', sourceAgentName: 'A', message: 'ram tisztítás futott' });
-  appendAuditLog({ type: 'system', sourceAgentId: 'a', sourceAgentName: 'A', message: 'ram tisztítás futott' });
+  appendAuditLog({
+    type: 'system',
+    sourceAgentId: 'a',
+    sourceAgentName: 'A',
+    message: 'ram tisztítás futott',
+  });
+  appendAuditLog({
+    type: 'system',
+    sourceAgentId: 'a',
+    sourceAgentName: 'A',
+    message: 'ram tisztítás futott',
+  });
   appendUnifiedMessage({
     threadId: 'thread-main',
     senderType: 'user',
@@ -228,16 +247,22 @@ test('Shadow Pattern Miner, SQLite quick_check, Extended Memory Diagnostics, Mig
   assert.ok(dry.fileCount > 0);
   assert.ok(dry.totalMb >= 0);
 
-  assert.equal(escapeTelegramHtml('<script>&"test"</script>'), '&lt;script&gt;&amp;"test"&lt;/script&gt;');
+  assert.equal(
+    escapeTelegramHtml('<script>&"test"</script>'),
+    '&lt;script&gt;&amp;"test"&lt;/script&gt;'
+  );
 });
 
 test('Zero banned brand terms exist anywhere in Batch 7 files', () => {
   const files = [
-    'server/power/batch7UniverseEngine.ts',
-    'server/routes/universalV7Router.ts',
-    'src/components/Batch7UniverseLabPanel.tsx',
+    'server/power/knowledgeOpsEngine.ts',
+    'server/routes/knowledgeDecisionsLabRouter.ts',
+    'src/components/KnowledgeOpsLabPanel.tsx',
   ];
-  const banned = new RegExp(['marv' + 'een', 'open' + 'claw', 'lite' + 'llm', 'bin' + 'ance'].join('|'), 'i');
+  const banned = new RegExp(
+    ['marv' + 'een', 'open' + 'claw', 'lite' + 'llm', 'bin' + 'ance'].join('|'),
+    'i'
+  );
   for (const rel of files) {
     const content = fs.readFileSync(rel, 'utf8');
     assert.equal(banned.test(content), false, `Banned term found in ${rel}`);

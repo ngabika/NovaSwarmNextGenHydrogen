@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "lifeAndFinanceStudio" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'lifeAndFinanceStudio' });
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -60,7 +61,11 @@ export function wrangleStructuredData(input: {
 
     if (input.filterField && input.filterValue) {
       const needle = input.filterValue.toLowerCase();
-      rows = rows.filter((r) => String(r[input.filterField!] ?? '').toLowerCase().includes(needle));
+      rows = rows.filter((r) =>
+        String(r[input.filterField!] ?? '')
+          .toLowerCase()
+          .includes(needle)
+      );
     }
 
     const colSet = new Set<string>();
@@ -138,10 +143,12 @@ export function generateChartSvg(params: {
       angle += slice;
       return `<path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large},1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${colors[i % colors.length]}" />`;
     });
-    const legend = safeLabels.slice(0, 6).map(
-      (lbl, i) =>
-        `<rect x="275" y="${65 + i * 28}" width="12" height="12" fill="${colors[i % colors.length]}" rx="2"/><text x="295" y="${75 + i * 28}" font-size="12" fill="#334155">${lbl}: ${safeVals[i] ?? 0}</text>`
-    );
+    const legend = safeLabels
+      .slice(0, 6)
+      .map(
+        (lbl, i) =>
+          `<rect x="275" y="${65 + i * 28}" width="12" height="12" fill="${colors[i % colors.length]}" rx="2"/><text x="295" y="${75 + i * 28}" font-size="12" fill="#334155">${lbl}: ${safeVals[i] ?? 0}</text>`
+      );
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#f8fafc" rx="10"/><text x="20" y="30" font-size="16" font-weight="bold" fill="#0f172a">${safeTitle}</text>${paths.join('')}${legend.join('')}</svg>`;
   }
 
@@ -428,10 +435,20 @@ export function batchRenameFiles(params: {
   findRegex: string;
   replaceWith: string;
   apply?: boolean;
-}): { ok: boolean; previews: Array<{ from: string; to: string }>; appliedCount: number; error?: string } {
+}): {
+  ok: boolean;
+  previews: Array<{ from: string; to: string }>;
+  appliedCount: number;
+  error?: string;
+} {
   const dir = path.resolve(process.cwd(), params.directory.replace(/^\/+/, ''));
   if (!dir.startsWith(process.cwd()) || !fs.existsSync(dir)) {
-    return { ok: false, previews: [], appliedCount: 0, error: 'Érvénytelen vagy nem létező könyvtár.' };
+    return {
+      ok: false,
+      previews: [],
+      appliedCount: 0,
+      error: 'Érvénytelen vagy nem létező könyvtár.',
+    };
   }
   const rx = new RegExp(params.findRegex, 'g');
   const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
@@ -453,7 +470,14 @@ export function batchRenameFiles(params: {
 
 /** Ú90: Smart Text Transformer + Clipboard History */
 export function transformTextUtility(params: {
-  mode: 'json_pretty' | 'json_minify' | 'sql_format' | 'base64_encode' | 'base64_decode' | 'jwt_decode' | 'sha256';
+  mode:
+    | 'json_pretty'
+    | 'json_minify'
+    | 'sql_format'
+    | 'base64_encode'
+    | 'base64_decode'
+    | 'jwt_decode'
+    | 'sha256';
   input: string;
   saveToClipboard?: boolean;
 }): { ok: boolean; output: string; clipItem?: ClipboardHistoryItem } {
@@ -468,7 +492,10 @@ export function transformTextUtility(params: {
         break;
       case 'sql_format':
         output = params.input
-          .replace(/\b(SELECT|FROM|WHERE|JOIN|LEFT JOIN|INNER JOIN|GROUP BY|ORDER BY|HAVING|LIMIT|INSERT INTO|VALUES|UPDATE|SET)\b/gi, '\n$1')
+          .replace(
+            /\b(SELECT|FROM|WHERE|JOIN|LEFT JOIN|INNER JOIN|GROUP BY|ORDER BY|HAVING|LIMIT|INSERT INTO|VALUES|UPDATE|SET)\b/gi,
+            '\n$1'
+          )
           .trim();
         break;
       case 'base64_encode':
@@ -529,7 +556,11 @@ export function addCrmContact(input: Partial<CrmContact> & { name: string }): Cr
 }
 
 /** Ú99: Package Tracker */
-export function addPackageOrder(input: { trackingNumber: string; carrier: string; title: string }): PackageOrder {
+export function addPackageOrder(input: {
+  trackingNumber: string;
+  carrier: string;
+  title: string;
+}): PackageOrder {
   const order: PackageOrder = {
     id: `pkg-${crypto.randomUUID().slice(0, 6)}`,
     trackingNumber: input.trackingNumber.trim(),
@@ -589,7 +620,10 @@ export function resolveSharedPortalResource(token: string): {
   if (link.resourceType === 'report') {
     return { link, payload: s.researchReports.find((r) => r.id === link.resourceId) || null };
   }
-  return { link, payload: s.sharedLists.find((l) => l.id === link.resourceId) || s.sharedLists[0] || null };
+  return {
+    link,
+    payload: s.sharedLists.find((l) => l.id === link.resourceId) || s.sharedLists[0] || null,
+  };
 }
 
 /** Ú106: Academic Paper Search (CrossRef / arXiv API) */
@@ -668,7 +702,12 @@ export async function archiveBookmarkUrl(url: string, tags: string[] = []): Prom
 }
 
 /** Ú113-Ú115: Home Inventory, Meal Planner -> /lista Sync, Vehicle Maintenance */
-export function addHomeInventoryItem(input: { name: string; quantity: number; unit: string; category?: string }): HomeInventoryItem {
+export function addHomeInventoryItem(input: {
+  name: string;
+  quantity: number;
+  unit: string;
+  category?: string;
+}): HomeInventoryItem {
   const item: HomeInventoryItem = {
     id: `inv-${crypto.randomUUID().slice(0, 6)}`,
     name: input.name.trim(),
@@ -697,7 +736,11 @@ export function addMealAndSyncShoppingList(input: {
   updateState((s) => {
     s.mealPlan.unshift(meal);
   });
-  const pantryNames = new Set(getState().homeInventory.filter((i) => i.quantity > 0).map((i) => i.name.toLowerCase()));
+  const pantryNames = new Set(
+    getState()
+      .homeInventory.filter((i) => i.quantity > 0)
+      .map((i) => i.name.toLowerCase())
+  );
   let addedItems = 0;
   for (const ing of meal.ingredients) {
     if (!pantryNames.has(ing.toLowerCase())) {
@@ -731,7 +774,13 @@ export function addVehicleMaintenanceItem(input: {
 /** Ú136: Color Palette & WCAG 2.1 Contrast Ratio Checker */
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0');
   const num = parseInt(full.slice(0, 6), 16);
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
@@ -744,7 +793,10 @@ function relLuminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
-export function checkWcagContrast(fgHex: string, bgHex: string): {
+export function checkWcagContrast(
+  fgHex: string,
+  bgHex: string
+): {
   fg: string;
   bg: string;
   ratio: number;
@@ -804,10 +856,16 @@ export function computeVatAndCompound(params: {
   };
 }
 
-export function upsertBudgetEnvelope(input: { category: string; monthlyLimit: number; spent?: number }): BudgetEnvelope {
+export function upsertBudgetEnvelope(input: {
+  category: string;
+  monthlyLimit: number;
+  spent?: number;
+}): BudgetEnvelope {
   let saved!: BudgetEnvelope;
   updateState((s) => {
-    const existing = s.budgetEnvelopes.find((e) => e.category.toLowerCase() === input.category.trim().toLowerCase());
+    const existing = s.budgetEnvelopes.find(
+      (e) => e.category.toLowerCase() === input.category.trim().toLowerCase()
+    );
     if (existing) {
       existing.monthlyLimit = Number(input.monthlyLimit) || 0;
       if (typeof input.spent === 'number') existing.spent = input.spent;
@@ -827,7 +885,11 @@ export function upsertBudgetEnvelope(input: { category: string; monthlyLimit: nu
 }
 
 /** Ú147: Live Currency Exchange Converter (EKB / Frankfurter API with graceful fallback) */
-export async function convertCurrencyLive(amount: number, from: string, to: string): Promise<{
+export async function convertCurrencyLive(
+  amount: number,
+  from: string,
+  to: string
+): Promise<{
   ok: boolean;
   amount: number;
   from: string;
@@ -871,7 +933,13 @@ export async function convertCurrencyLive(amount: number, from: string, to: stri
       date: data.date || new Date().toISOString().slice(0, 10),
     };
   } catch {
-    const refRatesPerEur: Record<string, number> = { EUR: 1, HUF: 400, USD: 1.08, GBP: 0.85, CHF: 0.94 };
+    const refRatesPerEur: Record<string, number> = {
+      EUR: 1,
+      HUF: 400,
+      USD: 1.08,
+      GBP: 0.85,
+      CHF: 0.94,
+    };
     const eurVal = amount / (refRatesPerEur[f] || 1);
     const converted = eurVal * (refRatesPerEur[t] || 1);
     return {

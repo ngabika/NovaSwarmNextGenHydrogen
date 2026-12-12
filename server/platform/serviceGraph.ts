@@ -133,7 +133,10 @@ export function resolveServiceDependencyGraph(
 
   const visitedSet = new Set(startupOrder);
   const cycleNodes = nodes.filter((n) => !visitedSet.has(n.id)).map((n) => n.id);
-  const totalEstimatedRamMb = nodes.reduce((sum, n) => sum + (n.status === 'disabled' ? 0 : n.estimatedRamMb), 0);
+  const totalEstimatedRamMb = nodes.reduce(
+    (sum, n) => sum + (n.status === 'disabled' ? 0 : n.estimatedRamMb),
+    0
+  );
 
   return {
     hasCycle: cycleNodes.length > 0,

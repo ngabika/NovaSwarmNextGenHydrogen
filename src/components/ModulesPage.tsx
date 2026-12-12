@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Cpu, Eye, EyeOff, Flag, Lock, RotateCcw, Search, Sliders } from 'lucide-react';
+import {
+  AlertTriangle,
+  Cpu,
+  Eye,
+  EyeOff,
+  Flag,
+  Lock,
+  RotateCcw,
+  Search,
+  Sliders,
+} from 'lucide-react';
 import type { FeatureFlagConfig, FeatureFlagStage, ModuleResourceBudget } from '../../shared/types';
 import { MODULE_DEFINITIONS, MAIN_MENUS } from '../featureManifest';
 import { useLocale } from '../locales/translations';
@@ -35,12 +45,23 @@ export const ModulesPage: React.FC<Props> = ({
   useEffect(() => {
     void fetch('/api/platform/status')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { budget?: { budgets?: ModuleResourceBudget[]; lowRamPiMode?: boolean; ramTotalMb?: number }; lazy?: { loaded?: string[] } } | null) => {
-        if (d?.budget?.budgets) setBudgets(d.budget.budgets);
-        if (typeof d?.budget?.lowRamPiMode === 'boolean') setLowRamPiMode(d.budget.lowRamPiMode);
-        if (typeof d?.budget?.ramTotalMb === 'number') setRamTotalMb(d.budget.ramTotalMb);
-        if (d?.lazy?.loaded) setLoadedModules(d.lazy.loaded);
-      })
+      .then(
+        (
+          d: {
+            budget?: {
+              budgets?: ModuleResourceBudget[];
+              lowRamPiMode?: boolean;
+              ramTotalMb?: number;
+            };
+            lazy?: { loaded?: string[] };
+          } | null
+        ) => {
+          if (d?.budget?.budgets) setBudgets(d.budget.budgets);
+          if (typeof d?.budget?.lowRamPiMode === 'boolean') setLowRamPiMode(d.budget.lowRamPiMode);
+          if (typeof d?.budget?.ramTotalMb === 'number') setRamTotalMb(d.budget.ramTotalMb);
+          if (d?.lazy?.loaded) setLoadedModules(d.lazy.loaded);
+        }
+      )
       .catch(() => {});
 
     void fetch('/api/platform/flags')
@@ -170,7 +191,11 @@ export const ModulesPage: React.FC<Props> = ({
                           : 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-900 hover:opacity-90'
                       }`}
                     >
-                      {isHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {isHidden ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
                       {isHidden ? tx('Elrejtett') : tx('Látható')}
                     </button>
                   )}
@@ -206,7 +231,10 @@ export const ModulesPage: React.FC<Props> = ({
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-[11px] flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-200">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      {tx('Figyelem: magas RAM igény ({0} MB). Biztosan megjeleníted?', budget?.ramMb ?? 150)}
+                      {tx(
+                        'Figyelem: magas RAM igény ({0} MB). Biztosan megjeleníted?',
+                        budget?.ramMb ?? 150
+                      )}
                     </span>
                     <div className="flex gap-1.5">
                       <button
@@ -273,7 +301,9 @@ export const ModulesPage: React.FC<Props> = ({
               >
                 <div className="min-w-0">
                   <div className="font-mono font-semibold truncate">{fl.id}</div>
-                  {fl.description && <div className="text-[11px] text-slate-500 truncate">{fl.description}</div>}
+                  {fl.description && (
+                    <div className="text-[11px] text-slate-500 truncate">{fl.description}</div>
+                  )}
                 </div>
                 <select
                   value={fl.stage}
@@ -292,7 +322,11 @@ export const ModulesPage: React.FC<Props> = ({
                       setFlags((prev) =>
                         prev.map((item) =>
                           item.id === fl.id
-                            ? { ...item, stage, rolloutPct: stage === 'off' ? 0 : stage === 'beta' ? 50 : 100 }
+                            ? {
+                                ...item,
+                                stage,
+                                rolloutPct: stage === 'off' ? 0 : stage === 'beta' ? 50 : 100,
+                              }
                             : item
                         )
                       );
@@ -312,4 +346,3 @@ export const ModulesPage: React.FC<Props> = ({
     </div>
   );
 };
-

@@ -23,6 +23,10 @@ describe('UI copy cleanliness (no developer markers in user-visible manifest str
         }
       }
     }
-    assert.deepEqual(offenders, [], `Found developer markers in user-visible manifest text:\n${offenders.join('\n')}`);
+    assert.deepEqual(
+      offenders,
+      [],
+      `Found developer markers in user-visible manifest text:\n${offenders.join('\n')}`
+    );
   });
 });

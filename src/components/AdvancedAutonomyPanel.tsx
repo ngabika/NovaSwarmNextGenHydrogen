@@ -117,7 +117,9 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
             {tx('Haladó Autonómia, Öngyógyítás & Tanulási Központ')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Szokás-alapú szabályok, önjavítás, A/B kísérletek, terv-előnézet, kockázati figyelmeztető, napi tanulságok, checkpointok és költség-autopilóta')}
+            {tx(
+              'Szokás-alapú szabályok, önjavítás, A/B kísérletek, terv-előnézet, kockázati figyelmeztető, napi tanulságok, checkpointok és költség-autopilóta'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -140,7 +142,7 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
               }
             }}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 ${
-              settings?.riskBasedPostAlertInFullMode ?? true
+              (settings?.riskBasedPostAlertInFullMode ?? true)
                 ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-700'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
             }`}
@@ -196,9 +198,14 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-2 max-h-52 overflow-y-auto">
             {(data?.habitRuleSuggestions || []).map((sug) => (
-              <div key={sug.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={sug.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
+              >
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-900 dark:text-slate-100">{sug.patternTitle}</div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {sug.patternTitle}
+                  </div>
                   <div className="text-[11px] text-slate-500">
                     {sug.proposedAction} · {sug.confidencePct}% · {sug.status}
                   </div>
@@ -238,7 +245,9 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
             ))}
             {(data?.habitRuleSuggestions || []).length === 0 && (
               <div className="text-xs text-slate-500">
-                {tx('Még nincs automatizmus-javaslat. Gyakori eszközműveletek után futtasd az elemzést.')}
+                {tx(
+                  'Még nincs automatizmus-javaslat. Gyakori eszközműveletek után futtasd az elemzést.'
+                )}
               </div>
             )}
           </div>
@@ -268,11 +277,20 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-2 max-h-52 overflow-y-auto">
             {(data?.selfHealingProposals || []).map((p) => (
-              <div key={p.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={p.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
+              >
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-900 dark:text-slate-100">{p.ruleName}</div>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300">{p.detectedIssue}</div>
-                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400">{p.proposedFixSummary} ({p.status})</div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {p.ruleName}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                    {p.detectedIssue}
+                  </div>
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    {p.proposedFixSummary} ({p.status})
+                  </div>
                 </div>
                 {p.status === 'open' && (
                   <button
@@ -356,10 +374,15 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-2 max-h-40 overflow-y-auto">
             {(data?.autonomyExperiments || []).slice(0, 4).map((e) => (
-              <div key={e.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs">
+              <div
+                key={e.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs"
+              >
                 <div className="flex justify-between font-semibold">
                   <span>{e.name}</span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400">{tx('Győztes')}: {e.winner}</span>
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                    {tx('Győztes')}: {e.winner}
+                  </span>
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-300">{e.rationale}</div>
               </div>
@@ -410,30 +433,41 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
             rows={2}
             value={planStepsText}
             onChange={(e) => setPlanStepsText(e.target.value)}
-            placeholder={tx('Lépések soronként (üresen automatikusan generál biztonságos 3 lépést)')}
+            placeholder={tx(
+              'Lépések soronként (üresen automatikusan generál biztonságos 3 lépést)'
+            )}
             className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
           />
           <div className="space-y-2 max-h-36 overflow-y-auto">
             {(data?.actionPlanPreviews || []).slice(0, 3).map((pl) => (
-              <div key={pl.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={pl.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{pl.operationTitle}</div>
                   <div className="text-[11px] font-mono text-slate-500">
-                    {pl.steps.length} {tx('lépés')} · {pl.overallRisk} · ~{pl.estimatedDurationSec}s · ${pl.estimatedCostUsd}
+                    {pl.steps.length} {tx('lépés')} · {pl.overallRisk} · ~{pl.estimatedDurationSec}s
+                    · ${pl.estimatedCostUsd}
                   </div>
                 </div>
                 {!pl.approvedToExecute ? (
                   <button
                     type="button"
                     onClick={() =>
-                      void runPost(`app-pl-${pl.id}`, `/api/batch09/autonomy/action-plans/${pl.id}/approve`)
+                      void runPost(
+                        `app-pl-${pl.id}`,
+                        `/api/batch09/autonomy/action-plans/${pl.id}/approve`
+                      )
                     }
                     className="px-2.5 py-1 text-[11px] bg-emerald-700 text-white rounded"
                   >
                     {tx('Jóváhagy')}
                   </button>
                 ) : (
-                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">{tx('JÓVÁHAGYVA')}</span>
+                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                    {tx('JÓVÁHAGYVA')}
+                  </span>
                 )}
               </div>
             ))}
@@ -484,7 +518,10 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {(data?.riskPostActionAlerts || []).slice(0, 5).map((al) => (
-              <div key={al.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex justify-between items-center gap-2">
+              <div
+                key={al.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex justify-between items-center gap-2"
+              >
                 <div className="min-w-0">
                   <div className="font-semibold">{al.actionSummary}</div>
                   <div className="text-[11px] font-mono text-slate-500">
@@ -494,7 +531,9 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
                 {!al.acknowledged && (
                   <button
                     type="button"
-                    onClick={() => void runPost(`ack-${al.id}`, `/api/batch09/autonomy/risk-alerts/${al.id}/ack`)}
+                    onClick={() =>
+                      void runPost(`ack-${al.id}`, `/api/batch09/autonomy/risk-alerts/${al.id}/ack`)
+                    }
                     className="px-2 py-0.5 text-[11px] border border-slate-300 dark:border-slate-700 rounded"
                   >
                     {tx('Nyugtáz')}
@@ -529,10 +568,15 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {(data?.dailyLessonsLearned || []).slice(0, 3).map((d) => (
-              <div key={d.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1">
+              <div
+                key={d.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1"
+              >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">{d.headline}</div>
                 {d.lessons.map((l, i) => (
-                  <div key={i} className="text-[11px] text-slate-600 dark:text-slate-300">• {l}</div>
+                  <div key={i} className="text-[11px] text-slate-600 dark:text-slate-300">
+                    • {l}
+                  </div>
                 ))}
               </div>
             ))}
@@ -564,7 +608,10 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
                   '/api/batch09/autonomy/checkpoints',
                   {
                     taskName: cpName,
-                    steps: cpStepsText.split('\n').map((s) => s.trim()).filter(Boolean),
+                    steps: cpStepsText
+                      .split('\n')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                   },
                   tx('Checkpoint elmentve.')
                 );
@@ -577,7 +624,10 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {(data?.taskCheckpoints || []).slice(0, 4).map((cp) => (
-              <div key={cp.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex justify-between items-center gap-2">
+              <div
+                key={cp.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex justify-between items-center gap-2"
+              >
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{cp.taskName}</div>
                   <div className="text-[11px] font-mono text-slate-500">
@@ -587,7 +637,12 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
                 {cp.status !== 'completed' && (
                   <button
                     type="button"
-                    onClick={() => void runPost(`res-${cp.id}`, `/api/batch09/autonomy/checkpoints/${cp.id}/resume`)}
+                    onClick={() =>
+                      void runPost(
+                        `res-${cp.id}`,
+                        `/api/batch09/autonomy/checkpoints/${cp.id}/resume`
+                      )
+                    }
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-slate-900 text-white rounded shrink-0"
                   >
                     <Play className="h-3 w-3" />
@@ -637,10 +692,19 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {(data?.resourceScheduleDecisions || []).slice(0, 4).map((d) => (
-              <div key={d.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs">
+              <div
+                key={d.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs"
+              >
                 <div className="flex justify-between font-semibold">
                   <span>{d.jobName}</span>
-                  <span className={d.decision === 'run_now' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                  <span
+                    className={
+                      d.decision === 'run_now'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }
+                  >
                     {d.decision === 'run_now' ? tx('INDÍTHATÓ') : tx('ELHALASZTVA')}
                   </span>
                 </div>
@@ -674,10 +738,17 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
           </div>
           <div className="space-y-1.5 max-h-44 overflow-y-auto">
             {(data?.costEfficiencyAdvices || []).map((adv) => (
-              <div key={adv.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1">
+              <div
+                key={adv.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1"
+              >
                 <div className="flex justify-between font-semibold">
-                  <span>{adv.currentModel} → {adv.recommendedModel}</span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400">-${adv.estimatedDailySavingsUsd}/nap</span>
+                  <span>
+                    {adv.currentModel} → {adv.recommendedModel}
+                  </span>
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                    -${adv.estimatedDailySavingsUsd}/nap
+                  </span>
                 </div>
                 <div className="text-[11px] text-slate-500">{adv.rationale}</div>
                 {adv.status === 'open' && (
@@ -727,9 +798,16 @@ export const AdvancedAutonomyPanel: React.FC<Props> = ({ settings, onRefreshStat
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {(data?.weeklyEvaluations || []).slice(0, 4).map((rep) => (
-            <div key={rep.id} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1 font-mono tabular-nums">
-              <div className="font-semibold text-slate-900 dark:text-slate-100">{rep.createdAt.slice(0, 10)}</div>
-              <div>{tx('Siker')}: {rep.successRatePct}% · {rep.verifiedTasks} OK</div>
+            <div
+              key={rep.id}
+              className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1 font-mono tabular-nums"
+            >
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {rep.createdAt.slice(0, 10)}
+              </div>
+              <div>
+                {tx('Siker')}: {rep.successRatePct}% · {rep.verifiedTasks} OK
+              </div>
               <div className="text-[11px] text-slate-500">
                 ${rep.avgCostPerTaskUsd.toFixed(4)}/{tx('feladat')} · {rep.avgDurationMs ?? 0}ms
               </div>

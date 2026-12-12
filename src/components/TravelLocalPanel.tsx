@@ -37,12 +37,20 @@ interface TravelOverviewData {
     todayHolidayName: string | null;
     todayIsWorkday: boolean;
     holidays: Array<{ date: string; name: string; weekdayHu: string; isWeekend: boolean }>;
-    longWeekends: Array<{ startDate: string; endDate: string; daysCount: number; holidayName: string }>;
+    longWeekends: Array<{
+      startDate: string;
+      endDate: string;
+      daysCount: number;
+      holidayName: string;
+    }>;
   };
   fuelPrices: FuelPriceWatchRecord[];
   packingChecklists: TripPackingChecklist[];
   vehicleMaintenance: Array<
-    VehicleMaintenanceItem & { daysRemaining: number | null; alertLevel: 'done' | 'overdue' | 'due_30d' | 'ok' }
+    VehicleMaintenanceItem & {
+      daysRemaining: number | null;
+      alertLevel: 'done' | 'overdue' | 'due_30d' | 'ok';
+    }
   >;
   localEvents: LocalEventItem[];
   astronomy: {
@@ -58,9 +66,12 @@ interface TravelOverviewData {
   tripSplitGroups: TripCostSplitGroup[];
 }
 
-type TravelSection = 'weather_astro_holidays' | 'transit_route' | 'fuel_vehicle_packing' | 'events_splits';
+type TravelSection =
+  'weather_astro_holidays' | 'transit_route' | 'fuel_vehicle_packing' | 'events_splits';
 
-export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({ onRefreshState }) => {
+export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
+  onRefreshState,
+}) => {
   const { tx, intlLocale } = useLocale();
   const [section, setSection] = useState<TravelSection>('weather_astro_holidays');
   const [data, setData] = useState<TravelOverviewData | null>(null);
@@ -94,7 +105,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
 
   const [vehName, setVehName] = useState('Családi autó');
   const [vehTask, setVehTask] = useState('Műszaki vizsga');
-  const [vehDueDate, setVehDueDate] = useState(() => new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10));
+  const [vehDueDate, setVehDueDate] = useState(() =>
+    new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+  );
   const [vehDueKm, setVehDueKm] = useState('120000');
 
   // F158 & F160
@@ -183,7 +196,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
           <div className="text-[11px] text-slate-500">{tx('Aktív város időjárása')}</div>
           <div className="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">
-            {latestWeather ? `${latestWeather.city}: ${latestWeather.currentTempC}°C` : tx('Nincs lekérdezve')}
+            {latestWeather
+              ? `${latestWeather.city}: ${latestWeather.currentTempC}°C`
+              : tx('Nincs lekérdezve')}
           </div>
           <div className="text-[11px] text-slate-500 mt-1 truncate">
             {latestWeather ? latestWeather.conditionSummary : tx('Nyisd meg az előrejelzést')}
@@ -204,8 +219,8 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
             {holidays?.todayIsHoliday
               ? holidays.todayHolidayName || tx('Ünnepnap')
               : holidays?.todayIsWorkday
-              ? tx('Munkanap')
-              : tx('Hétvége / pihenőnap')}
+                ? tx('Munkanap')
+                : tx('Hétvége / pihenőnap')}
           </div>
           <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
             {tx('Hosszú hétvégék:')} {holidays?.longWeekends.length ?? 0}
@@ -217,7 +232,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
             {data?.transitWatchItems.length ?? 0} / {data?.vehicleMaintenance.length ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {data?.fuelPrices?.[0] ? `95: ${data.fuelPrices[0].fuel95Huf} Ft` : tx('Üzemanyagár várakozik')}
+            {data?.fuelPrices?.[0]
+              ? `95: ${data.fuelPrices[0].fuel95Huf} Ft`
+              : tx('Üzemanyagár várakozik')}
           </div>
         </div>
       </div>
@@ -226,10 +243,26 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
       <div className="flex flex-wrap gap-1.5 bg-white border border-slate-200 rounded-xl p-2">
         {(
           [
-            { id: 'weather_astro_holidays', label: tx('Időjárás, Nap/Hold & Ünnepek'), icon: <CloudSun className="h-3.5 w-3.5" /> },
-            { id: 'transit_route', label: tx('MÁV/BKK & Útvonal'), icon: <Train className="h-3.5 w-3.5" /> },
-            { id: 'fuel_vehicle_packing', label: tx('Üzemanyag, Autó & Csomaglista'), icon: <Car className="h-3.5 w-3.5" /> },
-            { id: 'events_splits', label: tx('Helyi Események & Költségosztó'), icon: <Users className="h-3.5 w-3.5" /> },
+            {
+              id: 'weather_astro_holidays',
+              label: tx('Időjárás, Nap/Hold & Ünnepek'),
+              icon: <CloudSun className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'transit_route',
+              label: tx('MÁV/BKK & Útvonal'),
+              icon: <Train className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'fuel_vehicle_packing',
+              label: tx('Üzemanyag, Autó & Csomaglista'),
+              icon: <Car className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'events_splits',
+              label: tx('Helyi Események & Költségosztó'),
+              icon: <Users className="h-3.5 w-3.5" />,
+            },
           ] as const
         ).map((item) => (
           <button
@@ -247,7 +280,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {/* SECTION 1: Weather, Solar/Lunar, Holidays */}
@@ -263,7 +298,11 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await postJson('/api/batch07/travel/weather', { city: weatherCity }, tx('Időjárás-előrejelzés frissítve.'));
+                await postJson(
+                  '/api/batch07/travel/weather',
+                  { city: weatherCity },
+                  tx('Időjárás-előrejelzés frissítve.')
+                );
               }}
               className="flex flex-wrap gap-2"
             >
@@ -293,8 +332,8 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                         al.severity === 'red' || al.severity === 'orange'
                           ? 'bg-red-50 border-red-200 text-red-900'
                           : al.severity === 'yellow'
-                          ? 'bg-amber-50 border-amber-200 text-amber-900'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            ? 'bg-amber-50 border-amber-200 text-amber-900'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-900'
                       }`}
                     >
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -306,8 +345,13 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {latestWeather.forecast7d.slice(0, 4).map((day) => (
-                    <div key={day.date} className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
-                      <div className="font-mono text-[11px] text-slate-500">{day.date.slice(5)}</div>
+                    <div
+                      key={day.date}
+                      className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    >
+                      <div className="font-mono text-[11px] text-slate-500">
+                        {day.date.slice(5)}
+                      </div>
                       <div className="font-semibold text-slate-900 tabular-nums mt-0.5">
                         {day.minC}° / {day.maxC}°C
                       </div>
@@ -317,7 +361,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500">{tx('Kérj le egy magyar várost a 7 napos előrejelzéshez.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Kérj le egy magyar várost a 7 napos előrejelzéshez.')}
+              </p>
             )}
           </div>
 
@@ -338,19 +384,26 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                     </div>
                     <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                       <div className="text-[11px] text-slate-500">{tx('Nappal hossza')}</div>
-                      <div className="font-semibold tabular-nums mt-0.5">{astro.daylightHours} ó</div>
+                      <div className="font-semibold tabular-nums mt-0.5">
+                        {astro.daylightHours} ó
+                      </div>
                     </div>
                     <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-1.5">
                       <Moon className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                       <div>
                         <div className="font-semibold">{astro.moonPhaseNameHu}</div>
-                        <div className="text-[11px] text-slate-500 tabular-nums">{astro.moonIlluminationPct}%</div>
+                        <div className="text-[11px] text-slate-500 tabular-nums">
+                          {astro.moonIlluminationPct}%
+                        </div>
                       </div>
                     </div>
                   </div>
                   <div className="space-y-1">
                     {astro.upcomingAstronomyEvents.map((ev) => (
-                      <div key={`${ev.date}-${ev.name}`} className="flex justify-between gap-2 p-2 bg-slate-50 rounded border border-slate-200">
+                      <div
+                        key={`${ev.date}-${ev.name}`}
+                        className="flex justify-between gap-2 p-2 bg-slate-50 rounded border border-slate-200"
+                      >
                         <span className="font-medium text-slate-800">{ev.name}</span>
                         <span className="font-mono text-slate-500 shrink-0">{ev.date}</span>
                       </div>
@@ -368,7 +421,10 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
               {holidays && (
                 <div className="space-y-2 text-xs max-h-52 overflow-y-auto">
                   {holidays.longWeekends.map((lw) => (
-                    <div key={`${lw.startDate}-${lw.holidayName}`} className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg flex justify-between gap-2">
+                    <div
+                      key={`${lw.startDate}-${lw.holidayName}`}
+                      className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg flex justify-between gap-2"
+                    >
                       <span className="font-medium text-emerald-950">{lw.holidayName}</span>
                       <span className="font-mono text-emerald-800 shrink-0">
                         {lw.startDate} → {lw.endDate} ({lw.daysCount} d)
@@ -376,7 +432,10 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                     </div>
                   ))}
                   {holidays.holidays.map((h) => (
-                    <div key={h.date} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2">
+                    <div
+                      key={h.date}
+                      className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2"
+                    >
                       <span>{h.name}</span>
                       <span className="font-mono text-slate-500 shrink-0">
                         {h.date} ({h.weekdayHu})
@@ -481,7 +540,10 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 <p className="text-xs text-slate-500">{tx('Nincs felvett járatfigyelő.')}</p>
               ) : (
                 data!.transitWatchItems.map((t) => (
-                  <div key={t.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={t.id}
+                    className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs"
+                  >
                     <div>
                       <div className="font-semibold text-slate-900">
                         [{t.operator}] {t.lineOrTrain} · {t.routeLabel}
@@ -565,14 +627,20 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 placeholder={tx('Tartalék (perc)')}
                 className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('Indulási terv számítása')}
               </button>
             </form>
 
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {(data?.routeSuggestions || []).map((r) => (
-                <div key={r.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+                <div
+                  key={r.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                >
                   <div className="font-semibold text-slate-900">
                     {r.origin} → {r.destination} ({r.distanceKm} km · {r.totalMinutes} min)
                   </div>
@@ -598,7 +666,11 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 e.preventDefault();
                 await postJson(
                   '/api/batch07/travel/fuel',
-                  { fuel95Huf: Number(fuel95), dieselHuf: Number(fuelDiesel), stationLabel: fuelStation },
+                  {
+                    fuel95Huf: Number(fuel95),
+                    dieselHuf: Number(fuelDiesel),
+                    stationLabel: fuelStation,
+                  },
                   tx('Üzemanyagár rögzítve.')
                 );
               }}
@@ -630,15 +702,23 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 placeholder={tx('Állomás vagy város')}
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('Ár rögzítése')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.fuelPrices || []).map((f) => (
-                <div key={f.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2">
+                <div
+                  key={f.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2"
+                >
                   <div>
-                    <div className="font-semibold tabular-nums">95: {f.fuel95Huf} Ft · D: {f.dieselHuf} Ft</div>
+                    <div className="font-semibold tabular-nums">
+                      95: {f.fuel95Huf} Ft · D: {f.dieselHuf} Ft
+                    </div>
                     <div className="text-[11px] text-slate-500">{f.stationLabel}</div>
                   </div>
                   <span className="font-mono text-[11px] text-slate-600">
@@ -704,15 +784,23 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
                 />
               </div>
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Emlékeztető')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.vehicleMaintenance || []).map((v) => (
-                <div key={v.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2">
+                <div
+                  key={v.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2"
+                >
                   <div>
-                    <div className={`font-semibold ${v.done ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                    <div
+                      className={`font-semibold ${v.done ? 'line-through text-slate-400' : 'text-slate-900'}`}
+                    >
                       {v.vehicleOrAsset}: {v.task}
                     </div>
                     <div className="text-[11px] font-mono text-slate-500">
@@ -722,7 +810,11 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   <button
                     type="button"
                     onClick={() =>
-                      void patchJson(`/api/batch07/travel/vehicles/${v.id}/toggle`, {}, tx('Állapot frissítve.'))
+                      void patchJson(
+                        `/api/batch07/travel/vehicles/${v.id}/toggle`,
+                        {},
+                        tx('Állapot frissítve.')
+                      )
                     }
                     className="px-2 py-1 text-[11px] border border-slate-300 rounded bg-white hover:bg-slate-100"
                   >
@@ -744,7 +836,12 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 e.preventDefault();
                 await postJson(
                   '/api/batch07/travel/packing',
-                  { tripTitle: packTitle, destination: packDest, template: packTemplate, departureDate: new Date().toISOString().slice(0, 10) },
+                  {
+                    tripTitle: packTitle,
+                    destination: packDest,
+                    template: packTemplate,
+                    departureDate: new Date().toISOString().slice(0, 10),
+                  },
                   tx('Csomaglista létrehozva.')
                 );
               }}
@@ -778,22 +875,36 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   <option value="túra">{tx('Túra')}</option>
                 </select>
               </div>
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Csomaglista sablonból')}
               </button>
             </form>
             <div className="space-y-2 max-h-56 overflow-y-auto text-xs">
               {(data?.packingChecklists || []).map((list) => (
-                <div key={list.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                <div
+                  key={list.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{list.tripTitle} ({list.destination})</span>
+                    <span className="font-semibold text-slate-900">
+                      {list.tripTitle} ({list.destination})
+                    </span>
                     <button
                       type="button"
                       onClick={() =>
-                        void patchJson(`/api/batch07/travel/packing/${list.id}`, { toggleCheckIn: true }, tx('Check-in állapot frissítve.'))
+                        void patchJson(
+                          `/api/batch07/travel/packing/${list.id}`,
+                          { toggleCheckIn: true },
+                          tx('Check-in állapot frissítve.')
+                        )
                       }
                       className={`px-2 py-0.5 rounded text-[11px] border ${
-                        list.checkInDone ? 'bg-emerald-100 border-emerald-300 text-emerald-900' : 'bg-white border-slate-300'
+                        list.checkInDone
+                          ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
+                          : 'bg-white border-slate-300'
                       }`}
                     >
                       {list.checkInDone ? tx('Check-in kész') : tx('Check-in vár')}
@@ -805,17 +916,27 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                         type="checkbox"
                         checked={it.packed}
                         onChange={() =>
-                          void patchJson(`/api/batch07/travel/packing/${list.id}`, { itemId: it.id }, tx('Csomagtétel frissítve.'))
+                          void patchJson(
+                            `/api/batch07/travel/packing/${list.id}`,
+                            { itemId: it.id },
+                            tx('Csomagtétel frissítve.')
+                          )
                         }
                       />
-                      <span className={it.packed ? 'line-through text-slate-400' : 'text-slate-700'}>{it.label}</span>
+                      <span
+                        className={it.packed ? 'line-through text-slate-400' : 'text-slate-700'}
+                      >
+                        {it.label}
+                      </span>
                     </label>
                   ))}
                   <div className="flex gap-1 pt-1">
                     <input
                       type="text"
                       value={packCustomItem[list.id] || ''}
-                      onChange={(e) => setPackCustomItem((prev) => ({ ...prev, [list.id]: e.target.value }))}
+                      onChange={(e) =>
+                        setPackCustomItem((prev) => ({ ...prev, [list.id]: e.target.value }))
+                      }
                       placeholder={tx('Egyéni tétel...')}
                       className="flex-1 px-2 py-1 text-[11px] border border-slate-300 rounded"
                     />
@@ -824,7 +945,11 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                       onClick={() => {
                         const txt = (packCustomItem[list.id] || '').trim();
                         if (!txt) return;
-                        void patchJson(`/api/batch07/travel/packing/${list.id}`, { newItemLabel: txt }, tx('Egyéni tétel hozzáadva.'));
+                        void patchJson(
+                          `/api/batch07/travel/packing/${list.id}`,
+                          { newItemLabel: txt },
+                          tx('Egyéni tétel hozzáadva.')
+                        );
                         setPackCustomItem((prev) => ({ ...prev, [list.id]: '' }));
                       }}
                       className="px-2 py-1 text-[11px] bg-slate-900 text-white rounded"
@@ -852,7 +977,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 e.preventDefault();
                 await postJson(
                   '/api/batch07/travel/events',
-                  evRssUrl.trim() ? { rssOrJsonUrl: evRssUrl.trim(), city: evCity } : { title: evTitle, city: evCity, venue: evVenue },
+                  evRssUrl.trim()
+                    ? { rssOrJsonUrl: evRssUrl.trim(), city: evCity }
+                    : { title: evTitle, city: evCity, venue: evVenue },
                   tx('Helyi esemény mentve.')
                 );
               }}
@@ -890,13 +1017,19 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 placeholder={tx('Vagy nyilvános RSS feed URL')}
                 className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Esemény felvétele / importja')}
               </button>
             </form>
             <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
               {(data?.localEvents || []).map((ev) => (
-                <div key={ev.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                <div
+                  key={ev.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                >
                   <div>
                     <div className="font-semibold text-slate-900">{ev.title}</div>
                     <div className="text-[11px] text-slate-500">
@@ -906,7 +1039,13 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   <button
                     type="button"
                     disabled={ev.addedToCalendar}
-                    onClick={() => void postJson(`/api/batch07/travel/events/${ev.id}/calendar`, {}, tx('Naptárba téve.'))}
+                    onClick={() =>
+                      void postJson(
+                        `/api/batch07/travel/events/${ev.id}/calendar`,
+                        {},
+                        tx('Naptárba téve.')
+                      )
+                    }
                     className={`px-2.5 py-1 rounded text-[11px] font-medium shrink-0 ${
                       ev.addedToCalendar
                         ? 'bg-emerald-100 text-emerald-800'
@@ -928,7 +1067,10 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const participants = spParticipants.split(',').map((s) => s.trim()).filter(Boolean);
+                const participants = spParticipants
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
                 const res = (await postJson(
                   '/api/batch07/travel/splits',
                   { title: spTitle, currency: spCurrency, participants },
@@ -964,7 +1106,10 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   <option value="HUF">HUF</option>
                   <option value="EUR">EUR</option>
                 </select>
-                <button type="submit" className="flex-1 px-2.5 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                <button
+                  type="submit"
+                  className="flex-1 px-2.5 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                >
                   {tx('+ Csoport')}
                 </button>
               </div>
@@ -991,7 +1136,9 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                   <button
                     type="button"
                     onClick={async () => {
-                      const r = await fetch(`/api/batch07/travel/splits/${activeSplitGroup.id}/settlement`);
+                      const r = await fetch(
+                        `/api/batch07/travel/splits/${activeSplitGroup.id}/settlement`
+                      );
                       if (r.ok) setSettlementView(await r.json());
                     }}
                     className="px-2.5 py-1 bg-white border border-slate-300 rounded font-medium hover:bg-slate-100"
@@ -1041,14 +1188,16 @@ export const TravelLocalPanel: React.FC<{ onRefreshState: () => Promise<void> }>
                 {settlementView && (
                   <div className="p-2.5 bg-white border border-slate-200 rounded space-y-1">
                     <div className="font-semibold tabular-nums">
-                      {tx('Összköltés:')} {settlementView.totalSpent.toLocaleString(intlLocale)} {settlementView.currency}
+                      {tx('Összköltés:')} {settlementView.totalSpent.toLocaleString(intlLocale)}{' '}
+                      {settlementView.currency}
                     </div>
                     {settlementView.transfers.length === 0 ? (
                       <div className="text-slate-500">{tx('Nincs kiegyenlítendő tartozás.')}</div>
                     ) : (
                       settlementView.transfers.map((trf, i) => (
                         <div key={i} className="font-mono text-[11px] text-slate-700">
-                          {trf.from} → {trf.to}: {trf.amount.toLocaleString(intlLocale)} {settlementView.currency}
+                          {trf.from} → {trf.to}: {trf.amount.toLocaleString(intlLocale)}{' '}
+                          {settlementView.currency}
                         </div>
                       ))
                     )}

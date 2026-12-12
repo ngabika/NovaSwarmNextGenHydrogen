@@ -41,12 +41,13 @@ export function assertHostPermission(
   const overrideLockfile = process.env.NOVASWARM_LOCKDOWN_FILE?.trim();
   const lockdownPaths = overrideLockfile
     ? [overrideLockfile]
-    : [
-        '/etc/novaswarm/LOCKDOWN',
-        path.join(process.env.HOME || '/root', '.novaswarm', 'LOCKDOWN'),
-      ];
+    : ['/etc/novaswarm/LOCKDOWN', path.join(process.env.HOME || '/root', '.novaswarm', 'LOCKDOWN')];
 
-  if (state.settings.killSwitchActive || state.settings.lockdownActive || lockdownPaths.some((p) => fs.existsSync(p))) {
+  if (
+    state.settings.killSwitchActive ||
+    state.settings.lockdownActive ||
+    lockdownPaths.some((p) => fs.existsSync(p))
+  ) {
     throw new KillSwitchActiveError();
   }
 
@@ -83,7 +84,8 @@ export function assertHostPermission(
 const DESTRUCTIVE_PATTERNS: Array<{ type: DestructiveActionType; regex: RegExp; title: string }> = [
   {
     type: 'os_upgrade',
-    regex: /\b(apt(-get)?\s+(upgrade|dist-upgrade|full-upgrade)|dnf\s+upgrade|pacman\s+-Syu|do-release-upgrade)\b/i,
+    regex:
+      /\b(apt(-get)?\s+(upgrade|dist-upgrade|full-upgrade)|dnf\s+upgrade|pacman\s+-Syu|do-release-upgrade)\b/i,
     title: 'Operációs rendszer szintű csomagfrissítés / upgrade',
   },
   {
@@ -103,7 +105,8 @@ const DESTRUCTIVE_PATTERNS: Array<{ type: DestructiveActionType; regex: RegExp; 
   },
   {
     type: 'destructive_shell',
-    regex: /(\brm\s+-[a-z]*[rf]{2}|\brm\s+--no-preserve-root|\b(curl|wget)\b[^|]*\|\s*(sh|bash|zsh)\b|\bchmod\s+(-R\s+)?777\b|\bnc\s+(-e|-c)\b|\.ssh\/authorized_keys)/i,
+    regex:
+      /(\brm\s+-[a-z]*[rf]{2}|\brm\s+--no-preserve-root|\b(curl|wget)\b[^|]*\|\s*(sh|bash|zsh)\b|\bchmod\s+(-R\s+)?777\b|\bnc\s+(-e|-c)\b|\.ssh\/authorized_keys)/i,
     title: 'Kritikus vagy visszafordíthatatlan rendszerparancs (törlés / távoli szkript / SSH)',
   },
 ];
@@ -128,7 +131,9 @@ const SAFE_EXEC_BINARIES = new Set(['ls', 'cat', 'df', 'uptime', 'uname', 'pwd',
 const PROTECTED_WORKSPACE_PATH_RE =
   /(^|\/)(\.env(\..*)?|\.secrets(\.[^/]+)?|\.state\.json.*|\.config\.json|novaswarm\.sqlite.*|\.novaswarm-setup\.log|\.git(\/|$)|backups(\/|$))/i;
 
-export function resolveWorkspacePathForAllowlist(rawPath: string): { ok: true; rel: string } | { ok: false; reason: string } {
+export function resolveWorkspacePathForAllowlist(
+  rawPath: string
+): { ok: true; rel: string } | { ok: false; reason: string } {
   const trimmed = rawPath.trim();
   if (!trimmed || trimmed.includes('..') || path.isAbsolute(trimmed)) {
     return { ok: false, reason: `Tiltott vagy relatív munkakönyvtáron kívüli útvonal: ${rawPath}` };
@@ -140,7 +145,10 @@ export function resolveWorkspacePathForAllowlist(rawPath: string): { ok: true; r
     return { ok: false, reason: `A munkakönyvtáron kívüli útvonal tiltva van: ${rawPath}` };
   }
   if (rel && PROTECTED_WORKSPACE_PATH_RE.test(rel)) {
-    return { ok: false, reason: `Védett rendszer- vagy titokfájl nem olvasható parancssorból: ${rel}` };
+    return {
+      ok: false,
+      reason: `Védett rendszer- vagy titokfájl nem olvasható parancssorból: ${rel}`,
+    };
   }
   let entryExists = false;
   try {
@@ -171,8 +179,7 @@ export function resolveWorkspacePathForAllowlist(rawPath: string): { ok: true; r
 }
 
 export type AllowlistedHostCommandResult =
-  | { allowed: true; bin: string; args: string[] }
-  | { allowed: false; reason: string };
+  { allowed: true; bin: string; args: string[] } | { allowed: false; reason: string };
 
 /**
  * Strict argument-array allowlist for read-only diagnostics executed with shell: false.
@@ -185,7 +192,10 @@ export function parseSafeAllowlistedHostCommand(command: string): AllowlistedHos
     return { allowed: false, reason: 'Üres parancs.' };
   }
   if (SHELL_METACHAR_RE.test(trimmed)) {
-    return { allowed: false, reason: 'Héj metakarakterek (; | & $ ` > < () {} * ? ~ \\ \' ") tiltva vannak.' };
+    return {
+      allowed: false,
+      reason: 'Héj metakarakterek (; | & $ ` > < () {} * ? ~ \\ \' ") tiltva vannak.',
+    };
   }
   const tokens = trimmed.split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.length > 9) {
@@ -204,7 +214,10 @@ export function parseSafeAllowlistedHostCommand(command: string): AllowlistedHos
   if (bin === 'pwd' || bin === 'uptime' || bin === 'date') {
     for (const a of rawArgs) {
       if (!/^-[a-zA-Z]{1,4}$/.test(a)) {
-        return { allowed: false, reason: `A "${bin}" parancshoz nem engedélyezett argumentum: ${a}` };
+        return {
+          allowed: false,
+          reason: `A "${bin}" parancshoz nem engedélyezett argumentum: ${a}`,
+        };
       }
       normalizedArgs.push(a);
     }
@@ -263,13 +276,19 @@ export function parseSafeAllowlistedHostCommand(command: string): AllowlistedHos
     const checked = resolveWorkspacePathForAllowlist(a);
     if (!checked.ok) return { allowed: false, reason: checked.reason };
     if (checked.rel === '.') {
-      return { allowed: false, reason: 'A cat parancs konkrét fájlt igényel a munkakönyvtáron belül.' };
+      return {
+        allowed: false,
+        reason: 'A cat parancs konkrét fájlt igényel a munkakönyvtáron belül.',
+      };
     }
     fileArgCount += 1;
     normalizedArgs.push(checked.rel);
   }
   if (fileArgCount === 0) {
-    return { allowed: false, reason: 'A cat parancshoz legalább egy munkakönyvtáron belüli fájl szükséges.' };
+    return {
+      allowed: false,
+      reason: 'A cat parancshoz legalább egy munkakönyvtáron belüli fájl szükséges.',
+    };
   }
   return { allowed: true, bin, args: normalizedArgs };
 }
@@ -278,7 +297,8 @@ export function parseSafeAllowlistedHostCommand(command: string): AllowlistedHos
 export function scoreActionRisk(commandOrAction: string): number {
   const lower = commandOrAction.toLowerCase();
   if (/\b(mkfs|fdisk|parted|rm\s+-rf\s+\/|dd\s+if=|wipefs)\b/.test(lower)) return 10;
-  if (/\b(apt(-get)?\s+(upgrade|purge|remove)|ufw\s+|iptables\s+|systemctl\s+stop)\b/.test(lower)) return 7;
+  if (/\b(apt(-get)?\s+(upgrade|purge|remove)|ufw\s+|iptables\s+|systemctl\s+stop)\b/.test(lower))
+    return 7;
   if (/\b(git\s+push|npm\s+install|docker\s+(stop|rm))\b/.test(lower)) return 5;
   if (/\b(write|patch|commit|curl|post)\b/.test(lower)) return 3;
   return 1;

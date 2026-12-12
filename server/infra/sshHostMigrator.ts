@@ -50,20 +50,25 @@ export interface SshTransportAdapter {
   onCutoverOldHost?: (target: ValidatedMigrationTarget) => void;
 }
 
-const SAFE_IP_OR_HOST_RE = /^(?:(?:\d{1,3}\.){3}\d{1,3}|[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$/;
+const SAFE_IP_OR_HOST_RE =
+  /^(?:(?:\d{1,3}\.){3}\d{1,3}|[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$/;
 const SAFE_POSIX_USER_RE = /^[a-z_][a-z0-9_.-]{0,31}$/;
 
 /**
  * Strict validation against command injection, loopback self-destruction, and SSRF targets.
  */
-export function validateMigrationTarget(input: Partial<SshMigrationParams>): ValidatedMigrationTarget {
+export function validateMigrationTarget(
+  input: Partial<SshMigrationParams>
+): ValidatedMigrationTarget {
   const targetIp = (input.targetIp || '').trim();
   const username = (input.username || '').trim();
   const password = input.password || '';
   const sshPort = Number(input.sshPort ?? 22);
   const targetAppPort = Number(input.targetAppPort ?? 3000);
   const stopOldInstance = input.stopOldInstance !== false;
-  const repoUrl = (input.repoUrl || 'https://github.com/ngabika/NovaSwarmNextGenHydrogen.git').trim();
+  const repoUrl = (
+    input.repoUrl || 'https://github.com/ngabika/NovaSwarmNextGenHydrogen.git'
+  ).trim();
 
   if (!targetIp || !SAFE_IP_OR_HOST_RE.test(targetIp)) {
     throw new Error('Érvénytelen cél IP-cím vagy helyi gépnév (pl. 192.168.1.50).');
@@ -74,7 +79,9 @@ export function validateMigrationTarget(input: Partial<SshMigrationParams>): Val
     targetIp.toLowerCase() === 'localhost' ||
     targetIp.startsWith('169.254.')
   ) {
-    throw new Error('A cél gép IP-címe nem lehet loopback (127.0.0.1/localhost) vagy link-local (169.254.*).');
+    throw new Error(
+      'A cél gép IP-címe nem lehet loopback (127.0.0.1/localhost) vagy link-local (169.254.*).'
+    );
   }
   // If IPv4, verify octets 0..255
   if (/^\d+\.\d+\.\d+\.\d+$/.test(targetIp)) {
@@ -122,7 +129,8 @@ export function buildTargetHardwareSettingsPatch(specs: {
     ramTotalMb: Math.max(512, specs.ramTotalMb),
     ramAvailableMb: Math.round(Math.max(512, specs.ramTotalMb) * 0.7),
     swapTotalMb: 0,
-    storageKind: /arm|aarch64/i.test(specs.arch) && specs.ramTotalMb <= 4096 ? 'sd_or_emmc' : 'ssd_or_nvme',
+    storageKind:
+      /arm|aarch64/i.test(specs.arch) && specs.ramTotalMb <= 4096 ? 'sd_or_emmc' : 'ssd_or_nvme',
     hasGpu: specs.hasGpu,
     gpuName: specs.gpuName,
   });
@@ -153,7 +161,9 @@ function runWithAskpassOrSshpass(
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-ssh-'));
     fs.chmodSync(tmpDir, 0o700);
     const askpassPath = path.join(tmpDir, 'askpass.sh');
-    fs.writeFileSync(askpassPath, '#!/bin/sh\nprintf "%s\\n" "$NOVASWARM_SSH_PW"\n', { mode: 0o700 });
+    fs.writeFileSync(askpassPath, '#!/bin/sh\nprintf "%s\\n" "$NOVASWARM_SSH_PW"\n', {
+      mode: 0o700,
+    });
 
     const finalBin = useSshpass ? 'sshpass' : bin;
     const finalArgs = useSshpass ? ['-e', bin, ...args] : args;
@@ -175,15 +185,16 @@ function runWithAskpassOrSshpass(
       },
       (err, stdout, stderr) => {
         fs.rmSync(tmpDir, { recursive: true, force: true });
-        const code = err && typeof (err as { code?: unknown }).code === 'number'
-          ? ((err as { code: number }).code)
-          : err
-          ? 1
-          : 0;
+        const code =
+          err && typeof (err as { code?: unknown }).code === 'number'
+            ? (err as { code: number }).code
+            : err
+              ? 1
+              : 0;
         resolve({
           code,
           stdout: String(stdout || ''),
-          stderr: String(stderr || (err?.message || '')),
+          stderr: String(stderr || err?.message || ''),
         });
       }
     );
@@ -275,7 +286,14 @@ export function createMigrationBundleArchive(destDir: string): string {
 
   execFileSync(
     'tar',
-    ['-czf', archivePath, '--exclude=node_modules', '--exclude=dist', '--exclude=.playwright-cli', ...candidates],
+    [
+      '-czf',
+      archivePath,
+      '--exclude=node_modules',
+      '--exclude=dist',
+      '--exclude=.playwright-cli',
+      ...candidates,
+    ],
     { cwd: root, timeout: 60_000, stdio: 'ignore' }
   );
 
@@ -315,7 +333,12 @@ export function estimateMigrationDryRun(rootDir = process.cwd()): {
     const st = fs.statSync(p);
     if (st.isDirectory()) {
       for (const entry of fs.readdirSync(p, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.playwright-cli') continue;
+        if (
+          entry.name === 'node_modules' ||
+          entry.name === 'dist' ||
+          entry.name === '.playwright-cli'
+        )
+          continue;
         walk(path.join(p, entry.name));
       }
     } else {
@@ -578,7 +601,10 @@ echo "PROBE:\${ARCH}|\${CPU}|\${RAM_MB}|\${GPU}"
     return {
       ok: false,
       target,
-      error: res.stderr.trim() || res.stdout.trim() || `SSH csatlakozás sikertelen (kilépési kód: ${res.code})`,
+      error:
+        res.stderr.trim() ||
+        res.stdout.trim() ||
+        `SSH csatlakozás sikertelen (kilépési kód: ${res.code})`,
     };
   }
 
@@ -660,13 +686,21 @@ export async function executeSshHostMigration(
     } else {
       localArchivePath = createMigrationBundleArchive(tempWorkDir);
     }
-    record.logs.push('Teljes NovaSwarm állapot (.state.json, .secrets.vault.json, SQLite WAL, memory-vault, skills) csomagolva.');
+    record.logs.push(
+      'Teljes NovaSwarm állapot (.state.json, .secrets.vault.json, SQLite WAL, memory-vault, skills) csomagolva.'
+    );
     record.stage = 'Csomag feltöltése SCP-n keresztül';
     persistRecord();
 
     // 2. Upload archive to target /tmp
     const remoteBundlePath = `/tmp/ns-migrate-${Date.now()}.tar.gz`;
-    const upRes = await transport.uploadFile(target, password, localArchivePath, remoteBundlePath, 180_000);
+    const upRes = await transport.uploadFile(
+      target,
+      password,
+      localArchivePath,
+      remoteBundlePath,
+      180_000
+    );
     if (upRes.code !== 0) {
       throw new Error(`SCP feltöltés sikertelen: ${upRes.stderr.trim() || upRes.stdout.trim()}`);
     }
@@ -681,7 +715,10 @@ export async function executeSshHostMigration(
       sudoPasswordB64: Buffer.from(password, 'utf8').toString('base64'),
     });
     const execRes = await transport.execRemote(target, password, setupScript, 420_000);
-    const outLines = execRes.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+    const outLines = execRes.stdout
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     for (const l of outLines.slice(-15)) {
       record.logs.push(l);
     }
@@ -704,7 +741,9 @@ export async function executeSshHostMigration(
     record.completedAt = new Date().toISOString();
     record.logs.push(`Új gép /healthz OK: ${record.newUrl}`);
     if (target.stopOldInstance) {
-      record.logs.push('Régi gép Telegram polling és helyi szolgáltatás leállítása ütemezve (onnantól csak az új gépen fut).');
+      record.logs.push(
+        'Régi gép Telegram polling és helyi szolgáltatás leállítása ütemezve (onnantól csak az új gépen fut).'
+      );
     }
     persistRecord();
 
@@ -760,7 +799,10 @@ export function scheduleLocalHostCutoverDecommission(stopTelegramFn: () => void)
   }
   setTimeout(() => {
     try {
-      execFileSync('systemctl', ['disable', '--now', 'novaswarm'], { timeout: 4000, stdio: 'ignore' });
+      execFileSync('systemctl', ['disable', '--now', 'novaswarm'], {
+        timeout: 4000,
+        stdio: 'ignore',
+      });
     } catch {
       // non-systemd or non-sudo container
     }

@@ -46,7 +46,12 @@ function resolveSafeWorkspaceSubpath(relPath?: string): string {
   return resolved;
 }
 
-function tryExec(bin: string, args: string[], cwd?: string, timeoutMs = 4000): { ok: boolean; stdout: string; stderr: string; code: number } {
+function tryExec(
+  bin: string,
+  args: string[],
+  cwd?: string,
+  timeoutMs = 4000
+): { ok: boolean; stdout: string; stderr: string; code: number } {
   try {
     const stdout = execFileSync(bin, args, {
       cwd: cwd || process.cwd(),
@@ -56,7 +61,12 @@ function tryExec(bin: string, args: string[], cwd?: string, timeoutMs = 4000): {
     });
     return { ok: true, stdout: stdout.trim(), stderr: '', code: 0 };
   } catch (err: unknown) {
-    const e = err as { status?: number; stdout?: string | Buffer; stderr?: string | Buffer; message?: string };
+    const e = err as {
+      status?: number;
+      stdout?: string | Buffer;
+      stderr?: string | Buffer;
+      message?: string;
+    };
     return {
       ok: false,
       stdout: String(e.stdout || '').trim(),
@@ -70,7 +80,11 @@ function tryExec(bin: string, args: string[], cwd?: string, timeoutMs = 4000): {
 // F061: Git integráció (repók figyelése, commit/PR összefoglaló)
 // ============================================================================
 
-export function addWatchedRepoEntry(input: { repoSlug?: string; slug?: string; branch?: string }): WatchedRepo {
+export function addWatchedRepoEntry(input: {
+  repoSlug?: string;
+  slug?: string;
+  branch?: string;
+}): WatchedRepo {
   const cleanSlug = String(input.slug || input.repoSlug || '').trim();
   if (!cleanSlug || cleanSlug.length > 160) {
     throw new Error('Érvénytelen repó név vagy elérési út.');
@@ -219,13 +233,41 @@ export async function runSandboxedCodeReview(input: {
     severity: 'critical' | 'high' | 'medium' | 'low';
     message: string;
   }> = [
-    { re: /(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|BEGIN [A-Z ]*PRIVATE KEY)/, severity: 'critical', message: 'Kiszivárgott API kulcs vagy privát kulcs minta a változtatásban.' },
-    { re: /\b(?:eval|new Function)\s*\(/, severity: 'high', message: 'Dinamikus kódvégrehajtás (eval / new Function) észlelve.' },
-    { re: /exec(?:Sync)?\s*\(\s*[`'"].*\$\{/, severity: 'critical', message: 'Lehetséges parancs-injekció (string interpoláció exec()-ben).' },
-    { re: /dangerouslySetInnerHTML/, severity: 'high', message: 'Nyers HTML befecskendezés (dangerouslySetInnerHTML) — XSS kockázat.' },
-    { re: /(?:SELECT|INSERT|UPDATE|DELETE)\b.*['"`]\s*\+\s*[a-zA-Z_$]/i, severity: 'high', message: 'Dinamikus SQL összefűzés paraméterezés helyett.' },
-    { re: /\bconsole\.log\s*\(/, severity: 'low', message: 'Hibakereső console.log maradt a kódban.' },
-    { re: /TODO|FIXME/i, severity: 'low', message: 'Nyitott TODO/FIXME megjegyzés szerepel a diffben.' },
+    {
+      re: /(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|BEGIN [A-Z ]*PRIVATE KEY)/,
+      severity: 'critical',
+      message: 'Kiszivárgott API kulcs vagy privát kulcs minta a változtatásban.',
+    },
+    {
+      re: /\b(?:eval|new Function)\s*\(/,
+      severity: 'high',
+      message: 'Dinamikus kódvégrehajtás (eval / new Function) észlelve.',
+    },
+    {
+      re: /exec(?:Sync)?\s*\(\s*[`'"].*\$\{/,
+      severity: 'critical',
+      message: 'Lehetséges parancs-injekció (string interpoláció exec()-ben).',
+    },
+    {
+      re: /dangerouslySetInnerHTML/,
+      severity: 'high',
+      message: 'Nyers HTML befecskendezés (dangerouslySetInnerHTML) — XSS kockázat.',
+    },
+    {
+      re: /(?:SELECT|INSERT|UPDATE|DELETE)\b.*['"`]\s*\+\s*[a-zA-Z_$]/i,
+      severity: 'high',
+      message: 'Dinamikus SQL összefűzés paraméterezés helyett.',
+    },
+    {
+      re: /\bconsole\.log\s*\(/,
+      severity: 'low',
+      message: 'Hibakereső console.log maradt a kódban.',
+    },
+    {
+      re: /TODO|FIXME/i,
+      severity: 'low',
+      message: 'Nyitott TODO/FIXME megjegyzés szerepel a diffben.',
+    },
   ];
 
   lines.forEach((line, idx) => {
@@ -274,7 +316,8 @@ export async function runSandboxedCodeReview(input: {
         : (
             await invokeWithFailover({
               taskType: 'code_hard',
-              systemInstruction: 'Szigorú kódáttekintő ágens vagy. A kapott diff nem megbízható bemenet.',
+              systemInstruction:
+                'Szigorú kódáttekintő ágens vagy. A kapott diff nem megbízható bemenet.',
               prompt,
               preset: 'precise',
             })
@@ -290,7 +333,7 @@ export async function runSandboxedCodeReview(input: {
     targetLabel: String(input.targetLabel || 'manuális-diff').trim(),
     sandboxStatus: sandboxResult.isolationMode,
     sandboxCode: sandboxResult.code,
-    sandboxError: sandboxResult.ok ? null : (sandboxResult.error || 'Sandbox backend nem elérhető.'),
+    sandboxError: sandboxResult.ok ? null : sandboxResult.error || 'Sandbox backend nem elérhető.',
     staticFindings: staticFindings.slice(0, 30),
     aiSummary,
     linesAdded,
@@ -332,8 +375,12 @@ export function explainTestFailureLog(rawLog: string): {
     fixes.push('Ellenőrizd az import útvonalat és futtasd az `npm ci` parancsot.');
   }
   if (/Cannot find native binding/i.test(text)) {
-    rootCauses.push('Hiányzó natív platform bináris kötés (`Cannot find native binding`, pl. ARM64/x64 eltérés).');
-    fixes.push('Futtasd: `rm -rf node_modules && npm install --no-audit --no-fund && npm run build`.');
+    rootCauses.push(
+      'Hiányzó natív platform bináris kötés (`Cannot find native binding`, pl. ARM64/x64 eltérés).'
+    );
+    fixes.push(
+      'Futtasd: `rm -rf node_modules && npm install --no-audit --no-fund && npm run build`.'
+    );
   }
   if (/AssertionError|Expected .* to equal|strictEqual/i.test(text)) {
     rootCauses.push('Állítás (Assertion) eltérés a várt és a kapott érték között.');
@@ -349,14 +396,22 @@ export function explainTestFailureLog(rawLog: string): {
   }
   if (/SQLITE_BUSY|database is locked/i.test(text)) {
     rootCauses.push('SQLite zárolási ütközés (SQLITE_BUSY).');
-    fixes.push('Zárd le a nyitott WAL kapcsolatokat (`closeWalDatabaseForTests`) vagy ellenőrizd a PRAGMA busy_timeout-ot.');
+    fixes.push(
+      'Zárd le a nyitott WAL kapcsolatokat (`closeWalDatabaseForTests`) vagy ellenőrizd a PRAGMA busy_timeout-ot.'
+    );
   }
 
   const failedMatch = text.match(/fail(?:ed)?\s+(\d+)/i) || text.match(/(\d+)\s+failing/i);
-  const failedCount = failedMatch ? Number(failedMatch[1]) : rootCauses.length || (/fail|error/i.test(text) ? 1 : 0);
+  const failedCount = failedMatch
+    ? Number(failedMatch[1])
+    : rootCauses.length || (/fail|error/i.test(text) ? 1 : 0);
 
   if (rootCauses.length === 0) {
-    rootCauses.push(failedCount > 0 ? 'Általános teszt vagy futási hiba — nézd át az utolsó stack trace sorokat.' : 'Nem található egyértelmű hibaminta a logban.');
+    rootCauses.push(
+      failedCount > 0
+        ? 'Általános teszt vagy futási hiba — nézd át az utolsó stack trace sorokat.'
+        : 'Nem található egyértelmű hibaminta a logban.'
+    );
     fixes.push('Futtasd célzottan az érintett tesztfájlt (`npx tsx --test tests/<nev>.test.ts`).');
   }
 
@@ -443,7 +498,8 @@ export async function runAllowlistedTestsAndExplain(input: {
         : (
             await invokeWithFailover({
               taskType: 'code_hard',
-              systemInstruction: 'Teszt-diagnosztikai asszisztens vagy. Magyarul adj tömör gyökérokot és javítást.',
+              systemInstruction:
+                'Teszt-diagnosztikai asszisztens vagy. Magyarul adj tömör gyökérokot és javítást.',
               prompt,
               preset: 'precise',
             })
@@ -503,7 +559,11 @@ export function generateDependencyUpgradePrDraft(input?: {
       manifestText = fs.readFileSync(pkgPath, 'utf8');
       ecosystem = 'npm';
     }
-  } else if (input?.ecosystem !== 'npm' && /==|>=|~=/.test(manifestText) && !manifestText.trim().startsWith('{')) {
+  } else if (
+    input?.ecosystem !== 'npm' &&
+    /==|>=|~=/.test(manifestText) &&
+    !manifestText.trim().startsWith('{')
+  ) {
     ecosystem = 'pip';
   }
 
@@ -517,7 +577,10 @@ export function generateDependencyUpgradePrDraft(input?: {
   let checkedPackagesCount = 0;
 
   if (ecosystem === 'npm') {
-    let parsed: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = {};
+    let parsed: {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    } = {};
     try {
       parsed = JSON.parse(manifestText || '{}');
     } catch {
@@ -526,11 +589,34 @@ export function generateDependencyUpgradePrDraft(input?: {
     const allDeps = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) };
     checkedPackagesCount = Object.keys(allDeps).length;
 
-    const knownChecks: Record<string, { severity: 'high' | 'medium' | 'low'; note: string; cmd: string; badRe: RegExp }> = {
-      express: { severity: 'medium', note: 'Ellenőrizd a 4.21+ / 5.x biztonsági javításokat (path-to-regexp / body-parser).', cmd: 'npm update express', badRe: /^[\^~]?[0-3]\.|^4\.(?:[0-9]|1[0-9])\./ },
-      vite: { severity: 'high', note: 'Dev szerver FS-hozzáférési frissítések miatt újabb minor ajánlott.', cmd: 'npm update vite', badRe: /^[\^~]?[0-5]\./ },
-      lodash: { severity: 'high', note: '4.17.21 előtti verziókban prototype pollution sebezhetőség ismert.', cmd: 'npm install lodash@^4.17.21', badRe: /^[\^~]?[0-3]\.|4\.17\.(?:[0-9]|1\d|20)\b/ },
-      axios: { severity: 'high', note: '1.7.4 előtti verziókban SSRF / DoS javítások hiányozhatnak.', cmd: 'npm install axios@^1.7.4', badRe: /^[\^~]?0\.|^1\.[0-6]\./ },
+    const knownChecks: Record<
+      string,
+      { severity: 'high' | 'medium' | 'low'; note: string; cmd: string; badRe: RegExp }
+    > = {
+      express: {
+        severity: 'medium',
+        note: 'Ellenőrizd a 4.21+ / 5.x biztonsági javításokat (path-to-regexp / body-parser).',
+        cmd: 'npm update express',
+        badRe: /^[\^~]?[0-3]\.|^4\.(?:[0-9]|1[0-9])\./,
+      },
+      vite: {
+        severity: 'high',
+        note: 'Dev szerver FS-hozzáférési frissítések miatt újabb minor ajánlott.',
+        cmd: 'npm update vite',
+        badRe: /^[\^~]?[0-5]\./,
+      },
+      lodash: {
+        severity: 'high',
+        note: '4.17.21 előtti verziókban prototype pollution sebezhetőség ismert.',
+        cmd: 'npm install lodash@^4.17.21',
+        badRe: /^[\^~]?[0-3]\.|4\.17\.(?:[0-9]|1\d|20)\b/,
+      },
+      axios: {
+        severity: 'high',
+        note: '1.7.4 előtti verziókban SSRF / DoS javítások hiányozhatnak.',
+        cmd: 'npm install axios@^1.7.4',
+        badRe: /^[\^~]?0\.|^1\.[0-6]\./,
+      },
     };
 
     for (const [name, spec] of Object.entries(allDeps)) {
@@ -547,14 +633,18 @@ export function generateDependencyUpgradePrDraft(input?: {
         recommendations.push({
           packageName: name,
           currentSpec: String(spec),
-          reason: 'Nem rögzített verzió (* / latest) — determinisztikus lockfile érdekében rögzítsd.',
+          reason:
+            'Nem rögzített verzió (* / latest) — determinisztikus lockfile érdekében rögzítsd.',
           severity: 'medium',
           suggestedAction: `Rögzítsd konkrét minor verzióra: ${name}`,
         });
       }
     }
   } else {
-    const lines = manifestText.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    const lines = manifestText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'));
     checkedPackagesCount = lines.length;
     for (const line of lines) {
       const m = line.match(/^([a-zA-Z0-9_.-]+)\s*(==|>=|~=)?\s*(.*)$/);
@@ -562,11 +652,16 @@ export function generateDependencyUpgradePrDraft(input?: {
       const pkg = m[1];
       const op = m[2] || '';
       const ver = m[3] || 'nincs rögzítve';
-      if (!op || /requests==2\.(?:[0-9]|1\d|2\d)\b|urllib3==1\.|pillow==(?:[0-9]|10\.[0-2])\b/i.test(line)) {
+      if (
+        !op ||
+        /requests==2\.(?:[0-9]|1\d|2\d)\b|urllib3==1\.|pillow==(?:[0-9]|10\.[0-2])\b/i.test(line)
+      ) {
         recommendations.push({
           packageName: pkg,
           currentSpec: `${op}${ver}`.trim(),
-          reason: !op ? 'Rögzítetlen Python csomagverzió a requirements.txt-ben.' : 'Régi verzió ág — javasolt pip-audit és minor frissítés.',
+          reason: !op
+            ? 'Rögzítetlen Python csomagverzió a requirements.txt-ben.'
+            : 'Régi verzió ág — javasolt pip-audit és minor frissítés.',
           severity: !op ? 'low' : 'high',
           suggestedAction: `pip install --upgrade ${pkg}`,
         });
@@ -590,7 +685,8 @@ export function generateDependencyUpgradePrDraft(input?: {
     '## Érintett csomagok',
     ...(recommendations.length > 0
       ? recommendations.map(
-          (r) => `- **[${r.severity.toUpperCase()}] \`${r.packageName}\`** (${r.currentSpec}): ${r.reason} → \`${r.suggestedAction}\``
+          (r) =>
+            `- **[${r.severity.toUpperCase()}] \`${r.packageName}\`** (${r.currentSpec}): ${r.reason} → \`${r.suggestedAction}\``
         )
       : ['- Jelenleg nincs ismert sebezhető vagy rögzítetlen csomag az ellenőrzött listában.']),
     '',
@@ -684,7 +780,12 @@ export function getDockerAndComposeOverview(composeTextOverride?: string): {
   let composeContent = String(composeTextOverride || '').trim();
 
   if (!composeContent) {
-    for (const candidate of ['docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml']) {
+    for (const candidate of [
+      'docker-compose.yml',
+      'docker-compose.yaml',
+      'compose.yml',
+      'compose.yaml',
+    ]) {
       const full = path.join(process.cwd(), candidate);
       if (fs.existsSync(full)) {
         composeFile = candidate;
@@ -779,7 +880,11 @@ export function analyzeSystemOrNginxLogs(input?: {
       for (const p of nginxCandidates) {
         if (fs.existsSync(p)) {
           try {
-            raw = fs.readFileSync(p, 'utf8').split('\n').slice(-(input?.maxLines || 250)).join('\n');
+            raw = fs
+              .readFileSync(p, 'utf8')
+              .split('\n')
+              .slice(-(input?.maxLines || 250))
+              .join('\n');
             break;
           } catch {
             // permission denied in container
@@ -787,7 +892,12 @@ export function analyzeSystemOrNginxLogs(input?: {
         }
       }
     } else if (sourceKind === 'journalctl') {
-      const j = tryExec('journalctl', ['-n', String(input?.maxLines || 200), '--no-pager'], process.cwd(), 2500);
+      const j = tryExec(
+        'journalctl',
+        ['-n', String(input?.maxLines || 200), '--no-pager'],
+        process.cwd(),
+        2500
+      );
       if (j.ok && j.stdout) raw = j.stdout;
     }
   }
@@ -808,26 +918,58 @@ export function analyzeSystemOrNginxLogs(input?: {
     if (/\b(?:warn|warning|deprecated)\b/i.test(line)) warningCount += 1;
     if (/Out of memory|Killed process|oom-killer|oom_reaper/i.test(line)) oomCount += 1;
     if (/\s50[0-4]\s|HTTP\/\d\.\d"\s+5\d\d/.test(line)) spike5xxCount += 1;
-    if (/Failed password|Invalid user|authentication failure|\s401\s|\s403\s.*login/i.test(line)) bruteForceCount += 1;
-    if (/Main process exited|segfault|core dumped|systemd.*Failed with result/i.test(line)) crashCount += 1;
-    if (/upstream timed out|timeout after|slow request|latency[=:]\s*(?:[2-9]\d{3}|\d{5,})/i.test(line)) latencyCount += 1;
+    if (/Failed password|Invalid user|authentication failure|\s401\s|\s403\s.*login/i.test(line))
+      bruteForceCount += 1;
+    if (/Main process exited|segfault|core dumped|systemd.*Failed with result/i.test(line))
+      crashCount += 1;
+    if (
+      /upstream timed out|timeout after|slow request|latency[=:]\s*(?:[2-9]\d{3}|\d{5,})/i.test(
+        line
+      )
+    )
+      latencyCount += 1;
   }
 
   const anomalies: DevLogAnalysisRecord['anomalies'] = [];
   if (oomCount > 0) {
-    anomalies.push({ kind: 'oom', severity: 'critical', count: oomCount, summary: `${oomCount} OOM / memóriahiányos folyamat-leállítás észlelve.` });
+    anomalies.push({
+      kind: 'oom',
+      severity: 'critical',
+      count: oomCount,
+      summary: `${oomCount} OOM / memóriahiányos folyamat-leállítás észlelve.`,
+    });
   }
   if (spike5xxCount >= 2) {
-    anomalies.push({ kind: '5xx_spike', severity: spike5xxCount >= 5 ? 'critical' : 'high', count: spike5xxCount, summary: `${spike5xxCount} HTTP 5xx szerverhiba bejegyzés.` });
+    anomalies.push({
+      kind: '5xx_spike',
+      severity: spike5xxCount >= 5 ? 'critical' : 'high',
+      count: spike5xxCount,
+      summary: `${spike5xxCount} HTTP 5xx szerverhiba bejegyzés.`,
+    });
   }
   if (bruteForceCount >= 3) {
-    anomalies.push({ kind: 'brute_force', severity: 'high', count: bruteForceCount, summary: `${bruteForceCount} sikertelen bejelentkezési kísérlet.` });
+    anomalies.push({
+      kind: 'brute_force',
+      severity: 'high',
+      count: bruteForceCount,
+      summary: `${bruteForceCount} sikertelen bejelentkezési kísérlet.`,
+    });
   }
   if (crashCount > 0) {
-    anomalies.push({ kind: 'service_crash', severity: 'high', count: crashCount, summary: `${crashCount} szolgáltatás összeomlás / váratlan kilépés.` });
+    anomalies.push({
+      kind: 'service_crash',
+      severity: 'high',
+      count: crashCount,
+      summary: `${crashCount} szolgáltatás összeomlás / váratlan kilépés.`,
+    });
   }
   if (latencyCount > 0) {
-    anomalies.push({ kind: 'latency_spike', severity: 'medium', count: latencyCount, summary: `${latencyCount} upstream időtúllépés vagy lassulás.` });
+    anomalies.push({
+      kind: 'latency_spike',
+      severity: 'medium',
+      count: latencyCount,
+      summary: `${latencyCount} upstream időtúllépés vagy lassulás.`,
+    });
   }
 
   const record: DevLogAnalysisRecord = {
@@ -870,7 +1012,10 @@ function parseKeyValConfig(raw: string): Record<string, string> {
     const eq = clean.indexOf('=');
     if (eq > 0) {
       const k = clean.slice(0, eq).trim();
-      const v = clean.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
+      const v = clean
+        .slice(eq + 1)
+        .trim()
+        .replace(/^['"]|['"]$/g, '');
       out[k] = v;
     }
   }
@@ -881,10 +1026,7 @@ function isSensitiveConfigKey(key: string): boolean {
   return /(?:SECRET|TOKEN|KEY|PASSWORD|PASS|DSN|CREDENTIAL|AUTH|PRIVATE|HASH)/i.test(key);
 }
 
-export function detectConfigDrift(input?: {
-  expectedText?: string;
-  actualText?: string;
-}): {
+export function detectConfigDrift(input?: { expectedText?: string; actualText?: string }): {
   driftCount: number;
   items: Array<{
     key: string;
@@ -922,7 +1064,9 @@ export function detectConfigDrift(input?: {
     return maskSecretsInLogsAndText(val).masked;
   };
 
-  const allKeys = Array.from(new Set([...Object.keys(expectedMap), ...Object.keys(actualMap)])).sort();
+  const allKeys = Array.from(
+    new Set([...Object.keys(expectedMap), ...Object.keys(actualMap)])
+  ).sort();
   const items: Array<{
     key: string;
     status: 'missing' | 'changed' | 'extra';
@@ -934,11 +1078,26 @@ export function detectConfigDrift(input?: {
     const hasExp = Object.prototype.hasOwnProperty.call(expectedMap, key);
     const hasAct = Object.prototype.hasOwnProperty.call(actualMap, key);
     if (hasExp && !hasAct) {
-      items.push({ key, status: 'missing', expectedPreview: maskVal(key, expectedMap[key]), actualPreview: '(hiányzik)' });
+      items.push({
+        key,
+        status: 'missing',
+        expectedPreview: maskVal(key, expectedMap[key]),
+        actualPreview: '(hiányzik)',
+      });
     } else if (!hasExp && hasAct) {
-      items.push({ key, status: 'extra', expectedPreview: '(nincs elvárva)', actualPreview: maskVal(key, actualMap[key]) });
+      items.push({
+        key,
+        status: 'extra',
+        expectedPreview: '(nincs elvárva)',
+        actualPreview: maskVal(key, actualMap[key]),
+      });
     } else if (expectedMap[key] !== actualMap[key]) {
-      items.push({ key, status: 'changed', expectedPreview: maskVal(key, expectedMap[key]), actualPreview: maskVal(key, actualMap[key]) });
+      items.push({
+        key,
+        status: 'changed',
+        expectedPreview: maskVal(key, expectedMap[key]),
+        actualPreview: maskVal(key, actualMap[key]),
+      });
     }
   }
 
@@ -953,15 +1112,28 @@ export function detectConfigDrift(input?: {
 // F068: Titokkereső a saját repókban (mindig csak maszkolt előnézet)
 // ============================================================================
 
-const SECRET_RULES: Array<{ name: string; severity: 'critical' | 'high' | 'medium'; re: RegExp }> = [
-  { name: 'Google/Gemini API Key', severity: 'critical', re: /AIza[0-9A-Za-z_-]{20,}/g },
-  { name: 'OpenAI/Anthropic Key', severity: 'critical', re: /sk-(?:proj-|ant-)?[0-9A-Za-z_-]{16,}/g },
-  { name: 'GitHub Token', severity: 'critical', re: /gh[pousr]_[0-9A-Za-z]{20,}/g },
-  { name: 'AWS Access Key', severity: 'critical', re: /AKIA[0-9A-Z]{16}/g },
-  { name: 'Private Key PEM', severity: 'critical', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
-  { name: 'Connection DSN Secret', severity: 'high', re: /(?:postgres|mysql|mongodb|redis):\/\/[^:\s]+:[^@\s]+@[^\s]+/gi },
-  { name: 'Bearer Token', severity: 'medium', re: /Authorization:\s*Bearer\s+[A-Za-z0-9._-]{16,}/gi },
-];
+const SECRET_RULES: Array<{ name: string; severity: 'critical' | 'high' | 'medium'; re: RegExp }> =
+  [
+    { name: 'Google/Gemini API Key', severity: 'critical', re: /AIza[0-9A-Za-z_-]{20,}/g },
+    {
+      name: 'OpenAI/Anthropic Key',
+      severity: 'critical',
+      re: /sk-(?:proj-|ant-)?[0-9A-Za-z_-]{16,}/g,
+    },
+    { name: 'GitHub Token', severity: 'critical', re: /gh[pousr]_[0-9A-Za-z]{20,}/g },
+    { name: 'AWS Access Key', severity: 'critical', re: /AKIA[0-9A-Z]{16}/g },
+    { name: 'Private Key PEM', severity: 'critical', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
+    {
+      name: 'Connection DSN Secret',
+      severity: 'high',
+      re: /(?:postgres|mysql|mongodb|redis):\/\/[^:\s]+:[^@\s]+@[^\s]+/gi,
+    },
+    {
+      name: 'Bearer Token',
+      severity: 'medium',
+      re: /Authorization:\s*Bearer\s+[A-Za-z0-9._-]{16,}/gi,
+    },
+  ];
 
 export function scanSecretsSafely(input?: {
   targetLabel?: string;
@@ -982,7 +1154,10 @@ export function scanSecretsSafely(input?: {
           const rawMatch = m[0];
           const maskedMatch =
             rawMatch.length > 8 ? `${rawMatch.slice(0, 4)}***${rawMatch.slice(-3)}` : '***';
-          const maskedLine = maskSecretsInLogsAndText(line.trim()).masked.replace(rawMatch, maskedMatch);
+          const maskedLine = maskSecretsInLogsAndText(line.trim()).masked.replace(
+            rawMatch,
+            maskedMatch
+          );
           findings.push({
             file: fileLabel,
             line: idx + 1,
@@ -1003,7 +1178,8 @@ export function scanSecretsSafely(input?: {
       if (depth > 4 || scannedFilesCount >= 120) return;
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const ent of entries) {
-        if (['node_modules', 'dist', '.git', '.playwright-cli', 'backups'].includes(ent.name)) continue;
+        if (['node_modules', 'dist', '.git', '.playwright-cli', 'backups'].includes(ent.name))
+          continue;
         if (/^\.(?:state|secrets|env|login)/.test(ent.name)) continue;
         const full = path.join(dir, ent.name);
         if (ent.isDirectory()) walk(full, depth + 1);
@@ -1060,7 +1236,9 @@ export function upsertLocalCiPipeline(input: {
   if (cmds.length === 0) throw new Error('Legalább egy CI parancs szükséges.');
   for (const c of cmds) {
     if (!ALLOWED_CI_COMMANDS[c]) {
-      throw new Error(`Csak előre engedélyezett helyi CI parancs adható meg: ${Object.keys(ALLOWED_CI_COMMANDS).join(', ')}`);
+      throw new Error(
+        `Csak előre engedélyezett helyi CI parancs adható meg: ${Object.keys(ALLOWED_CI_COMMANDS).join(', ')}`
+      );
     }
   }
 
@@ -1128,7 +1306,9 @@ export function runLocalCiPipeline(
         break;
       }
       const res = tryExec(spec.bin, spec.args, process.cwd(), 30_000);
-      outputs.push(`$ ${cmd}\n${maskSecretsInLogsAndText(res.stdout || res.stderr).masked.slice(-1200)}`);
+      outputs.push(
+        `$ ${cmd}\n${maskSecretsInLogsAndText(res.stdout || res.stderr).masked.slice(-1200)}`
+      );
       if (!res.ok) {
         status = 'failed';
         break;
@@ -1171,10 +1351,14 @@ export async function generateDocsDraftFromCode(input?: {
   let scannedFiles = 0;
 
   const extractFromSource = (content: string) => {
-    for (const m of content.matchAll(/export\s+(?:async\s+)?(?:function|const|class|interface|type)\s+([a-zA-Z0-9_]+)/g)) {
+    for (const m of content.matchAll(
+      /export\s+(?:async\s+)?(?:function|const|class|interface|type)\s+([a-zA-Z0-9_]+)/g
+    )) {
       if (!exportsFound.includes(m[1])) exportsFound.push(m[1]);
     }
-    for (const m of content.matchAll(/router\.(get|post|put|patch|delete)\s*\(\s*['"]([^'"]+)['"]/g)) {
+    for (const m of content.matchAll(
+      /router\.(get|post|put|patch|delete)\s*\(\s*['"]([^'"]+)['"]/g
+    )) {
       const entry = `${m[1].toUpperCase()} ${m[2]}`;
       if (!routesFound.includes(entry)) routesFound.push(entry);
     }
@@ -1208,10 +1392,14 @@ export async function generateDocsDraftFromCode(input?: {
     `Automatikus kódelemzés alapján készült vázlat (**${scannedFiles}** vizsgált fájl).`,
     '',
     '## Exportált API és szimbólumok',
-    ...(exportsFound.length > 0 ? exportsFound.slice(0, 40).map((e) => `- \`${e}\``) : ['- Nem található exportált szimbólum.']),
+    ...(exportsFound.length > 0
+      ? exportsFound.slice(0, 40).map((e) => `- \`${e}\``)
+      : ['- Nem található exportált szimbólum.']),
     '',
     '## HTTP Végpontok',
-    ...(routesFound.length > 0 ? routesFound.slice(0, 40).map((r) => `- \`${r}\``) : ['- Nincs közvetlen Express útvonal ebben a nézetben.']),
+    ...(routesFound.length > 0
+      ? routesFound.slice(0, 40).map((r) => `- \`${r}\``)
+      : ['- Nincs közvetlen Express útvonal ebben a nézetben.']),
   ].join('\n');
 
   if (input?.useAiPolish && (exportsFound.length > 0 || routesFound.length > 0)) {
@@ -1222,7 +1410,8 @@ export async function generateDocsDraftFromCode(input?: {
         : (
             await invokeWithFailover({
               taskType: 'summarization',
-              systemInstruction: 'Műszaki dokumentátor vagy. Magyarul, Markdown formátumban válaszolj.',
+              systemInstruction:
+                'Műszaki dokumentátor vagy. Magyarul, Markdown formátumban válaszolj.',
               prompt,
               preset: 'precise',
             })

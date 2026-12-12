@@ -24,7 +24,7 @@ import {
 } from '../memory/vectorStore';
 import { invokeWithFailover } from '../providers/router';
 import { chunkText, ingestDocumentToRag } from '../rag/documents';
-import { createDefaultGlossaryTerms } from '../power/batch8SingularityEngine';
+import { createDefaultGlossaryTerms } from '../power/ecosystemBlueprintsEngine';
 import { evaluateOutboundAgentUrl } from '../security/defensiveSuite';
 import { validateSafeOutboundUrlAsync } from '../security/egressAndCrypto';
 import { appendAuditLog, getState, updateState } from '../state/store';
@@ -96,7 +96,12 @@ export async function saveWebPageAsReadableText(opts: {
   const rawHtml = await response.text();
   const cleaned = cleanHtmlToMarkdown(rawHtml, url);
   const title = cleaned.title || new URL(url).hostname;
-  const markdownContent = cleaned.text || rawHtml.replace(/<[^>]+>/g, ' ').slice(0, 6000).trim();
+  const markdownContent =
+    cleaned.text ||
+    rawHtml
+      .replace(/<[^>]+>/g, ' ')
+      .slice(0, 6000)
+      .trim();
   const chunks = chunkText(markdownContent, 750, 80);
 
   for (let i = 0; i < chunks.length; i++) {
@@ -157,7 +162,9 @@ export function listPersonalFacts(query = ''): VerifiedFactItem[] {
   const list = getState().factVault || [];
   if (!q) return list;
   return list.filter((f) => {
-    const hay = stripAccents(`${f.category} ${f.factKey} ${f.factValue} ${f.source || ''}`.toLowerCase());
+    const hay = stripAccents(
+      `${f.category} ${f.factKey} ${f.factValue} ${f.source || ''}`.toLowerCase()
+    );
     return hay.includes(q);
   });
 }
@@ -194,7 +201,7 @@ export function upsertPersonalFact(input: {
         factValue,
         source: input.source !== undefined ? input.source.trim() || undefined : list[idx].source,
         confidence: input.confidence ?? list[idx].confidence ?? 1.0,
-        expiresAt: input.expiresAt !== undefined ? input.expiresAt : list[idx].expiresAt ?? null,
+        expiresAt: input.expiresAt !== undefined ? input.expiresAt : (list[idx].expiresAt ?? null),
         verifiedAt: now,
         staleFlag: false,
         updatedAt: now,
@@ -295,7 +302,10 @@ export function verifyOrRefreshMemoryItem(params: {
         found = true;
       }
     });
-    return { ok: found, message: found ? 'Személyes tény frissítve és ellenőrizve.' : 'Tény nem található.' };
+    return {
+      ok: found,
+      message: found ? 'Személyes tény frissítve és ellenőrizve.' : 'Tény nem található.',
+    };
   }
 
   let foundMem = false;
@@ -307,7 +317,10 @@ export function verifyOrRefreshMemoryItem(params: {
       foundMem = true;
     }
   });
-  return { ok: foundMem, message: foundMem ? 'Memória érvényessége megújítva.' : 'Memória nem található.' };
+  return {
+    ok: foundMem,
+    message: foundMem ? 'Memória érvényessége megújítva.' : 'Memória nem található.',
+  };
 }
 
 // ============================================================================
@@ -447,7 +460,9 @@ export async function generatePeriodicNoteSummary(opts?: {
   const recentMemories = s.memories.filter((m) => Date.parse(m.createdAt) >= cutoffMs);
   const recentPages = (s.savedWebPages || []).filter((p) => Date.parse(p.savedAt) >= cutoffMs);
   const recentFacts = (s.factVault || []).filter((f) => Date.parse(f.updatedAt) >= cutoffMs);
-  const doneCards = s.kanban.filter((k) => k.status === 'done' && Date.parse(k.updatedAt) >= cutoffMs);
+  const doneCards = s.kanban.filter(
+    (k) => k.status === 'done' && Date.parse(k.updatedAt) >= cutoffMs
+  );
 
   const dateLabel = new Date().toISOString().slice(0, 10);
   const headline =
@@ -490,13 +505,14 @@ export async function generatePeriodicNoteSummary(opts?: {
         .join('\n');
       const res = await invokeWithFailover({
         taskType: 'summarization',
-        systemInstruction: 'Készíts tömör, strukturált magyar Markdown napi/heti jegyzet-összefoglalót.',
+        systemInstruction:
+          'Készíts tömör, strukturált magyar Markdown napi/heti jegyzet-összefoglalót.',
         prompt: `${headline}\n\nBejegyzések:\n${digestInput}`,
       });
-        if (res.text.trim() && !res.errorSummary) {
-          summaryMarkdown = res.text.trim();
-          usedLlm = true;
-        }
+      if (res.text.trim() && !res.errorSummary) {
+        summaryMarkdown = res.text.trim();
+        usedLlm = true;
+      }
     } catch {
       usedLlm = false;
     }
@@ -508,7 +524,9 @@ export async function generatePeriodicNoteSummary(opts?: {
 
   // Persist markdown summary under memory-vault/summaries
   const dataDir = process.env.NOVASWARM_DATA_DIR?.trim();
-  const vaultRoot = dataDir ? path.join(dataDir, 'memory-vault') : path.join(process.cwd(), 'memory-vault');
+  const vaultRoot = dataDir
+    ? path.join(dataDir, 'memory-vault')
+    : path.join(process.cwd(), 'memory-vault');
   const summariesDir = path.join(vaultRoot, 'summaries');
   let obsidianPath: string | undefined;
   try {
@@ -535,7 +553,10 @@ export async function generatePeriodicNoteSummary(opts?: {
   };
 
   updateState((draft) => {
-    draft.dailyWeeklyNoteSummaries = [record, ...(draft.dailyWeeklyNoteSummaries || [])].slice(0, 60);
+    draft.dailyWeeklyNoteSummaries = [record, ...(draft.dailyWeeklyNoteSummaries || [])].slice(
+      0,
+      60
+    );
   });
 
   return record;
@@ -547,11 +568,14 @@ export async function generatePeriodicNoteSummary(opts?: {
 
 export function listGlossaryTerms(query = ''): GlossaryTermItem[] {
   const s = getState();
-  const list = s.glossaryTerms && s.glossaryTerms.length > 0 ? s.glossaryTerms : createDefaultGlossaryTerms();
+  const list =
+    s.glossaryTerms && s.glossaryTerms.length > 0 ? s.glossaryTerms : createDefaultGlossaryTerms();
   const q = stripAccents(query.trim().toLowerCase());
   if (!q) return list;
   return list.filter((g) =>
-    stripAccents(`${g.term} ${g.domain} ${g.definition} ${g.example || ''}`.toLowerCase()).includes(q)
+    stripAccents(`${g.term} ${g.domain} ${g.definition} ${g.example || ''}`.toLowerCase()).includes(
+      q
+    )
   );
 }
 
@@ -584,7 +608,8 @@ export function upsertGlossaryTerm(input: {
         term,
         domain: input.domain?.trim() || base[idx].domain,
         definition,
-        example: input.example !== undefined ? input.example.trim() || undefined : base[idx].example,
+        example:
+          input.example !== undefined ? input.example.trim() || undefined : base[idx].example,
       };
       base[idx] = saved;
     } else {
@@ -685,7 +710,13 @@ export function buildRichKnowledgeGraph(): RichKnowledgeGraph {
     }
   }
   for (const g of s.goalTrees || []) {
-    addNode({ id: `project:goal:${g.id}`, label: g.title, kind: 'project', weight: 2, detail: g.horizon });
+    addNode({
+      id: `project:goal:${g.id}`,
+      label: g.title,
+      kind: 'project',
+      weight: 2,
+      detail: g.horizon,
+    });
   }
 
   // Memories & relations
@@ -724,7 +755,13 @@ export function buildRichKnowledgeGraph(): RichKnowledgeGraph {
   // Glossary
   for (const gl of (s.glossaryTerms || []).slice(0, 20)) {
     const gId = `glossary:${gl.id}`;
-    addNode({ id: gId, label: gl.term, kind: 'glossary', weight: 1, detail: gl.definition.slice(0, 80) });
+    addNode({
+      id: gId,
+      label: gl.term,
+      kind: 'glossary',
+      weight: 1,
+      detail: gl.definition.slice(0, 80),
+    });
     const domId = `tag:domain:${gl.domain.toLowerCase()}`;
     addNode({ id: domId, label: gl.domain, kind: 'tag', weight: 1 });
     addEdge(gId, domId, 'szakterület');
@@ -751,7 +788,8 @@ export function buildRichKnowledgeGraph(): RichKnowledgeGraph {
 // F019: Duplicate & Contradiction Detector in Memory
 // ============================================================================
 
-const NEGATION_TOKENS = /\b(nem|soha|mar nem|kikapcsolva|helyett|lecserelve|not|never|disabled|no longer|replaced)\b/i;
+const NEGATION_TOKENS =
+  /\b(nem|soha|mar nem|kikapcsolva|helyett|lecserelve|not|never|disabled|no longer|replaced)\b/i;
 
 function jaccardTokens(a: string, b: string): number {
   const tokA = new Set(
@@ -792,7 +830,8 @@ export function detectDuplicatesAndContradictions(opts?: {
       const numsA = a.content.match(/\b\d+(?:\.\d+)?\b/g)?.join(',') || '';
       const numsB = b.content.match(/\b\d+(?:\.\d+)?\b/g)?.join(',') || '';
 
-      const polarityConflict = sameEntity && (negA !== negB || (numsA && numsB && numsA !== numsB && jac >= 0.3));
+      const polarityConflict =
+        sameEntity && (negA !== negB || (numsA && numsB && numsA !== numsB && jac >= 0.3));
 
       if (polarityConflict) {
         results.push({
@@ -913,7 +952,10 @@ export function exportKnowledgeBundle(opts?: {
           `# NovaSwarm Tudásbázis Export (${exportedAt})`,
           '',
           `## Személyes tények (${facts.length})`,
-          ...facts.map((f) => `- **${f.factKey}** [${f.category}]: ${f.factValue} _(forrás: ${f.source || 'Saját'})_`),
+          ...facts.map(
+            (f) =>
+              `- **${f.factKey}** [${f.category}]: ${f.factValue} _(forrás: ${f.source || 'Saját'})_`
+          ),
           '',
           `## Fogalomtár (${glossary.length})`,
           ...glossary.map((g) => `- **${g.term}** (${g.domain}): ${g.definition}`),

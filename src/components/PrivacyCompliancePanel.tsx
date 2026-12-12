@@ -128,7 +128,10 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subjectQuery: forgetQuery.trim(), dryRun }),
       });
-      const json = (await res.json().catch(() => ({}))) as { run?: PrivacyForgetRun; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        run?: PrivacyForgetRun;
+        error?: string;
+      };
       if (!res.ok) {
         setBanner({ ok: false, text: json.error || `HTTP ${res.status}` });
       } else if (json.run) {
@@ -137,7 +140,10 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
           ok: true,
           text: dryRun
             ? tx('Elfelejtés száraz előnézet elkészült (még nem történt törlés).')
-            : tx('Elfelejtés végrehajtva ({0} rekord törölve, az audit hash-lánc ép maradt).', json.run.removedTotal),
+            : tx(
+                'Elfelejtés végrehajtva ({0} rekord törölve, az audit hash-lánc ép maradt).',
+                json.run.removedTotal
+              ),
         });
         await Promise.all([loadData(), onRefreshState()]);
       }
@@ -156,7 +162,9 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
             {tx('Adatvédelem, GDPR Megfelelés & Titkosított Széf')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Valós adatleltár, Elfelejtés varázsló sértetlen audit lánccal, PII szűrő, kimenő forgalom-ellenőrző és AES-256-GCM mappák')}
+            {tx(
+              'Valós adatleltár, Elfelejtés varázsló sértetlen audit lánccal, PII szűrő, kimenő forgalom-ellenőrző és AES-256-GCM mappák'
+            )}
           </p>
         </div>
 
@@ -171,12 +179,13 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
               )
             }
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 ${
-              settings?.privacyLocalOnlySensitive ?? true
+              (settings?.privacyLocalOnlySensitive ?? true)
                 ? 'bg-emerald-700 text-white border-emerald-700'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
             }`}
           >
-            {tx('Csak helyi mód (F247)')}: {(settings?.privacyLocalOnlySensitive ?? true) ? tx('AKTÍV') : tx('Ki')}
+            {tx('Csak helyi mód (F247)')}:{' '}
+            {(settings?.privacyLocalOnlySensitive ?? true) ? tx('AKTÍV') : tx('Ki')}
           </button>
           <button
             type="button"
@@ -188,12 +197,13 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
               )
             }
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 ${
-              settings?.privacyAutoMaskInbound ?? true
+              (settings?.privacyAutoMaskInbound ?? true)
                 ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-700'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
             }`}
           >
-            {tx('Bejövő PII maszkolás (F243)')}: {(settings?.privacyAutoMaskInbound ?? true) ? tx('AKTÍV') : tx('Ki')}
+            {tx('Bejövő PII maszkolás (F243)')}:{' '}
+            {(settings?.privacyAutoMaskInbound ?? true) ? tx('AKTÍV') : tx('Ki')}
           </button>
           <button
             type="button"
@@ -238,14 +248,24 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
                 className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-900 dark:text-slate-100">{item.category}</div>
-                  <div className="text-[11px] font-mono text-slate-500 truncate">{item.storePathOrSource}</div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {item.category}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 truncate">
+                    {item.storePathOrSource}
+                  </div>
                   <div className="text-[11px] text-slate-500">{item.retentionPolicyNote}</div>
                 </div>
                 <div className="text-right font-mono text-[11px] tabular-nums shrink-0">
-                  <div>{item.recordCount} db · {Math.round(item.estimatedBytes / 1024)} KB</div>
+                  <div>
+                    {item.recordCount} db · {Math.round(item.estimatedBytes / 1024)} KB
+                  </div>
                   <div className="text-slate-500">
-                    {item.encryptedAtRest ? tx('Titkosított') : item.containsPii ? 'PII' : tx('Rendszer')}
+                    {item.encryptedAtRest
+                      ? tx('Titkosított')
+                      : item.containsPii
+                        ? 'PII'
+                        : tx('Rendszer')}
                   </div>
                 </div>
               </div>
@@ -259,7 +279,9 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
             {tx('„Elfelejtés” Varázsló — Sértetlen Audit Lánccal (F242)')}
           </h3>
           <p className="text-xs text-slate-500">
-            {tx('Keresési előnézet és végleges törlés a memóriákból, CRM-ből és archívumból; az audit hash-lánc sosem módosul.')}
+            {tx(
+              'Keresési előnézet és végleges törlés a memóriákból, CRM-ből és archívumból; az audit hash-lánc sosem módosul.'
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -289,10 +311,13 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
           {forgetPreview && (
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs font-mono space-y-1 tabular-nums">
               <div>
-                {forgetPreview.dryRun ? tx('Előnézet') : tx('Végrehajtva')}: {forgetPreview.subjectQuery}
+                {forgetPreview.dryRun ? tx('Előnézet') : tx('Végrehajtva')}:{' '}
+                {forgetPreview.subjectQuery}
               </div>
               <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                Memória: {forgetPreview.matchedMemories} · Tények: {forgetPreview.matchedFacts} · CRM: {forgetPreview.matchedCrmOrContacts} · Dokumentum: {forgetPreview.matchedArchivedDocs}
+                Memória: {forgetPreview.matchedMemories} · Tények: {forgetPreview.matchedFacts} ·
+                CRM: {forgetPreview.matchedCrmOrContacts} · Dokumentum:{' '}
+                {forgetPreview.matchedArchivedDocs}
               </div>
               <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
                 Audit lánc megőrizve: {forgetPreview.auditChainValidAfter ? 'ÉP ✅' : 'FIGYELEM'}
@@ -313,7 +338,9 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
             rows={3}
             value={piiInput}
             onChange={(e) => setPiiInput(e.target.value)}
-            placeholder={tx('Illessz be szöveget (pl. TAJ: 123-456-789, teszt@example.hu, +36301234567)...')}
+            placeholder={tx(
+              'Illessz be szöveget (pl. TAJ: 123-456-789, teszt@example.hu, +36301234567)...'
+            )}
             className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
           />
           <button
@@ -342,7 +369,9 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
               <div className="font-mono text-[11px]">
                 {tx('Észlelt és maszkolt PII')}: {piiResult.totalRedacted} db
               </div>
-              <pre className="text-[11px] font-mono whitespace-pre-wrap break-words">{piiResult.maskedText}</pre>
+              <pre className="text-[11px] font-mono whitespace-pre-wrap break-words">
+                {piiResult.maskedText}
+              </pre>
             </div>
           )}
         </div>
@@ -366,7 +395,10 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
                     perRule?: Array<{ matchedCount: number }>;
                   };
                   const total = (json.perRule || []).reduce((a, b) => a + b.matchedCount, 0);
-                  setBanner({ ok: true, text: tx('Megőrzési ellenőrzés (dry-run): {0} lejáró elem.', total) });
+                  setBanner({
+                    ok: true,
+                    text: tx('Megőrzési ellenőrzés (dry-run): {0} lejáró elem.', total),
+                  });
                 }
               }}
               className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -376,10 +408,15 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
           </div>
           <div className="space-y-2">
             {(data?.privacyRetentionRules || []).map((rule) => (
-              <div key={rule.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={rule.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-slate-900 dark:text-slate-100">{rule.label}</div>
-                  <div className="text-[11px] font-mono text-slate-500">{rule.maxAgeDays} {tx('nap')}</div>
+                  <div className="text-[11px] font-mono text-slate-500">
+                    {rule.maxAgeDays} {tx('nap')}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -413,12 +450,17 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
           </h3>
           <div className="space-y-1.5 max-h-48 overflow-y-auto">
             {(data?.privacyAccessLogs || []).slice(0, 12).map((l) => (
-              <div key={l.id} className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-[11px] font-mono">
+              <div
+                key={l.id}
+                className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-[11px] font-mono"
+              >
                 <span className="font-semibold">[{l.action}]</span> {l.summary}
               </div>
             ))}
             {(data?.privacyAccessLogs || []).length === 0 && (
-              <div className="text-xs text-slate-500">{tx('Még nincs rögzített személyes adat hozzáférés.')}</div>
+              <div className="text-xs text-slate-500">
+                {tx('Még nincs rögzített személyes adat hozzáférés.')}
+              </div>
             )}
           </div>
         </div>
@@ -430,10 +472,15 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
           </h3>
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {(data?.outboundDataAudit || []).map((o, idx) => (
-              <div key={`${o.name}-${idx}`} className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs">
+              <div
+                key={`${o.name}-${idx}`}
+                className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs"
+              >
                 <div className="flex justify-between gap-2 font-semibold">
                   <span>{o.name}</span>
-                  <span className="font-mono text-[11px] text-slate-500">{o.piiProtectionMode}</span>
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {o.piiProtectionMode}
+                  </span>
                 </div>
                 <div className="text-[11px] text-slate-500">
                   {o.providerOrHost} · {o.dataScope} · {o.recentCallsCount} {tx('hívás')}
@@ -505,7 +552,10 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
 
           <div className="space-y-2 max-h-40 overflow-y-auto">
             {(data?.vaultEncryptedFolders || []).map((vf) => (
-              <div key={vf.id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1.5">
+              <div
+                key={vf.id}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-xs space-y-1.5"
+              >
                 <div className="flex justify-between font-semibold">
                   <span>{vf.name}</span>
                   <span className="font-mono text-[11px] text-slate-500">{vf.cipherAlgorithm}</span>
@@ -521,11 +571,14 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
                   <button
                     type="button"
                     onClick={async () => {
-                      const res = await fetch(`/api/batch09/privacy/vault-folders/${vf.id}/unlock`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password: unlockPasswords[vf.id] || '' }),
-                      });
+                      const res = await fetch(
+                        `/api/batch09/privacy/vault-folders/${vf.id}/unlock`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ password: unlockPasswords[vf.id] || '' }),
+                        }
+                      );
                       const json = (await res.json().catch(() => ({}))) as {
                         plaintext?: string;
                         error?: string;
@@ -618,7 +671,10 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
                     const res = await fetch('/api/batch09/privacy/encrypted-export/decrypt', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ bundleJson: exportBundleJson, password: decryptPassword }),
+                      body: JSON.stringify({
+                        bundleJson: exportBundleJson,
+                        password: decryptPassword,
+                      }),
                     });
                     const json = (await res.json().catch(() => ({}))) as {
                       decrypted?: unknown;
@@ -650,7 +706,9 @@ export const PrivacyCompliancePanel: React.FC<Props> = ({ settings, onRefreshSta
             </div>
             {(data?.privacyImpactNotes || []).map((n) => (
               <div key={n.domain} className="text-[11px] text-slate-600 dark:text-slate-400">
-                <span className="font-semibold text-slate-800 dark:text-slate-200">{n.domain}:</span>{' '}
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {n.domain}:
+                </span>{' '}
                 {n.controlsApplied} ({n.storedLocally})
               </div>
             ))}

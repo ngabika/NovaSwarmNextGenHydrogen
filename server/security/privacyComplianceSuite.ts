@@ -191,7 +191,11 @@ export function runRightToBeForgottenWizard(input: {
     (f) => matches(f.factKey) || matches(f.factValue) || matches(f.source)
   );
   const matchedQuotesList = (s.businessInvoicesQuotes || []).filter(
-    (q) => matches(q.clientName) || matches(q.clientAddress) || matches(q.clientTaxId) || matches(q.notes)
+    (q) =>
+      matches(q.clientName) ||
+      matches(q.clientAddress) ||
+      matches(q.clientTaxId) ||
+      matches(q.notes)
   );
   const matchedContractsList = (s.businessContracts || []).filter(
     (c) => matches(c.counterparty) || matches(c.title) || matches(c.notes)
@@ -204,7 +208,9 @@ export function runRightToBeForgottenWizard(input: {
   const matchedFacts = matchedFactsList.length;
   const matchedCrmOrContacts = matchedQuotesList.length + matchedContractsList.length;
   const matchedArchivedDocs = matchedArchivedList.length;
-  const removedTotal = dryRun ? 0 : matchedMemories + matchedFacts + matchedCrmOrContacts + matchedArchivedDocs;
+  const removedTotal = dryRun
+    ? 0
+    : matchedMemories + matchedFacts + matchedCrmOrContacts + matchedArchivedDocs;
 
   if (!dryRun) {
     updateState((st) => {
@@ -215,7 +221,13 @@ export function runRightToBeForgottenWizard(input: {
         (f) => !(matches(f.factKey) || matches(f.factValue) || matches(f.source))
       );
       st.businessInvoicesQuotes = (st.businessInvoicesQuotes || []).filter(
-        (q) => !(matches(q.clientName) || matches(q.clientAddress) || matches(q.clientTaxId) || matches(q.notes))
+        (q) =>
+          !(
+            matches(q.clientName) ||
+            matches(q.clientAddress) ||
+            matches(q.clientTaxId) ||
+            matches(q.notes)
+          )
       );
       st.businessContracts = (st.businessContracts || []).filter(
         (c) => !(matches(c.counterparty) || matches(c.title) || matches(c.notes))
@@ -333,10 +345,7 @@ export function upsertPrivacyRetentionRule(input: {
   return updated!;
 }
 
-export function applyPrivacyRetentionRules(opts?: {
-  dryRun?: boolean;
-  nowMs?: number;
-}): {
+export function applyPrivacyRetentionRules(opts?: { dryRun?: boolean; nowMs?: number }): {
   dryRun: boolean;
   totalPurged: number;
   perRule: Array<{ ruleId: string; category: string; matchedCount: number; purgedCount: number }>;
@@ -345,7 +354,12 @@ export function applyPrivacyRetentionRules(opts?: {
   const nowMs = opts?.nowMs ?? Date.now();
   const s = getState();
   const rules = (s.privacyRetentionRules || []).filter((r) => r.enabled);
-  const perRule: Array<{ ruleId: string; category: string; matchedCount: number; purgedCount: number }> = [];
+  const perRule: Array<{
+    ruleId: string;
+    category: string;
+    matchedCount: number;
+    purgedCount: number;
+  }> = [];
   let totalPurged = 0;
 
   for (const r of rules) {
@@ -354,15 +368,23 @@ export function applyPrivacyRetentionRules(opts?: {
     if (r.category === 'messages') {
       matchedCount = s.messages.filter((m) => Date.parse(m.timestamp) < cutoffMs).length;
     } else if (r.category === 'routed_calls') {
-      matchedCount = (s.routedCallLogs || []).filter((c) => Date.parse(c.timestamp) < cutoffMs).length;
+      matchedCount = (s.routedCallLogs || []).filter(
+        (c) => Date.parse(c.timestamp) < cutoffMs
+      ).length;
     } else if (r.category === 'archived_docs') {
-      matchedCount = (s.archivedDocuments || []).filter((d) => Date.parse(d.archivedAt) < cutoffMs).length;
+      matchedCount = (s.archivedDocuments || []).filter(
+        (d) => Date.parse(d.archivedAt) < cutoffMs
+      ).length;
     } else if (r.category === 'memories_low_salience') {
       matchedCount = s.memories.filter(
-        (m) => (m.tier === 'cold' || m.importanceScore < 0.35) && Date.parse(m.lastAccessedAt || m.createdAt) < cutoffMs
+        (m) =>
+          (m.tier === 'cold' || m.importanceScore < 0.35) &&
+          Date.parse(m.lastAccessedAt || m.createdAt) < cutoffMs
       ).length;
     } else if (r.category === 'access_logs') {
-      matchedCount = (s.privacyAccessLogs || []).filter((l) => Date.parse(l.timestamp) < cutoffMs).length;
+      matchedCount = (s.privacyAccessLogs || []).filter(
+        (l) => Date.parse(l.timestamp) < cutoffMs
+      ).length;
     }
 
     if (!dryRun && matchedCount > 0) {
@@ -370,15 +392,25 @@ export function applyPrivacyRetentionRules(opts?: {
         if (r.category === 'messages') {
           st.messages = st.messages.filter((m) => Date.parse(m.timestamp) >= cutoffMs);
         } else if (r.category === 'routed_calls') {
-          st.routedCallLogs = (st.routedCallLogs || []).filter((c) => Date.parse(c.timestamp) >= cutoffMs);
+          st.routedCallLogs = (st.routedCallLogs || []).filter(
+            (c) => Date.parse(c.timestamp) >= cutoffMs
+          );
         } else if (r.category === 'archived_docs') {
-          st.archivedDocuments = (st.archivedDocuments || []).filter((d) => Date.parse(d.archivedAt) >= cutoffMs);
+          st.archivedDocuments = (st.archivedDocuments || []).filter(
+            (d) => Date.parse(d.archivedAt) >= cutoffMs
+          );
         } else if (r.category === 'memories_low_salience') {
           st.memories = st.memories.filter(
-            (m) => !((m.tier === 'cold' || m.importanceScore < 0.35) && Date.parse(m.lastAccessedAt || m.createdAt) < cutoffMs)
+            (m) =>
+              !(
+                (m.tier === 'cold' || m.importanceScore < 0.35) &&
+                Date.parse(m.lastAccessedAt || m.createdAt) < cutoffMs
+              )
           );
         } else if (r.category === 'access_logs') {
-          st.privacyAccessLogs = (st.privacyAccessLogs || []).filter((l) => Date.parse(l.timestamp) >= cutoffMs);
+          st.privacyAccessLogs = (st.privacyAccessLogs || []).filter(
+            (l) => Date.parse(l.timestamp) >= cutoffMs
+          );
         }
         const storedRule = (st.privacyRetentionRules || []).find((x) => x.id === r.id);
         if (storedRule) {
@@ -404,21 +436,24 @@ export function buildOutboundDataAudit(): OutboundDataAuditItem[] {
   const mode: OutboundDataAuditItem['piiProtectionMode'] = localOnly
     ? 'blocked_local_only'
     : autoMask
-    ? 'masked_before_send'
-    : 'standard';
+      ? 'masked_before_send'
+      : 'standard';
 
   const items: OutboundDataAuditItem[] = [];
   const providers: ProviderId[] = ['gemini', 'openai', 'anthropic', 'openrouter', 'ollama'];
   for (const prov of providers) {
     const calls = (s.routedCallLogs || []).filter((l) => l.provider === prov);
-    const hasKeys = (s.settings.providerKeys[prov] || []).some((k) => k.enabled) || prov === 'ollama';
+    const hasKeys =
+      (s.settings.providerKeys[prov] || []).some((k) => k.enabled) || prov === 'ollama';
     if (!hasKeys && calls.length === 0) continue;
     const isLocal = prov === 'ollama';
     items.push({
       targetType: 'llm_provider',
       name: isLocal ? 'Ollama (Helyi LLM)' : `${prov.toUpperCase()} Felhő LLM`,
       providerOrHost: isLocal ? s.settings.ollamaUrl : `api.${prov}`,
-      dataScope: isLocal ? 'Helyi prompt + memóriák (nem hagyja el a gépet)' : 'Prompt kontextus (PII védelemmel szűrve)',
+      dataScope: isLocal
+        ? 'Helyi prompt + memóriák (nem hagyja el a gépet)'
+        : 'Prompt kontextus (PII védelemmel szűrve)',
       piiProtectionMode: isLocal ? 'standard' : mode,
       recentCallsCount: calls.length,
       estimatedBytesSent: calls.reduce((sum, c) => sum + (c.inputTokens || 0) * 4, 0),
@@ -531,7 +566,10 @@ export function createVaultEncryptedFolder(input: {
   return folder;
 }
 
-export function unlockVaultEncryptedFolder(folderId: string, password: string): {
+export function unlockVaultEncryptedFolder(
+  folderId: string,
+  password: string
+): {
   folder: VaultEncryptedFolder;
   plaintext: string;
 } {
@@ -542,11 +580,7 @@ export function unlockVaultEncryptedFolder(folderId: string, password: string): 
 
   try {
     const key = crypto.scryptSync(password, Buffer.from(folder.saltHex, 'hex'), 32);
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      key,
-      Buffer.from(folder.ivHex, 'hex')
-    );
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(folder.ivHex, 'hex'));
     decipher.setAuthTag(Buffer.from(folder.authTagHex, 'hex'));
     const plain = Buffer.concat([
       decipher.update(Buffer.from(folder.ciphertextBase64, 'base64')),
@@ -590,7 +624,8 @@ export function exportPasswordProtectedPrivacyBundle(input: {
   };
   if (scopes.includes('memories')) payloadObj.memories = s.memories;
   if (scopes.includes('factVault')) payloadObj.factVault = s.factVault || [];
-  if (scopes.includes('archivedDocuments')) payloadObj.archivedDocuments = s.archivedDocuments || [];
+  if (scopes.includes('archivedDocuments'))
+    payloadObj.archivedDocuments = s.archivedDocuments || [];
   if (scopes.includes('vaultFolders')) payloadObj.vaultFolders = s.vaultEncryptedFolders || [];
 
   const plainJson = JSON.stringify(payloadObj);
@@ -659,11 +694,7 @@ export function decryptPasswordProtectedPrivacyBundle(
   }
   try {
     const key = crypto.scryptSync(password, Buffer.from(parsed.saltHex, 'hex'), 32);
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      key,
-      Buffer.from(parsed.ivHex, 'hex')
-    );
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(parsed.ivHex, 'hex'));
     decipher.setAuthTag(Buffer.from(parsed.authTagHex, 'hex'));
     const plain = Buffer.concat([
       decipher.update(Buffer.from(parsed.ciphertextBase64, 'base64')),
@@ -687,7 +718,8 @@ export function getPrivacyImpactSummaryNotes(): Array<{
       domain: 'Személyes Pénzügy, Egészség, Család & Adatok (F111–F190)',
       storedLocally: '.state.json + titkosított széf',
       cloudExposureRisk: 'none',
-      controlsApplied: 'Alapból csak helyi feldolgozás (cloudAiAllowed = false), tamper-védett kapcsolók',
+      controlsApplied:
+        'Alapból csak helyi feldolgozás (cloudAiAllowed = false), tamper-védett kapcsolók',
     },
     {
       domain: 'Bejövő Szövegek & Paperless OCR (F227, F243)',
@@ -699,7 +731,8 @@ export function getPrivacyImpactSummaryNotes(): Array<{
       domain: 'Érzékeny Feladatok Felhő-kapuja (F247)',
       storedLocally: 'Helyi Ollama routing elsőbbség',
       cloudExposureRisk: 'guarded',
-      controlsApplied: 'privacyLocalOnlySensitive=true esetén PII detektáláskor blokkolja a felhős küldést',
+      controlsApplied:
+        'privacyLocalOnlySensitive=true esetén PII detektáláskor blokkolja a felhős küldést',
     },
     {
       domain: 'Titkosított Mappák & Exportok (F248, F249)',
@@ -711,7 +744,8 @@ export function getPrivacyImpactSummaryNotes(): Array<{
       domain: 'Megváltoztathatatlan Audit Hash-Lánc (F242)',
       storedLocally: 'audit-chain.jsonl + WAL SQLite',
       cloudExposureRisk: 'none',
-      controlsApplied: 'Elfelejtés varázsló sem törölheti az audit láncot, SHA-256 láncolás megmarad',
+      controlsApplied:
+        'Elfelejtés varázsló sem törölheti az audit láncot, SHA-256 láncolás megmarad',
     },
   ];
 }

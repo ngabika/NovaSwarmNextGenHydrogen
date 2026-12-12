@@ -33,7 +33,9 @@ import { resolveServiceDependencyGraph } from './serviceGraph';
 
 function getAppVersionFromPkg(): string {
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+    ) as {
       version?: string;
     };
     return pkg.version || '1.0.0';
@@ -63,7 +65,9 @@ export function runCoreSelfTests(
       name: 'Állapot és séma verzió',
       ok,
       durationMs: Math.round((performance.now() - t0) * 100) / 100,
-      detail: ok ? `Séma v${state.settings.schemaVersion}, ${state.agents.length} ágens.` : 'Hiányzó vagy sérült állapot.',
+      detail: ok
+        ? `Séma v${state.settings.schemaVersion}, ${state.agents.length} ágens.`
+        : 'Hiányzó vagy sérült állapot.',
     });
   }
 
@@ -183,7 +187,9 @@ export function runCoreSelfTests(
 }
 
 /** F211: Pre-update checkpoint & automatic rollback if post-update health check fails */
-export function createPreUpdateCheckpoint(label = 'Frissítés előtti pillanatkép'): PreUpdateCheckpoint {
+export function createPreUpdateCheckpoint(
+  label = 'Frissítés előtti pillanatkép'
+): PreUpdateCheckpoint {
   const s = getState();
   const snap = createSecuritySnapshot(`Pre-update: ${label}`, 'update-guard');
   const checkpoint: PreUpdateCheckpoint = {
@@ -221,9 +227,7 @@ export function verifyUpdateHealthOrRollback(opts?: {
 } {
   const s = getState();
   const list = s.preUpdateCheckpoints || [];
-  const target = opts?.checkpointId
-    ? list.find((c) => c.id === opts.checkpointId)
-    : list[0];
+  const target = opts?.checkpointId ? list.find((c) => c.id === opts.checkpointId) : list[0];
 
   const selfTest = runCoreSelfTests('post_update');
   const healthy = selfTest.allPassed && !opts?.forceFailForTest;
@@ -297,7 +301,10 @@ export function recordAnonymizedError(
   if (!s.settings.localErrorReporterEnabled) {
     return { recorded: false };
   }
-  const raw = errorOrMessage instanceof Error ? `${errorOrMessage.name}: ${errorOrMessage.message}` : String(errorOrMessage);
+  const raw =
+    errorOrMessage instanceof Error
+      ? `${errorOrMessage.name}: ${errorOrMessage.message}`
+      : String(errorOrMessage);
   const redactedSecrets = redactLeakedSecrets(raw).redacted;
   const anonymized = redactedSecrets
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]')
@@ -373,7 +380,9 @@ export function inspectDependencyHealth(opts?: {
 }
 
 /** F219: Versioned Configuration Export & Import (secrets masked by default) */
-export function exportVersionedConfiguration(hiddenModulesHint: string[] = []): VersionedConfigExport {
+export function exportVersionedConfiguration(
+  hiddenModulesHint: string[] = []
+): VersionedConfigExport {
   const s = getState();
   const { providerKeys: _pk, ...restSettings } = s.settings;
   const safeSettings: Partial<Settings> = {
@@ -414,7 +423,11 @@ export function importVersionedConfiguration(rawPayload: unknown): {
     throw new Error('Érvénytelen konfiguráció-formátum (JSON objektum szükséges).');
   }
   const parsed = rawPayload as Partial<VersionedConfigExport>;
-  if (typeof parsed.schemaVersion !== 'number' || parsed.schemaVersion < 1 || parsed.schemaVersion > CURRENT_SCHEMA_VERSION + 2) {
+  if (
+    typeof parsed.schemaVersion !== 'number' ||
+    parsed.schemaVersion < 1 ||
+    parsed.schemaVersion > CURRENT_SCHEMA_VERSION + 2
+  ) {
     throw new Error(`Nem támogatott konfiguráció schemaVersion: ${String(parsed.schemaVersion)}`);
   }
   const incoming = parsed.settings;
@@ -447,7 +460,11 @@ export function importVersionedConfiguration(rawPayload: unknown): {
       targetSettings[k] = v;
       appliedKeys += 1;
     }
-    if (parsed.featureFlags && typeof parsed.featureFlags === 'object' && !Array.isArray(parsed.featureFlags)) {
+    if (
+      parsed.featureFlags &&
+      typeof parsed.featureFlags === 'object' &&
+      !Array.isArray(parsed.featureFlags)
+    ) {
       s.settings.featureFlags = {
         ...(s.settings.featureFlags || {}),
         ...parsed.featureFlags,
@@ -495,13 +512,17 @@ export async function runUnifiedDoctor(opts?: { customDbPath?: string }): Promis
   const dbIntegrityOk = selfTest.checks.find((c) => c.id === 'sqlite_integrity')?.ok ?? true;
   const recommendations: string[] = [];
   if (budget.lowRamPiMode) {
-    recommendations.push(`2 GB Pi mód aktív (${ramTotalMb} MB RAM): egyszerre legfeljebb ${budget.heavyModuleLimit} nehéz modul ajánlott.`);
+    recommendations.push(
+      `2 GB Pi mód aktív (${ramTotalMb} MB RAM): egyszerre legfeljebb ${budget.heavyModuleLimit} nehéz modul ajánlott.`
+    );
   }
   if (pendingMigrations > 0) {
     recommendations.push(`${pendingMigrations} függő SQLite migráció futtatása javasolt.`);
   }
   if (!getState().settings.webAuthEnabled) {
-    recommendations.push('Jelszó nélküli LAN mód aktív — ha nem csak te éred el a hálózatot, állíts be jelszót.');
+    recommendations.push(
+      'Jelszó nélküli LAN mód aktív — ha nem csak te éred el a hálózatot, állíts be jelszót.'
+    );
   }
 
   return {

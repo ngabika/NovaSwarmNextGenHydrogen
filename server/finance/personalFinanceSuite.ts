@@ -13,11 +13,7 @@ import type {
   UtilityBillReminder,
 } from '../../shared/types';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
-import {
-  appendAuditLog,
-  getState,
-  updateState,
-} from '../state/store';
+import { appendAuditLog, getState, updateState } from '../state/store';
 
 export const FINANCE_NON_ADVISORY_NOTICE_HU =
   'Személyes pénzügyi nyilvántartás — minden adat helyben marad, és ez a modul NEM minősül pénzügyi vagy adótanácsadásnak.';
@@ -57,9 +53,11 @@ function parseCsvRow(line: string, delimiter: string): string[] {
 function guessFinanceCategory(text: string): string {
   const low = text.toLowerCase();
   if (/spar|aldi|lidl|tesco|auchan|cba|élelmiszer|bolt|kávé|étterem/.test(low)) return 'Élelmiszer';
-  if (/mvm|eon|elmű|víz|gáz|áram|rezsi|telekom|digi|vodafone|yettel|internet/.test(low)) return 'Rezsi';
+  if (/mvm|eon|elmű|víz|gáz|áram|rezsi|telekom|digi|vodafone|yettel|internet/.test(low))
+    return 'Rezsi';
   if (/mol|omv|shell|bkk|máv|parkolás|üzemanyag|benzin/.test(low)) return 'Közlekedés';
-  if (/netflix|spotify|youtube|google|apple|icloud|github|microsoft|előfizetés/.test(low)) return 'Előfizetés';
+  if (/netflix|spotify|youtube|google|apple|icloud|github|microsoft|előfizetés/.test(low))
+    return 'Előfizetés';
   if (/patika|gyógyszertár|orvos|egészség/.test(low)) return 'Egészség';
   if (/bér|fizetés|bevétel|átutalás be|osztalék|számla be/.test(low)) return 'Bevétel';
   return 'Egyéb';
@@ -87,7 +85,9 @@ export function addFinanceEntry(input: {
     date: input.date?.trim() || new Date().toISOString().slice(0, 10),
     merchantOrSource: merchant,
     description: String(input.description || merchant).trim(),
-    category: input.category?.trim() || (input.kind === 'income' ? 'Bevétel' : guessFinanceCategory(merchant)),
+    category:
+      input.category?.trim() ||
+      (input.kind === 'income' ? 'Bevétel' : guessFinanceCategory(merchant)),
     amountHuf: amt,
     currency: input.currency?.trim() || 'HUF',
     vatRatePct: input.vatRatePct,
@@ -126,12 +126,17 @@ export function importFinanceCsvLocal(csvContent: string): {
   if (lines.length === 0) throw new Error('A CSV tartalma üres.');
 
   const first = lines[0];
-  const delimiter = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const delimiter =
+    (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
   const headerCols = parseCsvRow(first, delimiter).map((c) => c.toLowerCase());
-  const hasHeader = headerCols.some((h) => /dátum|date|összeg|amount|partner|merchant|leírás|desc|típus/.test(h));
+  const hasHeader = headerCols.some((h) =>
+    /dátum|date|összeg|amount|partner|merchant|leírás|desc|típus/.test(h)
+  );
 
   const idxDate = headerCols.findIndex((h) => /dátum|date/.test(h));
-  const idxMerchant = headerCols.findIndex((h) => /partner|merchant|név|bolt|közlemény|leírás|desc/.test(h));
+  const idxMerchant = headerCols.findIndex((h) =>
+    /partner|merchant|név|bolt|közlemény|leírás|desc/.test(h)
+  );
   const idxAmount = headerCols.findIndex((h) => /összeg|amount|huf|érték/.test(h));
   const idxCat = headerCols.findIndex((h) => /kategória|category/.test(h));
   const idxKind = headerCols.findIndex((h) => /típus|kind|irány/.test(h));
@@ -155,11 +160,15 @@ export function importFinanceCsvLocal(csvContent: string): {
 
     const kindHint = idxKind >= 0 ? (cols[idxKind] || '').toLowerCase() : '';
     const isIncome =
-      signedAmt > 0 && (/bevétel|income|jóváírás|\+/.test(kindHint) || (idxKind < 0 && /fizetés|bevétel|jóváírás/i.test(merchant)));
+      signedAmt > 0 &&
+      (/bevétel|income|jóváírás|\+/.test(kindHint) ||
+        (idxKind < 0 && /fizetés|bevétel|jóváírás/i.test(merchant)));
 
     const created = addFinanceEntry({
       kind: isIncome ? 'income' : 'expense',
-      date: /^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) ? normalizedDate : new Date().toISOString().slice(0, 10),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)
+        ? normalizedDate
+        : new Date().toISOString().slice(0, 10),
       merchantOrSource: merchant,
       description: merchant,
       category: idxCat >= 0 && cols[idxCat] ? cols[idxCat] : undefined,
@@ -204,7 +213,10 @@ export function upsertUtilityBillReminder(input: {
       recurrence: input.recurrence || prev?.recurrence || 'monthly',
       paid: prev?.paid ?? false,
       paidAt: prev?.paidAt ?? null,
-      reminderDaysBefore: Math.max(1, Math.round(input.reminderDaysBefore ?? prev?.reminderDaysBefore ?? 5)),
+      reminderDaysBefore: Math.max(
+        1,
+        Math.round(input.reminderDaysBefore ?? prev?.reminderDaysBefore ?? 5)
+      ),
       createdAt: prev?.createdAt || new Date().toISOString(),
     };
     if (idx >= 0) s.utilityBillReminders[idx] = saved;
@@ -286,7 +298,10 @@ export function upsertMonthlyBudgetCap(input: {
     );
     if (existing) {
       existing.monthlyLimitHuf = limit;
-      existing.warnAtPct = Math.max(50, Math.min(100, Math.round(input.warnAtPct ?? existing.warnAtPct ?? 80)));
+      existing.warnAtPct = Math.max(
+        50,
+        Math.min(100, Math.round(input.warnAtPct ?? existing.warnAtPct ?? 80))
+      );
       saved = existing;
     } else {
       saved = {
@@ -358,7 +373,10 @@ export function detectRecurringSubscriptionsFromLedger(): Array<{
 
   for (const e of s.financeEntries || []) {
     if (e.kind !== 'expense') continue;
-    const key = e.merchantOrSource.toLowerCase().replace(/\s+\d{4}.*$/, '').trim();
+    const key = e.merchantOrSource
+      .toLowerCase()
+      .replace(/\s+\d{4}.*$/, '')
+      .trim();
     const list = byMerchant.get(key) || [];
     list.push(e);
     byMerchant.set(key, list);
@@ -378,13 +396,19 @@ export function detectRecurringSubscriptionsFromLedger(): Array<{
     const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
     const gaps: number[] = [];
     for (let i = 1; i < sorted.length; i += 1) {
-      const days = Math.round((Date.parse(sorted[i].date) - Date.parse(sorted[i - 1].date)) / 86_400_000);
+      const days = Math.round(
+        (Date.parse(sorted[i].date) - Date.parse(sorted[i - 1].date)) / 86_400_000
+      );
       if (Number.isFinite(days) && days > 0) gaps.push(days);
     }
     const avgGap = gaps.length > 0 ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 30;
     const avgAmt = Math.round(sorted.reduce((a, b) => a + b.amountHuf, 0) / sorted.length);
     const cadence: 'monthly' | 'annual' | 'irregular' =
-      avgGap >= 24 && avgGap <= 36 ? 'monthly' : avgGap >= 340 && avgGap <= 390 ? 'annual' : 'irregular';
+      avgGap >= 24 && avgGap <= 36
+        ? 'monthly'
+        : avgGap >= 340 && avgGap <= 390
+          ? 'annual'
+          : 'irregular';
 
     if (cadence !== 'irregular' || sorted.some((x) => /előfizetés/i.test(x.category))) {
       detected.push({
@@ -458,9 +482,15 @@ export async function fetchPublicHufExchangeRates(opts?: {
         if (eurToHuf && eurToHuf > 100) {
           ratesPerUnitHuf = {
             EUR: Number(eurToHuf.toFixed(2)),
-            USD: data.rates?.USD ? Number((eurToHuf / data.rates.USD).toFixed(2)) : ratesPerUnitHuf.USD,
-            CHF: data.rates?.CHF ? Number((eurToHuf / data.rates.CHF).toFixed(2)) : ratesPerUnitHuf.CHF,
-            GBP: data.rates?.GBP ? Number((eurToHuf / data.rates.GBP).toFixed(2)) : ratesPerUnitHuf.GBP,
+            USD: data.rates?.USD
+              ? Number((eurToHuf / data.rates.USD).toFixed(2))
+              : ratesPerUnitHuf.USD,
+            CHF: data.rates?.CHF
+              ? Number((eurToHuf / data.rates.CHF).toFixed(2))
+              : ratesPerUnitHuf.CHF,
+            GBP: data.rates?.GBP
+              ? Number((eurToHuf / data.rates.GBP).toFixed(2))
+              : ratesPerUnitHuf.GBP,
           };
           source = 'live_public_frankfurter';
         }
@@ -609,10 +639,15 @@ export function getIncomeExpenseAnalytics(monthsBack = 6): {
     return { month, incomeHuf, expenseHuf, netHuf: incomeHuf - expenseHuf };
   });
 
-  const totalIncomeHuf = entries.filter((e) => e.kind === 'income').reduce((a, b) => a + b.amountHuf, 0);
-  const totalExpenseHuf = entries.filter((e) => e.kind === 'expense').reduce((a, b) => a + b.amountHuf, 0);
+  const totalIncomeHuf = entries
+    .filter((e) => e.kind === 'income')
+    .reduce((a, b) => a + b.amountHuf, 0);
+  const totalExpenseHuf = entries
+    .filter((e) => e.kind === 'expense')
+    .reduce((a, b) => a + b.amountHuf, 0);
   const netSavingsHuf = totalIncomeHuf - totalExpenseHuf;
-  const savingsRatePct = totalIncomeHuf > 0 ? Math.round((netSavingsHuf / totalIncomeHuf) * 100) : 0;
+  const savingsRatePct =
+    totalIncomeHuf > 0 ? Math.round((netSavingsHuf / totalIncomeHuf) * 100) : 0;
 
   const catMap = new Map<string, number>();
   for (const e of entries) {
@@ -755,7 +790,9 @@ export function parseLocalReceiptOcr(input: {
       extractedText = out.trim();
       engine = 'tesseract_local';
     } catch {
-      throw new Error('Helyi tesseract OCR bináris nem érhető el — illeszd be a blokk szövegét kézzel (felhőbe sosem küldjük).');
+      throw new Error(
+        'Helyi tesseract OCR bináris nem érhető el — illeszd be a blokk szövegét kézzel (felhőbe sosem küldjük).'
+      );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -767,11 +804,16 @@ export function parseLocalReceiptOcr(input: {
 
   // Maszkoljuk az esetleges bankkártyaszámot
   const maskedText = extractedText.replace(/\b(?:\d[ -]*?){13,19}\b/g, '****-****-****');
-  const lines = maskedText.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = maskedText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const merchant = lines[0]?.slice(0, 60) || input.label || 'Ismeretlen kereskedő';
 
   const dateMatch = maskedText.match(/(\d{4})[.-](\d{2})[.-](\d{2})/);
-  const date = dateMatch ? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}` : new Date().toISOString().slice(0, 10);
+  const date = dateMatch
+    ? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`
+    : new Date().toISOString().slice(0, 10);
 
   let totalHuf = 0;
   const totalRegexes = [
@@ -780,11 +822,15 @@ export function parseLocalReceiptOcr(input: {
   ];
   const m1 = maskedText.match(totalRegexes[0]);
   if (m1?.[1]) {
-    totalHuf = Math.round(Number(m1[1].replace(/\s+/g, '').replace(/\./g, '').replace(',', '.')) || 0);
+    totalHuf = Math.round(
+      Number(m1[1].replace(/\s+/g, '').replace(/\./g, '').replace(',', '.')) || 0
+    );
   } else {
     const candidates: number[] = [];
     for (const m of maskedText.matchAll(totalRegexes[1])) {
-      const val = Math.round(Number(m[1].replace(/\s+/g, '').replace(/\./g, '').replace(',', '.')) || 0);
+      const val = Math.round(
+        Number(m[1].replace(/\s+/g, '').replace(/\./g, '').replace(',', '.')) || 0
+      );
       if (val > 0 && val < 50_000_000) candidates.push(val);
     }
     if (candidates.length > 0) totalHuf = Math.max(...candidates);
@@ -860,7 +906,10 @@ export function detectRecurringPriceHikes(minIncreasePct = 5): Array<{
   const byMerchant = new Map<string, FinanceEntry[]>();
   for (const e of s.financeEntries || []) {
     if (e.kind !== 'expense' || e.amountHuf <= 0) continue;
-    const key = e.merchantOrSource.toLowerCase().replace(/\s+\d{4}.*$/, '').trim();
+    const key = e.merchantOrSource
+      .toLowerCase()
+      .replace(/\s+\d{4}.*$/, '')
+      .trim();
     const arr = byMerchant.get(key) || [];
     arr.push(e);
     byMerchant.set(key, arr);

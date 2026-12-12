@@ -1,5 +1,11 @@
-import { safeFetch } from "../security/safeFetch";
-const __tgFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "fixed-host", allowedHosts: ["api.telegram.org"], caller: "telegramBot" });
+import { safeFetch } from '../security/safeFetch';
+const __tgFetch = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, {
+    ...(init as any),
+    profile: 'fixed-host',
+    allowedHosts: ['api.telegram.org'],
+    caller: 'telegramBot',
+  });
 import crypto from 'node:crypto';
 import type { ApprovalRequest } from '../../shared/types';
 import {
@@ -46,7 +52,7 @@ import {
   runGlobalOmnisearch,
   runMultiAgentDebate,
   suggestRecipesFromPantry,
-} from '../power/batch4OmniStudio';
+} from '../power/workbenchStudioEngine';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -74,7 +80,7 @@ import {
   runSelfHealingDaemonTick,
   speakHostSpeakerAnnouncement,
   synthesizeTelegramVoiceOgg,
-} from '../power/batch5AutonomyEngine';
+} from '../power/autonomySchedulerEngine';
 import {
   createSmartReminder,
   dispatchSwarmMeshTask,
@@ -84,7 +90,7 @@ import {
   runForensicSystemSnapshot,
   runLanSentinelAndSpeedtest,
   trustLanMacAddress,
-} from '../power/batch6ApexEngine';
+} from '../power/autonomyRulesEngine';
 import {
   detectJournalAnomalies,
   fetchExchangeRates,
@@ -92,7 +98,7 @@ import {
   parseHungarianNaturalAutomation,
   scanLanOpenPorts,
   setOperatingMode,
-} from '../power/batch7UniverseEngine';
+} from '../power/knowledgeOpsEngine';
 import {
   analyzeNumericSeries,
   convertUnitsAndTimezones,
@@ -104,13 +110,10 @@ import {
   setActivePersona,
   setActiveUserContext,
   transformTextTone,
-} from '../power/batch8SingularityEngine';
+} from '../power/ecosystemBlueprintsEngine';
 import type { OperatingModeId } from '../../shared/types';
 import { addPersistentMemory } from '../memory/vectorStore';
-import {
-  captureQuickItem,
-  isFocusGuardCurrentlyActive,
-} from '../productivity/agendaSuite';
+import { captureQuickItem, isFocusGuardCurrentlyActive } from '../productivity/agendaSuite';
 
 let pollingActive = false;
 const botOffsets = new Map<string, number>();
@@ -125,7 +128,12 @@ export function escapeTelegramHtml(raw: string): string {
 }
 
 /** M309: Send transient emoji reaction to acknowledge incoming Telegram messages */
-async function setTelegramReaction(token: string, chatId: string | number, messageId: number, emoji = '👀'): Promise<void> {
+async function setTelegramReaction(
+  token: string,
+  chatId: string | number,
+  messageId: number,
+  emoji = '👀'
+): Promise<void> {
   try {
     await __tgFetch(`https://api.telegram.org/bot${token}/setMessageReaction`, {
       method: 'POST',
@@ -199,7 +207,10 @@ export async function syncTelegramBotCommands(token: string): Promise<void> {
           { command: 'hwopt', description: 'Hardver-adaptív auto-optimalizálás' },
           { command: 'heal', description: 'Öngyógyító démon & RAM őrszem' },
           { command: 'korkep', description: 'Forenzikus gazdagép folyamat & OOM kórkép' },
-          { command: 'emlekezteto', description: 'Időzített emlékeztető (/emlekezteto 15m szöveg)' },
+          {
+            command: 'emlekezteto',
+            description: 'Időzített emlékeztető (/emlekezteto 15m szöveg)',
+          },
           { command: 'makro', description: '1-kattintásos makró futtatása (/makro takaritas)' },
           { command: 'mesh', description: 'Swarm Mesh GPU/node feladatkiadás' },
           { command: 'dockerfix', description: 'Docker konténer Watchtower önjavítás' },
@@ -290,7 +301,8 @@ export async function sendTelegramMessage(
   const hour = new Date().getHours();
   const disableNotification =
     options?.silent ??
-    (isFocusGuardCurrentlyActive() || (Boolean(state.settings.telegramSilentNight) && (hour >= 23 || hour < 7)));
+    (isFocusGuardCurrentlyActive() ||
+      (Boolean(state.settings.telegramSilentNight) && (hour >= 23 || hour < 7)));
 
   try {
     for (let i = 0; i < chunks.length; i++) {
@@ -345,7 +357,11 @@ export async function sendTelegramPhoto(
     const form = new FormData();
     form.append('chat_id', chatId);
     if (caption) form.append('caption', caption.slice(0, 1000));
-    form.append('photo', new Blob([new Uint8Array(imageBuffer)], { type: 'image/png' }), 'capture.png');
+    form.append(
+      'photo',
+      new Blob([new Uint8Array(imageBuffer)], { type: 'image/png' }),
+      'capture.png'
+    );
     const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
       method: 'POST',
       body: form,
@@ -371,7 +387,11 @@ export async function sendTelegramDocument(
     const form = new FormData();
     form.append('chat_id', chatId);
     if (caption) form.append('caption', caption.slice(0, 1000));
-    form.append('document', new Blob([new Uint8Array(fileBuffer)], { type: 'application/octet-stream' }), path.basename(fileName) || 'file.bin');
+    form.append(
+      'document',
+      new Blob([new Uint8Array(fileBuffer)], { type: 'application/octet-stream' }),
+      path.basename(fileName) || 'file.bin'
+    );
     const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendDocument`, {
       method: 'POST',
       body: form,
@@ -446,9 +466,7 @@ export async function processTelegramInput(
     const stepsArg = text.replace(/^\/visszaallit\s*/i, '').trim();
     const steps = stepsArg ? Math.max(1, Number(stepsArg) || 1) : 1;
     const restored = restoreSecuritySnapshot(steps, 'telegram');
-    return restored.ok
-      ? `♻️ ${restored.message}`
-      : `⚠️ ${restored.message}`;
+    return restored.ok ? `♻️ ${restored.message}` : `⚠️ ${restored.message}`;
   }
 
   if (text === '/autonomia') {
@@ -464,7 +482,10 @@ export async function processTelegramInput(
   }
 
   if (text === '/eszkozok' || text === '/eszközök' || text.startsWith('/eszkozok ')) {
-    const arg = text.replace(/^\/eszkoz[oö]k\s*/i, '').trim().toLowerCase();
+    const arg = text
+      .replace(/^\/eszkoz[oö]k\s*/i, '')
+      .trim()
+      .toLowerCase();
     if (arg === 'scan') {
       const res = await discoverLanDevicesSafe();
       return `🛰️ LAN felderítés kész: ${res.discoveredCount} eszköz (${res.newDevicesCount} új).\n${res.devices
@@ -479,8 +500,18 @@ export async function processTelegramInput(
     }
     return [
       `📡 LAN Eszközleltár (${devs.length} db):`,
-      ...devs.slice(0, 15).map((d) => `• ${d.ip} [${d.adapterType}] ${d.vendor} — ${d.status} (jelszó: ${d.hasCredentials ? 'mentve' : 'nincs'})`),
-      ...(pending.length > 0 ? ['', `🔑 Hiányzó hitelesítések (${pending.length}): ${pending.map((p) => p.ip).join(', ')}`] : []),
+      ...devs
+        .slice(0, 15)
+        .map(
+          (d) =>
+            `• ${d.ip} [${d.adapterType}] ${d.vendor} — ${d.status} (jelszó: ${d.hasCredentials ? 'mentve' : 'nincs'})`
+        ),
+      ...(pending.length > 0
+        ? [
+            '',
+            `🔑 Hiányzó hitelesítések (${pending.length}): ${pending.map((p) => p.ip).join(', ')}`,
+          ]
+        : []),
     ].join('\n');
   }
 
@@ -534,7 +565,9 @@ export async function processTelegramInput(
     }
     const lines = state.memories
       .slice(0, 8)
-      .map((m) => `• [${(m.tier || 'warm').toUpperCase()} | ${m.entity}] ${m.content.slice(0, 100)}`);
+      .map(
+        (m) => `• [${(m.tier || 'warm').toUpperCase()} | ${m.entity}] ${m.content.slice(0, 100)}`
+      );
     return `Legutóbbi tartós memóriák (${state.memories.length} db összesen):\n${lines.join('\n')}`;
   }
 
@@ -560,10 +593,10 @@ export async function processTelegramInput(
           const st = !k.enabled
             ? 'LETILTVA'
             : k.dailyExhaustedUntil && Date.parse(k.dailyExhaustedUntil) > nowMs
-            ? 'NAPI LIMIT'
-            : k.cooldownUntil && Date.parse(k.cooldownUntil) > nowMs
-            ? 'COOLDOWN'
-            : 'OK';
+              ? 'NAPI LIMIT'
+              : k.cooldownUntil && Date.parse(k.cooldownUntil) > nowMs
+                ? 'COOLDOWN'
+                : 'OK';
           return `${k.label}(${k.maskedKey}${k.projectId ? `, proj:${k.projectId}` : ''}) [${st}]`;
         })
         .join(', ');
@@ -596,13 +629,17 @@ export async function processTelegramInput(
   }
 
   if (text === '/naplo' || text === '/logs') {
-    const recent = state.auditLogs.slice(-8).map((l) => `[${l.type}] ${l.sourceAgentName}: ${l.message}`);
+    const recent = state.auditLogs
+      .slice(-8)
+      .map((l) => `[${l.type}] ${l.sourceAgentName}: ${l.message}`);
     return recent.length > 0 ? recent.join('\n') : 'Az audit napló még üres.';
   }
 
   if (text.startsWith('/approve ') || text.startsWith('/elutasit ')) {
     const [cmd, idPrefix] = text.split(/\s+/);
-    const match = state.approvals.find((a) => a.status === 'pending' && a.id.startsWith(idPrefix || ''));
+    const match = state.approvals.find(
+      (a) => a.status === 'pending' && a.id.startsWith(idPrefix || '')
+    );
     if (!match) return `Nem található függőben lévő jóváhagyás ezzel az azonosítóval: ${idPrefix}`;
     const decision = cmd === '/approve' ? 'approved' : 'rejected';
     const resolved = resolveApproval(match.id, decision, 'telegram');
@@ -632,8 +669,12 @@ export async function processTelegramInput(
     const item = text.replace(/^\/lista\s*/i, '').trim();
     if (!item) {
       const list = getOrCreateDefaultSharedList();
-      if (list.items.length === 0) return `A közös lista (${list.name}) jelenleg üres. Írd be: /lista tej`;
-      return `${list.name}:\n${list.items.slice(0, 20).map((i) => `${i.done ? '[x]' : '[ ]'} ${i.text}`).join('\n')}`;
+      if (list.items.length === 0)
+        return `A közös lista (${list.name}) jelenleg üres. Írd be: /lista tej`;
+      return `${list.name}:\n${list.items
+        .slice(0, 20)
+        .map((i) => `${i.done ? '[x]' : '[ ]'} ${i.text}`)
+        .join('\n')}`;
     }
     const list = addSharedListItem('Bevásárlólista', item, 'Telegram');
     return `Hozzáadva a közös listához (${list.name}): "${item}" (${list.items.length} tétel)`;
@@ -664,7 +705,10 @@ export async function processTelegramInput(
   if (text.startsWith('/wol')) {
     const arg = text.replace(/^\/wol\s*/i, '').trim();
     const dev = arg
-      ? state.wolDevices.find((d) => d.name.toLowerCase() === arg.toLowerCase() || d.mac.toLowerCase() === arg.toLowerCase())
+      ? state.wolDevices.find(
+          (d) =>
+            d.name.toLowerCase() === arg.toLowerCase() || d.mac.toLowerCase() === arg.toLowerCase()
+        )
       : state.wolDevices[0];
     const mac = dev?.mac || arg;
     if (!mac) return 'Használat: /wol <MAC-cím vagy eszköz név>';
@@ -687,7 +731,8 @@ export async function processTelegramInput(
 
   if (text === '/lan') {
     const arp = scanLanArpTable();
-    if (arp.devices.length === 0) return `LAN ARP vizsgálat (${arp.source}): nincs rögzített szomszédos eszköz.`;
+    if (arp.devices.length === 0)
+      return `LAN ARP vizsgálat (${arp.source}): nincs rögzített szomszédos eszköz.`;
     return `LAN Eszközök (${arp.source}):\n${arp.devices
       .slice(0, 15)
       .map((d) => `• ${d.ip} [${d.mac}] (${d.iface}, ${d.state})`)
@@ -732,8 +777,14 @@ export async function processTelegramInput(
 
   if (text === '/top' || text === '/df') {
     const deep = collectPiHardwareDeepStatus();
-    const disks = deep.blockDevices.slice(0, 6).map((b) => `• ${b.name}: ${b.size}${b.mountpoint ? ` (${b.mountpoint})` : ''}`).join('\n');
-    const temps = deep.thermalZones.slice(0, 4).map((t) => `${t.name}=${t.tempC}°C`).join(', ');
+    const disks = deep.blockDevices
+      .slice(0, 6)
+      .map((b) => `• ${b.name}: ${b.size}${b.mountpoint ? ` (${b.mountpoint})` : ''}`)
+      .join('\n');
+    const temps = deep.thermalZones
+      .slice(0, 4)
+      .map((t) => `${t.name}=${t.tempC}°C`)
+      .join(', ');
     return [
       `Rendszer Telemetria (${deep.hostname} · ${deep.arch}):`,
       `• Load 1m: ${deep.loadAvg1m} (küszöb: ${deep.cpuThreshold})${deep.loadThrottleActive ? ' [THROTTLED]' : ''}`,
@@ -741,7 +792,9 @@ export async function processTelegramInput(
       `• Hőfokok: ${temps || 'N/A'} | Uptime: ${deep.uptimeHours} óra`,
       `• GPIO chipek: ${deep.gpioChips.length} | I2C buszok: ${deep.i2cBuses.length}`,
       disks ? `Lemezek:\n${disks}` : '',
-    ].filter(Boolean).join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   if (text.startsWith('/search ')) {
@@ -779,7 +832,13 @@ export async function processTelegramInput(
       await checkPriceWatchItem(pw.id);
     }
     const fresh = getState().priceWatches;
-    return `Árfigyelők (${fresh.length} db):\n${fresh.slice(0, 8).map((p) => `• ${p.name}: ${p.lastPrice ?? '?'} ${p.currency} (cél: ${p.targetPrice} ${p.currency})`).join('\n')}`;
+    return `Árfigyelők (${fresh.length} db):\n${fresh
+      .slice(0, 8)
+      .map(
+        (p) =>
+          `• ${p.name}: ${p.lastPrice ?? '?'} ${p.currency} (cél: ${p.targetPrice} ${p.currency})`
+      )
+      .join('\n')}`;
   }
 
   if (text === '/recept') {
@@ -820,7 +879,10 @@ export async function processTelegramInput(
   if (text === '/hwopt') {
     const out = applyHardwareAdaptiveOptimization(true);
     const wd = await runRamOomWatchdogTick();
-    const { timeoutSec: aptTimeoutSec } = getExecTimeoutForCommand('apt-get update', state.settings);
+    const { timeoutSec: aptTimeoutSec } = getExecTimeoutForCommand(
+      'apt-get update',
+      state.settings
+    );
     return [
       out.profile.tierLabel,
       ...out.profile.appliedNotes,
@@ -851,7 +913,10 @@ export async function processTelegramInput(
     const cap = await captureWebScreenshotOrDom(url);
     if (!cap.ok) return `Screenshot hiba: ${cap.error}`;
     if (cap.screenshotBase64) {
-      await sendTelegramPhoto(Buffer.from(cap.screenshotBase64, 'base64'), `Web Képernyőkép: ${cap.url}`);
+      await sendTelegramPhoto(
+        Buffer.from(cap.screenshotBase64, 'base64'),
+        `Web Képernyőkép: ${cap.url}`
+      );
       return `Képernyőkép elküldve: ${cap.url}`;
     }
     return `Oldal előnézet (${cap.title || cap.url}):\n${(cap.textPreview || '').slice(0, 1200)}`;
@@ -924,7 +989,8 @@ export async function processTelegramInput(
       return `Hozzáférés megtagadva (védett titokfájl, szimlink vagy munkakönyvtáron kívüli útvonal): ${rel}`;
     }
     const buf = fs.readFileSync(resolved);
-    if (buf.length > 15 * 1024 * 1024) return 'A fájl meghaladja a 15 MB Telegram küldési korlátot.';
+    if (buf.length > 15 * 1024 * 1024)
+      return 'A fájl meghaladja a 15 MB Telegram küldési korlátot.';
     const sent = await sendTelegramDocument(buf, path.basename(resolved), `Fájl: ${rel}`);
     return sent.sent ? `Fájl elküldve Telegramon: ${rel}` : `Küldés sikertelen: ${sent.reason}`;
   }
@@ -948,7 +1014,9 @@ export async function processTelegramInput(
   if (text === '/makro' || text.startsWith('/makro ')) {
     const slug = text.replace(/^\/makro\s*/i, '').trim();
     if (!slug) {
-      const list = (state.quickMacros || []).map((m) => `• /makro ${m.slug} — ${m.name}`).join('\n');
+      const list = (state.quickMacros || [])
+        .map((m) => `• /makro ${m.slug} — ${m.name}`)
+        .join('\n');
       return `Elérhető 1-kattintásos makrók:\n${list || '(nincs)'}`;
     }
     try {
@@ -1003,7 +1071,10 @@ export async function processTelegramInput(
   }
 
   if (text === '/mod' || text.startsWith('/mod ')) {
-    const arg = text.replace(/^\/mod\s*/i, '').trim().toLowerCase() as OperatingModeId;
+    const arg = text
+      .replace(/^\/mod\s*/i, '')
+      .trim()
+      .toLowerCase() as OperatingModeId;
     if (!arg) {
       const cur = state.settings.operatingMode || 'normal';
       return `Aktív üzemmód: ${cur} (${OPERATING_MODE_META[cur]?.label})\nElérhető: normal, focus, travel, emergency, chill\nHasználat: /mod focus`;
@@ -1019,7 +1090,8 @@ export async function processTelegramInput(
     const host = text.replace(/^\/lanmap\s*/i, '').trim() || '127.0.0.1';
     try {
       const scan = await scanLanOpenPorts(host);
-      if (scan.openPorts.length === 0) return `🔍 Portvizsgálat (${scan.host}): nincs nyitott vizsgált szolgáltatás.`;
+      if (scan.openPorts.length === 0)
+        return `🔍 Portvizsgálat (${scan.host}): nincs nyitott vizsgált szolgáltatás.`;
       return `🔍 Nyitott portok (${scan.host}):\n${scan.openPorts.map((p) => `• ${p.port} (${p.service}) — ${p.latencyMs}ms`).join('\n')}`;
     } catch (err) {
       return `Portvizsgálat hiba: ${err instanceof Error ? err.message : String(err)}`;
@@ -1098,12 +1170,17 @@ export async function processTelegramInput(
 
   if (text.startsWith('/szamol ')) {
     const expr = text.replace(/^\/szamol\s+/i, '').trim();
-    const convMatch = expr.match(/^(-?\d+(?:[.,]\d+)?)\s*([a-zA-Z/]+)\s*(?:->|to|ba|be)\s*([a-zA-Z/]+)$/i);
+    const convMatch = expr.match(
+      /^(-?\d+(?:[.,]\d+)?)\s*([a-zA-Z/]+)\s*(?:->|to|ba|be)\s*([a-zA-Z/]+)$/i
+    );
     try {
       if (convMatch) {
         const val = Number(convMatch[1].replace(',', '.'));
         const out = convertUnitsAndTimezones(val, convMatch[2], convMatch[3]);
-        return `🧮 Átváltás: ${out.formatted}\nVilágóra: ${out.worldClocks.slice(0, 3).map((w) => `${w.city} ${w.time}`).join(' · ')}`;
+        return `🧮 Átváltás: ${out.formatted}\nVilágóra: ${out.worldClocks
+          .slice(0, 3)
+          .map((w) => `${w.city} ${w.time}`)
+          .join(' · ')}`;
       }
       const st = analyzeNumericSeries(expr);
       return `📈 Statisztika (n=${st.count}): Átlag=${st.mean} · Medián=${st.median} · Szórás=${st.stdDev} · Min/Max=${st.min}/${st.max} · P95=${st.p95} · Anomáliák=${st.anomalies.length}`;
@@ -1198,7 +1275,7 @@ export async function processTelegramInput(
   }
 
   const addressedAgent = forcedAgentId
-    ? state.agents.find((a) => a.id === forcedAgentId) ?? null
+    ? (state.agents.find((a) => a.id === forcedAgentId) ?? null)
     : resolveTargetAgent(text);
   const fullContent = replyQuote
     ? `[Válasz erre az előzményre: "${replyQuote.slice(0, 260)}"]\n${text}`
@@ -1233,16 +1310,15 @@ async function downloadTelegramFileBase64(
     });
     if (!fileRes.ok) return null;
     const buf = Buffer.from(await fileRes.arrayBuffer());
-    const mimeType =
-      filePath.endsWith('.png')
-        ? 'image/png'
-        : filePath.endsWith('.webp')
+    const mimeType = filePath.endsWith('.png')
+      ? 'image/png'
+      : filePath.endsWith('.webp')
         ? 'image/webp'
         : filePath.endsWith('.ogg') || filePath.endsWith('.oga')
-        ? 'audio/ogg'
-        : filePath.endsWith('.mp3')
-        ? 'audio/mpeg'
-        : fallbackMime;
+          ? 'audio/ogg'
+          : filePath.endsWith('.mp3')
+            ? 'audio/mpeg'
+            : fallbackMime;
     return { dataBase64: buf.toString('base64'), mimeType };
   } catch {
     return null;
@@ -1279,14 +1355,20 @@ export function buildApprovalInlineKeyboard(approvalId: string) {
 }
 
 /** M49: Push destructive approval requests directly to Telegram with 1-tap inline buttons */
-export async function notifyApprovalToTelegram(req: ApprovalRequest): Promise<{ sent: boolean; reason?: string }> {
+export async function notifyApprovalToTelegram(
+  req: ApprovalRequest
+): Promise<{ sent: boolean; reason?: string }> {
   return sendTelegramMessage(
     `Jóváhagyás szükséges:\n• Művelet: ${req.title}\n• Célpont: ${req.commandOrTarget}\n• Kérte: ${req.requestedBy}\n• ID: ${req.id.slice(0, 8)}`,
     { inlineButtons: buildApprovalInlineKeyboard(req.id) }
   );
 }
 
-async function answerTelegramCallbackQuery(token: string, callbackQueryId: string, text?: string): Promise<void> {
+async function answerTelegramCallbackQuery(
+  token: string,
+  callbackQueryId: string,
+  text?: string
+): Promise<void> {
   try {
     await __tgFetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
       method: 'POST',
@@ -1339,9 +1421,11 @@ async function pollSingleBot(botKey: string, token: string, forcedAgentId?: stri
         const file = await downloadTelegramFileBase64(token, largest.file_id, 'image/jpeg');
         if (file) {
           const state = getState();
-          const caption = upd.message.caption?.trim() || 'Elemezd a mellékelt képet (blokk, garancia, hibaképernyő vagy általános).';
+          const caption =
+            upd.message.caption?.trim() ||
+            'Elemezd a mellékelt képet (blokk, garancia, hibaképernyő vagy általános).';
           const addressed = forcedAgentId
-            ? state.agents.find((a) => a.id === forcedAgentId) ?? null
+            ? (state.agents.find((a) => a.id === forcedAgentId) ?? null)
             : resolveTargetAgent(caption);
           const turn = await handleUserTurn({
             threadId: state.threads[0]?.id || 'thread-main',
@@ -1355,10 +1439,13 @@ async function pollSingleBot(botKey: string, token: string, forcedAgentId?: stri
             aiReplyText: turn.coordinatorReply.content,
           });
           const suffix = routed.autoSavedNote ? `\n\n[${routed.autoSavedNote}]` : '';
-          await sendTelegramMessage(`[${turn.coordinatorReply.senderName}]: ${turn.coordinatorReply.content}${suffix}`, {
-            tokenOverride: token,
-            chatIdOverride: chatStr,
-          });
+          await sendTelegramMessage(
+            `[${turn.coordinatorReply.senderName}]: ${turn.coordinatorReply.content}${suffix}`,
+            {
+              tokenOverride: token,
+              chatIdOverride: chatStr,
+            }
+          );
           continue;
         }
       }
@@ -1366,7 +1453,11 @@ async function pollSingleBot(botKey: string, token: string, forcedAgentId?: stri
       // 1b. Telegram Document Attachment -> Save to LAN Drop
       if (upd.message?.document?.file_id) {
         const doc = upd.message.document;
-        const file = await downloadTelegramFileBase64(token, doc.file_id, doc.mime_type || 'application/octet-stream');
+        const file = await downloadTelegramFileBase64(
+          token,
+          doc.file_id,
+          doc.mime_type || 'application/octet-stream'
+        );
         if (file) {
           const saved = saveLanDropFile(doc.file_name || 'telegram-file.bin', file.dataBase64);
           await sendTelegramMessage(
@@ -1380,11 +1471,16 @@ async function pollSingleBot(botKey: string, token: string, forcedAgentId?: stri
       // 2. Telegram Voice / Audio Note (STT -> Agent Turn -> Optional Walkie-Talkie Opus Voice Reply)
       const voiceObj = upd.message?.voice || upd.message?.audio;
       if (voiceObj?.file_id) {
-        const file = await downloadTelegramFileBase64(token, voiceObj.file_id, voiceObj.mime_type || 'audio/ogg');
+        const file = await downloadTelegramFileBase64(
+          token,
+          voiceObj.file_id,
+          voiceObj.mime_type || 'audio/ogg'
+        );
         if (file) {
           try {
             const stt = await invokeWithFailover({
-              prompt: 'Írd le pontosan, amit a hangüzenetben hallasz. Csak a tiszta átiratot add vissza.',
+              prompt:
+                'Írd le pontosan, amit a hangüzenetben hallasz. Csak a tiszta átiratot add vissza.',
               audio: { mimeType: file.mimeType, dataBase64: file.dataBase64 },
               complexity: 'simple',
               bypassCache: true,
@@ -1429,21 +1525,26 @@ async function pollSingleBot(botKey: string, token: string, forcedAgentId?: stri
         if (upd.message?.message_id && chatStr) {
           void setTelegramReaction(token, chatStr, upd.message.message_id, '👀');
         }
-        const replyQuote = upd.message?.reply_to_message?.text || upd.message?.reply_to_message?.caption;
+        const replyQuote =
+          upd.message?.reply_to_message?.text || upd.message?.reply_to_message?.caption;
         const reply = await processTelegramInput(incoming, forcedAgentId, replyQuote);
         const trimmedCmd = incoming.trim();
         const useInline = getState().settings.telegramInlineButtons !== false;
         const inlineButtons =
-          useInline && (trimmedCmd === '/statusz' || trimmedCmd === '/status' || trimmedCmd === '/kanban' || trimmedCmd === '/nightshift')
+          useInline &&
+          (trimmedCmd === '/statusz' ||
+            trimmedCmd === '/status' ||
+            trimmedCmd === '/kanban' ||
+            trimmedCmd === '/nightshift')
             ? buildTelegramStatusInlineKeyboard()
             : useInline && !trimmedCmd.startsWith('/')
-            ? [
-                [
-                  { text: '🔊 Felolvasás', callback_data: '/tts_last' },
-                  { text: '📌 Memóriába', callback_data: '/pin_last' },
-                ],
-              ]
-            : undefined;
+              ? [
+                  [
+                    { text: '🔊 Felolvasás', callback_data: '/tts_last' },
+                    { text: '📌 Memóriába', callback_data: '/pin_last' },
+                  ],
+                ]
+              : undefined;
         await sendTelegramMessage(reply, {
           tokenOverride: token,
           chatIdOverride: chatStr,
@@ -1474,7 +1575,8 @@ export function startTelegramPolling(): void {
 
       // Poll each agent's own dedicated Telegram Bot independently
       for (const ag of state.agents) {
-        if (!ag.active || ag.isSupervisor || !ag.telegramBotEnabled || !ag.telegramHasToken) continue;
+        if (!ag.active || ag.isSupervisor || !ag.telegramBotEnabled || !ag.telegramHasToken)
+          continue;
         const agToken = getAgentTelegramTokenSecret(ag.id);
         if (agToken && agToken !== mainToken) {
           await pollSingleBot(ag.id, agToken, ag.id);

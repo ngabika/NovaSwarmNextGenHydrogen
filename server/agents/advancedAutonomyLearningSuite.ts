@@ -14,12 +14,7 @@ import type {
   WeeklySelfEvaluationReport,
 } from '../../shared/types';
 import { invokeWithFailover } from '../providers/router';
-import {
-  appendAuditLog,
-  createApprovalRequest,
-  getState,
-  updateState,
-} from '../state/store';
+import { appendAuditLog, createApprovalRequest, getState, updateState } from '../state/store';
 import { runWeeklySelfEvaluationBenchmark } from './autonomyOrchestrator';
 
 /** F251: Analyze recurring habits/decisions & propose automation rules */
@@ -114,9 +109,7 @@ export function resolveHabitRuleSuggestion(
         id: ruleId,
         name: sug.patternTitle.slice(0, 72),
         enabled: true,
-        triggerKind: sug.observedTrigger.includes('ram')
-          ? 'ram_above'
-          : 'manual_event',
+        triggerKind: sug.observedTrigger.includes('ram') ? 'ram_above' : 'manual_event',
         thresholdValue: sug.observedTrigger.includes('ram') ? 88 : 80,
         actionKind: 'telegram_notify',
         actionTarget: sug.proposedAction,
@@ -162,7 +155,8 @@ export function scanSelfHealingRuleProposals(): SelfHealingRuleProposal[] {
         id: `healrule-${crypto.randomUUID().slice(0, 8)}`,
         ruleId: r.id,
         ruleName: r.name,
-        detectedIssue: 'Hiányzó célművelet (actionTarget üres), a szabály futáskor sikertelen lesz.',
+        detectedIssue:
+          'Hiányzó célművelet (actionTarget üres), a szabály futáskor sikertelen lesz.',
         proposedFixSummary: 'Alapértelmezett értesítési cél („system-alert-log”) beállítása.',
         patchPreview: { actionTarget: 'system-alert-log', enabled: true },
         status: 'open',
@@ -226,10 +220,14 @@ export function applySelfHealingProposal(
       prop.appliedAt = new Date().toISOString();
       const rule = (st.autonomyRules || []).find((r) => r.id === prop.ruleId);
       if (rule) {
-        if (prop.patchPreview.actionTarget !== undefined) rule.actionTarget = prop.patchPreview.actionTarget;
-        if (typeof prop.patchPreview.thresholdValue === 'number') rule.thresholdValue = prop.patchPreview.thresholdValue;
-        if (typeof prop.patchPreview.maxRunsPerHour === 'number') rule.maxRunsPerHour = prop.patchPreview.maxRunsPerHour;
-        if (typeof prop.patchPreview.enabled === 'boolean') rule.enabled = prop.patchPreview.enabled;
+        if (prop.patchPreview.actionTarget !== undefined)
+          rule.actionTarget = prop.patchPreview.actionTarget;
+        if (typeof prop.patchPreview.thresholdValue === 'number')
+          rule.thresholdValue = prop.patchPreview.thresholdValue;
+        if (typeof prop.patchPreview.maxRunsPerHour === 'number')
+          rule.maxRunsPerHour = prop.patchPreview.maxRunsPerHour;
+        if (typeof prop.patchPreview.enabled === 'boolean')
+          rule.enabled = prop.patchPreview.enabled;
       }
     }
     updated = prop;
@@ -375,8 +373,8 @@ export function createActionPlanPreview(input: {
   const overallRisk: 'low' | 'medium' | 'high' = steps.some((s) => s.risk === 'high')
     ? 'high'
     : steps.some((s) => s.risk === 'medium')
-    ? 'medium'
-    : 'low';
+      ? 'medium'
+      : 'low';
 
   const preview: ActionPlanPreview = {
     id: `plan-${crypto.randomUUID().slice(0, 8)}`,
@@ -424,11 +422,13 @@ export function evaluateRiskBasedOperation(input: {
   const s = getState();
 
   const autonomyModeAtExecution: 'safe' | 'autonomous' | 'full' =
-    s.settings.fullAutonomousMode || s.settings.fullAutonomyProfileEnabled || s.settings.totalAutonomyEnabled
+    s.settings.fullAutonomousMode ||
+    s.settings.fullAutonomyProfileEnabled ||
+    s.settings.totalAutonomyEnabled
       ? 'full'
       : s.settings.agentAskWhenUncertain === false
-      ? 'autonomous'
-      : 'safe';
+        ? 'autonomous'
+        : 'safe';
 
   const postAlertAllowed =
     autonomyModeAtExecution === 'full' && (s.settings.riskBasedPostAlertInFullMode ?? true);
@@ -634,9 +634,11 @@ export function evaluateResourceAwareSchedule(input: {
     ramSufficient && cpuAcceptable && thermalAcceptable ? 'run_now' : 'defer';
 
   const reasons: string[] = [];
-  if (!ramSufficient) reasons.push(`szabad RAM kevés (${freeRamMb} MB < ${Math.round(estRamMb * 1.15)} MB)`);
+  if (!ramSufficient)
+    reasons.push(`szabad RAM kevés (${freeRamMb} MB < ${Math.round(estRamMb * 1.15)} MB)`);
   if (!cpuAcceptable) reasons.push(`magas CPU terhelés (${cpuLoadPct}%)`);
-  if (!thermalAcceptable) reasons.push(`magas hőfok (${temperatureCelsius}°C >= ${tempThreshold}°C)`);
+  if (!thermalAcceptable)
+    reasons.push(`magas hőfok (${temperatureCelsius}°C >= ${tempThreshold}°C)`);
 
   const rec: ResourceScheduleDecision = {
     id: `rsched-${crypto.randomUUID().slice(0, 8)}`,
@@ -681,8 +683,7 @@ export function analyzeCostEfficiencyAutopilot(): CostEfficiencyAdvice[] {
       modelMap.set(l.modelId, (modelMap.get(l.modelId) || 0) + 1);
     }
     const topExpensiveModel =
-      Array.from(modelMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ||
-      'felhő csúcsmodell';
+      Array.from(modelMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'felhő csúcsmodell';
     const localCandidate = s.settings.ollamaFastModel || s.settings.ollamaModel || 'qwen2.5:3b';
 
     const adv: CostEfficiencyAdvice = {

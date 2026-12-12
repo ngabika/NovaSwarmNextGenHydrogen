@@ -93,14 +93,16 @@ export const SwarmChatView: React.FC<Props> = ({
     monthlyAlertThresholdUsd: number;
     alertTriggered: boolean;
   } | null>(null);
-  const [lanDevices, setLanDevices] = useState<Array<{
-    id: string;
-    name: string;
-    ip: string;
-    adapter: string;
-    reachable: boolean;
-    protocol: string;
-  }>>([]);
+  const [lanDevices, setLanDevices] = useState<
+    Array<{
+      id: string;
+      name: string;
+      ip: string;
+      adapter: string;
+      reachable: boolean;
+      protocol: string;
+    }>
+  >([]);
   const [morningData, setMorningData] = useState<{
     summary: string;
     completedCount: number;
@@ -115,7 +117,9 @@ export const SwarmChatView: React.FC<Props> = ({
   const [streamingText, setStreamingText] = useState<string>('');
   const [councilRunning, setCouncilRunning] = useState(false);
   const [listening, setListening] = useState(false);
-  const [continuousVoice, setContinuousVoice] = useState<boolean>(Boolean(settings.continuousVoiceMode));
+  const [continuousVoice, setContinuousVoice] = useState<boolean>(
+    Boolean(settings.continuousVoiceMode)
+  );
   const [usedVoiceInput, setUsedVoiceInput] = useState(false);
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -131,7 +135,9 @@ export const SwarmChatView: React.FC<Props> = ({
   // Media / Image Generation & Artifacts (Ú4, Ú18, Ú20)
   const [imgBusy, setImgBusy] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
-  const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(artifacts[0]?.id || null);
+  const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(
+    artifacts[0]?.id || null
+  );
 
   // Kanban & Worker state
   const [workerRunning, setWorkerRunning] = useState(false);
@@ -170,7 +176,11 @@ export const SwarmChatView: React.FC<Props> = ({
 
   useEffect(() => {
     if (!requestedSubTab?.id) return;
-    if (requestedSubTab.id === 'kanban' || requestedSubTab.id === 'ideas' || requestedSubTab.id === 'artifacts') {
+    if (
+      requestedSubTab.id === 'kanban' ||
+      requestedSubTab.id === 'ideas' ||
+      requestedSubTab.id === 'artifacts'
+    ) {
       setRightTab(requestedSubTab.id);
     }
   }, [requestedSubTab]);
@@ -320,14 +330,19 @@ export const SwarmChatView: React.FC<Props> = ({
     }
 
     const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
-        .SpeechRecognition ||
+      (
+        window as unknown as {
+          SpeechRecognition?: new () => any;
+          webkitSpeechRecognition?: new () => any;
+        }
+      ).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
 
     if (SpeechRec) {
       try {
         const rec = new SpeechRec();
-        rec.lang = SUPPORTED_LANGUAGES.find((l) => l.code === activeLang)?.speechLocale || intlLocale;
+        rec.lang =
+          SUPPORTED_LANGUAGES.find((l) => l.code === activeLang)?.speechLocale || intlLocale;
         rec.interimResults = false;
         setListening(true);
         rec.onresult = (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => {
@@ -342,7 +357,9 @@ export const SwarmChatView: React.FC<Props> = ({
           setListening(false);
           if (!window.isSecureContext) {
             setMediaNotice(
-              tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+              tx(
+                'Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.'
+              )
             );
           }
         };
@@ -354,10 +371,16 @@ export const SwarmChatView: React.FC<Props> = ({
       }
     }
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
       setMediaNotice(
         !window.isSecureContext
-          ? tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+          ? tx(
+              'Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.'
+            )
           : tx('Mikrofon hozzáférés megtagadva vagy nem elérhető.')
       );
       return;
@@ -384,7 +407,9 @@ export const SwarmChatView: React.FC<Props> = ({
       setListening(false);
       setMediaNotice(
         !window.isSecureContext
-          ? tx('Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.')
+          ? tx(
+              'Mikrofon sima HTTP LAN-on blokkolva lehet a böngészőben; használj hangfájl feltöltést, localhost-ot vagy Tailscale/SSH tunnelt.'
+            )
           : tx('Mikrofon hozzáférés megtagadva vagy nem elérhető.')
       );
     }
@@ -394,8 +419,12 @@ export const SwarmChatView: React.FC<Props> = ({
   useEffect(() => {
     if (!settings.wakeWordEnabled || listening) return;
     const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
-        .SpeechRecognition ||
+      (
+        window as unknown as {
+          SpeechRecognition?: new () => any;
+          webkitSpeechRecognition?: new () => any;
+        }
+      ).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
     if (!SpeechRec) return;
 
@@ -494,7 +523,11 @@ export const SwarmChatView: React.FC<Props> = ({
               const jsonStr = line.slice(5).trim();
               if (!jsonStr) continue;
               try {
-                const payload = JSON.parse(jsonStr) as { delta?: string; coordinatorReply?: UnifiedMessage; error?: string };
+                const payload = JSON.parse(jsonStr) as {
+                  delta?: string;
+                  coordinatorReply?: UnifiedMessage;
+                  error?: string;
+                };
                 if (currentEvent === 'delta' && payload.delta) {
                   setStreamingText((prev) => prev + payload.delta);
                 } else if (currentEvent === 'done') {
@@ -517,7 +550,8 @@ export const SwarmChatView: React.FC<Props> = ({
       if (settings.ttsEnabled && finalText) {
         const responder = agents.find((a) => a.id === replyData?.coordinatorReply?.senderId);
         const mode = responder?.voiceReplyMode || 'always';
-        const shouldSpeak = continuousVoice || mode === 'always' || (mode === 'on_voice' && wasVoice);
+        const shouldSpeak =
+          continuousVoice || mode === 'always' || (mode === 'on_voice' && wasVoice);
         if (shouldSpeak) {
           speakBrowserTts(finalText, activeLang);
           if (continuousVoice) {
@@ -641,7 +675,12 @@ export const SwarmChatView: React.FC<Props> = ({
     setWorkerMsg(null);
     try {
       const res = await fetch('/api/kanban/worker/run', { method: 'POST' });
-      const data = (await res.json()) as { worked: boolean; reason?: string; cardId?: string; status?: string };
+      const data = (await res.json()) as {
+        worked: boolean;
+        reason?: string;
+        cardId?: string;
+        status?: string;
+      };
       setWorkerMsg(
         data.worked
           ? tx('Feladat végrehajtva: {0} ({1})', data.cardId || '', data.status || tx('kész'))
@@ -841,7 +880,8 @@ export const SwarmChatView: React.FC<Props> = ({
   const visibleKanban = kanban.filter((c) => (showArchived ? c.archived : !c.archived));
   const inProgressCount = kanban.filter((c) => !c.archived && c.status === 'in_progress').length;
   const agingHours = settings.kanbanAgingHours || 48;
-  const selectedArtifact = artifacts.find((a) => a.id === selectedArtifactId) || artifacts[0] || null;
+  const selectedArtifact =
+    artifacts.find((a) => a.id === selectedArtifactId) || artifacts[0] || null;
 
   const filteredIdeas = ideas.filter((i) => {
     if (ideaFilter === 'active') return i.status === 'new' || i.status === 'reviewed';
@@ -851,7 +891,8 @@ export const SwarmChatView: React.FC<Props> = ({
   const renderKanbanCard = (card: KanbanCard) => {
     const ageHours = Math.floor((Date.now() - Date.parse(card.updatedAt)) / 3_600_000);
     const isAged = card.status !== 'done' && ageHours >= agingHours;
-    const assigneeName = agents.find((a) => a.id === card.assignedAgentId)?.name || tx('Nincs felelős');
+    const assigneeName =
+      agents.find((a) => a.id === card.assignedAgentId)?.name || tx('Nincs felelős');
     const blockingCards = (card.blockedBy || [])
       .map((bid) => kanban.find((k) => k.id === bid))
       .filter((k): k is KanbanCard => Boolean(k && k.status !== 'done'));
@@ -869,7 +910,9 @@ export const SwarmChatView: React.FC<Props> = ({
             <div className="text-[11px] font-mono text-slate-500">
               {card.priority || 'medium'} · {assigneeName}
               {card.sprintName ? ` · sprint:${card.sprintName}` : ''}
-              {typeof card.estimatedMinutes === 'number' ? ` · ${tx('{0}/{1} perc', card.actualMinutes ?? 0, card.estimatedMinutes)}` : ''}
+              {typeof card.estimatedMinutes === 'number'
+                ? ` · ${tx('{0}/{1} perc', card.actualMinutes ?? 0, card.estimatedMinutes)}`
+                : ''}
               {card.gitBranch ? ` · git:${card.gitBranch}` : ''}
               {card.worktreePath ? ` · wt:${card.worktreePath}` : ''}
               {isAged ? ` ${tx('· BEAKADVA ({0}h)', ageHours)}` : ''}
@@ -891,10 +934,16 @@ export const SwarmChatView: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              title={card.worktreePath ? tx('Külön munkamappa leválasztása') : tx('Elkülönített Git munkamappa csatolása')}
+              title={
+                card.worktreePath
+                  ? tx('Külön munkamappa leválasztása')
+                  : tx('Elkülönített Git munkamappa csatolása')
+              }
               onClick={() => void handleToggleWorktree(card)}
               className={`px-1 py-0.5 text-[10px] font-mono border rounded ${
-                card.worktreePath ? 'bg-slate-900 text-white border-slate-900' : 'text-slate-500 border-slate-300 hover:text-slate-900'
+                card.worktreePath
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'text-slate-500 border-slate-300 hover:text-slate-900'
               }`}
             >
               WT
@@ -961,8 +1010,8 @@ export const SwarmChatView: React.FC<Props> = ({
               {target === 'todo'
                 ? t('todo')
                 : target === 'in_progress'
-                ? t('inProgress')
-                : t('done')}
+                  ? t('inProgress')
+                  : t('done')}
             </button>
           ))}
         </div>
@@ -1014,7 +1063,10 @@ export const SwarmChatView: React.FC<Props> = ({
           </div>
         </div>
 
-        <form onSubmit={handleCreateThread} className="px-4 py-2 border-b border-slate-100 flex flex-wrap items-center gap-2">
+        <form
+          onSubmit={handleCreateThread}
+          className="px-4 py-2 border-b border-slate-100 flex flex-wrap items-center gap-2"
+        >
           <FolderPlus className="h-4 w-4 text-slate-400 shrink-0" />
           <input
             type="text"
@@ -1052,7 +1104,9 @@ export const SwarmChatView: React.FC<Props> = ({
         <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[430px]">
           {threadMessages.length === 0 && !streamingText ? (
             <div className="text-sm text-slate-500 py-16 text-center">
-              {tx('Tiszta állapot — küldj egy üzenetet, futtass Konziliumot vagy írj /parancsot a sablonokhoz.')}
+              {tx(
+                'Tiszta állapot — küldj egy üzenetet, futtass Konziliumot vagy írj /parancsot a sablonokhoz.'
+              )}
             </div>
           ) : (
             threadMessages.map((m, msgIdx) => (
@@ -1062,8 +1116,8 @@ export const SwarmChatView: React.FC<Props> = ({
                   m.senderType === 'user'
                     ? 'bg-slate-900 text-white border-slate-900 ms-8'
                     : m.channel === 'swarm_internal'
-                    ? 'bg-amber-50/60 border-amber-200 text-slate-800 me-8'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 me-8'
+                      ? 'bg-amber-50/60 border-amber-200 text-slate-800 me-8'
+                      : 'bg-slate-50 border-slate-200 text-slate-900 me-8'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs opacity-80 mb-1.5">
@@ -1072,7 +1126,8 @@ export const SwarmChatView: React.FC<Props> = ({
                     {m.modelUsed ? ` · ${m.modelUsed}` : ''}
                     {(m.inputTokens || m.outputTokens || m.latencyMs) && (
                       <span className="font-mono font-normal ms-1.5 tabular-nums">
-                        [{m.inputTokens ?? 0}↑/{m.outputTokens ?? 0}↓ tok{m.latencyMs ? ` · ${m.latencyMs}ms` : ''}]
+                        [{m.inputTokens ?? 0}↑/{m.outputTokens ?? 0}↓ tok
+                        {m.latencyMs ? ` · ${m.latencyMs}ms` : ''}]
                       </span>
                     )}
                   </span>
@@ -1104,7 +1159,9 @@ export const SwarmChatView: React.FC<Props> = ({
                         onClick={() => void handleRedTeam(m.id)}
                         className="hover:opacity-100 opacity-70 disabled:opacity-30"
                       >
-                        <ShieldAlert className={`h-3.5 w-3.5 ${redTeamBusyId === m.id ? 'animate-pulse' : ''}`} />
+                        <ShieldAlert
+                          className={`h-3.5 w-3.5 ${redTeamBusyId === m.id ? 'animate-pulse' : ''}`}
+                        />
                       </button>
                     )}
                     {m.senderType === 'agent' && msgIdx === threadMessages.length - 1 && (
@@ -1115,7 +1172,9 @@ export const SwarmChatView: React.FC<Props> = ({
                         onClick={() => void handleRegenerateLast()}
                         className="hover:opacity-100 opacity-70 disabled:opacity-30"
                       >
-                        <RefreshCw className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`} />
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`}
+                        />
                       </button>
                     )}
                     <button
@@ -1124,7 +1183,11 @@ export const SwarmChatView: React.FC<Props> = ({
                       onClick={() => void handleCopyMessage(m.id, m.content)}
                       className="hover:opacity-100 opacity-70"
                     >
-                      {copiedId === m.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedId === m.id ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
                     </button>
                     <button
                       type="button"
@@ -1142,7 +1205,10 @@ export const SwarmChatView: React.FC<Props> = ({
                       const langMatch = part.match(/^```([^\n]*)\n?/);
                       const fenceLang = (langMatch?.[1] || '').trim().toLowerCase();
                       const code = part.replace(/^```[^\n]*\n?/, '').replace(/```$/, '');
-                      const canPreview = fenceLang === 'html' || fenceLang === 'svg' || code.trimStart().startsWith('<svg');
+                      const canPreview =
+                        fenceLang === 'html' ||
+                        fenceLang === 'svg' ||
+                        code.trimStart().startsWith('<svg');
                       const previewKey = `${m.id}-${pIdx}`;
                       const isOpen = Boolean(previewOpenIds[previewKey]);
                       return (
@@ -1152,7 +1218,10 @@ export const SwarmChatView: React.FC<Props> = ({
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setPreviewOpenIds((prev) => ({ ...prev, [previewKey]: !prev[previewKey] }))
+                                  setPreviewOpenIds((prev) => ({
+                                    ...prev,
+                                    [previewKey]: !prev[previewKey],
+                                  }))
                                 }
                                 className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium border border-slate-300 bg-white text-slate-700 rounded hover:bg-slate-100 whitespace-nowrap shrink-0"
                               >
@@ -1167,7 +1236,11 @@ export const SwarmChatView: React.FC<Props> = ({
                           {canPreview && isOpen && (
                             <iframe
                               sandbox=""
-                              srcDoc={fenceLang === 'svg' || code.trimStart().startsWith('<svg') ? `<!doctype html><html><body style="margin:8px;display:flex;justify-content:center">${code}</body></html>` : code}
+                              srcDoc={
+                                fenceLang === 'svg' || code.trimStart().startsWith('<svg')
+                                  ? `<!doctype html><html><body style="margin:8px;display:flex;justify-content:center">${code}</body></html>`
+                                  : code
+                              }
                               className="w-full h-56 bg-white border border-slate-300 rounded-md"
                               title={tx('Élő HTML/SVG előnézet')}
                             />
@@ -1180,12 +1253,22 @@ export const SwarmChatView: React.FC<Props> = ({
                 </div>
                 {m.councilVotes && m.councilVotes.length > 0 && (
                   <div className="mt-2.5 pt-2 border-t border-slate-200">
-                    <div className="text-[11px] font-semibold text-slate-700 mb-1">{tx('Csapat Szavazási Összesítő')}</div>
+                    <div className="text-[11px] font-semibold text-slate-700 mb-1">
+                      {tx('Csapat Szavazási Összesítő')}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono">
                       {m.councilVotes.map((v, vi) => (
                         <div key={vi} className="p-1.5 bg-white border border-slate-200 rounded">
                           <span className="font-semibold text-slate-900">{v.agentName}</span> ·{' '}
-                          <span className={v.verdict === 'approve' ? 'text-emerald-700' : v.verdict === 'reject' ? 'text-red-700' : 'text-amber-700'}>
+                          <span
+                            className={
+                              v.verdict === 'approve'
+                                ? 'text-emerald-700'
+                                : v.verdict === 'reject'
+                                  ? 'text-red-700'
+                                  : 'text-amber-700'
+                            }
+                          >
                             {v.verdict.toUpperCase()} ({v.confidence}%)
                           </span>
                           <div className="text-slate-600 font-sans truncate">{v.rationale}</div>
@@ -1212,7 +1295,8 @@ export const SwarmChatView: React.FC<Props> = ({
                   <div className="mt-2 pt-2 border-t border-slate-200/70 space-y-1 text-[11px] font-mono text-slate-600">
                     {m.toolTrace.map((t, idx) => (
                       <div key={idx}>
-                        [{t.sandboxed ? 'SANDBOX' : 'HOST'}] {t.tool} ({t.ok ? 'OK' : 'ERR'}): {t.outputPreview}
+                        [{t.sandboxed ? 'SANDBOX' : 'HOST'}] {t.tool} ({t.ok ? 'OK' : 'ERR'}):{' '}
+                        {t.outputPreview}
                       </div>
                     ))}
                   </div>
@@ -1223,7 +1307,10 @@ export const SwarmChatView: React.FC<Props> = ({
 
           {streamingText && (
             <div className="p-3.5 rounded-lg border bg-slate-50 border-slate-300 text-slate-900 me-8 space-y-1">
-              <div className="text-xs font-mono text-slate-500">{tx('Élő válasz streamelése (')}{preset})...</div>
+              <div className="text-xs font-mono text-slate-500">
+                {tx('Élő válasz streamelése (')}
+                {preset})...
+              </div>
               <div className="text-sm whitespace-pre-wrap leading-relaxed">{streamingText}</div>
             </div>
           )}
@@ -1233,14 +1320,23 @@ export const SwarmChatView: React.FC<Props> = ({
         {showTplDrawer && (
           <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-900">{tx('Prompt Sablonok (/parancs)')}</span>
-              <button type="button" onClick={() => setShowTplDrawer(false)} className="text-slate-500 hover:text-slate-900">
+              <span className="font-semibold text-slate-900">
+                {tx('Prompt Sablonok (/parancs)')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTplDrawer(false)}
+                className="text-slate-500 hover:text-slate-900"
+              >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {promptTemplates.map((tpl) => (
-                <div key={tpl.id} className="inline-flex items-center gap-1 border border-slate-300 bg-white rounded px-2 py-1">
+                <div
+                  key={tpl.id}
+                  className="inline-flex items-center gap-1 border border-slate-300 bg-white rounded px-2 py-1"
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -1345,8 +1441,8 @@ export const SwarmChatView: React.FC<Props> = ({
                   {activeCard === 'quota'
                     ? tx('AI Költségkeret és Kulcsok')
                     : activeCard === 'smarthome'
-                    ? tx('LAN & Okosotthon Eszközök')
-                    : tx('Reggeli Összefoglaló & Rendszer Doktor')}
+                      ? tx('LAN & Okosotthon Eszközök')
+                      : tx('Reggeli Összefoglaló & Rendszer Doktor')}
                 </span>
                 <button
                   type="button"
@@ -1364,14 +1460,19 @@ export const SwarmChatView: React.FC<Props> = ({
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                     <span>
-                      {tx('Napi költés:')} ${quotaData.dailySpendUsd.toFixed(4)} / ${quotaData.dailyLimitUsd.toFixed(2)}
+                      {tx('Napi költés:')} ${quotaData.dailySpendUsd.toFixed(4)} / $
+                      {quotaData.dailyLimitUsd.toFixed(2)}
                     </span>
                     <span>
                       {tx('Havi becslés:')} ${quotaData.projectedMonthlyUsd.toFixed(2)}
                     </span>
                     <span>
                       {tx('Aktív kulcsok:')}{' '}
-                      {Object.values(settings.providerKeys || {}).flat().filter((k) => k.enabled).length}
+                      {
+                        Object.values(settings.providerKeys || {})
+                          .flat()
+                          .filter((k) => k.enabled).length
+                      }
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1437,25 +1538,40 @@ export const SwarmChatView: React.FC<Props> = ({
                   {morningData ? (
                     <div className="text-slate-700 dark:text-slate-300">
                       <div className="font-mono text-[11px] text-slate-500 mb-0.5">
-                        {tx('{0} befejezett · {1} függő döntés', morningData.completedCount, morningData.pendingDecisions)}
+                        {tx(
+                          '{0} befejezett · {1} függő döntés',
+                          morningData.completedCount,
+                          morningData.pendingDecisions
+                        )}
                       </div>
                       <p className="line-clamp-3">{morningData.summary}</p>
                     </div>
                   ) : (
-                    <div className="text-slate-500">{tx('Még nem készült mai éjszakai reggeli jelentés.')}</div>
+                    <div className="text-slate-500">
+                      {tx('Még nem készült mai éjszakai reggeli jelentés.')}
+                    </div>
                   )}
-                  {doctorMsg && <div className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">{doctorMsg}</div>}
+                  {doctorMsg && (
+                    <div className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                      {doctorMsg}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={async () => {
                         setDoctorMsg(tx('Rendszer Doktor futtatása...'));
                         const r = await fetch('/api/system/doctor', { method: 'POST' });
-                        const d = (await r.json()) as { score?: number; checks?: Array<{ ok: boolean }> };
+                        const d = (await r.json()) as {
+                          score?: number;
+                          checks?: Array<{ ok: boolean }>;
+                        };
                         const passed = (d.checks || []).filter((c) => c.ok).length;
                         const total = (d.checks || []).length;
                         setDoctorMsg(
-                          r.ok ? tx('Doktor kész: {0}/{1} ellenőrzés rendben', passed, total) : tx('Doktor hiba')
+                          r.ok
+                            ? tx('Doktor kész: {0}/{1} ellenőrzés rendben', passed, total)
+                            : tx('Doktor hiba')
                         );
                       }}
                       className="px-2.5 py-1 text-[11px] font-medium bg-slate-900 text-white rounded hover:bg-slate-800"
@@ -1478,7 +1594,10 @@ export const SwarmChatView: React.FC<Props> = ({
           )}
         </div>
 
-        <form onSubmit={handleSendStream} className="p-4 border-t border-slate-200 space-y-2 relative">
+        <form
+          onSubmit={handleSendStream}
+          className="p-4 border-t border-slate-200 space-y-2 relative"
+        >
           {slashSuggestions.length > 0 && (
             <div className="p-2 bg-white border border-slate-200 rounded-lg shadow-sm space-y-1 text-xs max-h-36 overflow-y-auto">
               {slashSuggestions.map((tpl) => (
@@ -1497,7 +1616,10 @@ export const SwarmChatView: React.FC<Props> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="chat-target-agent" className="text-xs text-slate-500 whitespace-nowrap">
+              <label
+                htmlFor="chat-target-agent"
+                className="text-xs text-slate-500 whitespace-nowrap"
+              >
                 {tx('Címzett:')}
               </label>
               <select
@@ -1541,7 +1663,8 @@ export const SwarmChatView: React.FC<Props> = ({
                 className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
                 <Slash className="h-3 w-3" />
-                {tx('Sablonok (')}{promptTemplates.length})
+                {tx('Sablonok (')}
+                {promptTemplates.length})
               </button>
             </div>
           </div>
@@ -1564,7 +1687,9 @@ export const SwarmChatView: React.FC<Props> = ({
                     alt={att.name || tx('Kép')}
                     className="h-6 w-6 rounded object-cover"
                   />
-                  <span className="max-w-[120px] truncate text-slate-700">{att.name || tx('Kép')}</span>
+                  <span className="max-w-[120px] truncate text-slate-700">
+                    {att.name || tx('Kép')}
+                  </span>
                   <button
                     type="button"
                     aria-label={tx('Melléklet eltávolítása')}
@@ -1634,7 +1759,9 @@ export const SwarmChatView: React.FC<Props> = ({
               title={tx('Hangfelvétel diktálása (STT)')}
               aria-label={tx('Hang diktálás')}
               className={`p-2 border rounded-lg ${
-                listening ? 'bg-red-600 text-white border-red-600' : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                listening
+                  ? 'bg-red-600 text-white border-red-600'
+                  : 'border-slate-300 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Mic className="h-4 w-4" />
@@ -1703,7 +1830,8 @@ export const SwarmChatView: React.FC<Props> = ({
               }`}
             >
               <Lightbulb className="h-3.5 w-3.5" />
-              {tx('Ötletláda (')}{ideas.length})
+              {tx('Ötletláda (')}
+              {ideas.length})
             </button>
             <button
               type="button"
@@ -1713,7 +1841,8 @@ export const SwarmChatView: React.FC<Props> = ({
               }`}
             >
               <Code2 className="h-3.5 w-3.5" />
-              {tx('Artifaktok (')}{artifacts.length})
+              {tx('Artifaktok (')}
+              {artifacts.length})
             </button>
           </div>
 
@@ -1721,7 +1850,9 @@ export const SwarmChatView: React.FC<Props> = ({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
                 className={`font-mono tabular-nums ${
-                  inProgressCount > settings.kanbanWipLimit ? 'text-red-700 font-semibold' : 'text-slate-500'
+                  inProgressCount > settings.kanbanWipLimit
+                    ? 'text-red-700 font-semibold'
+                    : 'text-slate-500'
                 }`}
               >
                 WIP {inProgressCount}/{settings.kanbanWipLimit}
@@ -1740,7 +1871,9 @@ export const SwarmChatView: React.FC<Props> = ({
                 type="button"
                 onClick={() => setShowArchived((v) => !v)}
                 className={`px-2 py-1 text-[11px] border rounded ${
-                  showArchived ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-600'
+                  showArchived
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'border-slate-200 text-slate-600'
                 }`}
               >
                 {tx('Archív')}
@@ -1848,8 +1981,8 @@ export const SwarmChatView: React.FC<Props> = ({
                     statusKey === 'todo'
                       ? t('todo')
                       : statusKey === 'in_progress'
-                      ? t('inProgress')
-                      : t('done');
+                        ? t('inProgress')
+                        : t('done');
                   return (
                     <div key={statusKey} className="space-y-2">
                       <div className="text-xs font-semibold text-slate-600 flex justify-between">
@@ -1867,7 +2000,9 @@ export const SwarmChatView: React.FC<Props> = ({
                   return (
                     <div key={prio} className="space-y-2">
                       <div className="text-xs font-semibold uppercase text-slate-600 flex justify-between">
-                        <span>{tx('Prioritás:')} {prio}</span>
+                        <span>
+                          {tx('Prioritás:')} {prio}
+                        </span>
                         <span className="font-mono tabular-nums">{items.length}</span>
                       </div>
                       {items.map(renderKanbanCard)}
@@ -1875,13 +2010,19 @@ export const SwarmChatView: React.FC<Props> = ({
                   );
                 })
               ) : (
-                Array.from(new Set(visibleKanban.map((c) => c.assignedAgentId || 'unassigned'))).map((aid) => {
-                  const items = visibleKanban.filter((c) => (c.assignedAgentId || 'unassigned') === aid);
+                Array.from(
+                  new Set(visibleKanban.map((c) => c.assignedAgentId || 'unassigned'))
+                ).map((aid) => {
+                  const items = visibleKanban.filter(
+                    (c) => (c.assignedAgentId || 'unassigned') === aid
+                  );
                   const agName = agents.find((a) => a.id === aid)?.name || tx('Nincs felelős');
                   return (
                     <div key={aid} className="space-y-2">
                       <div className="text-xs font-semibold text-slate-600 flex justify-between">
-                        <span>{tx('Felelős:')} {agName}</span>
+                        <span>
+                          {tx('Felelős:')} {agName}
+                        </span>
                         <span className="font-mono tabular-nums">{items.length}</span>
                       </div>
                       {items.map(renderKanbanCard)}
@@ -1952,29 +2093,43 @@ export const SwarmChatView: React.FC<Props> = ({
                   type="button"
                   onClick={() => setIdeaFilter(f)}
                   className={`px-2.5 py-1 rounded border ${
-                    ideaFilter === f ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-600'
+                    ideaFilter === f
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  {f === 'active' ? tx('Aktív') : f === 'kanban' ? tx('Kanbanon') : tx('Elutasítva')}
+                  {f === 'active'
+                    ? tx('Aktív')
+                    : f === 'kanban'
+                      ? tx('Kanbanon')
+                      : tx('Elutasítva')}
                 </button>
               ))}
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2.5 max-h-[380px]">
               {filteredIdeas.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-8">{tx('Nincs ötlet ebben a nézetben.')}</p>
+                <p className="text-xs text-slate-500 text-center py-8">
+                  {tx('Nincs ötlet ebben a nézetben.')}
+                </p>
               ) : (
                 filteredIdeas.map((idea) => (
-                  <div key={idea.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                  <div
+                    key={idea.id}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => setExpandedIdeaId(expandedIdeaId === idea.id ? null : idea.id)}
+                        onClick={() =>
+                          setExpandedIdeaId(expandedIdeaId === idea.id ? null : idea.id)
+                        }
                         className="text-start"
                       >
                         <div className="text-sm font-semibold text-slate-900">{idea.title}</div>
                         <div className="text-[11px] font-mono text-slate-600">
-                          I{idea.impact}·E{idea.effort} (Score: {idea.score}) · {idea.status} · {tx('{0} hsz', idea.comments.length)}
+                          I{idea.impact}·E{idea.effort} (Score: {idea.score}) · {idea.status} ·{' '}
+                          {tx('{0} hsz', idea.comments.length)}
                         </div>
                       </button>
                       {idea.status !== 'kanban' && (
@@ -2001,7 +2156,10 @@ export const SwarmChatView: React.FC<Props> = ({
                         {idea.description && <p className="text-slate-700">{idea.description}</p>}
                         <div className="space-y-1">
                           {idea.comments.map((c) => (
-                            <div key={c.id} className="p-1.5 bg-white border border-slate-200 rounded text-[11px]">
+                            <div
+                              key={c.id}
+                              className="p-1.5 bg-white border border-slate-200 rounded text-[11px]"
+                            >
                               <span className="font-semibold">{c.author}:</span> {c.text}
                             </div>
                           ))}
@@ -2033,7 +2191,9 @@ export const SwarmChatView: React.FC<Props> = ({
           <div className="flex-1 flex flex-col pt-3 space-y-3">
             {artifacts.length === 0 ? (
               <div className="py-16 text-center text-xs text-slate-500">
-                {tx('Még nincs generált kép, SVG grafikon vagy interaktív HTML artifakt. Használd a varázspálcát a chatben vagy az SVG Generátort a Hubon.')}
+                {tx(
+                  'Még nincs generált kép, SVG grafikon vagy interaktív HTML artifakt. Használd a varázspálcát a chatben vagy az SVG Generátort a Hubon.'
+                )}
               </div>
             ) : (
               <>
@@ -2061,7 +2221,9 @@ export const SwarmChatView: React.FC<Props> = ({
                         type="button"
                         aria-label={tx('Delete artifact {0}', selectedArtifact.title)}
                         onClick={async () => {
-                          await fetch(`/api/artifacts/${selectedArtifact.id}`, { method: 'DELETE' });
+                          await fetch(`/api/artifacts/${selectedArtifact.id}`, {
+                            method: 'DELETE',
+                          });
                           await onRefreshState();
                         }}
                         className="text-slate-400 hover:text-red-600"

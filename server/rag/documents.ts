@@ -39,11 +39,7 @@ export function extractTextFromPdfBuffer(buf: Buffer): string {
     while ((m = arrayRe.exec(chunk)) !== null) {
       const inner = m[1].match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g);
       if (inner) {
-        pieces.push(
-          inner
-            .map((s) => s.slice(1, -1).replace(/\\([()\\])/g, '$1'))
-            .join('')
-        );
+        pieces.push(inner.map((s) => s.slice(1, -1).replace(/\\([()\\])/g, '$1')).join(''));
       }
     }
   };
@@ -165,7 +161,8 @@ export function chunkSourceCode(code: string, maxChars = 900): string[] {
   const chunks: string[] = [];
   let buf: string[] = [];
   let bufLen = 0;
-  const boundaryRe = /^(export\s+)?(async\s+)?(function|class|interface|type|const\s+\w+\s*=|def\s+|fn\s+|func\s+|#+\s+)/;
+  const boundaryRe =
+    /^(export\s+)?(async\s+)?(function|class|interface|type|const\s+\w+\s*=|def\s+|fn\s+|func\s+|#+\s+)/;
 
   for (const line of lines) {
     if (bufLen + line.length + 1 > maxChars && buf.length > 0 && boundaryRe.test(line.trim())) {
@@ -197,7 +194,8 @@ export async function ingestDocumentToRag(params: {
   if (!fs.existsSync(ragDocsDir)) {
     fs.mkdirSync(ragDocsDir, { recursive: true });
   }
-  const safeName = path.basename(params.filename).replace(/[^a-zA-Z0-9._-]/g, '_') || `doc-${Date.now()}.txt`;
+  const safeName =
+    path.basename(params.filename).replace(/[^a-zA-Z0-9._-]/g, '_') || `doc-${Date.now()}.txt`;
   const buf = Buffer.from(params.dataBase64, 'base64');
   fs.writeFileSync(path.join(ragDocsDir, safeName), buf);
 
@@ -217,18 +215,24 @@ export async function ingestDocumentToRag(params: {
   } else if (isCsvFile) {
     const rows = buf.toString('utf8').split(/\r?\n/).filter(Boolean);
     const header = rows[0] || '';
-    extractedText = `CSV Táblázat (${safeName}, ${rows.length} sor) — Oszlopok: ${header}\n` + rows.slice(0, 120).join('\n');
+    extractedText =
+      `CSV Táblázat (${safeName}, ${rows.length} sor) — Oszlopok: ${header}\n` +
+      rows.slice(0, 120).join('\n');
   } else {
     extractedText = buf.toString('utf8');
   }
 
-  const chunks = isCodeFile ? chunkSourceCode(extractedText, 900) : chunkText(extractedText, 750, 80);
+  const chunks = isCodeFile
+    ? chunkSourceCode(extractedText, 900)
+    : chunkText(extractedText, 750, 80);
   const memoryIds: string[] = [];
   for (let i = 0; i < chunks.length; i++) {
     const entry = await addPersistentMemoryAsync({
       entity: `Dokumentum: ${safeName}`,
       content: `[Forrás: ${safeName} #${i + 1}/${chunks.length}]\n${chunks[i]}`,
-      tags: Array.from(new Set([...(params.tags || []), 'rag', isCodeFile ? 'code' : 'document', safeName])),
+      tags: Array.from(
+        new Set([...(params.tags || []), 'rag', isCodeFile ? 'code' : 'document', safeName])
+      ),
       links: ['Helyi RAG Tudástár', safeName],
       importanceScore: 0.85,
       tier: 'hot',
@@ -302,7 +306,10 @@ export function searchOfflineKnowledgePack(query: string): {
             const pos = Math.max(0, lower.indexOf(firstTok) - 80);
             localDocHits.push({
               file: path.relative(process.cwd(), full),
-              excerpt: txt.slice(pos, pos + 280).replace(/\s+/g, ' ').trim(),
+              excerpt: txt
+                .slice(pos, pos + 280)
+                .replace(/\s+/g, ' ')
+                .trim(),
             });
           }
         } catch {

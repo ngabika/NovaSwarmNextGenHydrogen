@@ -207,7 +207,11 @@ test('F281–F282: inline plugin submission ignores spoofed sourceOrigin/riskLev
   assert.equal(approved?.enabled, true);
 
   // Strict sandbox fail-closed when no docker/bwrap backend exists
-  const noBackendRun = executePluginInSandbox('evil-spoofed-plugin', { x: 1 }, { _testBackendOverride: null });
+  const noBackendRun = executePluginInSandbox(
+    'evil-spoofed-plugin',
+    { x: 1 },
+    { _testBackendOverride: null }
+  );
   assert.equal(noBackendRun.ok, false);
   assert.equal(noBackendRun.code, 'NO_SANDBOX_BACKEND');
   assert.equal(noBackendRun.backendUsed, 'unavailable');
@@ -247,9 +251,14 @@ test('F213: feature flags support off, beta percentage rollout, and on', () => {
   assert.equal(isFeatureFlagEnabled('test.feature.alpha', 'user-1'), false);
 
   updateFeatureFlag('test.feature.alpha', { stage: 'beta', rolloutPct: 50 });
-  const results = Array.from({ length: 40 }, (_, i) => isFeatureFlagEnabled('test.feature.alpha', `seed-${i}`));
+  const results = Array.from({ length: 40 }, (_, i) =>
+    isFeatureFlagEnabled('test.feature.alpha', `seed-${i}`)
+  );
   assert.ok(results.some(Boolean), 'expected some seeds enabled at 50% beta rollout');
-  assert.ok(results.some((v) => !v), 'expected some seeds disabled at 50% beta rollout');
+  assert.ok(
+    results.some((v) => !v),
+    'expected some seeds disabled at 50% beta rollout'
+  );
 
   updateFeatureFlag('test.feature.alpha', { stage: 'on', rolloutPct: 100 });
   assert.equal(isFeatureFlagEnabled('test.feature.alpha', 'any-seed'), true);
@@ -261,21 +270,53 @@ test('F213: feature flags support off, beta percentage rollout, and on', () => {
 test('F283: service dependency graph resolves acyclic topological order and detects cycles', () => {
   const defaultDag = resolveServiceDependencyGraph();
   assert.equal(defaultDag.hasCycle, false);
-  assert.ok(defaultDag.startupOrder.indexOf('vault-store') < defaultDag.startupOrder.indexOf('sqlite-wal'));
-  assert.ok(defaultDag.startupOrder.indexOf('sqlite-wal') < defaultDag.startupOrder.indexOf('db-migrations'));
+  assert.ok(
+    defaultDag.startupOrder.indexOf('vault-store') < defaultDag.startupOrder.indexOf('sqlite-wal')
+  );
+  assert.ok(
+    defaultDag.startupOrder.indexOf('sqlite-wal') < defaultDag.startupOrder.indexOf('db-migrations')
+  );
 
   const cyclicDag = resolveServiceDependencyGraph([
-    { id: 'svc-a', name: 'A', dependsOn: ['svc-b'], requiredForStartup: true, estimatedRamMb: 10, status: 'healthy' },
-    { id: 'svc-b', name: 'B', dependsOn: ['svc-a'], requiredForStartup: true, estimatedRamMb: 10, status: 'healthy' },
+    {
+      id: 'svc-a',
+      name: 'A',
+      dependsOn: ['svc-b'],
+      requiredForStartup: true,
+      estimatedRamMb: 10,
+      status: 'healthy',
+    },
+    {
+      id: 'svc-b',
+      name: 'B',
+      dependsOn: ['svc-a'],
+      requiredForStartup: true,
+      estimatedRamMb: 10,
+      status: 'healthy',
+    },
   ]);
   assert.equal(cyclicDag.hasCycle, true);
   assert.deepEqual(cyclicDag.cycleNodes.sort(), ['svc-a', 'svc-b']);
 });
 
 test('F284: priority job queue dequeues high before low, retries with backoff, and cancels', async () => {
-  const lowJob = enqueuePriorityJob({ name: 'Low task', kind: 'order_probe', priority: 'low', payload: { tag: 'low' } });
-  const highJob = enqueuePriorityJob({ name: 'High task', kind: 'order_probe', priority: 'high', payload: { tag: 'high' } });
-  const cancelJob = enqueuePriorityJob({ name: 'Cancel task', kind: 'order_probe', priority: 'normal' });
+  const lowJob = enqueuePriorityJob({
+    name: 'Low task',
+    kind: 'order_probe',
+    priority: 'low',
+    payload: { tag: 'low' },
+  });
+  const highJob = enqueuePriorityJob({
+    name: 'High task',
+    kind: 'order_probe',
+    priority: 'high',
+    payload: { tag: 'high' },
+  });
+  const cancelJob = enqueuePriorityJob({
+    name: 'Cancel task',
+    kind: 'order_probe',
+    priority: 'normal',
+  });
 
   const cancelled = cancelPriorityJob(cancelJob.id);
   assert.equal(cancelled?.status, 'cancelled');
@@ -314,7 +355,12 @@ test('F284: priority job queue dequeues high before low, retries with backoff, a
   assert.equal(finishedRetry?.attempts, 2);
 
   // Dead-letter fail state when maxAttempts=1 throws
-  const deadJob = enqueuePriorityJob({ name: 'Dead task', kind: 'always_fail', priority: 'high', maxAttempts: 1 });
+  const deadJob = enqueuePriorityJob({
+    name: 'Dead task',
+    kind: 'always_fail',
+    priority: 'high',
+    maxAttempts: 1,
+  });
   await processNextPriorityJobs(Date.now() + 120_000, {
     always_fail: () => {
       throw new Error('fatal failure');
@@ -328,13 +374,28 @@ test('F284: priority job queue dequeues high before low, retries with backoff, a
 
 test('F285–F286: agent resource quotas enforce limits and profiler calculates p50/p95/max', () => {
   const firstAgentId = getState().agents[0].id;
-  updateAgentQuotaLimits(firstAgentId, { maxCpuMs: 1000, maxRamMb: 128, maxExecutionSec: 10, maxDailyTokens: 500 });
+  updateAgentQuotaLimits(firstAgentId, {
+    maxCpuMs: 1000,
+    maxRamMb: 128,
+    maxExecutionSec: 10,
+    maxDailyTokens: 500,
+  });
 
-  const okUse = evaluateAndRecordAgentQuotaUsage(firstAgentId, { cpuMs: 400, ramMb: 64, executionSec: 3, tokens: 200 });
+  const okUse = evaluateAndRecordAgentQuotaUsage(firstAgentId, {
+    cpuMs: 400,
+    ramMb: 64,
+    executionSec: 3,
+    tokens: 200,
+  });
   assert.equal(okUse.allowed, true);
   assert.equal(okUse.quota.usedCpuMs, 400);
 
-  const exceeded = evaluateAndRecordAgentQuotaUsage(firstAgentId, { cpuMs: 700, ramMb: 256, executionSec: 20, tokens: 400 });
+  const exceeded = evaluateAndRecordAgentQuotaUsage(firstAgentId, {
+    cpuMs: 700,
+    ramMb: 256,
+    executionSec: 20,
+    tokens: 400,
+  });
   assert.equal(exceeded.allowed, false);
   assert.ok(exceeded.violations.length >= 3);
   assert.equal(listAgentQuotas().find((q) => q.agentId === firstAgentId)?.violations, 1);
@@ -372,22 +433,28 @@ test('F288: SQLite migrations dry-run does not mutate, live run tracks checksums
   assert.equal(dry.ok, true);
   assert.equal(dry.dryRun, true);
   assert.equal(dry.appliedVersions.length, PLATFORM_MIGRATIONS.length);
-  assert.equal(listPlatformMigrationsStatus(dbPath).every((r) => r.status === 'pending'), true);
+  assert.equal(
+    listPlatformMigrationsStatus(dbPath).every((r) => r.status === 'pending'),
+    true
+  );
 
   const live = runPlatformMigrations({ customDbPath: dbPath, dryRun: false });
   assert.equal(live.ok, true);
   assert.equal(live.appliedVersions.length, PLATFORM_MIGRATIONS.length);
-  assert.equal(listPlatformMigrationsStatus(dbPath).every((r) => r.status === 'applied'), true);
+  assert.equal(
+    listPlatformMigrationsStatus(dbPath).every((r) => r.status === 'applied'),
+    true
+  );
 
   const tamperedDefs = PLATFORM_MIGRATIONS.map((m) =>
     m.version === 2 ? { ...m, sql: `${m.sql} -- tampered` } : m
   );
-  const tamperedRun = runPlatformMigrations({ customDbPath: dbPath, extraMigrations: tamperedDefs });
+  const tamperedRun = runPlatformMigrations({
+    customDbPath: dbPath,
+    extraMigrations: tamperedDefs,
+  });
   assert.equal(tamperedRun.ok, false);
-  assert.equal(
-    tamperedRun.records.find((r) => r.version === 2)?.status,
-    'checksum_mismatch'
-  );
+  assert.equal(tamperedRun.records.find((r) => r.version === 2)?.status, 'checksum_mismatch');
 });
 
 test('F289: platform event bus handles topic wildcards and counts DLQ listener exceptions', () => {
@@ -428,7 +495,11 @@ test('F290: OpenAPI 3.1 spec and HTTP middleware enforce read-only scoped API to
 
   const app = express();
   app.use(express.json());
-  app.use('/api', requireWebAuthMiddleware, createApiRouter(() => {}));
+  app.use(
+    '/api',
+    requireWebAuthMiddleware,
+    createApiRouter(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -509,7 +580,11 @@ test('F211–F212: pre-update checkpoint rolls back settings on forced failure a
 });
 
 test('F214: local error reporter is opt-in and scrubs email, IPv4, paths, Bearer tokens and API keys', () => {
-  const skipped = recordAnonymizedError('secret AIzaSyDTestSecret12345678901234567890', 'test', 'unit');
+  const skipped = recordAnonymizedError(
+    'secret AIzaSyDTestSecret12345678901234567890',
+    'test',
+    'unit'
+  );
   assert.equal(skipped.recorded, false);
 
   updateState((s) => {
@@ -597,7 +672,10 @@ test('F220: unified doctor and CLI platform commands execute cleanly', async () 
   };
 
   for (const args of [['flags'], ['plugins'], ['openapi'], ['config-export']]) {
-    const { stdout } = await execFileAsync(tsxBin, [cliScript, ...args], { env: cliEnv, cwd: process.cwd() });
+    const { stdout } = await execFileAsync(tsxBin, [cliScript, ...args], {
+      env: cliEnv,
+      cwd: process.cwd(),
+    });
     assert.ok(stdout.trim().length > 0, `CLI ${args.join(' ')} returned empty output`);
   }
 });
@@ -638,8 +716,14 @@ test('F202, F205, F207, F209: uiPrefs manages card reordering, accessibility, to
 
 test('F208: offline queue enqueues, removes, and replays actions when network recovers', async () => {
   const storage = createMemoryStorage();
-  enqueueOfflineAction({ url: '/api/missions', method: 'POST', bodyJson: '{"goal":"sync"}', label: 'Mission' }, storage);
-  enqueueOfflineAction({ url: '/api/kanban', method: 'POST', bodyJson: '{"title":"keep"}', label: 'Kanban' }, storage);
+  enqueueOfflineAction(
+    { url: '/api/missions', method: 'POST', bodyJson: '{"goal":"sync"}', label: 'Mission' },
+    storage
+  );
+  enqueueOfflineAction(
+    { url: '/api/kanban', method: 'POST', bodyJson: '{"title":"keep"}', label: 'Kanban' },
+    storage
+  );
   assert.equal(getOfflineQueue(storage).length, 2);
 
   const firstId = getOfflineQueue(storage)[0].id;

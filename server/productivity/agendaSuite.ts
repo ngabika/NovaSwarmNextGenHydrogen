@@ -10,18 +10,20 @@ import type {
 } from '../../shared/types';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
 import { invokeWithFailover } from '../providers/router';
-import {
-  appendAuditLog,
-  getState,
-  updateState,
-} from '../state/store';
+import { appendAuditLog, getState, updateState } from '../state/store';
 
 function addDaysIso(baseIsoOrNow: string | null | undefined, days: number): string {
-  const baseMs = baseIsoOrNow && Number.isFinite(Date.parse(baseIsoOrNow)) ? Date.parse(baseIsoOrNow) : Date.now();
+  const baseMs =
+    baseIsoOrNow && Number.isFinite(Date.parse(baseIsoOrNow))
+      ? Date.parse(baseIsoOrNow)
+      : Date.now();
   return new Date(baseMs + days * 86_400_000).toISOString();
 }
 
-function addRecurrenceDate(dueAt: string | null | undefined, recurrence: GtdRecurrence): string | null {
+function addRecurrenceDate(
+  dueAt: string | null | undefined,
+  recurrence: GtdRecurrence
+): string | null {
   if (recurrence === 'none') return null;
   const base = dueAt && Number.isFinite(Date.parse(dueAt)) ? new Date(dueAt) : new Date();
   if (recurrence === 'daily') base.setUTCDate(base.getUTCDate() + 1);
@@ -74,7 +76,9 @@ export async function buildMorningStarterPack(opts?: { skipNetwork?: boolean }):
     .slice(0, 5)
     .map((k) => ({ id: k.id, title: k.title, priority: k.priority || 'medium', bucket: 'kanban' }));
 
-  const dueBillsCount = (s.utilityBillReminders || []).filter((b) => !b.paid && b.dueDate <= addDaysIso(null, 5).slice(0, 10)).length;
+  const dueBillsCount = (s.utilityBillReminders || []).filter(
+    (b) => !b.paid && b.dueDate <= addDaysIso(null, 5).slice(0, 10)
+  ).length;
 
   const newsHeadlines = (s.rssFeedItems || []).slice(0, 5).map((n) => ({
     title: n.title,
@@ -235,7 +239,9 @@ export function setFocusGuardState(input: {
   };
 }
 
-export function shouldSuppressAgentChatter(severity: 'info' | 'warning' | 'critical' | 'emergency'): boolean {
+export function shouldSuppressAgentChatter(
+  severity: 'info' | 'warning' | 'critical' | 'emergency'
+): boolean {
   if (!isFocusGuardCurrentlyActive()) return false;
   const allowUrgent = getState().settings.focusGuardAllowUrgent !== false;
   if (allowUrgent && (severity === 'emergency' || severity === 'critical')) {
@@ -320,11 +326,15 @@ export function computeHabitStreakStats(): {
   const s = getState();
   const today = new Date().toISOString().slice(0, 10);
   const last7Dates = new Set(
-    Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10))
+    Array.from({ length: 7 }, (_, i) =>
+      new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10)
+    )
   );
 
   const habits = (s.habits || []).map((h) => {
-    const dates = Array.from(new Set(h.completedDates || [])).sort().reverse();
+    const dates = Array.from(new Set(h.completedDates || []))
+      .sort()
+      .reverse();
     let streak = 0;
     let cursor = new Date();
     if (!dates.includes(today)) {
@@ -426,7 +436,12 @@ export function getDeadlineForecast(): {
   const nowMs = Date.now();
   const items: DeadlineForecastEntry[] = [];
 
-  const pushItem = (id: string, source: DeadlineForecastEntry['source'], title: string, dueIso: string) => {
+  const pushItem = (
+    id: string,
+    source: DeadlineForecastEntry['source'],
+    title: string,
+    dueIso: string
+  ) => {
     const dueMs = Date.parse(dueIso);
     if (!Number.isFinite(dueMs)) return;
     const hoursRemaining = Math.round((dueMs - nowMs) / 3_600_000);
@@ -434,10 +449,10 @@ export function getDeadlineForecast(): {
       hoursRemaining < 0
         ? 'overdue'
         : hoursRemaining <= 24
-        ? 'critical_24h'
-        : hoursRemaining <= 72
-        ? 'soon_72h'
-        : 'on_track';
+          ? 'critical_24h'
+          : hoursRemaining <= 72
+            ? 'soon_72h'
+            : 'on_track';
     items.push({ id, source, title, dueAt: dueIso, hoursRemaining, urgency });
   };
 
@@ -448,7 +463,8 @@ export function getDeadlineForecast(): {
     if (Date.parse(c.startAt) >= nowMs - 86_400_000) pushItem(c.id, 'calendar', c.title, c.startAt);
   }
   for (const b of s.utilityBillReminders || []) {
-    if (!b.paid) pushItem(b.id, 'bill', `Számla: ${b.title} (${b.amountHuf} Ft)`, `${b.dueDate}T18:00:00Z`);
+    if (!b.paid)
+      pushItem(b.id, 'bill', `Számla: ${b.title} (${b.amountHuf} Ft)`, `${b.dueDate}T18:00:00Z`);
   }
   for (const sub of s.subscriptions || []) {
     pushItem(sub.id, 'subscription', `Előfizetés: ${sub.name}`, `${sub.nextDueDate}T12:00:00Z`);
@@ -496,7 +512,10 @@ export async function prepareMeetingDossierAndSummary(input: {
     .filter((c) => participants.some((p) => c.name.toLowerCase().includes(p.toLowerCase())))
     .map((c) => `${c.name} (${c.relation})${c.notes ? `: ${c.notes}` : ''}`);
 
-  const topicWords = title.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+  const topicWords = title
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 4);
   const relatedMemories = (s.memories || [])
     .filter((m) => topicWords.some((w) => m.content.toLowerCase().includes(w)))
     .slice(0, 4)
@@ -632,14 +651,16 @@ export function captureQuickItem(input: {
 
   const projectMatch = raw.match(/(?:#projekt:|@)([a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ_-]+)/i);
   const project = projectMatch ? projectMatch[1] : undefined;
-  const priority: 'low' | 'medium' | 'high' = /#sürgős|!high|#fontos/i.test(raw) ? 'high' : 'medium';
+  const priority: 'low' | 'medium' | 'high' = /#sürgős|!high|#fontos/i.test(raw)
+    ? 'high'
+    : 'medium';
   const recurrence: GtdRecurrence = /#naponta/i.test(raw)
     ? 'daily'
     : /#hetente/i.test(raw)
-    ? 'weekly'
-    : /#havonta/i.test(raw)
-    ? 'monthly'
-    : 'none';
+      ? 'weekly'
+      : /#havonta/i.test(raw)
+        ? 'monthly'
+        : 'none';
 
   const cleanTitle = raw
     .replace(/(?:#projekt:|@)[a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ_-]+/gi, '')
@@ -676,7 +697,8 @@ export function getIdeasForResurfacing(): {
   const sevenDaysAgoMs = Date.now() - 7 * 86_400_000;
 
   const dueForReview = (s.ideas || []).filter((idea) => {
-    if (idea.status === 'archived' || idea.status === 'promoted' || idea.status === 'rejected') return false;
+    if (idea.status === 'archived' || idea.status === 'promoted' || idea.status === 'rejected')
+      return false;
     const resurfaceTag = (idea.tags || []).find((t) => t.startsWith('resurface:'));
     if (resurfaceTag) {
       const targetDate = resurfaceTag.replace('resurface:', '');
@@ -705,7 +727,10 @@ export function resurfaceIdeaAction(
       idea.status = 'archived';
     } else if (action === 'snooze_7d') {
       const nextDate = addDaysIso(null, 7).slice(0, 10);
-      idea.tags = [...(idea.tags || []).filter((t) => !t.startsWith('resurface:')), `resurface:${nextDate}`];
+      idea.tags = [
+        ...(idea.tags || []).filter((t) => !t.startsWith('resurface:')),
+        `resurface:${nextDate}`,
+      ];
     } else if (action === 'promote_gtd') {
       idea.status = 'promoted';
     }

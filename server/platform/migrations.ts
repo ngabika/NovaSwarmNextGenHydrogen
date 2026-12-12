@@ -67,7 +67,9 @@ export function listPlatformMigrationsStatus(
   db.exec(PLATFORM_MIGRATIONS[0].sql);
 
   const rows = db
-    .prepare('SELECT version, name, checksum, applied_at FROM schema_migrations_v2 ORDER BY version ASC')
+    .prepare(
+      'SELECT version, name, checksum, applied_at FROM schema_migrations_v2 ORDER BY version ASC'
+    )
     .all() as Array<{ version: number; name: string; checksum: string; applied_at: string }>;
   const appliedMap = new Map(rows.map((r) => [r.version, r]));
 

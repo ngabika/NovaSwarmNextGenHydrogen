@@ -14,7 +14,10 @@ export interface WebSearchResult {
 /**
  * M7: Readability HTML -> clean Markdown/text converter with extracted primary links
  */
-export function cleanHtmlToMarkdown(html: string, baseUrl?: string): {
+export function cleanHtmlToMarkdown(
+  html: string,
+  baseUrl?: string
+): {
   title: string;
   text: string;
   links: Array<{ text: string; url: string }>;
@@ -35,7 +38,10 @@ export function cleanHtmlToMarkdown(html: string, baseUrl?: string): {
   let m: RegExpExecArray | null;
   while ((m = linkRe.exec(cleanedHtml)) !== null && links.length < 25) {
     const rawHref = m[1].trim();
-    const label = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const label = m[2]
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
     try {
       const resolved = baseUrl ? new URL(rawHref, baseUrl).toString() : rawHref;
@@ -48,8 +54,14 @@ export function cleanHtmlToMarkdown(html: string, baseUrl?: string): {
   }
 
   const md = cleanedHtml
-    .replace(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi, (_all, lvl, inner) => `\n\n${'#'.repeat(Number(lvl))} ${inner.replace(/<[^>]+>/g, '')}\n`)
-    .replace(/<(li)[^>]*>([\s\S]*?)<\/\1>/gi, (_all, _t, inner) => `\n- ${inner.replace(/<[^>]+>/g, '')}`)
+    .replace(
+      /<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi,
+      (_all, lvl, inner) => `\n\n${'#'.repeat(Number(lvl))} ${inner.replace(/<[^>]+>/g, '')}\n`
+    )
+    .replace(
+      /<(li)[^>]*>([\s\S]*?)<\/\1>/gi,
+      (_all, _t, inner) => `\n- ${inner.replace(/<[^>]+>/g, '')}`
+    )
     .replace(/<\/?(p|div|section|article|br|tr)[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
@@ -258,7 +270,10 @@ export async function performWebSearch(
 export function detectHeadlessBrowserBinary(): string | null {
   for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'playwright-cli']) {
     try {
-      const found = execFileSync('which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const found = execFileSync('which', [bin], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
       if (found) return found;
     } catch {
       // try next
@@ -281,7 +296,11 @@ export async function runHeadlessBrowserAction(params: {
 }> {
   const url = params.url.trim();
   if (!/^https?:\/\//i.test(url)) {
-    return { ok: false, browserBinary: null, error: 'Csak http:// vagy https:// URL engedélyezett.' };
+    return {
+      ok: false,
+      browserBinary: null,
+      error: 'Csak http:// vagy https:// URL engedélyezett.',
+    };
   }
 
   const binary = detectHeadlessBrowserBinary();
@@ -299,17 +318,31 @@ export async function runHeadlessBrowserAction(params: {
     try {
       if (binary.endsWith('playwright-cli')) {
         spawnSync(binary, ['open', url], { timeout: 15000, encoding: 'utf8' });
-        spawnSync(binary, ['screenshot', '--filename', tmpShot], { timeout: 15000, encoding: 'utf8' });
+        spawnSync(binary, ['screenshot', '--filename', tmpShot], {
+          timeout: 15000,
+          encoding: 'utf8',
+        });
         spawnSync(binary, ['close'], { timeout: 5000, encoding: 'utf8' });
       } else {
         spawnSync(
           binary,
-          ['--headless', '--disable-gpu', '--no-sandbox', '--window-size=1280,800', `--screenshot=${tmpShot}`, url],
+          [
+            '--headless',
+            '--disable-gpu',
+            '--no-sandbox',
+            '--window-size=1280,800',
+            `--screenshot=${tmpShot}`,
+            url,
+          ],
           { timeout: 20000, encoding: 'utf8' }
         );
       }
       if (!fs.existsSync(tmpShot)) {
-        return { ok: false, browserBinary: binary, error: 'A böngésző nem készített képernyőképet.' };
+        return {
+          ok: false,
+          browserBinary: binary,
+          error: 'A böngésző nem készített képernyőképet.',
+        };
       }
       const b64 = fs.readFileSync(tmpShot).toString('base64');
       appendAuditLog({

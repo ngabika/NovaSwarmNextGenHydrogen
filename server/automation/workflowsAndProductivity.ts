@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "workflowsAndProductivity" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'workflowsAndProductivity' });
 
 import crypto from 'node:crypto';
 import type {
@@ -13,10 +14,16 @@ import type {
 } from '../../shared/types';
 import { handleUserTurn } from '../agents/engine';
 import { queryHomeAssistantStates } from '../integrations/ecosystem';
-import { recordWebhookDelivery } from '../power/batch7UniverseEngine';
+import { recordWebhookDelivery } from '../power/knowledgeOpsEngine';
 import { runInSupervisorSandbox, runStrictJsSandbox } from '../sandbox/supervisorSandbox';
 import { constantTimeEqual } from '../security/egressAndCrypto';
-import { appendAuditLog, getState, setNamedSecret, getNamedSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getState,
+  setNamedSecret,
+  getNamedSecret,
+  updateState,
+} from '../state/store';
 import { sendTelegramMessage } from '../telegram/bot';
 import { performWebSearch } from '../web/searchAndBrowser';
 
@@ -54,7 +61,9 @@ export async function executeWorkflow(
 
         if (st.type === 'web_search') {
           const sRes = await performWebSearch(rendered, 4);
-          prev = sRes.results.map((r) => `${r.title} (${r.url}): ${r.snippet}`).join('\n') || 'Nincs találat';
+          prev =
+            sRes.results.map((r) => `${r.title} (${r.url}): ${r.snippet}`).join('\n') ||
+            'Nincs találat';
           stepLogs.push(`${idx + 1}. [web_search] ${sRes.results.length} találat`);
         } else if (st.type === 'http_call') {
           const r = await __sf(st.target || rendered, { signal: AbortSignal.timeout(6000) });
@@ -115,7 +124,9 @@ export async function executeWorkflow(
         output = `Kanban kártya létrehozva: ${card.id}`;
       } else if (wf.actionType === 'notify') {
         const tgRes = await sendTelegramMessage(`[Munkafolyamat: ${wf.name}]\n${renderedPayload}`);
-        output = tgRes.sent ? 'Telegram értesítés elküldve.' : `Naplózva (${tgRes.reason || 'nincs TG'})`;
+        output = tgRes.sent
+          ? 'Telegram értesítés elküldve.'
+          : `Naplózva (${tgRes.reason || 'nincs TG'})`;
       } else {
         const turn = await handleUserTurn({
           threadId: state.threads[0]?.id || 'thread-main',
@@ -151,8 +162,12 @@ export async function executeWorkflow(
 }
 
 /** M57: Home Assistant entity state workflow trigger evaluator (e.g. "sensor.temp>28" or "binary_sensor.door==on") */
-export async function evaluateHomeAssistantWorkflowTriggers(fetchImpl: typeof fetch = fetch): Promise<number> {
-  const haWorkflows = getState().workflows.filter((w) => w.enabled && w.triggerType === 'ha_state' && w.triggerConfig.trim());
+export async function evaluateHomeAssistantWorkflowTriggers(
+  fetchImpl: typeof fetch = fetch
+): Promise<number> {
+  const haWorkflows = getState().workflows.filter(
+    (w) => w.enabled && w.triggerType === 'ha_state' && w.triggerConfig.trim()
+  );
   if (haWorkflows.length === 0) return 0;
 
   const statesRes = await queryHomeAssistantStates(fetchImpl);
@@ -295,7 +310,10 @@ export function createCustomWebhook(input: {
   workflowId?: string;
   promptTemplate?: string;
 }) {
-  const cleanSlug = input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+  const cleanSlug = input.slug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-');
   if (!cleanSlug) throw new Error('Érvénytelen webhook slug.');
   const id = `wh-${crypto.randomUUID().slice(0, 6)}`;
   if (input.secret?.trim()) {
@@ -329,7 +347,10 @@ export async function triggerCustomWebhook(
   const hook = state.customWebhooks.find((h) => h.slug === slug && h.enabled);
   if (!hook) return { ok: false, error: 'Webhook nem található vagy inaktív.' };
 
-  const payloadStr = typeof bodyPayload === 'string' ? bodyPayload : JSON.stringify(bodyPayload ?? {}).slice(0, 3000);
+  const payloadStr =
+    typeof bodyPayload === 'string'
+      ? bodyPayload
+      : JSON.stringify(bodyPayload ?? {}).slice(0, 3000);
 
   if (hook.hasSecret) {
     const expected = getNamedSecret(`webhook:${hook.id}`);
@@ -339,7 +360,8 @@ export async function triggerCustomWebhook(
     if (signatureHeader && /^sha256=/i.test(signatureHeader.trim())) {
       /** M48: GitHub/Stripe-compatible HMAC-SHA256 signature verification */
       const providedSig = signatureHeader.trim().toLowerCase();
-      const rawBodyStr = typeof bodyPayload === 'string' ? bodyPayload : JSON.stringify(bodyPayload ?? {});
+      const rawBodyStr =
+        typeof bodyPayload === 'string' ? bodyPayload : JSON.stringify(bodyPayload ?? {});
       const computed = `sha256=${crypto.createHmac('sha256', expected).update(rawBodyStr).digest('hex')}`;
       const bufA = Buffer.from(providedSig);
       const bufB = Buffer.from(computed);
@@ -379,7 +401,10 @@ export async function triggerCustomWebhook(
 }
 
 /** Ú24: Habits & Focus Sessions */
-export function toggleHabitCheckin(habitId: string, isoDate = new Date().toISOString().slice(0, 10)): HabitItem | null {
+export function toggleHabitCheckin(
+  habitId: string,
+  isoDate = new Date().toISOString().slice(0, 10)
+): HabitItem | null {
   let updated: HabitItem | null = null;
   updateState((s) => {
     const h = s.habits.find((x) => x.id === habitId);
@@ -394,7 +419,11 @@ export function toggleHabitCheckin(habitId: string, isoDate = new Date().toISOSt
   return updated;
 }
 
-export function logFocusSession(input: { label: string; habitId?: string; minutes: number }): FocusSession {
+export function logFocusSession(input: {
+  label: string;
+  habitId?: string;
+  minutes: number;
+}): FocusSession {
   const now = new Date();
   const minutes = Math.max(1, Math.min(240, Math.round(input.minutes)));
   const session: FocusSession = {

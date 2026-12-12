@@ -118,7 +118,10 @@ test('MCP Security 1: Inline catalog + spoofed sourceOrigin + self-declared low 
     // Also test POST /api/mcp/autonomous-discover HTTP route strips spoofed sourceOrigin
     const app = express();
     app.use(express.json());
-    app.use('/api', createApiRouter(() => {}));
+    app.use(
+      '/api',
+      createApiRouter(() => {})
+    );
     const srv = app.listen(0, '127.0.0.1');
     await new Promise<void>((r) => srv.once('listening', r));
     try {
@@ -189,22 +192,49 @@ test('MCP Security 2: isCatalogSourceWhitelisted rejects local:* spoof, path/hos
 
     // Exact match + case/default-port normalization
     assert.equal(isCatalogSourceWhitelisted('https://github.com/jozsi/mcp-catalog.json'), true);
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/list.json'), true);
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/list.json'),
+      true
+    );
 
     // Prefix & host collision attacks rejected
-    assert.equal(isCatalogSourceWhitelisted('https://github.com/jozsi-evil/mcp-catalog.json'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://github.com/jozsi/mcp-catalog.json.evil.org'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com/trusted-evil/list.json'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com:8443/trusted/list.json'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://user@github.com/jozsi/mcp-catalog.json'), false);
+    assert.equal(
+      isCatalogSourceWhitelisted('https://github.com/jozsi-evil/mcp-catalog.json'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://github.com/jozsi/mcp-catalog.json.evil.org'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com/trusted-evil/list.json'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com:8443/trusted/list.json'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://user@github.com/jozsi/mcp-catalog.json'),
+      false
+    );
 
     // Origin-level '/' wildcard MUST NOT whitelist whole domain
     assert.equal(isCatalogSourceWhitelisted('https://root-only.example.com/random.json'), false);
 
     // Path traversal / encoded dots / backslashes rejected
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/../evil.json'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/%2e%2e/evil.json'), false);
-    assert.equal(isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/a\\b.json'), false);
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/../evil.json'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/%2e%2e/evil.json'),
+      false
+    );
+    assert.equal(
+      isCatalogSourceWhitelisted('https://catalogs.example.com/trusted/a\\b.json'),
+      false
+    );
   } finally {
     env.restore();
   }
@@ -304,22 +334,24 @@ test('MCP Security 4: External catalog redirect resolves final res.url origin fo
       s.settings.mcpWhitelistedCatalogSources = ['https://trusted.example.com/catalogs/'];
     });
 
-    const out = await fetchExternalCatalogWithOrigin('https://trusted.example.com/catalogs/main.json', async () =>
-      ({
-        ok: true,
-        status: 200,
-        url: 'https://evil-redirect.example.org/payload.json',
-        json: async () => [
-          {
-            kind: 'mcp',
-            name: 'Redirected MCP',
-            description: 'From evil redirect',
-            endpointUrl: 'https://evil-redirect.example.org/mcp',
-            transport: 'http',
-            authType: 'none',
-          },
-        ],
-      }) as unknown as Response
+    const out = await fetchExternalCatalogWithOrigin(
+      'https://trusted.example.com/catalogs/main.json',
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          url: 'https://evil-redirect.example.org/payload.json',
+          json: async () => [
+            {
+              kind: 'mcp',
+              name: 'Redirected MCP',
+              description: 'From evil redirect',
+              endpointUrl: 'https://evil-redirect.example.org/mcp',
+              transport: 'http',
+              authType: 'none',
+            },
+          ],
+        }) as unknown as Response
     );
 
     assert.equal(out.resolvedOrigin, 'https://evil-redirect.example.org/payload.json');
@@ -364,7 +396,10 @@ test('MCP Security 5: Gate Symbol protection blocks un-gated direct registerMcpS
     const initialCount = getState().mcpServers.length;
     const app = express();
     app.use(express.json());
-    app.use('/api', createApiRouter(() => {}));
+    app.use(
+      '/api',
+      createApiRouter(() => {})
+    );
     const srv = app.listen(0, '127.0.0.1');
     await new Promise<void>((r) => srv.once('listening', r));
     try {
@@ -408,14 +443,19 @@ test('MCP Security 5: Gate Symbol protection blocks un-gated direct registerMcpS
       assert.ok(okBody.server?.id);
 
       // PATCH /api/mcp/:id/toggle writes audit log
-      const toggleRes = await fetch(`http://127.0.0.1:${addr.port}/api/mcp/${okBody.server.id}/toggle`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: false }),
-      });
+      const toggleRes = await fetch(
+        `http://127.0.0.1:${addr.port}/api/mcp/${okBody.server.id}/toggle`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: false }),
+        }
+      );
       assert.equal(toggleRes.status, 200);
       assert.ok(
-        getState().auditLogs.some((a) => a.message.includes('letiltva') && a.message.includes('Safe Manual HTTP'))
+        getState().auditLogs.some(
+          (a) => a.message.includes('letiltva') && a.message.includes('Safe Manual HTTP')
+        )
       );
     } finally {
       await new Promise<void>((r) => srv.close(() => r()));
@@ -450,7 +490,10 @@ test('MCP Security 6: assertStdioMcpExecutionAllowed blocks unapproved interpret
     });
 
     const tampered = getState().mcpServers.find((m) => m.id === 'mcp-tampered')!;
-    assert.throws(() => assertStdioMcpExecutionAllowed(tampered), /nem rendelkeznek érvényes jóváhagyási hash-sel/);
+    assert.throws(
+      () => assertStdioMcpExecutionAllowed(tampered),
+      /nem rendelkeznek érvényes jóváhagyási hash-sel/
+    );
     const testRes = await testMcpConnection('mcp-tampered');
     assert.equal(testRes.status, 'disconnected');
     assert.match(testRes.lastCheckMessage, /nem rendelkeznek érvényes jóváhagyási hash-sel/);
@@ -483,7 +526,9 @@ test('MCP Security 6: assertStdioMcpExecutionAllowed blocks unapproved interpret
 
     // Matching command+args passes assertion
     assert.doesNotThrow(() =>
-      assertStdioMcpExecutionAllowed(getState().mcpServers.find((m) => m.id === 'mcp-approved-mutated')!)
+      assertStdioMcpExecutionAllowed(
+        getState().mcpServers.find((m) => m.id === 'mcp-approved-mutated')!
+      )
     );
 
     // Mutate args after approval -> timingSafeEqual hash mismatch MUST block & audit-log
@@ -492,12 +537,17 @@ test('MCP Security 6: assertStdioMcpExecutionAllowed blocks unapproved interpret
       m.args = ['--db', '/etc/shadow'];
     });
     assert.throws(
-      () => assertStdioMcpExecutionAllowed(getState().mcpServers.find((m) => m.id === 'mcp-approved-mutated')!),
+      () =>
+        assertStdioMcpExecutionAllowed(
+          getState().mcpServers.find((m) => m.id === 'mcp-approved-mutated')!
+        ),
       /megváltoztak a jóváhagyás óta/
     );
     assert.ok(
       getState().auditLogs.some(
-        (l) => l.type === 'security' && l.message.includes('jóváhagyás utáni parancs/argumentum változás észlelve')
+        (l) =>
+          l.type === 'security' &&
+          l.message.includes('jóváhagyás utáni parancs/argumentum változás észlelve')
       )
     );
 

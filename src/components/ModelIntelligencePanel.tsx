@@ -51,9 +51,13 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
   const { tx, intlLocale } = useLocale();
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [section, setSection] = useState<'routing_budget' | 'ab_quality' | 'cache_health' | 'ollama_outage'>('routing_budget');
+  const [section, setSection] = useState<
+    'routing_budget' | 'ab_quality' | 'cache_health' | 'ollama_outage'
+  >('routing_budget');
 
-  const [routingPreset, setRoutingPreset] = useState<RoutingPresetMode>(settings.routingPreset || 'balanced');
+  const [routingPreset, setRoutingPreset] = useState<RoutingPresetMode>(
+    settings.routingPreset || 'balanced'
+  );
   const [providerOrder, setProviderOrder] = useState<ProviderId[]>(settings.providerOrder || []);
   const [forecasts, setForecasts] = useState<KeyHealthForecast[]>([]);
   const [cacheOverview, setCacheOverview] = useState<PromptCacheOverview | null>(null);
@@ -67,7 +71,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
   // Interactive form states
   const [budgetPrompt, setBudgetPrompt] = useState('');
   const [budgetOutTok, setBudgetOutTok] = useState(400);
-  const [budgetProvider, setBudgetProvider] = useState<ProviderId>(settings.primaryProvider || 'gemini');
+  const [budgetProvider, setBudgetProvider] = useState<ProviderId>(
+    settings.primaryProvider || 'gemini'
+  );
   const [budgetModel, setBudgetModel] = useState('gemini-2.5-flash');
   const [budgetResult, setBudgetResult] = useState<TokenBudgetEstimate | null>(null);
 
@@ -231,7 +237,13 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
       });
       const d = (await res.json()) as { continuation?: PromptContinuationRecord; error?: string };
       if (d.continuation) {
-        setStatusMsg(tx('Félbeszakadt válasz folytatva: {0}/{1}', d.continuation.continuationProvider, d.continuation.continuationModelId));
+        setStatusMsg(
+          tx(
+            'Félbeszakadt válasz folytatva: {0}/{1}',
+            d.continuation.continuationProvider,
+            d.continuation.continuationModelId
+          )
+        );
         await loadAll();
       } else if (d.error) {
         setStatusMsg(d.error);
@@ -324,7 +336,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
             {tx('Modell-intelligencia, Költségkeret és Helyi Készlet')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Útválasztási profilok, A/B tesztelés, kulcs-előrejelzés, TTL gyorsítótár és helyi Ollama kezelés.')}
+            {tx(
+              'Útválasztási profilok, A/B tesztelés, kulcs-előrejelzés, TTL gyorsítótár és helyi Ollama kezelés.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -386,7 +400,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
                   {
                     id: 'eco',
                     title: tx('Takarékos'),
-                    desc: tx('Helyi Ollama és ingyenes/olcsó modellek előnyben, tömörített prompttal.'),
+                    desc: tx(
+                      'Helyi Ollama és ingyenes/olcsó modellek előnyben, tömörített prompttal.'
+                    ),
                   },
                   {
                     id: 'balanced',
@@ -412,7 +428,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
                   }`}
                 >
                   <div className="text-sm font-semibold">{preset.title}</div>
-                  <div className={`text-xs mt-1 ${routingPreset === preset.id ? 'text-slate-200 dark:text-slate-700' : 'text-slate-500 dark:text-slate-400'}`}>
+                  <div
+                    className={`text-xs mt-1 ${routingPreset === preset.id ? 'text-slate-200 dark:text-slate-700' : 'text-slate-500 dark:text-slate-400'}`}
+                  >
                     {preset.desc}
                   </div>
                 </button>
@@ -429,7 +447,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
                 rows={3}
                 value={budgetPrompt}
                 onChange={(e) => setBudgetPrompt(e.target.value)}
-                placeholder={tx('Illeszd be a tervezett promptot a token- és USD költségbecsléshez...')}
+                placeholder={tx(
+                  'Illeszd be a tervezett promptot a token- és USD költségbecsléshez...'
+                )}
                 className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -471,10 +491,14 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
             {budgetResult && (
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1 text-xs font-mono tabular-nums">
                 <div>
-                  {tx('Bemenet')}: {budgetResult.promptTokens} tok · {tx('Kimenet')}: {budgetResult.expectedOutputTokens} tok · {tx('Összesen')}: {budgetResult.totalEstimatedTokens} tok
+                  {tx('Bemenet')}: {budgetResult.promptTokens} tok · {tx('Kimenet')}:{' '}
+                  {budgetResult.expectedOutputTokens} tok · {tx('Összesen')}:{' '}
+                  {budgetResult.totalEstimatedTokens} tok
                 </div>
                 <div>
-                  {tx('Becsült ár')}: ${budgetResult.estimatedCostUsd.toFixed(6)} · {tx('Híváskorlát')}: ${budgetResult.budgetGuardUsd.toFixed(2)} · {budgetResult.withinBudget ? tx('Kereten belül') : tx('Kerettúllépés!')}
+                  {tx('Becsült ár')}: ${budgetResult.estimatedCostUsd.toFixed(6)} ·{' '}
+                  {tx('Híváskorlát')}: ${budgetResult.budgetGuardUsd.toFixed(2)} ·{' '}
+                  {budgetResult.withinBudget ? tx('Kereten belül') : tx('Kerettúllépés!')}
                 </div>
                 {budgetResult.warning && (
                   <div className="text-amber-700 dark:text-amber-300 font-sans font-medium flex items-center gap-1.5">
@@ -492,13 +516,21 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {profileCards.slice(0, 12).map((card) => (
-                <div key={`${card.provider}-${card.id}`} className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5">
+                <div
+                  key={`${card.provider}-${card.id}`}
+                  className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{card.name}</span>
-                    <span className="text-[11px] font-mono text-slate-500 shrink-0">{card.provider}</span>
+                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {card.name}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                      {card.provider}
+                    </span>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-slate-500">
-                    {(card.contextWindow / 1000).toFixed(0)}k ctx · ${card.inputCostPer1M}/${card.outputCostPer1M} /1M
+                    {(card.contextWindow / 1000).toFixed(0)}k ctx · ${card.inputCostPer1M}/$
+                    {card.outputCostPer1M} /1M
                     {card.avgLatencyMs ? ` · ${card.avgLatencyMs} ms` : ''}
                     {card.qualityScoreAvg ? ` · ${card.qualityScoreAvg}/100` : ''}
                   </div>
@@ -586,19 +618,32 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
             {abRuns.length > 0 && (
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 {abRuns.slice(0, 3).map((r) => (
-                  <div key={r.id} className="p-3 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5 text-xs">
+                  <div
+                    key={r.id}
+                    className="p-3 border border-slate-200 dark:border-slate-800 rounded-lg space-y-1.5 text-xs"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-500 tabular-nums">
-                      <span>{tx('Győztes')}: {r.winner} · {r.taskType}</span>
+                      <span>
+                        {tx('Győztes')}: {r.winner} · {r.taskType}
+                      </span>
                       <span>{new Date(r.createdAt).toLocaleString(intlLocale)}</span>
                     </div>
-                    <div className="font-medium text-slate-900 dark:text-slate-100">{r.rationale}</div>
+                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                      {r.rationale}
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 text-[11px]">
                       <div className="p-2 bg-slate-50 dark:bg-slate-800/60 rounded">
-                        <div className="font-mono text-slate-500">A: {r.modelA.provider}/{r.modelA.modelId} · {r.modelA.score}/100 · {r.modelA.latencyMs}ms</div>
+                        <div className="font-mono text-slate-500">
+                          A: {r.modelA.provider}/{r.modelA.modelId} · {r.modelA.score}/100 ·{' '}
+                          {r.modelA.latencyMs}ms
+                        </div>
                         <div className="mt-1 line-clamp-3">{r.modelA.response}</div>
                       </div>
                       <div className="p-2 bg-slate-50 dark:bg-slate-800/60 rounded">
-                        <div className="font-mono text-slate-500">B: {r.modelB.provider}/{r.modelB.modelId} · {r.modelB.score}/100 · {r.modelB.latencyMs}ms</div>
+                        <div className="font-mono text-slate-500">
+                          B: {r.modelB.provider}/{r.modelB.modelId} · {r.modelB.score}/100 ·{' '}
+                          {r.modelB.latencyMs}ms
+                        </div>
                         <div className="mt-1 line-clamp-3">{r.modelB.response}</div>
                       </div>
                     </div>
@@ -674,9 +719,16 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
                   <p className="text-xs text-slate-500">{tx('Még nincs minőségi pontszám.')}</p>
                 ) : (
                   qualitySummary.slice(0, 8).map((q) => (
-                    <div key={`${q.provider}-${q.modelId}-${q.taskType}`} className="flex justify-between text-xs font-mono tabular-nums py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span>{q.provider}/{q.modelId} · {q.taskType}</span>
-                      <span>{q.avgScore}/100 ({q.count})</span>
+                    <div
+                      key={`${q.provider}-${q.modelId}-${q.taskType}`}
+                      className="flex justify-between text-xs font-mono tabular-nums py-1 border-b border-slate-100 dark:border-slate-800"
+                    >
+                      <span>
+                        {q.provider}/{q.modelId} · {q.taskType}
+                      </span>
+                      <span>
+                        {q.avgScore}/100 ({q.count})
+                      </span>
                     </div>
                   ))
                 )}
@@ -741,7 +793,8 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
               {continuations.length > 0 && (
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs space-y-1">
                   <div className="font-mono text-[11px] text-slate-500">
-                    {continuations[0].failedProvider} {'->'} {continuations[0].continuationProvider}/{continuations[0].continuationModelId}
+                    {continuations[0].failedProvider} {'->'} {continuations[0].continuationProvider}
+                    /{continuations[0].continuationModelId}
                   </div>
                   <div className="p-2 bg-slate-50 dark:bg-slate-800/50 rounded max-h-28 overflow-y-auto">
                     {continuations[0].combinedResponse}
@@ -765,12 +818,16 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
               </div>
               {cacheOverview && (
                 <span className="text-xs font-mono tabular-nums text-slate-500">
-                  {cacheOverview.entriesCount}/{cacheOverview.maxEntries} {tx('elem')} · {cacheOverview.hitRatePct}% {tx('találat')} · ${cacheOverview.savedUsd.toFixed(4)} {tx('megtakarítás')}
+                  {cacheOverview.entriesCount}/{cacheOverview.maxEntries} {tx('elem')} ·{' '}
+                  {cacheOverview.hitRatePct}% {tx('találat')} · ${cacheOverview.savedUsd.toFixed(4)}{' '}
+                  {tx('megtakarítás')}
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs text-slate-600 dark:text-slate-300">{tx('TTL (másodperc)')}:</label>
+              <label className="text-xs text-slate-600 dark:text-slate-300">
+                {tx('TTL (másodperc)')}:
+              </label>
               <input
                 type="number"
                 min={10}
@@ -804,7 +861,9 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
               </h3>
             </div>
             {forecasts.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Nincs rögzített felhős API kulcs — helyi Ollama módban nincs kvótakimerülés.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Nincs rögzített felhős API kulcs — helyi Ollama módban nincs kvótakimerülés.')}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
@@ -820,13 +879,21 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono tabular-nums">
                     {forecasts.map((f) => (
                       <tr key={f.keyId}>
-                        <td className="py-2 pr-3 font-sans font-medium">{f.provider} / {f.label}</td>
-                        <td className="py-2 pr-3">{f.status}</td>
-                        <td className="py-2 pr-3">{f.dailyRequests}/{f.dailyLimit}</td>
-                        <td className="py-2 pr-3">
-                          {f.estimatedHoursToDailyExhaustion !== null ? `${f.estimatedHoursToDailyExhaustion} óra` : '-'}
+                        <td className="py-2 pr-3 font-sans font-medium">
+                          {f.provider} / {f.label}
                         </td>
-                        <td className="py-2 font-sans text-slate-600 dark:text-slate-300">{f.recommendation}</td>
+                        <td className="py-2 pr-3">{f.status}</td>
+                        <td className="py-2 pr-3">
+                          {f.dailyRequests}/{f.dailyLimit}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {f.estimatedHoursToDailyExhaustion !== null
+                            ? `${f.estimatedHoursToDailyExhaustion} óra`
+                            : '-'}
+                        </td>
+                        <td className="py-2 font-sans text-slate-600 dark:text-slate-300">
+                          {f.recommendation}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -877,15 +944,26 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
             </form>
             <div className="space-y-1.5">
               {!ollamaInv || !ollamaInv.reachable ? (
-                <p className="text-xs text-slate-500">{ollamaInv?.error || tx('Helyi Ollama kiszolgáló jelenleg nem elérhető.')}</p>
+                <p className="text-xs text-slate-500">
+                  {ollamaInv?.error || tx('Helyi Ollama kiszolgáló jelenleg nem elérhető.')}
+                </p>
               ) : ollamaInv.models.length === 0 ? (
-                <p className="text-xs text-slate-500">{tx('Nincs telepített helyi Ollama modell.')}</p>
+                <p className="text-xs text-slate-500">
+                  {tx('Nincs telepített helyi Ollama modell.')}
+                </p>
               ) : (
                 ollamaInv.models.map((m) => (
-                  <div key={m.name} className="flex items-center justify-between gap-2 p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
+                  <div
+                    key={m.name}
+                    className="flex items-center justify-between gap-2 p-2.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
+                  >
                     <div className="font-mono tabular-nums">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{m.name}</span>
-                      <span className="text-slate-500 ml-2">{m.sizeGb} GB · {m.quantization} · {m.parameterSize}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {m.name}
+                      </span>
+                      <span className="text-slate-500 ml-2">
+                        {m.sizeGb} GB · {m.quantization} · {m.parameterSize}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -919,29 +997,34 @@ export const ModelIntelligencePanel: React.FC<Props> = ({
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {(['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'] as ProviderId[]).map((prov) => {
-                const active = outages.find((o) => o.provider === prov && o.status !== 'recovered' && o.bypassed);
-                return (
-                  <button
-                    key={prov}
-                    type="button"
-                    onClick={() => void handleToggleBypass(prov, !active)}
-                    className={`px-3 py-1.5 text-xs rounded-lg border whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'bg-red-600 text-white border-red-700'
-                        : 'border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {prov}: {active ? tx('Kikerülve (Visszaállítás)') : tx('Aktív (Kikerülés)')}
-                  </button>
-                );
-              })}
+              {(['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'] as ProviderId[]).map(
+                (prov) => {
+                  const active = outages.find(
+                    (o) => o.provider === prov && o.status !== 'recovered' && o.bypassed
+                  );
+                  return (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => void handleToggleBypass(prov, !active)}
+                      className={`px-3 py-1.5 text-xs rounded-lg border whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-red-600 text-white border-red-700'
+                          : 'border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {prov}: {active ? tx('Kikerülve (Visszaállítás)') : tx('Aktív (Kikerülés)')}
+                    </button>
+                  );
+                }
+              )}
             </div>
             {outages.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
                 {outages.slice(0, 6).map((o) => (
                   <div key={o.id} className="text-xs font-mono text-slate-600 dark:text-slate-300">
-                    [{o.status}] {o.provider} · {o.reason} {o.bypassed ? `-> ${o.bypassTargetProvider || 'tartalék'}` : ''}
+                    [{o.status}] {o.provider} · {o.reason}{' '}
+                    {o.bypassed ? `-> ${o.bypassTargetProvider || 'tartalék'}` : ''}
                   </div>
                 ))}
               </div>

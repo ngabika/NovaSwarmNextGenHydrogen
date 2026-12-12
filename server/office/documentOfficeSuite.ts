@@ -70,7 +70,9 @@ export function buildMultiPagePdfBuffer(pagesLines: string[][]): Buffer {
   }
 
   objects.push('1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n');
-  objects.push(`2 0 obj << /Type /Pages /Kids [${pageKids.join(' ')}] /Count ${pages.length} >> endobj\n`);
+  objects.push(
+    `2 0 obj << /Type /Pages /Kids [${pageKids.join(' ')}] /Count ${pages.length} >> endobj\n`
+  );
   objects.push('3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n');
 
   for (let i = 0; i < pages.length; i++) {
@@ -164,7 +166,11 @@ export function buildPdfFromText(title: string, text: string): PdfJobRecord {
   const pages: string[][] = [];
   for (let i = 0; i < allLines.length; i += 38) {
     const slice = allLines.slice(i, i + 38);
-    pages.push([`${title} — Oldal ${pages.length + 1}`, '------------------------------------------------------------', ...slice]);
+    pages.push([
+      `${title} — Oldal ${pages.length + 1}`,
+      '------------------------------------------------------------',
+      ...slice,
+    ]);
   }
   const buf = buildMultiPagePdfBuffer(pages);
   return recordPdfJob({ operation: 'build', title, pageCount: pages.length, buf });
@@ -180,7 +186,12 @@ export function mergePdfBase64List(title: string, base64Pdfs: string[]): PdfJobR
     allPages.push(...extractTextPagesFromPdfBuffer(buf));
   }
   const buf = buildMultiPagePdfBuffer(allPages);
-  return recordPdfJob({ operation: 'merge', title: title || 'Összefűzött PDF', pageCount: allPages.length, buf });
+  return recordPdfJob({
+    operation: 'merge',
+    title: title || 'Összefűzött PDF',
+    pageCount: allPages.length,
+    buf,
+  });
 }
 
 export function splitPdfByPageRange(input: {
@@ -265,7 +276,10 @@ export function upsertDocumentTemplate(input: {
     updatedAt: new Date().toISOString(),
   };
   updateState((st) => {
-    st.documentTemplates = [rec, ...(st.documentTemplates || []).filter((t) => t.id !== rec.id)].slice(0, 40);
+    st.documentTemplates = [
+      rec,
+      ...(st.documentTemplates || []).filter((t) => t.id !== rec.id),
+    ].slice(0, 40);
   });
   return rec;
 }
@@ -295,9 +309,12 @@ export function fillDocumentTemplate(input: {
     }
   }
 
-  const renderedMarkdown = tpl.bodyMarkdown.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_all, key: string) => {
-    return merged[key] !== undefined && merged[key] !== '' ? String(merged[key]) : `[${key}]`;
-  });
+  const renderedMarkdown = tpl.bodyMarkdown.replace(
+    /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
+    (_all, key: string) => {
+      return merged[key] !== undefined && merged[key] !== '' ? String(merged[key]) : `[${key}]`;
+    }
+  );
 
   let updatedTpl = tpl;
   updateState((st) => {
@@ -346,7 +363,10 @@ export async function rewriteLetterStyle(input: {
   } else if (input.tone === 'friendly') {
     rewritten = `Szia ${recipient}!\n\nGyors üzenet a(z) ${subject} témában:\n${bodyClean}\n\nSzólj nyugodtan, ha bármi kiegészítés kell!\n\nÜdv,\n`;
   } else if (input.tone === 'concise') {
-    const sentences = bodyClean.split(/(?<=[.!?])\s+/).slice(0, 3).join(' ');
+    const sentences = bodyClean
+      .split(/(?<=[.!?])\s+/)
+      .slice(0, 3)
+      .join(' ');
     rewritten = `Tárgy: ${subject} (${recipient})\n\nRöviden:\n${sentences}`;
   } else {
     rewritten = `Tisztelt ${recipient}!\n\nKérem a(z) „${subject}” tárgyú ügy mielőbbi lezárását az alábbiak szerint:\n${bodyClean}\n\nVárom szíves visszajelzését határidőre.\n\nKöszönettel,\n`;
@@ -456,8 +476,14 @@ export function compareDocumentsDiff(input: {
   textA: string;
   textB: string;
 }): DocSummaryDiffRecord {
-  const a = String(input.textA ?? '').replace(/\r\n/g, '\n').split('\n').slice(0, 400);
-  const b = String(input.textB ?? '').replace(/\r\n/g, '\n').split('\n').slice(0, 400);
+  const a = String(input.textA ?? '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .slice(0, 400);
+  const b = String(input.textB ?? '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .slice(0, 400);
   const m = a.length;
   const n = b.length;
 
@@ -568,16 +594,22 @@ export function maskPersonalDataForExport(rawText: string): {
   });
 
   // Phone (+36 / 06 / intl)
-  out = out.replace(/(?:\+\d{1,3}[ -]?|06[ -]?)(?:\(\d{1,2}\)|\d{1,2})[ -]?\d{3}[ -]?\d{3,4}\b/g, () => {
-    counts.phone += 1;
-    return '[MASK_TELEFON]';
-  });
+  out = out.replace(
+    /(?:\+\d{1,3}[ -]?|06[ -]?)(?:\(\d{1,2}\)|\d{1,2})[ -]?\d{3}[ -]?\d{3,4}\b/g,
+    () => {
+      counts.phone += 1;
+      return '[MASK_TELEFON]';
+    }
+  );
 
   // IPv4
-  out = out.replace(/\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g, () => {
-    counts.ipv4 += 1;
-    return '[MASK_IP]';
-  });
+  out = out.replace(
+    /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g,
+    () => {
+      counts.ipv4 += 1;
+      return '[MASK_IP]';
+    }
+  );
 
   const totalRedacted = Object.values(counts).reduce((a, b) => a + b, 0);
   return { maskedText: out, counts, totalRedacted };
@@ -617,7 +649,10 @@ export function runOrPreviewFolderRule(input: {
 } {
   const root = input.workspaceRoot || process.cwd();
   const targetDir = assertInsideWorkspaceRoot(input.relativeTargetDir || '.', root);
-  if ((input.destinationSubdir || '').includes('..') || path.isAbsolute(input.destinationSubdir || '')) {
+  if (
+    (input.destinationSubdir || '').includes('..') ||
+    path.isAbsolute(input.destinationSubdir || '')
+  ) {
     throw new Error('Biztonsági hiba: érvénytelen cél-alkönyvtár.');
   }
   const destDir = assertInsideWorkspaceRoot(
@@ -634,7 +669,9 @@ export function runOrPreviewFolderRule(input: {
   const kw = (input.keywordFilter || '').trim().toLowerCase();
   const dryRun = input.dryRun !== false;
 
-  const entries = fs.existsSync(targetDir) ? fs.readdirSync(targetDir, { withFileTypes: true }) : [];
+  const entries = fs.existsSync(targetDir)
+    ? fs.readdirSync(targetDir, { withFileTypes: true })
+    : [];
   const plannedMoves: Array<{ fileName: string; from: string; to: string }> = [];
 
   for (const entry of entries) {
@@ -710,7 +747,10 @@ export function archiveLocalDocument(input: {
   return item;
 }
 
-export function searchArchivedDocuments(query: string, tag = ''): Array<ArchivedDocumentItem & { snippet: string }> {
+export function searchArchivedDocuments(
+  query: string,
+  tag = ''
+): Array<ArchivedDocumentItem & { snippet: string }> {
   const q = query.trim().toLowerCase();
   const t = tag.trim().toLowerCase();
   const docs = getState().archivedDocuments || [];
@@ -789,7 +829,9 @@ function buildQrSvg(payload: string): string {
   const cell = 8;
   const margin = 16;
   const total = size * cell + margin * 2;
-  const matrix: boolean[][] = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
+  const matrix: boolean[][] = Array.from({ length: size }, () =>
+    new Array<boolean>(size).fill(false)
+  );
 
   const placeFinder = (ox: number, oy: number) => {
     for (let r = 0; r < 7; r++) {
@@ -818,7 +860,11 @@ function buildQrSvg(payload: string): string {
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const inFinder =
-        (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8) || r === 6 || c === 6;
+        (r < 8 && c < 8) ||
+        (r < 8 && c >= size - 8) ||
+        (r >= size - 8 && c < 8) ||
+        r === 6 ||
+        c === 6;
       if (inFinder) continue;
       const byteVal = combined[(bitIdx >> 3) % combined.length];
       matrix[r][c] = ((byteVal >> (bitIdx & 7)) & 1) === 1;
@@ -843,7 +889,10 @@ function buildQrSvg(payload: string): string {
 }
 
 function buildLinearBarcodeSvg(payload: string, kind: 'ean13' | 'code128'): string {
-  const label = kind === 'ean13' && /^\d{12}$/.test(payload) ? payload + computeEan13CheckDigit(payload) : payload;
+  const label =
+    kind === 'ean13' && /^\d{12}$/.test(payload)
+      ? payload + computeEan13CheckDigit(payload)
+      : payload;
   const bytes = Buffer.from(label, 'utf8');
   const bars: number[] = [1, 0, 1];
   for (const b of bytes) {
@@ -880,8 +929,13 @@ export function generateBarcodeOrQr(input: {
   if (!payload) throw new Error('QR/vonalkód tartalom megadása kötelező.');
 
   const finalPayload =
-    input.kind === 'ean13' && /^\d{12}$/.test(payload) ? payload + computeEan13CheckDigit(payload) : payload;
-  const svgXml = input.kind === 'qr' ? buildQrSvg(finalPayload) : buildLinearBarcodeSvg(finalPayload, input.kind);
+    input.kind === 'ean13' && /^\d{12}$/.test(payload)
+      ? payload + computeEan13CheckDigit(payload)
+      : payload;
+  const svgXml =
+    input.kind === 'qr'
+      ? buildQrSvg(finalPayload)
+      : buildLinearBarcodeSvg(finalPayload, input.kind);
   const decoded = decodeBarcodeOrQrPayload(finalPayload);
 
   const rec: BarcodeQrRecord = {

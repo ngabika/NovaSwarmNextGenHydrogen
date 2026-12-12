@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "manager" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'lan', caller: 'manager' });
 
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -121,7 +122,9 @@ export function computeStdioCommandHash(command: string, args: string[] = []): s
 
 export function assessStdioSafety(command?: string, args?: string[]): StdioSafetyAssessment {
   const normalizedCommand = String(command || '').trim();
-  const normalizedArgs = Array.isArray(args) ? args.map((a) => String(a).trim()).filter(Boolean) : [];
+  const normalizedArgs = Array.isArray(args)
+    ? args.map((a) => String(a).trim()).filter(Boolean)
+    : [];
   const reasons: string[] = [];
 
   if (!normalizedCommand) {
@@ -133,7 +136,9 @@ export function assessStdioSafety(command?: string, args?: string[]): StdioSafet
     reasons.push(`Érvénytelen vagy tiltott karakterek a parancsban (${normalizedCommand})`);
   }
 
-  const baseName = stripExeSuffix(path.posix.basename(normalizedCommand.replace(/\\/g, '/')).toLowerCase());
+  const baseName = stripExeSuffix(
+    path.posix.basename(normalizedCommand.replace(/\\/g, '/')).toLowerCase()
+  );
   if (FORBIDDEN_STDIO_INTERPRETERS.has(baseName) || VERSIONED_INTERPRETER_RE.test(baseName)) {
     reasons.push(`Tiltott/magas kockázatú shell vagy interpreter parancs (${baseName})`);
   }
@@ -215,17 +220,23 @@ function parseStrictWhitelistUrl(raw: string): {
 }
 
 export function loadLocalMcpCatalog(catalogPath?: string): CatalogTemplate[] {
-  const configured = catalogPath?.trim() || getState().settings.mcpCatalogPath?.trim() || 'config/mcp-catalog.json';
-  const resolved = path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
+  const configured =
+    catalogPath?.trim() || getState().settings.mcpCatalogPath?.trim() || 'config/mcp-catalog.json';
+  const resolved = path.isAbsolute(configured)
+    ? configured
+    : path.resolve(process.cwd(), configured);
   if (!fs.existsSync(resolved)) {
     return [];
   }
   try {
     const raw = fs.readFileSync(resolved, 'utf8');
     const parsed = JSON.parse(raw) as { items?: CatalogTemplate[] } | CatalogTemplate[];
-    const items = Array.isArray(parsed) ? parsed : parsed.items ?? [];
+    const items = Array.isArray(parsed) ? parsed : (parsed.items ?? []);
     return items.filter(
-      (item) => item && typeof item.name === 'string' && (typeof item.endpointUrl === 'string' || typeof item.command === 'string')
+      (item) =>
+        item &&
+        typeof item.name === 'string' &&
+        (typeof item.endpointUrl === 'string' || typeof item.command === 'string')
     );
   } catch {
     return [];
@@ -290,7 +301,9 @@ export function isHttpHostAllowlisted(endpointUrl?: string): boolean {
     const port = u.port || (u.protocol === 'https:' ? '443' : '80');
     const hostPort = `${host}:${port}`;
     return allowlist.some((entry) => {
-      const e = String(entry || '').trim().toLowerCase();
+      const e = String(entry || '')
+        .trim()
+        .toLowerCase();
       return e === host || e === hostPort;
     });
   } catch {
@@ -309,8 +322,8 @@ export function evaluateMcpCandidate(
     Array.isArray(item.requestedPermissions) && item.requestedPermissions.length > 0
       ? item.requestedPermissions.map((p) => String(p).trim()).filter(Boolean)
       : transport === 'stdio'
-      ? ['process:stdio']
-      : ['net:outbound'];
+        ? ['process:stdio']
+        : ['net:outbound'];
 
   const hasDangerousPerm = perms.some((p) => /write|exec|shell|admin|sudo|root|\*/i.test(p));
 
@@ -339,7 +352,10 @@ export function evaluateMcpCandidate(
   }
 
   // Item's own riskLevel can ONLY escalate risk (never downgrade server-computed risk)
-  const itemRisk = item.riskLevel === 'high' || item.riskLevel === 'medium' || item.riskLevel === 'low' ? item.riskLevel : 'low';
+  const itemRisk =
+    item.riskLevel === 'high' || item.riskLevel === 'medium' || item.riskLevel === 'low'
+      ? item.riskLevel
+      : 'low';
   const riskLevel: 'low' | 'medium' | 'high' =
     RISK_RANK[itemRisk] > RISK_RANK[computedRisk] ? itemRisk : computedRisk;
 
@@ -351,13 +367,16 @@ export function evaluateMcpCandidate(
       .toLowerCase()
       .split(/[^a-z0-9áéíóöőúüű_-]+/i)
       .filter((t) => t.length >= 2);
-    const hay = `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
+    const hay =
+      `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
     matchesQuery = terms.length === 0 || terms.some((t) => hay.includes(t));
   }
 
   const worthIt = matchesQuery && !(riskLevel === 'high' && !trustedSource);
   const rationaleParts = [
-    trustedSource ? `Megbízható forrás (${serverResolvedOrigin})` : `Nem ellenőrzött forrás (${serverResolvedOrigin})`,
+    trustedSource
+      ? `Megbízható forrás (${serverResolvedOrigin})`
+      : `Nem ellenőrzött forrás (${serverResolvedOrigin})`,
     `Kockázat: ${riskLevel}${riskNotes.length ? ` (${riskNotes.join('; ')})` : ''}`,
     `Engedélyek: ${perms.join(', ')}`,
     `Költség: ${estimatedCostNote}`,
@@ -449,7 +468,11 @@ export function decideMcpInstall(
         [MCP_DECISION_TOKEN]: MCP_GATE_PROOF,
       };
     }
-    if (transport === 'stdio' && evaluation.riskLevel === 'low' && isStdioCommandAllowlisted(item.command)) {
+    if (
+      transport === 'stdio' &&
+      evaluation.riskLevel === 'low' &&
+      isStdioCommandAllowlisted(item.command)
+    ) {
       return {
         action: 'install',
         evaluation,
@@ -568,7 +591,9 @@ export function registerMcpServer(
   gateDecision?: McpInstallDecision
 ): McpServer {
   const transport: McpTransport = input.transport || 'http';
-  const hasValidGateToken = Boolean(gateDecision && gateDecision[MCP_DECISION_TOKEN] === MCP_GATE_PROOF);
+  const hasValidGateToken = Boolean(
+    gateDecision && gateDecision[MCP_DECISION_TOKEN] === MCP_GATE_PROOF
+  );
 
   let effectiveDecision = gateDecision;
   if (!hasValidGateToken) {
@@ -576,7 +601,8 @@ export function registerMcpServer(
     const template: CatalogTemplate = {
       name: input.name,
       description: input.description || '',
-      endpointUrl: input.endpointUrl || (transport === 'stdio' ? `stdio://${input.command || ''}` : ''),
+      endpointUrl:
+        input.endpointUrl || (transport === 'stdio' ? `stdio://${input.command || ''}` : ''),
       authType: input.authType || 'none',
       transport,
       command: input.command,
@@ -611,16 +637,22 @@ export function registerMcpServer(
     id: `mcp-${crypto.randomUUID().slice(0, 8)}`,
     name: input.name.trim(),
     description: input.description.trim(),
-    endpointUrl: (input.endpointUrl || (transport === 'stdio' ? `stdio://${input.command || ''}` : '')).trim(),
+    endpointUrl: (
+      input.endpointUrl || (transport === 'stdio' ? `stdio://${input.command || ''}` : '')
+    ).trim(),
     transport,
     command: input.command?.trim() || undefined,
-    args: Array.isArray(input.args) ? input.args.map((a) => String(a).trim()).filter(Boolean) : undefined,
+    args: Array.isArray(input.args)
+      ? input.args.map((a) => String(a).trim()).filter(Boolean)
+      : undefined,
     authType: input.authType,
     hasCredentials: false,
     oauthConfigured: false,
     status: input.authType === 'oauth2' ? 'not_configured' : 'untested',
     enabled: input.enabled ?? true,
-    capabilities: Array.isArray(input.capabilities) ? input.capabilities.map((c) => c.trim()).filter(Boolean) : undefined,
+    capabilities: Array.isArray(input.capabilities)
+      ? input.capabilities.map((c) => c.trim()).filter(Boolean)
+      : undefined,
     metrics: { totalCalls: 0, successCalls: 0, avgLatencyMs: 0, lastCalledAt: null },
     roiVerdict: 'untested',
     autoDiscovered: Boolean(input.autoDiscovered),
@@ -644,7 +676,9 @@ export function registerMcpServer(
   });
 
   const targetSummary =
-    transport === 'stdio' ? `${server.command} ${(server.args || []).join(' ')}` : server.endpointUrl;
+    transport === 'stdio'
+      ? `${server.command} ${(server.args || []).join(' ')}`
+      : server.endpointUrl;
   appendAuditLog({
     type: 'system',
     sourceAgentId: 'mcp-manager',
@@ -688,7 +722,12 @@ export function recordMcpCallOutcome(mcpId: string, ok: boolean, latencyMs: numb
   updateState((s) => {
     const srv = s.mcpServers.find((m) => m.id === mcpId);
     if (!srv) return;
-    const prev = srv.metrics ?? { totalCalls: 0, successCalls: 0, avgLatencyMs: 0, lastCalledAt: null };
+    const prev = srv.metrics ?? {
+      totalCalls: 0,
+      successCalls: 0,
+      avgLatencyMs: 0,
+      lastCalledAt: null,
+    };
     const nextTotal = prev.totalCalls + 1;
     const nextSuccess = prev.successCalls + (ok ? 1 : 0);
     const nextAvg =
@@ -723,23 +762,33 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
     .split(/[^a-z0-9áéíóöőúüű_-]+/i)
     .filter((t) => t.length >= 2);
   if (queryTerms.length === 0) {
-    return { installed: [], pendingApprovals: [], skipped: ['Üres képesség-lekérdezés.'], candidateCount: 0 };
+    return {
+      installed: [],
+      pendingApprovals: [],
+      skipped: ['Üres képesség-lekérdezés.'],
+      candidateCount: 0,
+    };
   }
 
   const state = getState();
-  const effectiveCatalogUrl = opts.catalogUrl?.trim() || (!opts.catalogItems ? state.settings.mcpCatalogUrl?.trim() : '');
+  const effectiveCatalogUrl =
+    opts.catalogUrl?.trim() || (!opts.catalogItems ? state.settings.mcpCatalogUrl?.trim() : '');
   const catalog: Array<{ item: CatalogTemplate; serverResolvedOrigin: string }> = [];
 
   // SECURITY: Caller/request sourceOrigin is ALWAYS ignored.
   // Inline catalog items are ALWAYS untrusted ('inline_untrusted').
   if (opts.catalogItems && opts.catalogItems.length > 0) {
-    catalog.push(...opts.catalogItems.map((item) => ({ item, serverResolvedOrigin: 'inline_untrusted' })));
+    catalog.push(
+      ...opts.catalogItems.map((item) => ({ item, serverResolvedOrigin: 'inline_untrusted' }))
+    );
   }
 
   // External catalog URL resolves origin exclusively from actual fetched URL (after redirects).
   if (effectiveCatalogUrl) {
     const fetched = await fetchExternalCatalogWithOrigin(effectiveCatalogUrl, opts.fetchImpl);
-    catalog.push(...fetched.items.map((item) => ({ item, serverResolvedOrigin: fetched.resolvedOrigin })));
+    catalog.push(
+      ...fetched.items.map((item) => ({ item, serverResolvedOrigin: fetched.resolvedOrigin }))
+    );
   }
 
   // 'local_catalog' origin is resolved strictly from disk catalog file.
@@ -750,7 +799,9 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
 
   const existingNames = new Set(getState().mcpServers.map((m) => m.name.toLowerCase()));
   const existingPendingNames = new Set(
-    (getState().mcpPendingInstalls || []).filter((p) => p.status === 'pending').map((p) => p.name.toLowerCase())
+    (getState().mcpPendingInstalls || [])
+      .filter((p) => p.status === 'pending')
+      .map((p) => p.name.toLowerCase())
   );
   const installed: McpServer[] = [];
   const pendingApprovals: McpPendingInstall[] = [];
@@ -758,7 +809,8 @@ export async function autonomousDiscoverAndInstallMcp(opts: {
 
   for (const { item, serverResolvedOrigin } of catalog) {
     if (item.kind !== 'mcp' && item.kind !== undefined) continue;
-    const hay = `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
+    const hay =
+      `${item.name} ${item.description} ${(item.capabilities || []).join(' ')}`.toLowerCase();
     const matches = queryTerms.some((term) => hay.includes(term));
     if (!matches) continue;
     const lowerName = item.name.trim().toLowerCase();
@@ -905,7 +957,9 @@ export async function resolvePendingMcpInstall(
       riskLevel: pending.riskLevel,
       estimatedCostNote: pending.estimatedCostNote,
     };
-    const gateDecision = decideMcpInstall(template, pending.sourceOrigin, { mode: 'pending_approval' });
+    const gateDecision = decideMcpInstall(template, pending.sourceOrigin, {
+      mode: 'pending_approval',
+    });
     installed = registerMcpServer(
       {
         name: pending.name,
@@ -964,7 +1018,10 @@ export async function resolvePendingMcpInstall(
   return { pending: updatedPending, installed };
 }
 
-export function updateMcpCredentials(mcpId: string, creds: Record<string, string>): McpServer | null {
+export function updateMcpCredentials(
+  mcpId: string,
+  creds: Record<string, string>
+): McpServer | null {
   setMcpCredentialSecret(mcpId, creds);
   let updated: McpServer | null = null;
   updateState((s) => {
@@ -983,7 +1040,10 @@ export function updateMcpCredentials(mcpId: string, creds: Record<string, string
   return updated;
 }
 
-function verifyCommandHashTimingSafe(approvedHash: string | undefined, currentHash: string): boolean {
+function verifyCommandHashTimingSafe(
+  approvedHash: string | undefined,
+  currentHash: string
+): boolean {
   if (!approvedHash || !/^[0-9a-f]{64}$/i.test(approvedHash)) return false;
   const bufA = Buffer.from(approvedHash.toLowerCase(), 'hex');
   const bufB = Buffer.from(currentHash.toLowerCase(), 'hex');
@@ -1076,7 +1136,9 @@ async function invokeStdioJsonRpc(
       ).redacted,
       verifiedExecution: true,
     });
-    throw new Error(`MCP stdio futtatás megtagadva: jóváhagyott parancs-hash eltérés (${cleanCommand}).`);
+    throw new Error(
+      `MCP stdio futtatás megtagadva: jóváhagyott parancs-hash eltérés (${cleanCommand}).`
+    );
   }
   const safeBaseEnv: Record<string, string> = {
     PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
@@ -1115,7 +1177,11 @@ async function invokeStdioJsonRpc(
         const trimmed = line.trim();
         if (!trimmed) continue;
         try {
-          const msg = JSON.parse(trimmed) as { id?: number; result?: unknown; error?: { message?: string } };
+          const msg = JSON.parse(trimmed) as {
+            id?: number;
+            result?: unknown;
+            error?: { message?: string };
+          };
           if (msg.id === targetId && !finished) {
             finished = true;
             clearTimeout(timer);
@@ -1149,7 +1215,11 @@ async function invokeStdioJsonRpc(
       if (!finished) {
         finished = true;
         clearTimeout(timer);
-        reject(new Error(`stdio MCP folyamat kilépett (code=${code}): ${redactLeakedSecrets(stderrBuf).redacted.slice(0, 200)}`));
+        reject(
+          new Error(
+            `stdio MCP folyamat kilépett (code=${code}): ${redactLeakedSecrets(stderrBuf).redacted.slice(0, 200)}`
+          )
+        );
       }
     });
 
@@ -1157,9 +1227,17 @@ async function invokeStdioJsonRpc(
       jsonrpc: '2.0',
       id: 1,
       method: 'initialize',
-      params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'novaswarm', version: '2.0.0' } },
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'novaswarm', version: '2.0.0' },
+      },
     });
-    const notifyMsg = JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} });
+    const notifyMsg = JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+      params: {},
+    });
     const reqMsg = JSON.stringify({ jsonrpc: '2.0', id: targetId, method, params });
 
     child.stdin?.write(`${initMsg}\n${notifyMsg}\n${reqMsg}\n`);
@@ -1310,33 +1388,44 @@ export async function fetchExternalCatalogWithOrigin(
   if (!res.ok) {
     throw new Error(`Külső katalógus lekérése sikertelen: HTTP ${res.status}`);
   }
-  const resolvedOrigin = (res.url && res.url.trim()) ? res.url.trim() : catalogUrl;
+  const resolvedOrigin = res.url && res.url.trim() ? res.url.trim() : catalogUrl;
   const resolvedCheck = validateSafeOutboundUrl(resolvedOrigin);
   if (!resolvedCheck.ok) {
     throw new Error(resolvedCheck.reason || 'Tiltott átirányítási katalógus URL (SSRF védelem).');
   }
   const json = (await res.json()) as { items?: CatalogTemplate[] } | CatalogTemplate[];
-  const items = Array.isArray(json) ? json : json.items ?? [];
+  const items = Array.isArray(json) ? json : (json.items ?? []);
   return {
     resolvedOrigin,
     items: items.filter(
-      (item) => item && typeof item.name === 'string' && (typeof item.endpointUrl === 'string' || typeof item.command === 'string')
+      (item) =>
+        item &&
+        typeof item.name === 'string' &&
+        (typeof item.endpointUrl === 'string' || typeof item.command === 'string')
     ),
   };
 }
 
-export async function fetchExternalCatalog(catalogUrl: string, fetchImpl: typeof fetch = fetch): Promise<CatalogTemplate[]> {
+export async function fetchExternalCatalog(
+  catalogUrl: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<CatalogTemplate[]> {
   const { items } = await fetchExternalCatalogWithOrigin(catalogUrl, fetchImpl);
   return items;
 }
 
-export function buildGoogleOAuthUrl(redirectUri: string): { configured: boolean; url: string | null; reason?: string } {
+export function buildGoogleOAuthUrl(redirectUri: string): {
+  configured: boolean;
+  url: string | null;
+  reason?: string;
+} {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!clientId) {
     return {
       configured: false,
       url: null,
-      reason: 'Nincs konfigurálva GOOGLE_CLIENT_ID a szerver környezetben (.env). Valós OAuth2 hitelesítéshez add meg a Google Cloud OAuth2 kliens adatait.',
+      reason:
+        'Nincs konfigurálva GOOGLE_CLIENT_ID a szerver környezetben (.env). Valós OAuth2 hitelesítéshez add meg a Google Cloud OAuth2 kliens adatait.',
     };
   }
   const scopes = [
@@ -1365,7 +1454,10 @@ export interface McpToolInfo {
   inputSchema?: Record<string, unknown>;
 }
 
-function buildMcpAuthHeaders(srv: McpServer, creds: Record<string, string> | null): Record<string, string> {
+function buildMcpAuthHeaders(
+  srv: McpServer,
+  creds: Record<string, string> | null
+): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -1407,7 +1499,12 @@ export async function listMcpTools(
     };
     if (data.error?.message) throw new Error(`MCP stdio hiba (${srv.name}): ${data.error.message}`);
     const tools = data.result?.tools ?? [];
-    return { mcpId: srv.id, mcpName: srv.name, tools: Array.isArray(tools) ? tools : [], raw: data };
+    return {
+      mcpId: srv.id,
+      mcpName: srv.name,
+      tools: Array.isArray(tools) ? tools : [],
+      raw: data,
+    };
   }
 
   const urlCheck = validateSafeOutboundUrl(srv.endpointUrl);
@@ -1503,10 +1600,15 @@ export async function callMcpTool(
 
   if (data.error?.message) {
     recordMcpCallOutcome(mcpId, false, latencyMs);
-    return { ok: false, output: redactLeakedSecrets(`MCP hiba: ${data.error.message}`).redacted, raw: data };
+    return {
+      ok: false,
+      output: redactLeakedSecrets(`MCP hiba: ${data.error.message}`).redacted,
+      raw: data,
+    };
   }
 
-  const resObj = data.result as { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | undefined;
+  const resObj = data.result as
+    { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | undefined;
   let output = '';
   if (resObj && Array.isArray(resObj.content)) {
     output = resObj.content

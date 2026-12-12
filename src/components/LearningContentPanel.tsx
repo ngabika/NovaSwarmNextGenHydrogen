@@ -73,15 +73,21 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
 
   // F136 & F137
   const [quizTitle, setQuizTitle] = useState('Hálózati alapok kvíz');
-  const [quizSource, setQuizSource] = useState('A TLS 1.3 titkosítja az átvitelt.\nA DNS feloldja a domain neveket IP címre.');
+  const [quizSource, setQuizSource] = useState(
+    'A TLS 1.3 titkosítja az átvitelt.\nA DNS feloldja a domain neveket IP címre.'
+  );
   const [quizGradeOut, setQuizGradeOut] = useState<string | null>(null);
   const [explainTopic, setExplainTopic] = useState('Vektoros adatbázisok');
 
   // F138 & F139 & F140
   const [dosTitle, setDosTitle] = useState('Otthoni energiamenedzsment');
-  const [dosQuestion, setDosQuestion] = useState('Milyen helyi szenzorok csökkentik a fogyasztást?');
+  const [dosQuestion, setDosQuestion] = useState(
+    'Milyen helyi szenzorok csökkentik a fogyasztást?'
+  );
   const [dosSourceLabel, setDosSourceLabel] = useState('Shelly EM mérés');
-  const [dosSourceExcerpt, setDosSourceExcerpt] = useState('Az éjszakai készenléti fogyasztás 18W-ról 4W-ra csökkenthető.');
+  const [dosSourceExcerpt, setDosSourceExcerpt] = useState(
+    'Az éjszakai készenléti fogyasztás 18W-ról 4W-ra csökkenthető.'
+  );
   const [trSourceLang, setTrSourceLang] = useState('en');
   const [trTargetLang, setTrTargetLang] = useState('hu');
   const [trText, setTrText] = useState('');
@@ -126,7 +132,8 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
           <div className="text-[11px] text-slate-500">{tx('Esedékes SM-2 kártyák')}</div>
           <div className="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">
-            {data?.flashcardsOverview?.dueNowCount ?? 0} / {data?.flashcardsOverview?.totalCards ?? 0}
+            {data?.flashcardsOverview?.dueNowCount ?? 0} /{' '}
+            {data?.flashcardsOverview?.totalCards ?? 0}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
@@ -153,10 +160,26 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
       <div className="flex flex-wrap gap-1.5 bg-white border border-slate-200 rounded-xl p-2">
         {(
           [
-            { id: 'cards_lang', label: tx('SM-2 Kártyák & Nyelvgyakorló'), icon: <Languages className="h-3.5 w-3.5" /> },
-            { id: 'summary_reading_rss', label: tx('Összefoglaló, Olvasólista & RSS'), icon: <Rss className="h-3.5 w-3.5" /> },
-            { id: 'quiz_explain', label: tx('Kvíz & Kettős Magyarázó'), icon: <Brain className="h-3.5 w-3.5" /> },
-            { id: 'dossier_translate_plan', label: tx('Dosszié, Fordító & Tanulási terv'), icon: <GraduationCap className="h-3.5 w-3.5" /> },
+            {
+              id: 'cards_lang',
+              label: tx('SM-2 Kártyák & Nyelvgyakorló'),
+              icon: <Languages className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'summary_reading_rss',
+              label: tx('Összefoglaló, Olvasólista & RSS'),
+              icon: <Rss className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'quiz_explain',
+              label: tx('Kvíz & Kettős Magyarázó'),
+              icon: <Brain className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'dossier_translate_plan',
+              label: tx('Dosszié, Fordító & Tanulási terv'),
+              icon: <GraduationCap className="h-3.5 w-3.5" />,
+            },
           ] as Array<{ id: LearningTab; label: string; icon: React.ReactNode }>
         ).map((t) => (
           <button
@@ -174,7 +197,9 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {section === 'cards_lang' && (
@@ -204,7 +229,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
             <button
               type="button"
               onClick={async () => {
-                const res = await callPost('/api/batch06/learning/flashcards', { front: cardFront, back: cardBack }, tx('Tanulókártya hozzáadva.'));
+                const res = await callPost(
+                  '/api/batch06/learning/flashcards',
+                  { front: cardFront, back: cardBack },
+                  tx('Tanulókártya hozzáadva.')
+                );
                 if (res) {
                   setCardFront('');
                   setCardBack('');
@@ -224,14 +253,26 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch06/learning/flashcards/${c.id}/review`, { quality: 5 }, tx('Könnyű ismétlés rögzítve.'))}
+                      onClick={() =>
+                        void callPost(
+                          `/api/batch06/learning/flashcards/${c.id}/review`,
+                          { quality: 5 },
+                          tx('Könnyű ismétlés rögzítve.')
+                        )
+                      }
                       className="px-2 py-1 text-[11px] border border-emerald-300 text-emerald-800 rounded"
                     >
                       {tx('Tudtam')}
                     </button>
                     <button
                       type="button"
-                      onClick={() => void callPost(`/api/batch06/learning/flashcards/${c.id}/review`, { quality: 2 }, tx('Nehéz — hamarabb visszahozzuk.'))}
+                      onClick={() =>
+                        void callPost(
+                          `/api/batch06/learning/flashcards/${c.id}/review`,
+                          { quality: 2 },
+                          tx('Nehéz — hamarabb visszahozzuk.')
+                        )
+                      }
                       className="px-2 py-1 text-[11px] border border-amber-300 text-amber-800 rounded"
                     >
                       {tx('Nehéz')}
@@ -292,7 +333,13 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                 onClick={async () => {
                   const d = await callPost<{ session?: LanguagePracticeSession }>(
                     '/api/batch06/learning/language-practice',
-                    { sessionId: activeLangSessionId, language: langCode, cefrLevel: cefr, scenario: langScenario, userMessage: langMsg },
+                    {
+                      sessionId: activeLangSessionId,
+                      language: langCode,
+                      cefrLevel: cefr,
+                      scenario: langScenario,
+                      userMessage: langMsg,
+                    },
                     tx('Tutor válasz érkezett.')
                   );
                   if (d?.session) {
@@ -307,10 +354,17 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             <div className="space-y-1.5 text-xs max-h-44 overflow-y-auto">
               {(data?.languageSessions?.[0]?.turns || []).map((t, i) => (
-                <div key={i} className={`p-2 rounded ${t.role === 'user' ? 'bg-slate-100' : 'bg-sky-50 border border-sky-200'}`}>
-                  <div className="font-semibold text-[11px]">{t.role === 'user' ? tx('Te') : 'Tutor'}</div>
+                <div
+                  key={i}
+                  className={`p-2 rounded ${t.role === 'user' ? 'bg-slate-100' : 'bg-sky-50 border border-sky-200'}`}
+                >
+                  <div className="font-semibold text-[11px]">
+                    {t.role === 'user' ? tx('Te') : 'Tutor'}
+                  </div>
                   <div>{t.text}</div>
-                  {t.correction && <div className="text-[11px] text-amber-800 mt-0.5">{t.correction}</div>}
+                  {t.correction && (
+                    <div className="text-[11px] text-amber-800 mt-0.5">{t.correction}</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -354,7 +408,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               onClick={() =>
                 void callPost(
                   '/api/batch06/learning/summarize',
-                  { title: sumTitle || undefined, url: sumUrl || undefined, rawText: sumText || undefined },
+                  {
+                    title: sumTitle || undefined,
+                    url: sumUrl || undefined,
+                    rawText: sumText || undefined,
+                  },
                   tx('Összefoglaló elkészült.')
                 )
               }
@@ -366,7 +424,9 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               {(data?.contentSummaries || []).slice(0, 3).map((s) => (
                 <div key={s.id} className="p-2.5 rounded bg-slate-50 border border-slate-200">
                   <div className="font-semibold text-slate-900">{s.title}</div>
-                  <div className="text-[11px] text-slate-600 whitespace-pre-wrap mt-1">{s.summaryMarkdown}</div>
+                  <div className="text-[11px] text-slate-600 whitespace-pre-wrap mt-1">
+                    {s.summaryMarkdown}
+                  </div>
                 </div>
               ))}
             </div>
@@ -397,7 +457,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await callPost('/api/batch06/learning/reading-list', { title: readTitle, progressPct: Number(readProgress) }, tx('Olvasási lista frissítve.'));
+                  const res = await callPost(
+                    '/api/batch06/learning/reading-list',
+                    { title: readTitle, progressPct: Number(readProgress) },
+                    tx('Olvasási lista frissítve.')
+                  );
                   if (res) setReadTitle('');
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
@@ -409,7 +473,9 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               {(data?.readingList || []).map((r) => (
                 <div key={r.id} className="py-1.5 flex items-center justify-between">
                   <span className="font-medium text-slate-800">{r.title}</span>
-                  <span className="tabular-nums text-slate-600">{r.progressPct}% ({r.status})</span>
+                  <span className="tabular-nums text-slate-600">
+                    {r.progressPct}% ({r.status})
+                  </span>
                 </div>
               ))}
             </div>
@@ -428,7 +494,12 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                   onClick={async () => {
                     const r = await callPost<{ digestMarkdown: string }>(
                       '/api/batch06/learning/rss-digest',
-                      { keywords: rssKeywords.split(',').map((k) => k.trim()).filter(Boolean) },
+                      {
+                        keywords: rssKeywords
+                          .split(',')
+                          .map((k) => k.trim())
+                          .filter(Boolean),
+                      },
                       tx('RSS témakör-kivonat frissítve.')
                     );
                     if (r) setRssDigestOut(r.digestMarkdown);
@@ -439,7 +510,9 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                 </button>
               </div>
               {rssDigestOut && (
-                <pre className="p-2 bg-slate-50 rounded text-[11px] whitespace-pre-wrap">{rssDigestOut}</pre>
+                <pre className="p-2 bg-slate-50 rounded text-[11px] whitespace-pre-wrap">
+                  {rssDigestOut}
+                </pre>
               )}
             </div>
           </div>
@@ -468,32 +541,54 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
             />
             <button
               type="button"
-              onClick={() => void callPost('/api/batch06/learning/quizzes', { title: quizTitle, sourceText: quizSource }, tx('Kvíz elkészült.'))}
+              onClick={() =>
+                void callPost(
+                  '/api/batch06/learning/quizzes',
+                  { title: quizTitle, sourceText: quizSource },
+                  tx('Kvíz elkészült.')
+                )
+              }
               className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
             >
               {tx('Kvíz létrehozása')}
             </button>
             {(data?.quizzes || []).slice(0, 1).map((q) => (
-              <div key={q.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2">
-                <div className="font-semibold text-slate-900">{q.title} ({q.questions.length} {tx('kérdés')})</div>
+              <div
+                key={q.id}
+                className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2"
+              >
+                <div className="font-semibold text-slate-900">
+                  {q.title} ({q.questions.length} {tx('kérdés')})
+                </div>
                 {q.questions.map((ques) => (
-                  <div key={ques.id} className="text-[11px] text-slate-700">• {ques.prompt}</div>
+                  <div key={ques.id} className="text-[11px] text-slate-700">
+                    • {ques.prompt}
+                  </div>
                 ))}
                 <button
                   type="button"
                   onClick={async () => {
-                    const out = await callPost<{ scorePct: number; correctCount: number; totalCount: number }>(
+                    const out = await callPost<{
+                      scorePct: number;
+                      correctCount: number;
+                      totalCount: number;
+                    }>(
                       `/api/batch06/learning/quizzes/${q.id}/grade`,
                       { answers: q.questions.map(() => 0) },
                       tx('Kvíz kiértékelve.')
                     );
-                    if (out) setQuizGradeOut(`${out.correctCount}/${out.totalCount} (${out.scorePct}%)`);
+                    if (out)
+                      setQuizGradeOut(`${out.correctCount}/${out.totalCount} (${out.scorePct}%)`);
                   }}
                   className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 rounded bg-white hover:bg-slate-100"
                 >
                   {tx('Kiértékelés futtatása')}
                 </button>
-                {quizGradeOut && <div className="font-mono text-emerald-700">{tx('Eredmény')}: {quizGradeOut}</div>}
+                {quizGradeOut && (
+                  <div className="font-mono text-emerald-700">
+                    {tx('Eredmény')}: {quizGradeOut}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -514,7 +609,13 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               />
               <button
                 type="button"
-                onClick={() => void callPost('/api/batch06/learning/explain', { topic: explainTopic }, tx('Kettős magyarázat elkészült.'))}
+                onClick={() =>
+                  void callPost(
+                    '/api/batch06/learning/explain',
+                    { topic: explainTopic },
+                    tx('Kettős magyarázat elkészült.')
+                  )
+                }
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
               >
                 {tx('Magyarázat')}
@@ -522,8 +623,12 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
             </div>
             {(data?.explanations || []).slice(0, 1).map((ex) => (
               <div key={ex.id} className="space-y-2 text-xs">
-                <div className="p-2.5 rounded bg-emerald-50 border border-emerald-200 whitespace-pre-wrap">{ex.simpleMarkdown}</div>
-                <div className="p-2.5 rounded bg-slate-50 border border-slate-200 whitespace-pre-wrap">{ex.expertMarkdown}</div>
+                <div className="p-2.5 rounded bg-emerald-50 border border-emerald-200 whitespace-pre-wrap">
+                  {ex.simpleMarkdown}
+                </div>
+                <div className="p-2.5 rounded bg-slate-50 border border-slate-200 whitespace-pre-wrap">
+                  {ex.expertMarkdown}
+                </div>
               </div>
             ))}
           </div>
@@ -573,7 +678,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               onClick={() =>
                 void callPost(
                   '/api/batch06/learning/dossiers',
-                  { title: dosTitle, question: dosQuestion, newSource: { label: dosSourceLabel, excerpt: dosSourceExcerpt } },
+                  {
+                    title: dosTitle,
+                    question: dosQuestion,
+                    newSource: { label: dosSourceLabel, excerpt: dosSourceExcerpt },
+                  },
                   tx('Kutatási dosszié frissítve.')
                 )
               }
@@ -606,7 +715,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                 <button
                   type="button"
                   onClick={() =>
-                    void callPost('/api/batch06/learning/translate', { sourceLang: trSourceLang, targetLang: trTargetLang, sourceText: trText }, tx('Fordítás elkészült.'))
+                    void callPost(
+                      '/api/batch06/learning/translate',
+                      { sourceLang: trSourceLang, targetLang: trTargetLang, sourceText: trText },
+                      tx('Fordítás elkészült.')
+                    )
                   }
                   className="px-3 py-1 text-xs font-medium border border-slate-300 rounded hover:bg-slate-50"
                 >
@@ -614,7 +727,9 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
                 </button>
               </div>
               {(data?.translations || []).slice(0, 1).map((t) => (
-                <div key={t.id} className="p-2 rounded bg-slate-50 text-[11px]">{t.translatedText}</div>
+                <div key={t.id} className="p-2 rounded bg-slate-50 text-[11px]">
+                  {t.translatedText}
+                </div>
               ))}
             </div>
           </div>
@@ -652,7 +767,11 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               <button
                 type="button"
                 onClick={() =>
-                  void callPost('/api/batch06/learning/plans', { goal: planGoal, targetSkill: planSkill, weeks: Number(planWeeks) }, tx('Tanulási terv létrehozva.'))
+                  void callPost(
+                    '/api/batch06/learning/plans',
+                    { goal: planGoal, targetSkill: planSkill, weeks: Number(planWeeks) },
+                    tx('Tanulási terv létrehozva.')
+                  )
                 }
                 className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
               >
@@ -663,15 +782,24 @@ export const LearningContentPanel: React.FC<{ onRefreshState: () => Promise<void
               <div key={pl.id} className="space-y-1.5 text-xs pt-2 border-t border-slate-100">
                 <div className="font-semibold text-slate-900">{pl.goal}</div>
                 {pl.milestones.map((ms) => (
-                  <label key={ms.id} className="flex items-center gap-2 p-1.5 rounded bg-slate-50 cursor-pointer">
+                  <label
+                    key={ms.id}
+                    className="flex items-center gap-2 p-1.5 rounded bg-slate-50 cursor-pointer"
+                  >
                     <input
                       type="checkbox"
                       checked={ms.done}
                       onChange={() =>
-                        void callPost(`/api/batch06/learning/plans/${pl.id}/milestones/${ms.id}/toggle`, {}, tx('Mérföldkő frissítve.'))
+                        void callPost(
+                          `/api/batch06/learning/plans/${pl.id}/milestones/${ms.id}/toggle`,
+                          {},
+                          tx('Mérföldkő frissítve.')
+                        )
                       }
                     />
-                    <span className={ms.done ? 'line-through text-slate-400' : 'text-slate-800'}>{ms.title}</span>
+                    <span className={ms.done ? 'line-through text-slate-400' : 'text-slate-800'}>
+                      {ms.title}
+                    </span>
                   </label>
                 ))}
               </div>

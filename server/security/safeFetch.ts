@@ -65,7 +65,10 @@ const METADATA_HOSTNAMES = new Set([
 
 /** Normalize obfuscated IPv4 encodings (decimal, hex, octal, short forms) to dotted quad if possible */
 export function normalizeObfuscatedIpv4(hostname: string): string | null {
-  const clean = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const clean = hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   if (!clean) return null;
 
   // IPv6-mapped IPv4 (::ffff:127.0.0.1 or ::ffff:7f00:1)
@@ -84,7 +87,10 @@ export function normalizeObfuscatedIpv4(hostname: string): string | null {
 
   // Single integer decimal / hex / octal (e.g. 2130706433, 0x7f000001, 017700000001)
   if (/^(?:0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)$/.test(clean)) {
-    const val = parseInt(clean, clean.startsWith('0x') ? 16 : clean.startsWith('0') && clean.length > 1 ? 8 : 10);
+    const val = parseInt(
+      clean,
+      clean.startsWith('0x') ? 16 : clean.startsWith('0') && clean.length > 1 ? 8 : 10
+    );
     if (Number.isFinite(val) && val >= 0 && val <= 0xffffffff) {
       return `${(val >>> 24) & 255}.${(val >>> 16) & 255}.${(val >>> 8) & 255}.${val & 255}`;
     }
@@ -92,7 +98,11 @@ export function normalizeObfuscatedIpv4(hostname: string): string | null {
 
   // Dotted forms with hex/octal octets (e.g. 0177.0.0.1, 0x7f.0.0.1, 127.1)
   const parts = clean.split('.');
-  if (parts.length >= 2 && parts.length <= 4 && parts.every((p) => /^(?:0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)$/.test(p))) {
+  if (
+    parts.length >= 2 &&
+    parts.length <= 4 &&
+    parts.every((p) => /^(?:0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)$/.test(p))
+  ) {
     const nums = parts.map((p) =>
       parseInt(p, p.startsWith('0x') ? 16 : p.startsWith('0') && p.length > 1 ? 8 : 10)
     );
@@ -112,10 +122,20 @@ export function normalizeObfuscatedIpv4(hostname: string): string | null {
 }
 
 export function classifyIpAddress(rawIp: string): {
-  kind: 'loopback' | 'link_local' | 'metadata' | 'private_rfc1918' | 'multicast' | 'unspecified' | 'public';
+  kind:
+    | 'loopback'
+    | 'link_local'
+    | 'metadata'
+    | 'private_rfc1918'
+    | 'multicast'
+    | 'unspecified'
+    | 'public';
   normalized: string;
 } {
-  const clean = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const clean = rawIp
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   const mappedV4 = normalizeObfuscatedIpv4(clean);
   if (mappedV4) {
     if (METADATA_IPS.has(mappedV4)) return { kind: 'metadata', normalized: mappedV4 };
@@ -133,7 +153,12 @@ export function classifyIpAddress(rawIp: string): {
   if (METADATA_IPS.has(clean)) return { kind: 'metadata', normalized: clean };
   if (clean === '::1') return { kind: 'loopback', normalized: clean };
   if (clean === '::') return { kind: 'unspecified', normalized: clean };
-  if (clean.startsWith('fe80:') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb')) {
+  if (
+    clean.startsWith('fe80:') ||
+    clean.startsWith('fe9') ||
+    clean.startsWith('fea') ||
+    clean.startsWith('feb')
+  ) {
     return { kind: 'link_local', normalized: clean };
   }
   if (clean.startsWith('fc') || clean.startsWith('fd')) {
@@ -146,7 +171,10 @@ export function classifyIpAddress(rawIp: string): {
 function isHostInList(hostname: string, allowList: string[]): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   return allowList.some((entry) => {
-    const clean = entry.trim().toLowerCase().replace(/^\[|\]$/g, '');
+    const clean = entry
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, '');
     if (!clean) return false;
     if (clean.startsWith('*.')) {
       const suffix = clean.slice(1); // .example.com
@@ -159,8 +187,19 @@ function isHostInList(hostname: string, allowList: string[]): boolean {
 function checkSelfControlPlane(parsed: URL, selfPort: number): void {
   const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
   const host = parsed.hostname.toLowerCase();
-  if (port === selfPort && (parsed.pathname.startsWith('/api/') || parsed.pathname === '/api' || host === 'localhost' || host === '127.0.0.1' || host === '::1')) {
-    throw new SafeFetchError('SELF_CONTROL_PLANE_BLOCKED', 'A NovaSwarm saját vezérlősíkja nem érhető el kimenő HTTP-ből.', host);
+  if (
+    port === selfPort &&
+    (parsed.pathname.startsWith('/api/') ||
+      parsed.pathname === '/api' ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1')
+  ) {
+    throw new SafeFetchError(
+      'SELF_CONTROL_PLANE_BLOCKED',
+      'A NovaSwarm saját vezérlősíkja nem érhető el kimenő HTTP-ből.',
+      host
+    );
   }
 }
 
@@ -172,11 +211,19 @@ async function resolveAndValidateTarget(
   const selfPort = opts.selfPort ?? (Number(process.env.PORT) || 3000);
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new SafeFetchError('PROTOCOL_BLOCKED', `Tiltott protokoll: ${parsed.protocol} (csak http/https engedélyezett).`, parsed.hostname);
+    throw new SafeFetchError(
+      'PROTOCOL_BLOCKED',
+      `Tiltott protokoll: ${parsed.protocol} (csak http/https engedélyezett).`,
+      parsed.hostname
+    );
   }
 
   if (parsed.username || parsed.password) {
-    throw new SafeFetchError('USERINFO_BLOCKED', 'URL userinfo (@) használata biztonsági okból tiltott.', parsed.hostname);
+    throw new SafeFetchError(
+      'USERINFO_BLOCKED',
+      'URL userinfo (@) használata biztonsági okból tiltott.',
+      parsed.hostname
+    );
   }
 
   const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
@@ -191,8 +238,16 @@ async function resolveAndValidateTarget(
   checkSelfControlPlane(parsed, selfPort);
 
   if (profile === 'fixed-host') {
-    if (!opts.allowedHosts || opts.allowedHosts.length === 0 || !isHostInList(rawHost, opts.allowedHosts)) {
-      throw new SafeFetchError('HOST_NOT_ALLOWED', `A célhoszt nincs a fixed-host fehérlistán: ${rawHost}`, rawHost);
+    if (
+      !opts.allowedHosts ||
+      opts.allowedHosts.length === 0 ||
+      !isHostInList(rawHost, opts.allowedHosts)
+    ) {
+      throw new SafeFetchError(
+        'HOST_NOT_ALLOWED',
+        `A célhoszt nincs a fixed-host fehérlistán: ${rawHost}`,
+        rawHost
+      );
     }
   }
 
@@ -200,15 +255,38 @@ async function resolveAndValidateTarget(
   const obfuscatedV4 = normalizeObfuscatedIpv4(rawHost);
   if (obfuscatedV4 || net.isIP(rawHost) > 0) {
     const cls = classifyIpAddress(obfuscatedV4 || rawHost);
-    if (cls.kind === 'metadata' || cls.kind === 'link_local' || cls.kind === 'loopback' || cls.kind === 'unspecified' || cls.kind === 'multicast') {
-      throw new SafeFetchError('IP_BLOCKED', `Tiltott belső/metaadat IP cím: ${cls.normalized} (${cls.kind}).`, rawHost);
+    if (
+      cls.kind === 'metadata' ||
+      cls.kind === 'link_local' ||
+      cls.kind === 'loopback' ||
+      cls.kind === 'unspecified' ||
+      cls.kind === 'multicast'
+    ) {
+      throw new SafeFetchError(
+        'IP_BLOCKED',
+        `Tiltott belső/metaadat IP cím: ${cls.normalized} (${cls.kind}).`,
+        rawHost
+      );
     }
     if (cls.kind === 'private_rfc1918') {
       if (profile !== 'lan') {
-        throw new SafeFetchError('PRIVATE_IP_BLOCKED', `Privát RFC1918 IP csak lan profillal érhető el: ${cls.normalized}`, rawHost);
+        throw new SafeFetchError(
+          'PRIVATE_IP_BLOCKED',
+          `Privát RFC1918 IP csak lan profillal érhető el: ${cls.normalized}`,
+          rawHost
+        );
       }
-      if (opts.allowedLanHosts && opts.allowedLanHosts.length > 0 && !isHostInList(rawHost, opts.allowedLanHosts) && !isHostInList(cls.normalized, opts.allowedLanHosts)) {
-        throw new SafeFetchError('LAN_HOST_NOT_CONFIGURED', `A LAN célhoszt nincs engedélyezve: ${cls.normalized}`, rawHost);
+      if (
+        opts.allowedLanHosts &&
+        opts.allowedLanHosts.length > 0 &&
+        !isHostInList(rawHost, opts.allowedLanHosts) &&
+        !isHostInList(cls.normalized, opts.allowedLanHosts)
+      ) {
+        throw new SafeFetchError(
+          'LAN_HOST_NOT_CONFIGURED',
+          `A LAN célhoszt nincs engedélyezve: ${cls.normalized}`,
+          rawHost
+        );
       }
     }
     return cls.normalized;
@@ -220,10 +298,12 @@ async function resolveAndValidateTarget(
   }
 
   // DNS lookup + validation (rebinding guard)
-  const lookup = opts.dnsLookup ?? (async (h: string) => {
-    const results = await dns.lookup(h, { all: true, verbatim: true });
-    return results;
-  });
+  const lookup =
+    opts.dnsLookup ??
+    (async (h: string) => {
+      const results = await dns.lookup(h, { all: true, verbatim: true });
+      return results;
+    });
 
   const resolved = await lookup(rawHost);
   if (!resolved || resolved.length === 0) {
@@ -232,15 +312,38 @@ async function resolveAndValidateTarget(
 
   for (const rec of resolved) {
     const cls = classifyIpAddress(rec.address);
-    if (cls.kind === 'metadata' || cls.kind === 'link_local' || cls.kind === 'loopback' || cls.kind === 'unspecified' || cls.kind === 'multicast') {
-      throw new SafeFetchError('DNS_REBIND_BLOCKED', `DNS tiltott címre oldódott fel (${cls.normalized}).`, rawHost);
+    if (
+      cls.kind === 'metadata' ||
+      cls.kind === 'link_local' ||
+      cls.kind === 'loopback' ||
+      cls.kind === 'unspecified' ||
+      cls.kind === 'multicast'
+    ) {
+      throw new SafeFetchError(
+        'DNS_REBIND_BLOCKED',
+        `DNS tiltott címre oldódott fel (${cls.normalized}).`,
+        rawHost
+      );
     }
     if (cls.kind === 'private_rfc1918') {
       if (profile !== 'lan') {
-        throw new SafeFetchError('DNS_PRIVATE_BLOCKED', `DNS privát címre oldódott fel (${cls.normalized}) a(z) ${profile} profilban.`, rawHost);
+        throw new SafeFetchError(
+          'DNS_PRIVATE_BLOCKED',
+          `DNS privát címre oldódott fel (${cls.normalized}) a(z) ${profile} profilban.`,
+          rawHost
+        );
       }
-      if (opts.allowedLanHosts && opts.allowedLanHosts.length > 0 && !isHostInList(rawHost, opts.allowedLanHosts) && !isHostInList(cls.normalized, opts.allowedLanHosts)) {
-        throw new SafeFetchError('LAN_HOST_NOT_CONFIGURED', `A feloldott LAN IP nincs konfigurálva: ${cls.normalized}`, rawHost);
+      if (
+        opts.allowedLanHosts &&
+        opts.allowedLanHosts.length > 0 &&
+        !isHostInList(rawHost, opts.allowedLanHosts) &&
+        !isHostInList(cls.normalized, opts.allowedLanHosts)
+      ) {
+        throw new SafeFetchError(
+          'LAN_HOST_NOT_CONFIGURED',
+          `A feloldott LAN IP nincs konfigurálva: ${cls.normalized}`,
+          rawHost
+        );
       }
     }
   }
@@ -276,7 +379,10 @@ function logOutboundAudit(params: {
  * manual redirect re-validation, auth-header stripping on cross-origin redirect,
  * timeout, streaming response byte cap, content-type checks, and audit logging.
  */
-export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {}): Promise<Response> {
+export async function safeFetch(
+  rawUrl: string | URL,
+  opts: SafeFetchOptions = {}
+): Promise<Response> {
   const profile: SafeFetchProfile = opts.profile ?? 'public';
   const maxRedirects = Math.max(0, Math.min(5, opts.maxRedirects ?? DEFAULT_MAX_REDIRECTS));
   const maxBytes = Math.max(1024, opts.maxBytes ?? DEFAULT_MAX_BYTES);
@@ -285,7 +391,8 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
 
   let currentUrl: URL;
   try {
-    currentUrl = rawUrl instanceof URL ? new URL(rawUrl.toString()) : new URL(String(rawUrl).trim());
+    currentUrl =
+      rawUrl instanceof URL ? new URL(rawUrl.toString()) : new URL(String(rawUrl).trim());
   } catch {
     throw new SafeFetchError('INVALID_URL', `Érvénytelen URL: ${String(rawUrl).slice(0, 80)}`);
   }
@@ -294,7 +401,13 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
   let currentHeaders: Record<string, string> = { ...(opts.headers || {}) };
 
   const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(new SafeFetchError('TIMEOUT', `Időtúllépés (${timeoutMs} ms).`, currentUrl.hostname)), timeoutMs);
+  const timer = setTimeout(
+    () =>
+      timeoutController.abort(
+        new SafeFetchError('TIMEOUT', `Időtúllépés (${timeoutMs} ms).`, currentUrl.hostname)
+      ),
+    timeoutMs
+  );
   const onParentAbort = () => timeoutController.abort(opts.signal?.reason);
   opts.signal?.addEventListener('abort', onParentAbort, { once: true });
 
@@ -329,7 +442,7 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
       const res = await fetchFn(currentUrl.toString(), {
         method: hop === 0 ? opts.method || 'GET' : 'GET',
         headers: currentHeaders,
-        body: hop === 0 ? (opts.body as BodyInit | undefined) : undefined,
+        body: hop === 0 ? (opts.body as RequestInit['body']) : undefined,
         redirect: 'manual',
         signal: timeoutController.signal,
       });
@@ -341,20 +454,44 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
           return res;
         }
         if (hop >= maxRedirects) {
-          logOutboundAudit({ caller: opts.caller, host: currentUrl.hostname, profile, ok: false, statusOrCode: 'TOO_MANY_REDIRECTS', skipAudit: opts.skipAudit });
-          throw new SafeFetchError('TOO_MANY_REDIRECTS', `Túl sok átirányítás (> ${maxRedirects}).`, currentUrl.hostname);
+          logOutboundAudit({
+            caller: opts.caller,
+            host: currentUrl.hostname,
+            profile,
+            ok: false,
+            statusOrCode: 'TOO_MANY_REDIRECTS',
+            skipAudit: opts.skipAudit,
+          });
+          throw new SafeFetchError(
+            'TOO_MANY_REDIRECTS',
+            `Túl sok átirányítás (> ${maxRedirects}).`,
+            currentUrl.hostname
+          );
         }
         currentUrl = new URL(loc, currentUrl);
         continue;
       }
 
       // Second DNS check guard against rebinding window (only when real DNS is used and not a literal IP)
-      if (opts.dnsLookup && net.isIP(currentUrl.hostname) === 0 && !normalizeObfuscatedIpv4(currentUrl.hostname)) {
+      if (
+        opts.dnsLookup &&
+        net.isIP(currentUrl.hostname) === 0 &&
+        !normalizeObfuscatedIpv4(currentUrl.hostname)
+      ) {
         const recheck = await opts.dnsLookup(currentUrl.hostname);
         for (const rec of recheck) {
           const cls = classifyIpAddress(rec.address);
-          if (cls.kind === 'metadata' || cls.kind === 'link_local' || cls.kind === 'loopback' || (profile !== 'lan' && cls.kind === 'private_rfc1918')) {
-            throw new SafeFetchError('DNS_REBIND_BLOCKED', `DNS-rebinding észlelve (${cls.normalized}) a válasz ellenőrzésekor.`, currentUrl.hostname);
+          if (
+            cls.kind === 'metadata' ||
+            cls.kind === 'link_local' ||
+            cls.kind === 'loopback' ||
+            (profile !== 'lan' && cls.kind === 'private_rfc1918')
+          ) {
+            throw new SafeFetchError(
+              'DNS_REBIND_BLOCKED',
+              `DNS-rebinding észlelve (${cls.normalized}) a válasz ellenőrzésekor.`,
+              currentUrl.hostname
+            );
           }
         }
       }
@@ -364,15 +501,30 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
       if (opts.allowedContentTypes && opts.allowedContentTypes.length > 0) {
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         if (ct && !opts.allowedContentTypes.some((prefix) => ct.includes(prefix.toLowerCase()))) {
-          logOutboundAudit({ caller: opts.caller, host: currentUrl.hostname, profile, ok: false, statusOrCode: `BAD_CONTENT_TYPE:${ct.slice(0, 32)}`, skipAudit: opts.skipAudit });
-          throw new SafeFetchError('CONTENT_TYPE_BLOCKED', `Nem engedélyezett tartalomtípus: ${ct}`, currentUrl.hostname);
+          logOutboundAudit({
+            caller: opts.caller,
+            host: currentUrl.hostname,
+            profile,
+            ok: false,
+            statusOrCode: `BAD_CONTENT_TYPE:${ct.slice(0, 32)}`,
+            skipAudit: opts.skipAudit,
+          });
+          throw new SafeFetchError(
+            'CONTENT_TYPE_BLOCKED',
+            `Nem engedélyezett tartalomtípus: ${ct}`,
+            currentUrl.hostname
+          );
         }
       }
 
       // Streamed response byte-size enforcement
       const contentLenHeader = Number(res.headers.get('content-length') || 0);
       if (Number.isFinite(contentLenHeader) && contentLenHeader > maxBytes) {
-        throw new SafeFetchError('RESPONSE_TOO_LARGE', `A válasz meghaladja a méretkorlátot (${maxBytes} bájt).`, currentUrl.hostname);
+        throw new SafeFetchError(
+          'RESPONSE_TOO_LARGE',
+          `A válasz meghaladja a méretkorlátot (${maxBytes} bájt).`,
+          currentUrl.hostname
+        );
       }
 
       if (res.body && typeof res.body.getReader === 'function') {
@@ -386,14 +538,32 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
             total += value.byteLength;
             if (total > maxBytes) {
               await reader.cancel().catch(() => {});
-              logOutboundAudit({ caller: opts.caller, host: currentUrl.hostname, profile, ok: false, statusOrCode: 'RESPONSE_TOO_LARGE', skipAudit: opts.skipAudit });
-              throw new SafeFetchError('RESPONSE_TOO_LARGE', `A válasz stream meghaladta a méretkorlátot (${maxBytes} bájt).`, currentUrl.hostname);
+              logOutboundAudit({
+                caller: opts.caller,
+                host: currentUrl.hostname,
+                profile,
+                ok: false,
+                statusOrCode: 'RESPONSE_TOO_LARGE',
+                skipAudit: opts.skipAudit,
+              });
+              throw new SafeFetchError(
+                'RESPONSE_TOO_LARGE',
+                `A válasz stream meghaladta a méretkorlátot (${maxBytes} bájt).`,
+                currentUrl.hostname
+              );
             }
             chunks.push(value);
           }
         }
         const merged = Buffer.concat(chunks.map((c) => Buffer.from(c)));
-        logOutboundAudit({ caller: opts.caller, host: currentUrl.hostname, profile, ok: res.ok, statusOrCode: String(res.status), skipAudit: opts.skipAudit });
+        logOutboundAudit({
+          caller: opts.caller,
+          host: currentUrl.hostname,
+          profile,
+          ok: res.ok,
+          statusOrCode: String(res.status),
+          skipAudit: opts.skipAudit,
+        });
         return new Response(merged, {
           status: res.status,
           statusText: res.statusText,
@@ -401,7 +571,14 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
         });
       }
 
-      logOutboundAudit({ caller: opts.caller, host: currentUrl.hostname, profile, ok: res.ok, statusOrCode: String(res.status), skipAudit: opts.skipAudit });
+      logOutboundAudit({
+        caller: opts.caller,
+        host: currentUrl.hostname,
+        profile,
+        ok: res.ok,
+        statusOrCode: String(res.status),
+        skipAudit: opts.skipAudit,
+      });
       return res;
     }
 
@@ -412,7 +589,10 @@ export async function safeFetch(rawUrl: string | URL, opts: SafeFetchOptions = {
   }
 }
 
-export async function safeFetchText(rawUrl: string | URL, opts: SafeFetchOptions = {}): Promise<{
+export async function safeFetchText(
+  rawUrl: string | URL,
+  opts: SafeFetchOptions = {}
+): Promise<{
   ok: boolean;
   status: number;
   text: string;

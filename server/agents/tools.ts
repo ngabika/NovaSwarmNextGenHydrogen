@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "tools" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'tools' });
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -35,19 +36,9 @@ import {
 import { generateImageArtifactWithGemini } from '../providers/router';
 import { searchOfflineKnowledgePack } from '../rag/documents';
 import { runInSupervisorSandbox } from '../sandbox/supervisorSandbox';
-import {
-  evaluateRegexAndCron,
-  runCveVulnerabilityScan,
-} from '../power/devOpsStudio';
-import {
-  addCrmContact,
-  convertCurrencyLive,
-  generateQrSvg,
-} from '../power/lifeAndFinanceStudio';
-import {
-  pingClusterNodes,
-  sendWakeOnLanPacket,
-} from '../infra/networkAndCluster';
+import { evaluateRegexAndCron, runCveVulnerabilityScan } from '../power/devOpsStudio';
+import { addCrmContact, convertCurrencyLive, generateQrSvg } from '../power/lifeAndFinanceStudio';
+import { pingClusterNodes, sendWakeOnLanPacket } from '../infra/networkAndCluster';
 import {
   getExecTimeoutForCommand,
   isForbiddenAgentControlPlaneUrl,
@@ -55,10 +46,7 @@ import {
   runTrackedHostCommand,
 } from '../security/autonomyProfile';
 import { evaluateOutboundAgentUrl } from '../security/defensiveSuite';
-import {
-  notarizeDocumentHash,
-  validateSafeOutboundUrl,
-} from '../security/egressAndCrypto';
+import { notarizeDocumentHash, validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import {
   assertHostPermission,
   detectDestructiveOperation,
@@ -102,7 +90,7 @@ import {
   sanitizeSensitiveText,
   transformTextTone,
   upsertFactVault,
-} from '../power/batch8SingularityEngine';
+} from '../power/ecosystemBlueprintsEngine';
 
 export const AGENT_TOOLS_INSTRUCTION = `Eszköz-használati protokoll (párhuzamos és többlépéses eszköz-lánc):
 Ha egy művelethez valós rendszeradat, fájl, webes keresés, memória, Kanban kártya, kép, diagram, okosotthon vagy al-ágens szükséges, válaszolj egy vagy akár több <tool_call>{"name":"...","args":{...}}</tool_call> blokkal, és várd meg az eredményt!
@@ -269,14 +257,19 @@ export async function executeAgentTool(params: {
       const destructive = detectDestructiveOperation(command);
       if (shouldRequireDangerousExecApproval()) {
         const actionType = destructive.type || 'destructive_shell';
-        const actionTitle = destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
+        const actionTitle =
+          destructive.title || `Nem engedélylistás parancs futtatása (${safeCmd.reason})`;
         const req = requireDestructiveApproval(actionType, actionTitle, command, agent.name);
-        void import('../telegram/bot')
-          .then((m) => m.notifyApprovalToTelegram(req))
-          .catch(() => {});
+        void import('../telegram/bot').then((m) => m.notifyApprovalToTelegram(req)).catch(() => {});
         const msg = `Jóváhagyási sorba téve (${req.id}): ${actionTitle}`;
         return {
-          step: { tool: 'exec_shell', args: { command }, ok: false, sandboxed: false, outputPreview: msg },
+          step: {
+            tool: 'exec_shell',
+            args: { command },
+            ok: false,
+            sandboxed: false,
+            outputPreview: msg,
+          },
           observation: msg,
         };
       }
@@ -307,7 +300,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: execRes.ok,
       });
       return {
-        step: { tool: 'exec_shell', args: { command }, ok: execRes.ok, sandboxed: false, outputPreview: combined.slice(0, 240) },
+        step: {
+          tool: 'exec_shell',
+          args: { command },
+          ok: execRes.ok,
+          sandboxed: false,
+          outputPreview: combined.slice(0, 240),
+        },
         observation: combined.slice(0, 3000) || '(üres kimenet)',
       };
     }
@@ -315,7 +314,8 @@ export async function executeAgentTool(params: {
     if (toolName === 'read_file') {
       const rel = String(args.path || '').trim();
       if (!rel) throw new Error('Fájlútvonal hiányzik.');
-      if (isSandboxed) throw new Error('Elszigetelt (sandboxed) szálban a host fájlolvasás tiltva.');
+      if (isSandboxed)
+        throw new Error('Elszigetelt (sandboxed) szálban a host fájlolvasás tiltva.');
       assertHostPermission(`read_file:${rel}`, agent.id);
       const cleanRel = assertNotForbiddenModificationZone(rel);
       const abs = path.resolve(process.cwd(), cleanRel);
@@ -328,7 +328,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'read_file', args: { path: cleanRel }, ok: true, sandboxed: false, outputPreview: content.slice(0, 180) },
+        step: {
+          tool: 'read_file',
+          args: { path: cleanRel },
+          ok: true,
+          sandboxed: false,
+          outputPreview: content.slice(0, 180),
+        },
         observation: content,
       };
     }
@@ -344,7 +350,10 @@ export async function executeAgentTool(params: {
       const snap = createSecuritySnapshot(`write_file előtti mentés (${cleanRel})`, agent.id);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, content, 'utf8');
-      const wd = await runSecurityWatchdog({ snapshotId: snap.id, changeLabel: `write_file:${cleanRel}` });
+      const wd = await runSecurityWatchdog({
+        snapshotId: snap.id,
+        changeLabel: `write_file:${cleanRel}`,
+      });
       appendAuditLog({
         type: 'action',
         sourceAgentId: agent.id,
@@ -353,7 +362,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'write_file', args: { path: cleanRel }, ok: wd.healthy, sandboxed: false, outputPreview: `Written ${content.length} bytes` },
+        step: {
+          tool: 'write_file',
+          args: { path: cleanRel },
+          ok: wd.healthy,
+          sandboxed: false,
+          outputPreview: `Written ${content.length} bytes`,
+        },
         observation: `Sikeres fájlírás: ${cleanRel} (${content.length} bájt). ${wd.message}`,
       };
     }
@@ -364,7 +379,8 @@ export async function executeAgentTool(params: {
       const search = String(args.search ?? '');
       const replace = String(args.replace ?? '');
       if (!rel || !search) throw new Error('path és search paraméterek kötelezőek.');
-      if (isSandboxed) throw new Error('Elszigetelt (sandboxed) szálban a host fájlmódosítás tiltva.');
+      if (isSandboxed)
+        throw new Error('Elszigetelt (sandboxed) szálban a host fájlmódosítás tiltva.');
       assertHostPermission(`patch_file:${rel}`, agent.id);
       const cleanRel = assertNotForbiddenModificationZone(rel);
       const abs = path.resolve(process.cwd(), cleanRel);
@@ -376,7 +392,10 @@ export async function executeAgentTool(params: {
       const snap = createSecuritySnapshot(`patch_file előtti mentés (${cleanRel})`, agent.id);
       const next = original.replace(search, replace);
       fs.writeFileSync(abs, next, 'utf8');
-      const wd = await runSecurityWatchdog({ snapshotId: snap.id, changeLabel: `patch_file:${cleanRel}` });
+      const wd = await runSecurityWatchdog({
+        snapshotId: snap.id,
+        changeLabel: `patch_file:${cleanRel}`,
+      });
       appendAuditLog({
         type: 'action',
         sourceAgentId: agent.id,
@@ -385,25 +404,38 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'patch_file', args: { path: cleanRel }, ok: wd.healthy, sandboxed: false, outputPreview: `Patched ${cleanRel}` },
+        step: {
+          tool: 'patch_file',
+          args: { path: cleanRel },
+          ok: wd.healthy,
+          sandboxed: false,
+          outputPreview: `Patched ${cleanRel}`,
+        },
         observation: `Sikeres célzott fájl-patch: ${cleanRel}. ${wd.message}`,
       };
     }
 
     /** M7 + M114: Upgraded HTML->Markdown Reader with SSRF URL safety check */
     if (toolName === 'web_fetch') {
-      if (!agent.webSearchEnabled) throw new Error('Az ágens számára a webes lekérés le van tiltva.');
+      if (!agent.webSearchEnabled)
+        throw new Error('Az ágens számára a webes lekérés le van tiltva.');
       const url = String(args.url || '').trim();
       const safeUrl = validateSafeOutboundUrl(url, getState().settings.lanSubnetAllowlist);
       if (!safeUrl.safe) throw new Error(safeUrl.reason || 'Tiltott vagy érvénytelen URL.');
       const allowlistCheck = evaluateOutboundAgentUrl(url);
-      if (!allowlistCheck.allowed) throw new Error(allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.');
+      if (!allowlistCheck.allowed)
+        throw new Error(
+          allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.'
+        );
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
       const res = await __sf(url, { signal: AbortSignal.timeout(8000) });
       const html = await res.text();
       const parsed = cleanHtmlToMarkdown(html, url);
-      const linkSummary = parsed.links.slice(0, 6).map((l) => `- [${l.text}](${l.url})`).join('\n');
+      const linkSummary = parsed.links
+        .slice(0, 6)
+        .map((l) => `- [${l.text}](${l.url})`)
+        .join('\n');
       const obs = `HTTP ${res.status} (${parsed.title || url}):\n${parsed.text.slice(0, 2600)}${linkSummary ? `\n\nFőbb linkek:\n${linkSummary}` : ''}`;
       appendAuditLog({
         type: 'action',
@@ -413,20 +445,29 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'web_fetch', args: { url }, ok: res.ok, sandboxed: isSandboxed, outputPreview: parsed.text.slice(0, 180) },
+        step: {
+          tool: 'web_fetch',
+          args: { url },
+          ok: res.ok,
+          sandboxed: isSandboxed,
+          outputPreview: parsed.text.slice(0, 180),
+        },
         observation: tagUntrustedContent(`web_fetch:${url}`, obs),
       };
     }
 
     /** Ú2: Live Web Search */
     if (toolName === 'web_search') {
-      if (!agent.webSearchEnabled) throw new Error('Az ágens számára az internetes keresés le van tiltva.');
+      if (!agent.webSearchEnabled)
+        throw new Error('Az ágens számára az internetes keresés le van tiltva.');
       const query = String(args.query || '').trim();
       if (!query) throw new Error('Keresőkifejezés (query) kötelező.');
       const searchRes = await performWebSearch(query, 6);
       const obs =
         searchRes.results.length > 0
-          ? searchRes.results.map((r, i) => `${i + 1}. ${r.title}\n   URL: ${r.url}\n   ${r.snippet}`).join('\n')
+          ? searchRes.results
+              .map((r, i) => `${i + 1}. ${r.title}\n   URL: ${r.url}\n   ${r.snippet}`)
+              .join('\n')
           : searchRes.error || 'Nincs webes találat.';
       return {
         step: {
@@ -442,8 +483,10 @@ export async function executeAgentTool(params: {
 
     /** Ú1: Headless Browser Action */
     if (toolName === 'browser_action') {
-      if (!agent.webSearchEnabled) throw new Error('Webes böngészés le van tiltva ehhez az ágenshez.');
-      const action = (String(args.action || 'navigate_dom') as 'navigate_dom' | 'screenshot' | 'extract_links');
+      if (!agent.webSearchEnabled)
+        throw new Error('Webes böngészés le van tiltva ehhez az ágenshez.');
+      const action = String(args.action || 'navigate_dom') as
+        'navigate_dom' | 'screenshot' | 'extract_links';
       const url = String(args.url || '').trim();
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
@@ -454,7 +497,7 @@ export async function executeAgentTool(params: {
           args: { action, url },
           ok: bRes.ok,
           sandboxed: isSandboxed,
-          outputPreview: bRes.ok ? (bRes.title || action) : (bRes.error || 'Hiba').slice(0, 180),
+          outputPreview: bRes.ok ? bRes.title || action : (bRes.error || 'Hiba').slice(0, 180),
         },
         observation: bRes.ok
           ? `${bRes.title || url}\n${bRes.textPreview || (bRes.screenshotBase64 ? `Képernyőkép elkészült (${bRes.screenshotBase64.length} base64 char)` : 'OK')}`
@@ -465,9 +508,17 @@ export async function executeAgentTool(params: {
     if (toolName === 'memory_search') {
       const q = String(args.query || '');
       const hits = searchMemories(q, 5, { reinforce: true });
-      const out = hits.map((h) => `[${h.tier || 'warm'} | ${h.entity}] ${h.content}`).join('\n') || 'Nincs találat.';
+      const out =
+        hits.map((h) => `[${h.tier || 'warm'} | ${h.entity}] ${h.content}`).join('\n') ||
+        'Nincs találat.';
       return {
-        step: { tool: 'memory_search', args: { query: q }, ok: true, sandboxed: isSandboxed, outputPreview: `${hits.length} találat` },
+        step: {
+          tool: 'memory_search',
+          args: { query: q },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${hits.length} találat`,
+        },
         observation: out,
       };
     }
@@ -486,7 +537,13 @@ export async function executeAgentTool(params: {
         agentId: agent.id,
       });
       return {
-        step: { tool: 'memory_save', args: { entity }, ok: true, sandboxed: isSandboxed, outputPreview: saved.id },
+        step: {
+          tool: 'memory_save',
+          args: { entity },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: saved.id,
+        },
         observation: `Mentve (${saved.id}) az Obsidian vaultba (${saved.obsidianPath}).`,
       };
     }
@@ -496,8 +553,14 @@ export async function executeAgentTool(params: {
       const q = String(args.query || '').trim();
       const res = searchOfflineKnowledgePack(q);
       const parts: string[] = [];
-      if (res.memoryHits.length) parts.push(`Memóriák:\n${res.memoryHits.map((m) => `- ${m.entity}: ${m.content}`).join('\n')}`);
-      if (res.localDocHits.length) parts.push(`Dokumentumok:\n${res.localDocHits.map((d) => `- ${d.file}: ${d.excerpt}`).join('\n')}`);
+      if (res.memoryHits.length)
+        parts.push(
+          `Memóriák:\n${res.memoryHits.map((m) => `- ${m.entity}: ${m.content}`).join('\n')}`
+        );
+      if (res.localDocHits.length)
+        parts.push(
+          `Dokumentumok:\n${res.localDocHits.map((d) => `- ${d.file}: ${d.excerpt}`).join('\n')}`
+        );
       if (res.manPageExcerpt) parts.push(`Man oldal:\n${res.manPageExcerpt.slice(0, 900)}`);
       return {
         step: {
@@ -537,7 +600,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'kanban_create', args: { title }, ok: true, sandboxed: isSandboxed, outputPreview: card.id },
+        step: {
+          tool: 'kanban_create',
+          args: { title },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: card.id,
+        },
         observation: `Kanban kártya létrehozva: ${card.id} (${card.title})`,
       };
     }
@@ -563,7 +632,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'kanban_move', args: { cardId, status }, ok: true, sandboxed: isSandboxed, outputPreview: `${cardId} -> ${status}` },
+        step: {
+          tool: 'kanban_move',
+          args: { cardId, status },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${cardId} -> ${status}`,
+        },
         observation: `Kanban kártya mozgatva: ${cardId} -> ${status}`,
       };
     }
@@ -603,7 +678,13 @@ export async function executeAgentTool(params: {
         verifiedExecution: true,
       });
       return {
-        step: { tool: 'spawn_subagent', args: { name, role }, ok: true, sandboxed: isSandboxed, outputPreview: child.id },
+        step: {
+          tool: 'spawn_subagent',
+          args: { name, role },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: child.id,
+        },
         observation: `Új al-ágens létrehozva: ${child.name} (${child.id})`,
       };
     }
@@ -615,7 +696,13 @@ export async function executeAgentTool(params: {
       if (!name || !code) throw new Error('Skill név és kód kötelező.');
       const sk = createAndValidateSkill({ name, description, code, createdByAgentId: agent.id });
       return {
-        step: { tool: 'create_skill', args: { name }, ok: sk.status === 'verified', sandboxed: true, outputPreview: sk.status },
+        step: {
+          tool: 'create_skill',
+          args: { name },
+          ok: sk.status === 'verified',
+          sandboxed: true,
+          outputPreview: sk.status,
+        },
         observation: `Skill státusz: ${sk.status}\n${sk.sandboxReport}`,
       };
     }
@@ -629,17 +716,33 @@ export async function executeAgentTool(params: {
           .map((m) => `- ${m.id}: ${m.name} (${m.transport || 'http'}, status=${m.status})`)
           .join('\n');
         return {
-          step: { tool: 'mcp_list_tools', args: {}, ok: true, sandboxed: isSandboxed, outputPreview: 'MCP lista visszaadva' },
+          step: {
+            tool: 'mcp_list_tools',
+            args: {},
+            ok: true,
+            sandboxed: isSandboxed,
+            outputPreview: 'MCP lista visszaadva',
+          },
           observation: list || 'Nincs ehhez az ágenshez engedélyezett MCP szerver.',
         };
       }
       if (!isMcpAllowedForAgent(agent, mcpId)) {
-        throw new Error(`Jogosultsági korlát: ${agent.name} nem férhet hozzá ehhez az MCP szerverhez (${mcpId}).`);
+        throw new Error(
+          `Jogosultsági korlát: ${agent.name} nem férhet hozzá ehhez az MCP szerverhez (${mcpId}).`
+        );
       }
       const res = await listMcpTools(mcpId);
-      const summary = res.tools.map((t) => `- ${t.name}: ${t.description || ''}`).join('\n') || 'Nincs deklarált eszköz.';
+      const summary =
+        res.tools.map((t) => `- ${t.name}: ${t.description || ''}`).join('\n') ||
+        'Nincs deklarált eszköz.';
       return {
-        step: { tool: 'mcp_list_tools', args: { mcpId }, ok: true, sandboxed: isSandboxed, outputPreview: `${res.tools.length} eszköz` },
+        step: {
+          tool: 'mcp_list_tools',
+          args: { mcpId },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${res.tools.length} eszköz`,
+        },
         observation: `MCP [${res.mcpName}] eszközei:\n${summary}`,
       };
     }
@@ -647,10 +750,16 @@ export async function executeAgentTool(params: {
     if (toolName === 'mcp_call') {
       const mcpId = String(args.mcpId || '').trim();
       const mcpToolName = String(args.toolName || '').trim();
-      const mcpArgs = (args.args && typeof args.args === 'object' ? args.args : {}) as Record<string, unknown>;
-      if (!mcpId || !mcpToolName) throw new Error('mcpId és toolName kötelező az mcp_call eszközhöz.');
+      const mcpArgs = (args.args && typeof args.args === 'object' ? args.args : {}) as Record<
+        string,
+        unknown
+      >;
+      if (!mcpId || !mcpToolName)
+        throw new Error('mcpId és toolName kötelező az mcp_call eszközhöz.');
       if (!isMcpAllowedForAgent(agent, mcpId)) {
-        throw new Error(`Jogosultsági korlát: ${agent.name} nem hívhatja meg ezt az MCP szervert (${mcpId}).`);
+        throw new Error(
+          `Jogosultsági korlát: ${agent.name} nem hívhatja meg ezt az MCP szervert (${mcpId}).`
+        );
       }
       const outcome = await callMcpTool(mcpId, mcpToolName, mcpArgs);
       return {
@@ -672,7 +781,13 @@ export async function executeAgentTool(params: {
       if (!prompt) throw new Error('Kép prompt kötelező.');
       const art = await generateImageArtifactWithGemini({ prompt, agentId: agent.id });
       return {
-        step: { tool: 'generate_image', args: { title }, ok: true, sandboxed: isSandboxed, outputPreview: art.id },
+        step: {
+          tool: 'generate_image',
+          args: { title },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: art.id,
+        },
         observation: `Kép legenerálva és elmentve az Erőforrástárba (ID: ${art.id}, cím: ${art.title}).`,
         createdArtifactId: art.id,
       };
@@ -686,7 +801,13 @@ export async function executeAgentTool(params: {
       const res = runSandboxedCodeInterpreter({ language, code });
       const obs = `Sandbox (${language}, ${res.isolationMode}, ${res.durationMs}ms):\nSTDOUT:\n${res.stdout}\nSTDERR:\n${res.stderr}`;
       return {
-        step: { tool: 'run_code_sandbox', args: { language }, ok: res.passed, sandboxed: true, outputPreview: (res.stdout || res.stderr).slice(0, 180) },
+        step: {
+          tool: 'run_code_sandbox',
+          args: { language },
+          ok: res.passed,
+          sandboxed: true,
+          outputPreview: (res.stdout || res.stderr).slice(0, 180),
+        },
         observation: obs,
       };
     }
@@ -699,7 +820,13 @@ export async function executeAgentTool(params: {
       const unit = args.unit ? String(args.unit) : '';
       const art = buildSvgChartArtifact({ title, labels, values, unit });
       return {
-        step: { tool: 'create_svg_chart', args: { title }, ok: true, sandboxed: isSandboxed, outputPreview: art.id },
+        step: {
+          tool: 'create_svg_chart',
+          args: { title },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: art.id,
+        },
         observation: `SVG oszlopdiagram elkészült (${art.id}): ${title}`,
         createdArtifactId: art.id,
       };
@@ -714,7 +841,13 @@ export async function executeAgentTool(params: {
           ? res.states.map((s) => `${s.entity_id}: ${s.state}`).join('\n')
           : res.error || 'Home Assistant nem elérhető';
         return {
-          step: { tool: 'smart_home', args: { mode }, ok: res.ok, sandboxed: isSandboxed, outputPreview: `${res.states.length} entitás` },
+          step: {
+            tool: 'smart_home',
+            args: { mode },
+            ok: res.ok,
+            sandboxed: isSandboxed,
+            outputPreview: `${res.states.length} entitás`,
+          },
           observation: obs,
         };
       }
@@ -725,13 +858,20 @@ export async function executeAgentTool(params: {
           String(args.entityId || '')
         );
         return {
-          step: { tool: 'smart_home', args: { mode, entityId: args.entityId }, ok: res.ok, sandboxed: isSandboxed, outputPreview: res.message },
+          step: {
+            tool: 'smart_home',
+            args: { mode, entityId: args.entityId },
+            ok: res.ok,
+            sandboxed: isSandboxed,
+            outputPreview: res.message,
+          },
           observation: res.message,
         };
       }
       if (mode === 'mqtt') {
         const cfg = getState().settings;
-        if (!cfg.mqttBrokerHost) throw new Error('MQTT bróker nincs konfigurálva a Beállításokban.');
+        if (!cfg.mqttBrokerHost)
+          throw new Error('MQTT bróker nincs konfigurálva a Beállításokban.');
         const res = await publishMqttMessage(
           cfg.mqttBrokerHost,
           cfg.mqttBrokerPort || 1883,
@@ -739,7 +879,13 @@ export async function executeAgentTool(params: {
           String(args.payload || 'ping')
         );
         return {
-          step: { tool: 'smart_home', args: { mode, topic: args.topic }, ok: res.ok, sandboxed: isSandboxed, outputPreview: res.message },
+          step: {
+            tool: 'smart_home',
+            args: { mode, topic: args.topic },
+            ok: res.ok,
+            sandboxed: isSandboxed,
+            outputPreview: res.message,
+          },
           observation: res.message,
         };
       }
@@ -753,7 +899,13 @@ export async function executeAgentTool(params: {
       const command = String(args.command || 'uptime').trim();
       const res = executeSshProfileCommand(profileId, command);
       return {
-        step: { tool: 'ssh_exec', args: { profileId, command }, ok: res.ok, sandboxed: false, outputPreview: res.output.slice(0, 180) },
+        step: {
+          tool: 'ssh_exec',
+          args: { profileId, command },
+          ok: res.ok,
+          sandboxed: false,
+          outputPreview: res.output.slice(0, 180),
+        },
         observation: res.output,
       };
     }
@@ -765,7 +917,13 @@ export async function executeAgentTool(params: {
       if (!host) throw new Error('host kötelező a check_ssl eszközhöz.');
       const res = await checkSslCertificate(host, port);
       return {
-        step: { tool: 'check_ssl', args: { host, port }, ok: !res.error, sandboxed: isSandboxed, outputPreview: res.error || `${res.daysRemaining} nap` },
+        step: {
+          tool: 'check_ssl',
+          args: { host, port },
+          ok: !res.error,
+          sandboxed: isSandboxed,
+          outputPreview: res.error || `${res.daysRemaining} nap`,
+        },
         observation: res.error
           ? `SSL hiba (${host}): ${res.error}`
           : `SSL OK (${host}:${port}): Kibocsátó=${res.issuer}, Lejárat=${res.expiresAt}, Hátralévő napok=${res.daysRemaining}`,
@@ -783,40 +941,59 @@ export async function executeAgentTool(params: {
         startAt,
         notes,
         reminderMinutes: Number(args.reminderMinutes ?? 15),
-        hasUntrustedContext: isSandboxed || /\[UNTRUSTED|ignore\s+(all\s+)?previous/i.test(`${title} ${notes || ''}`),
+        hasUntrustedContext:
+          isSandboxed || /\[UNTRUSTED|ignore\s+(all\s+)?previous/i.test(`${title} ${notes || ''}`),
       });
       if (!out.ok || !out.event) {
         throw new Error(out.message);
       }
       return {
-        step: { tool: 'schedule_reminder', args: { title, startAt }, ok: true, sandboxed: isSandboxed, outputPreview: out.event.id },
+        step: {
+          tool: 'schedule_reminder',
+          args: { title, startAt },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: out.event.id,
+        },
         observation: `Naptár emlékeztető rögzítve: ${out.event.title} (${out.event.startAt})`,
       };
     }
 
     /** Ú31: Deep Research Tool */
     if (toolName === 'deep_research') {
-      if (!agent.webSearchEnabled) throw new Error('Webes kutatás le van tiltva ehhez az ágenshez.');
+      if (!agent.webSearchEnabled)
+        throw new Error('Webes kutatás le van tiltva ehhez az ágenshez.');
       const query = String(args.query || '').trim();
       if (!query) throw new Error('query paraméter kötelező.');
       const report = await runDeepResearch(query);
       return {
-        step: { tool: 'deep_research', args: { query }, ok: true, sandboxed: isSandboxed, outputPreview: `${report.sources.length} forrás` },
+        step: {
+          tool: 'deep_research',
+          args: { query },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${report.sources.length} forrás`,
+        },
         observation: report.summaryMarkdown.slice(0, 3500),
       };
     }
 
     /** Ú32 + M114: HTTP / REST API Tool with SSRF check */
     if (toolName === 'http_request') {
-      if (!agent.webSearchEnabled) throw new Error('Külső HTTP kérés le van tiltva ehhez az ágenshez.');
+      if (!agent.webSearchEnabled)
+        throw new Error('Külső HTTP kérés le van tiltva ehhez az ágenshez.');
       const url = String(args.url || '').trim();
       const safeUrl = validateSafeOutboundUrl(url, getState().settings.lanSubnetAllowlist);
       if (!safeUrl.safe) throw new Error(safeUrl.reason || 'Tiltott URL.');
       const allowlistCheck = evaluateOutboundAgentUrl(url);
-      if (!allowlistCheck.allowed) throw new Error(allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.');
+      if (!allowlistCheck.allowed)
+        throw new Error(
+          allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.'
+        );
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
-      const method = (String(args.method || 'GET').toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE');
+      const method = String(args.method || 'GET').toUpperCase() as
+        'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
       const res = await executeApiStudioRequest({
         name: `Agent HTTP: ${url.slice(0, 30)}`,
         method,
@@ -826,8 +1003,17 @@ export async function executeAgentTool(params: {
         save: false,
       });
       return {
-        step: { tool: 'http_request', args: { method, url }, ok: res.status < 400, sandboxed: isSandboxed, outputPreview: `HTTP ${res.status} (${res.latencyMs}ms)` },
-        observation: tagUntrustedContent(`http:${url}`, `HTTP ${res.status} (${res.latencyMs}ms):\n${res.responseBody.slice(0, 3000)}`),
+        step: {
+          tool: 'http_request',
+          args: { method, url },
+          ok: res.status < 400,
+          sandboxed: isSandboxed,
+          outputPreview: `HTTP ${res.status} (${res.latencyMs}ms)`,
+        },
+        observation: tagUntrustedContent(
+          `http:${url}`,
+          `HTTP ${res.status} (${res.latencyMs}ms):\n${res.responseBody.slice(0, 3000)}`
+        ),
       };
     }
 
@@ -841,8 +1027,16 @@ export async function executeAgentTool(params: {
         sql: String(args.sql || ''),
       });
       return {
-        step: { tool: 'db_query', args: { sql: args.sql }, ok: res.ok, sandboxed: false, outputPreview: res.ok ? `${res.rowCount} sor` : res.error || 'hiba' },
-        observation: res.ok ? JSON.stringify(res.rows.slice(0, 20), null, 2) : `DB hiba: ${res.error}`,
+        step: {
+          tool: 'db_query',
+          args: { sql: args.sql },
+          ok: res.ok,
+          sandboxed: false,
+          outputPreview: res.ok ? `${res.rowCount} sor` : res.error || 'hiba',
+        },
+        observation: res.ok
+          ? JSON.stringify(res.rows.slice(0, 20), null, 2)
+          : `DB hiba: ${res.error}`,
       };
     }
 
@@ -851,7 +1045,13 @@ export async function executeAgentTool(params: {
       const loc = args.location ? String(args.location) : undefined;
       const w = await fetchOpenMeteoWeather(loc);
       return {
-        step: { tool: 'weather', args: { location: w.location }, ok: w.ok, sandboxed: isSandboxed, outputPreview: w.ok ? `${w.temperatureC}°C ${w.condition}` : w.error || 'hiba' },
+        step: {
+          tool: 'weather',
+          args: { location: w.location },
+          ok: w.ok,
+          sandboxed: isSandboxed,
+          outputPreview: w.ok ? `${w.temperatureC}°C ${w.condition}` : w.error || 'hiba',
+        },
         observation: w.ok
           ? `${w.location}: ${w.temperatureC}°C, ${w.condition}, szél ${w.windKmh} km/h (napi min/max: ${w.dailyMinC}°C / ${w.dailyMaxC}°C)`
           : `Időjárás hiba: ${w.error}`,
@@ -864,7 +1064,13 @@ export async function executeAgentTool(params: {
       const broadcastIp = args.broadcastIp ? String(args.broadcastIp) : '255.255.255.255';
       const wol = await sendWakeOnLanPacket(mac, broadcastIp);
       return {
-        step: { tool: 'wake_on_lan', args: { mac, broadcastIp }, ok: wol.ok, sandboxed: isSandboxed, outputPreview: wol.message },
+        step: {
+          tool: 'wake_on_lan',
+          args: { mac, broadcastIp },
+          ok: wol.ok,
+          sandboxed: isSandboxed,
+          outputPreview: wol.message,
+        },
         observation: wol.message,
       };
     }
@@ -878,7 +1084,13 @@ export async function executeAgentTool(params: {
         naturalCronText: args.naturalCronText ? String(args.naturalCronText) : undefined,
       });
       return {
-        step: { tool: 'regex_cron_tool', args, ok: true, sandboxed: isSandboxed, outputPreview: JSON.stringify(out).slice(0, 180) },
+        step: {
+          tool: 'regex_cron_tool',
+          args,
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: JSON.stringify(out).slice(0, 180),
+        },
         observation: JSON.stringify(out, null, 2),
       };
     }
@@ -899,7 +1111,13 @@ export async function executeAgentTool(params: {
         });
       });
       return {
-        step: { tool: 'qr_generate', args: { text }, ok: true, sandboxed: isSandboxed, outputPreview: artId },
+        step: {
+          tool: 'qr_generate',
+          args: { text },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: artId,
+        },
         observation: `SVG QR-kód elkészült (${artId}).`,
         createdArtifactId: artId,
       };
@@ -915,13 +1133,28 @@ export async function executeAgentTool(params: {
           notes: args.notes ? String(args.notes) : undefined,
         });
         return {
-          step: { tool: 'crm_contact', args: { action }, ok: true, sandboxed: isSandboxed, outputPreview: contact.id },
+          step: {
+            tool: 'crm_contact',
+            args: { action },
+            ok: true,
+            sandboxed: isSandboxed,
+            outputPreview: contact.id,
+          },
           observation: `CRM kapcsolat mentve: ${contact.name} (${contact.id})`,
         };
       }
-      const list = getState().crmContacts.slice(0, 15).map((c) => `- ${c.name} (${c.relation}) ${c.email || ''}`).join('\n');
+      const list = getState()
+        .crmContacts.slice(0, 15)
+        .map((c) => `- ${c.name} (${c.relation}) ${c.email || ''}`)
+        .join('\n');
       return {
-        step: { tool: 'crm_contact', args: { action }, ok: true, sandboxed: isSandboxed, outputPreview: `${getState().crmContacts.length} kapcsolat` },
+        step: {
+          tool: 'crm_contact',
+          args: { action },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${getState().crmContacts.length} kapcsolat`,
+        },
         observation: list || 'A CRM névjegyzék üres.',
       };
     }
@@ -929,8 +1162,17 @@ export async function executeAgentTool(params: {
     if (toolName === 'cve_check') {
       const scan = await runCveVulnerabilityScan();
       return {
-        step: { tool: 'cve_check', args: {}, ok: scan.ok, sandboxed: isSandboxed, outputPreview: scan.summary },
-        observation: `${scan.summary}\n${scan.vulnerabilities.slice(0, 10).map((v) => `- [${v.severity}] ${v.name}: ${v.title}`).join('\n')}`,
+        step: {
+          tool: 'cve_check',
+          args: {},
+          ok: scan.ok,
+          sandboxed: isSandboxed,
+          outputPreview: scan.summary,
+        },
+        observation: `${scan.summary}\n${scan.vulnerabilities
+          .slice(0, 10)
+          .map((v) => `- [${v.severity}] ${v.name}: ${v.title}`)
+          .join('\n')}`,
       };
     }
 
@@ -941,7 +1183,13 @@ export async function executeAgentTool(params: {
         String(args.to || 'HUF')
       );
       return {
-        step: { tool: 'finance_fx_convert', args, ok: fx.ok, sandboxed: isSandboxed, outputPreview: `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to}` },
+        step: {
+          tool: 'finance_fx_convert',
+          args,
+          ok: fx.ok,
+          sandboxed: isSandboxed,
+          outputPreview: `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to}`,
+        },
         observation: `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to} (árfolyam: ${fx.rate}, forrás: ${fx.source})`,
       };
     }
@@ -951,16 +1199,31 @@ export async function executeAgentTool(params: {
       const content = String(args.content || '');
       const rec = notarizeDocumentHash({ fileName: title, textContent: content });
       return {
-        step: { tool: 'hash_notarize', args: { title }, ok: true, sandboxed: isSandboxed, outputPreview: rec.sha256.slice(0, 16) },
+        step: {
+          tool: 'hash_notarize',
+          args: { title },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: rec.sha256.slice(0, 16),
+        },
         observation: `Közjegyzői SHA-256 lenyomat rögzítve (${title}): ${rec.sha256}`,
       };
     }
 
     if (toolName === 'cluster_status') {
       const nodes = await pingClusterNodes();
-      const summary = nodes.map((n) => `- ${n.name} (${n.role}): ${n.status} (${n.latencyMs ?? '-'}ms)`).join('\n') || 'Nincs regisztrált fürt csomópont.';
+      const summary =
+        nodes
+          .map((n) => `- ${n.name} (${n.role}): ${n.status} (${n.latencyMs ?? '-'}ms)`)
+          .join('\n') || 'Nincs regisztrált fürt csomópont.';
       return {
-        step: { tool: 'cluster_status', args: {}, ok: true, sandboxed: isSandboxed, outputPreview: `${nodes.length} csomópont` },
+        step: {
+          tool: 'cluster_status',
+          args: {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${nodes.length} csomópont`,
+        },
         observation: summary,
       };
     }
@@ -971,15 +1234,25 @@ export async function executeAgentTool(params: {
       if (mode === 'decision_matrix') {
         payload = evaluateDecisionMatrix({
           title: String(args.title || 'Döntési Mátrix'),
-          criteria: Array.isArray(args.criteria) ? (args.criteria as Array<{ name: string; weight: number }>) : [{ name: 'Érték', weight: 1 }],
-          options: Array.isArray(args.options) ? (args.options as Array<{ name: string; scores: number[] }>) : [{ name: 'A', scores: [7] }, { name: 'B', scores: [5] }],
+          criteria: Array.isArray(args.criteria)
+            ? (args.criteria as Array<{ name: string; weight: number }>)
+            : [{ name: 'Érték', weight: 1 }],
+          options: Array.isArray(args.options)
+            ? (args.options as Array<{ name: string; scores: number[] }>)
+            : [
+                { name: 'A', scores: [7] },
+                { name: 'B', scores: [5] },
+              ],
         });
       } else if (mode === 'scenario') {
         payload = runScenarioSimulation(String(args.topic || args.text || 'Projekt bevezetés'));
       } else if (mode === 'redteam') {
         payload = runRedTeamCritique(String(args.proposal || args.text || ''));
       } else if (mode === 'meeting_extract') {
-        payload = processMeetingNotes(String(args.title || 'Megbeszélés'), String(args.notes || args.text || ''));
+        payload = processMeetingNotes(
+          String(args.title || 'Megbeszélés'),
+          String(args.notes || args.text || '')
+        );
       } else if (mode === 'sql_audit') {
         payload = auditSqlQuery(String(args.sql || args.text || ''));
       } else if (mode === 'infra_lint') {
@@ -992,20 +1265,28 @@ export async function executeAgentTool(params: {
           principal: Number(args.principal || 100000),
           annualRatePct: args.annualRatePct !== undefined ? Number(args.annualRatePct) : undefined,
           years: args.years !== undefined ? Number(args.years) : undefined,
-          monthlyContribution: args.monthlyContribution !== undefined ? Number(args.monthlyContribution) : undefined,
+          monthlyContribution:
+            args.monthlyContribution !== undefined ? Number(args.monthlyContribution) : undefined,
           vatRatePct: args.vatRatePct !== undefined ? Number(args.vatRatePct) : undefined,
         });
       } else if (mode === 'unit_convert') {
-        payload = convertUnitsAndTimezones(Number(args.value || 1), String(args.from || 'km'), String(args.to || 'm'));
+        payload = convertUnitsAndTimezones(
+          Number(args.value || 1),
+          String(args.from || 'km'),
+          String(args.to || 'm')
+        );
       } else if (mode === 'tone_rewrite') {
         payload = transformTextTone(
           String(args.text || ''),
-          (args.targetTone as 'formal' | 'casual' | 'assertive' | 'empathetic' | 'bullet_executive') || 'formal'
+          (args.targetTone as
+            'formal' | 'casual' | 'assertive' | 'empathetic' | 'bullet_executive') || 'formal'
         );
       } else if (mode === 'blueprint') {
         payload = generateArchitectureBlueprint(
           String(args.name || 'Architektúra'),
-          (args.pattern as 'microservices' | 'iot_edge' | 'rag_pipeline' | 'event_driven' | 'monolith_sqlite') || 'monolith_sqlite'
+          (args.pattern as
+            'microservices' | 'iot_edge' | 'rag_pipeline' | 'event_driven' | 'monolith_sqlite') ||
+            'monolith_sqlite'
         );
       } else if (mode === 'fact_save') {
         payload = upsertFactVault({
@@ -1022,16 +1303,27 @@ export async function executeAgentTool(params: {
       }
       const rendered = JSON.stringify(payload, null, 2);
       return {
-        step: { tool: 'omni_toolkit', args: { mode }, ok: true, sandboxed: isSandboxed, outputPreview: `${mode}: ${rendered.slice(0, 120)}` },
+        step: {
+          tool: 'omni_toolkit',
+          args: { mode },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${mode}: ${rendered.slice(0, 120)}`,
+        },
         observation: rendered.slice(0, 3500),
       };
     }
 
     if (toolName === 'settings_admin') {
       if (isSandboxed) throw new Error('Elszigetelt szálban a settings_admin eszköz tiltva.');
-      const patch = (args.patch && typeof args.patch === 'object' ? args.patch : {}) as Record<string, unknown>;
+      const patch = (args.patch && typeof args.patch === 'object' ? args.patch : {}) as Record<
+        string,
+        unknown
+      >;
       const reason = String(args.reason || 'Autonóm konfigurációs igazítás');
-      const rejected = Array.isArray(args.rejectedAlternatives) ? args.rejectedAlternatives.map(String) : undefined;
+      const rejected = Array.isArray(args.rejectedAlternatives)
+        ? args.rejectedAlternatives.map(String)
+        : undefined;
       const res = await applyAgentSettingsAdmin({
         agentId: agent.id,
         agentName: agent.name,
@@ -1041,7 +1333,13 @@ export async function executeAgentTool(params: {
         hasUntrustedContext,
       });
       return {
-        step: { tool: 'settings_admin', args: { changedKeys: res.changedKeys }, ok: res.ok, sandboxed: false, outputPreview: res.message.slice(0, 180) },
+        step: {
+          tool: 'settings_admin',
+          args: { changedKeys: res.changedKeys },
+          ok: res.ok,
+          sandboxed: false,
+          outputPreview: res.message.slice(0, 180),
+        },
         observation: res.message,
       };
     }
@@ -1052,10 +1350,19 @@ export async function executeAgentTool(params: {
       const res = await discoverLanDevicesSafe({ targets });
       const summary = res.devices
         .slice(0, 20)
-        .map((d) => `- [${d.id}] ${d.ip} (${d.mac}) · ${d.vendor} · ${d.adapterType} · portok: ${d.openPorts.join(',') || '-'}`)
+        .map(
+          (d) =>
+            `- [${d.id}] ${d.ip} (${d.mac}) · ${d.vendor} · ${d.adapterType} · portok: ${d.openPorts.join(',') || '-'}`
+        )
         .join('\n');
       return {
-        step: { tool: 'lan_discover', args: { targets }, ok: true, sandboxed: false, outputPreview: `${res.discoveredCount} eszköz (${res.newDevicesCount} új)` },
+        step: {
+          tool: 'lan_discover',
+          args: { targets },
+          ok: true,
+          sandboxed: false,
+          outputPreview: `${res.discoveredCount} eszköz (${res.newDevicesCount} új)`,
+        },
         observation: `LAN felderítés kész: ${res.discoveredCount} eszköz (${res.newDevicesCount} új).\n${summary}`,
       };
     }
@@ -1063,9 +1370,13 @@ export async function executeAgentTool(params: {
     if (toolName === 'device_control') {
       if (isSandboxed) throw new Error('Elszigetelt szálban a LAN eszközvezérlés tiltva.');
       const deviceId = String(args.deviceId || '').trim();
-      const mode = (args.mode === 'read' || args.mode === 'act' ? args.mode : 'status') as 'status' | 'read' | 'act';
+      const mode = (args.mode === 'read' || args.mode === 'act' ? args.mode : 'status') as
+        'status' | 'read' | 'act';
       const action = args.action ? String(args.action) : undefined;
-      const actionParams = args.params && typeof args.params === 'object' ? (args.params as Record<string, unknown>) : {};
+      const actionParams =
+        args.params && typeof args.params === 'object'
+          ? (args.params as Record<string, unknown>)
+          : {};
       const res = await executeDeviceControl({
         deviceId,
         mode,
@@ -1075,22 +1386,40 @@ export async function executeAgentTool(params: {
         hasUntrustedContext,
       });
       return {
-        step: { tool: 'device_control', args: { deviceId, mode, action }, ok: res.ok, sandboxed: false, outputPreview: res.message.slice(0, 180) },
+        step: {
+          tool: 'device_control',
+          args: { deviceId, mode, action },
+          ok: res.ok,
+          sandboxed: false,
+          outputPreview: res.message.slice(0, 180),
+        },
         observation: res.message,
       };
     }
 
     if (toolName === 'decision_log') {
-      const q = String(args.query || '').trim().toLowerCase();
+      const q = String(args.query || '')
+        .trim()
+        .toLowerCase();
       const limit = Math.min(30, Math.max(1, Number(args.limit || 10)));
       const matches = (getState().autonomyDecisions || [])
-        .filter((d) => !q || d.decision.toLowerCase().includes(q) || d.rationale.toLowerCase().includes(q))
+        .filter(
+          (d) => !q || d.decision.toLowerCase().includes(q) || d.rationale.toLowerCase().includes(q)
+        )
         .slice(0, limit);
       const rendered = matches
-        .map((d) => `[${d.createdAt}] (${d.category}/${d.outcome}) ${d.decision} — Ok: ${d.rationale}`)
+        .map(
+          (d) => `[${d.createdAt}] (${d.category}/${d.outcome}) ${d.decision} — Ok: ${d.rationale}`
+        )
         .join('\n');
       return {
-        step: { tool: 'decision_log', args: { query: q, limit }, ok: true, sandboxed: isSandboxed, outputPreview: `${matches.length} döntés` },
+        step: {
+          tool: 'decision_log',
+          args: { query: q, limit },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${matches.length} döntés`,
+        },
         observation: rendered || 'Nincs találat az autonóm döntési naplóban.',
       };
     }
@@ -1101,7 +1430,13 @@ export async function executeAgentTool(params: {
     if (dynDef) {
       const out = await executeDynamicTool(dynDef, args);
       return {
-        step: { tool: toolName, args, ok: out.ok, sandboxed: dynDef.kind === 'sandbox_js', outputPreview: out.output.slice(0, 180) },
+        step: {
+          tool: toolName,
+          args,
+          ok: out.ok,
+          sandboxed: dynDef.kind === 'sandbox_js',
+          outputPreview: out.output.slice(0, 180),
+        },
         observation: out.output.slice(0, 3500),
       };
     }
@@ -1110,7 +1445,13 @@ export async function executeAgentTool(params: {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return {
-      step: { tool: toolName, args, ok: false, sandboxed: isSandboxed, outputPreview: msg.slice(0, 200) },
+      step: {
+        tool: toolName,
+        args,
+        ok: false,
+        sandboxed: isSandboxed,
+        outputPreview: msg.slice(0, 200),
+      },
       observation: `HIBA (${toolName}): ${msg}`,
     };
   }

@@ -1,6 +1,7 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "devOpsStudio" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'devOpsStudio' });
 
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,8 +22,21 @@ export interface RepoXRayReport {
 /** Ú72: AST / import tree & file metrics X-Ray */
 export function scanRepoXRay(rootSubdir = ''): RepoXRayReport {
   const base = path.resolve(process.cwd(), rootSubdir.replace(/^\/+/, ''));
-  const ignoreDirs = new Set(['node_modules', '.git', 'dist', 'backups', 'artifacts', '.playwright-cli']);
-  const files: Array<{ rel: string; lines: number; bytes: number; ext: string; imports: string[] }> = [];
+  const ignoreDirs = new Set([
+    'node_modules',
+    '.git',
+    'dist',
+    'backups',
+    'artifacts',
+    '.playwright-cli',
+  ]);
+  const files: Array<{
+    rel: string;
+    lines: number;
+    bytes: number;
+    ext: string;
+    imports: string[];
+  }> = [];
 
   const walk = (dir: string) => {
     if (!fs.existsSync(dir)) return;
@@ -64,8 +78,12 @@ export function scanRepoXRay(rootSubdir = ''): RepoXRayReport {
   for (const f of files.slice(0, 30)) {
     const srcNode = f.rel.replace(/[^a-zA-Z0-9_]/g, '_');
     for (const imp of f.imports.slice(0, 4)) {
-      const resolved = path.normalize(path.join(path.dirname(f.rel), imp)).replace(/[^a-zA-Z0-9_]/g, '_');
-      edges.push(`  ${srcNode}["${path.basename(f.rel)}"] --> ${resolved}["${path.basename(imp)}"]`);
+      const resolved = path
+        .normalize(path.join(path.dirname(f.rel), imp))
+        .replace(/[^a-zA-Z0-9_]/g, '_');
+      edges.push(
+        `  ${srcNode}["${path.basename(f.rel)}"] --> ${resolved}["${path.basename(imp)}"]`
+      );
     }
   }
 
@@ -82,14 +100,26 @@ export function scanRepoXRay(rootSubdir = ''): RepoXRayReport {
 export async function runCveVulnerabilityScan(): Promise<{
   ok: boolean;
   packageCount: number;
-  vulnerabilities: Array<{ name: string; severity: string; title: string; source: 'npm_audit' | 'osv' }>;
+  vulnerabilities: Array<{
+    name: string;
+    severity: string;
+    title: string;
+    source: 'npm_audit' | 'osv';
+  }>;
   summary: string;
 }> {
-  const vulnerabilities: Array<{ name: string; severity: string; title: string; source: 'npm_audit' | 'osv' }> = [];
+  const vulnerabilities: Array<{
+    name: string;
+    severity: string;
+    title: string;
+    source: 'npm_audit' | 'osv';
+  }> = [];
   let pkgCount = 0;
 
   try {
-    const pkgJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+    const pkgJson = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')
+    ) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
@@ -98,14 +128,24 @@ export async function runCveVulnerabilityScan(): Promise<{
 
     // 1. Try npm audit --json
     try {
-      const raw = execSync('npm audit --json', { cwd: process.cwd(), encoding: 'utf8', timeout: 15000 });
+      const raw = execSync('npm audit --json', {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        timeout: 15000,
+      });
       const parsed = JSON.parse(raw) as {
-        vulnerabilities?: Record<string, { severity?: string; via?: Array<string | { title?: string }> }>;
+        vulnerabilities?: Record<
+          string,
+          { severity?: string; via?: Array<string | { title?: string }> }
+        >;
       };
       if (parsed.vulnerabilities) {
         for (const [name, info] of Object.entries(parsed.vulnerabilities)) {
           const viaTitle = Array.isArray(info.via)
-            ? info.via.map((v) => (typeof v === 'string' ? v : v.title || '')).filter(Boolean).join('; ')
+            ? info.via
+                .map((v) => (typeof v === 'string' ? v : v.title || ''))
+                .filter(Boolean)
+                .join('; ')
             : '';
           vulnerabilities.push({
             name,
@@ -120,14 +160,20 @@ export async function runCveVulnerabilityScan(): Promise<{
       if (stdout && stdout.trim().startsWith('{')) {
         try {
           const parsed = JSON.parse(stdout) as {
-            vulnerabilities?: Record<string, { severity?: string; via?: Array<string | { title?: string }> }>;
+            vulnerabilities?: Record<
+              string,
+              { severity?: string; via?: Array<string | { title?: string }> }
+            >;
           };
           for (const [name, info] of Object.entries(parsed.vulnerabilities || {})) {
             vulnerabilities.push({
               name,
               severity: info.severity || 'moderate',
               title: Array.isArray(info.via)
-                ? info.via.map((v) => (typeof v === 'string' ? v : v.title || '')).filter(Boolean).join('; ')
+                ? info.via
+                    .map((v) => (typeof v === 'string' ? v : v.title || ''))
+                    .filter(Boolean)
+                    .join('; ')
                 : 'Audit találat',
               source: 'npm_audit',
             });
@@ -296,7 +342,8 @@ export function evaluateRegexAndCron(params: {
 /** Ú77: SQL DDL / Entity -> Mermaid ER Diagram Generator */
 export function generateSqlErMermaid(sqlOrSchemaText: string): { mermaid: string; tables: number } {
   const lines: string[] = ['erDiagram'];
-  const tableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"']?(\w+)[`"']?\s*\(([\s\S]*?)\);/gi;
+  const tableRegex =
+    /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"']?(\w+)[`"']?\s*\(([\s\S]*?)\);/gi;
   let m: RegExpExecArray | null;
   let tables = 0;
 
@@ -305,10 +352,15 @@ export function generateSqlErMermaid(sqlOrSchemaText: string): { mermaid: string
     const tbl = m[1];
     const body = m[2];
     lines.push(`  ${tbl} {`);
-    const cols = body.split(',').map((c) => c.trim()).filter(Boolean);
+    const cols = body
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
     for (const col of cols) {
       if (/^(PRIMARY|FOREIGN|UNIQUE|CONSTRAINT|KEY)\b/i.test(col)) {
-        const fk = col.match(/FOREIGN\s+KEY\s*\(\s*[`"']?(\w+)[`"']?\s*\)\s+REFERENCES\s+[`"']?(\w+)/i);
+        const fk = col.match(
+          /FOREIGN\s+KEY\s*\(\s*[`"']?(\w+)[`"']?\s*\)\s+REFERENCES\s+[`"']?(\w+)/i
+        );
         if (fk) lines.push(`  }`);
         continue;
       }
@@ -417,7 +469,8 @@ export async function runHttpLoadTest(params: {
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
   const durationMs = Math.max(1, Date.now() - tStart);
   const sorted = [...latencies].sort((a, b) => a - b);
-  const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))] ?? 0;
+  const pct = (p: number) =>
+    sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))] ?? 0;
   const sum = sorted.reduce((acc, v) => acc + v, 0);
 
   return {
@@ -439,9 +492,15 @@ export async function runHttpLoadTest(params: {
 }
 
 /** Ú79: Git Changelog & Release Notes Generator */
-export function generateGitChangelog(limit = 30): { ok: boolean; markdown: string; commitCount: number } {
+export function generateGitChangelog(limit = 30): {
+  ok: boolean;
+  markdown: string;
+  commitCount: number;
+} {
   if (!fs.existsSync(path.join(process.cwd(), '.git'))) {
-    const recentKanban = getState().kanban.filter((c) => c.status === 'done').slice(0, 10);
+    const recentKanban = getState()
+      .kanban.filter((c) => c.status === 'done')
+      .slice(0, 10);
     const md = [
       `# NovaSwarm Kiadási Összefoglaló`,
       `_Megjegyzés: .git tároló nem elérhető ebben a könyvtárban; elkészült Kanban feladatokból generálva._`,
@@ -452,29 +511,45 @@ export function generateGitChangelog(limit = 30): { ok: boolean; markdown: strin
   }
 
   try {
-    const raw = execSync(`git log -n ${Math.min(100, Math.max(5, limit))} --pretty=format:"%h|%ad|%an|%s" --date=short`, {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-    });
-    const rows = raw.split('\n').filter(Boolean).map((line) => {
-      const [hash, date, author, ...msg] = line.split('|');
-      return { hash, date, author, subject: msg.join('|') };
-    });
+    const raw = execSync(
+      `git log -n ${Math.min(100, Math.max(5, limit))} --pretty=format:"%h|%ad|%an|%s" --date=short`,
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+      }
+    );
+    const rows = raw
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [hash, date, author, ...msg] = line.split('|');
+        return { hash, date, author, subject: msg.join('|') };
+      });
     const features = rows.filter((r) => /^(feat|add|új)/i.test(r.subject));
     const fixes = rows.filter((r) => /^(fix|jav|bug|hotfix)/i.test(r.subject));
     const other = rows.filter((r) => !features.includes(r) && !fixes.includes(r));
 
     const md = [
       `# Changelog (${rows.length} commit)`,
-      features.length ? `\n## Újdonságok\n${features.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}` : '',
-      fixes.length ? `\n## Hibajavítások\n${fixes.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}` : '',
-      other.length ? `\n## Egyéb változások\n${other.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}` : '',
+      features.length
+        ? `\n## Újdonságok\n${features.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}`
+        : '',
+      fixes.length
+        ? `\n## Hibajavítások\n${fixes.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}`
+        : '',
+      other.length
+        ? `\n## Egyéb változások\n${other.map((f) => `- \`${f.hash}\` ${f.subject} (${f.date})`).join('\n')}`
+        : '',
     ]
       .filter(Boolean)
       .join('\n');
     return { ok: true, markdown: md, commitCount: rows.length };
   } catch (err) {
-    return { ok: false, markdown: `Git log hiba: ${err instanceof Error ? err.message : String(err)}`, commitCount: 0 };
+    return {
+      ok: false,
+      markdown: `Git log hiba: ${err instanceof Error ? err.message : String(err)}`,
+      commitCount: 0,
+    };
   }
 }
 
@@ -484,7 +559,10 @@ export function auditDockerfileContent(dockerfileText: string): {
   findings: Array<{ severity: 'high' | 'medium' | 'low'; issue: string; fix: string }>;
 } {
   const findings: Array<{ severity: 'high' | 'medium' | 'low'; issue: string; fix: string }> = [];
-  if (/FROM\s+[^\s:]+:latest\b/i.test(dockerfileText) || /FROM\s+[^\s:]+\s*$/im.test(dockerfileText)) {
+  if (
+    /FROM\s+[^\s:]+:latest\b/i.test(dockerfileText) ||
+    /FROM\s+[^\s:]+\s*$/im.test(dockerfileText)
+  ) {
     findings.push({
       severity: 'medium',
       issue: 'A FROM utasítás `:latest` vagy verzió nélküli taget használ.',
@@ -512,7 +590,10 @@ export function auditDockerfileContent(dockerfileText: string): {
       fix: 'Használj runtime `.env` fájlt vagy Docker secrets mechanizmust.',
     });
   }
-  if (/apt-get\s+install/i.test(dockerfileText) && !/--no-install-recommends/i.test(dockerfileText)) {
+  if (
+    /apt-get\s+install/i.test(dockerfileText) &&
+    !/--no-install-recommends/i.test(dockerfileText)
+  ) {
     findings.push({
       severity: 'low',
       issue: 'Az `apt-get install` felesleges ajánlott csomagokat húzhat be.',
@@ -520,7 +601,10 @@ export function auditDockerfileContent(dockerfileText: string): {
     });
   }
 
-  const penalty = findings.reduce((acc, f) => acc + (f.severity === 'high' ? 25 : f.severity === 'medium' ? 15 : 8), 0);
+  const penalty = findings.reduce(
+    (acc, f) => acc + (f.severity === 'high' ? 25 : f.severity === 'medium' ? 15 : 8),
+    0
+  );
   return { score: Math.max(10, 100 - penalty), findings };
 }
 
@@ -537,7 +621,14 @@ export async function runUiSeoAudit(url: string): Promise<{
 }> {
   const safe = validateSafeOutboundUrl(url, getState().settings.lanSubnetAllowlist);
   if (!safe.safe) {
-    return { ok: false, url, seoScore: 0, h1Count: 0, linkCount: 0, warnings: [safe.reason || 'Tiltott URL'] };
+    return {
+      ok: false,
+      url,
+      seoScore: 0,
+      h1Count: 0,
+      linkCount: 0,
+      warnings: [safe.reason || 'Tiltott URL'],
+    };
   }
 
   const warnings: string[] = [];
@@ -559,7 +650,8 @@ export async function runUiSeoAudit(url: string): Promise<{
 
   title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || '';
   const metaDescription =
-    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)?.[1]?.trim() || '';
+    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)?.[1]?.trim() ||
+    '';
   const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
   const imgWithoutAlt = (html.match(/<img(?![^>]*alt=)[^>]*>/gi) || []).length;
   const linkCount = (html.match(/<a\s+/gi) || []).length;
@@ -569,7 +661,8 @@ export async function runUiSeoAudit(url: string): Promise<{
   if (!metaDescription) warnings.push('Hiányzó meta description.');
   if (h1Count === 0) warnings.push('Nincs H1 főcím az oldalon.');
   if (h1Count > 1) warnings.push(`Több H1 főcím található (${h1Count} db).`);
-  if (imgWithoutAlt > 0) warnings.push(`${imgWithoutAlt} <img> elemnél hiányzik az alt attribútum.`);
+  if (imgWithoutAlt > 0)
+    warnings.push(`${imgWithoutAlt} <img> elemnél hiányzik az alt attribútum.`);
   if (!/name=["']viewport["']/i.test(html)) warnings.push('Hiányzó mobil viewport meta tag.');
 
   try {
@@ -589,20 +682,29 @@ export function buildOpenApiSpec() {
     info: {
       title: 'NovaSwarm Control Plane & AI Gateway API',
       version: '3.0.0',
-      description: 'Helyi és Telegram alapú teljesen autonóm AI operációs rendszer REST végpontjai.',
+      description:
+        'Helyi és Telegram alapú teljesen autonóm AI operációs rendszer REST végpontjai.',
     },
     servers: [{ url: '/api' }, { url: '/v1' }],
     paths: {
       '/state': { get: { summary: 'Teljes aktuális rendszerállapot és mutatók' } },
       '/chat': { post: { summary: 'Üzenet küldése az autonóm ágens-rajnak' } },
       '/settings': { patch: { summary: 'Rendszer, autonómia és biztonsági opciók módosítása' } },
-      '/v3/nightshift/run': { post: { summary: 'Éjszakai Műszak (Night Shift) autonóm ciklus indítása' } },
+      '/v3/nightshift/run': {
+        post: { summary: 'Éjszakai Műszak (Night Shift) autonóm ciklus indítása' },
+      },
       '/v3/cve-scan': { post: { summary: 'Függőségi CVE sebezhetőségi vizsgálat' } },
       '/v3/loadtest': { post: { summary: 'HTTP P50/P95/P99 terhelési teszt' } },
       '/v3/wol': { post: { summary: 'Wake-on-LAN UDP Magic Packet küldése' } },
-      '/v3/wireguard/generate': { post: { summary: 'X25519 WireGuard kulcspár és kliens konfiguráció' } },
-      '/v3/phoenix/snapshot': { post: { summary: 'Phoenix teljes rendszer-visszaállítási csomag mentése' } },
-      '/chat/completions': { post: { summary: 'OpenAI-kompatibilis AI Gateway proxy (/v1/chat/completions)' } },
+      '/v3/wireguard/generate': {
+        post: { summary: 'X25519 WireGuard kulcspár és kliens konfiguráció' },
+      },
+      '/v3/phoenix/snapshot': {
+        post: { summary: 'Phoenix teljes rendszer-visszaállítási csomag mentése' },
+      },
+      '/chat/completions': {
+        post: { summary: 'OpenAI-kompatibilis AI Gateway proxy (/v1/chat/completions)' },
+      },
     },
   };
 }

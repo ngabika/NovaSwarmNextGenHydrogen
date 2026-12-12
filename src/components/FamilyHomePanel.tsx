@@ -42,17 +42,18 @@ interface FamilyOverviewData {
   petLogs: PetCareLogEntry[];
   gifts: GiftBirthdayReminder[];
   roomInventory: RoomQrInventoryItem[];
-  warranties: Array<WarrantyTrackerItem & { daysRemaining: number; status: 'expired' | 'expiring_soon' | 'active' }>;
+  warranties: Array<
+    WarrantyTrackerItem & { daysRemaining: number; status: 'expired' | 'expiring_soon' | 'active' }
+  >;
   checklists: HouseholdChecklistRecord[];
 }
 
 type FamilySection =
-  | 'calendar_homework'
-  | 'shopping_checklists'
-  | 'appliances_warranties_qr'
-  | 'pets_gifts_roles';
+  'calendar_homework' | 'shopping_checklists' | 'appliances_warranties_qr' | 'pets_gifts_roles';
 
-export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({ onRefreshState }) => {
+export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
+  onRefreshState,
+}) => {
   const { tx, intlLocale } = useLocale();
   const [section, setSection] = useState<FamilySection>('calendar_homework');
   const [data, setData] = useState<FamilyOverviewData | null>(null);
@@ -80,7 +81,9 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
 
   const [warProduct, setWarProduct] = useState('Kombi hűtőszekrény');
   const [warVendor, setWarVendor] = useState('Helyi Műszaki');
-  const [warExpires, setWarExpires] = useState(() => new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10));
+  const [warExpires, setWarExpires] = useState(() =>
+    new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10)
+  );
 
   const [qrRoom, setQrRoom] = useState('Nappali');
   const [qrItem, setQrItem] = useState('Dokumentum mappa #1');
@@ -112,7 +115,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
     void loadOverview();
   }, [loadOverview]);
 
-  const callReq = async (url: string, method: 'POST' | 'PATCH' | 'DELETE', body: unknown, okText: string) => {
+  const callReq = async (
+    url: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    body: unknown,
+    okText: string
+  ) => {
     const r = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -138,11 +146,15 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
         <div className="flex items-start gap-2.5 text-xs text-emerald-950">
           <Lock className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
           <div>
-            <div className="font-semibold">{tx('Családi és Otthoni Adatvédelem (Helyi-első tárolás)')}</div>
+            <div className="font-semibold">
+              {tx('Családi és Otthoni Adatvédelem (Helyi-első tárolás)')}
+            </div>
             <div className="text-emerald-800 mt-0.5">
               {data?.cloudAiAllowed
                 ? tx('Felhős AI küldés engedélyezve a beállításokban.')
-                : tx('Családi és otthoni adatok kizárólag helyben maradnak — felhős AI küldés letiltva.')}
+                : tx(
+                    'Családi és otthoni adatok kizárólag helyben maradnak — felhős AI küldés letiltva.'
+                  )}
             </div>
           </div>
         </div>
@@ -173,7 +185,9 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            {tx('Korlátozott családi nézet aktív: az érzékeny pénzügyi, garanciális, ajándék- és leltár-szekciók el vannak rejtve.')}
+            {tx(
+              'Korlátozott családi nézet aktív: az érzékeny pénzügyi, garanciális, ajándék- és leltár-szekciók el vannak rejtve.'
+            )}
           </span>
         </div>
       )}
@@ -182,10 +196,26 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
       <div className="flex flex-wrap gap-1.5 bg-white border border-slate-200 rounded-xl p-2">
         {(
           [
-            { id: 'calendar_homework', label: tx('Családi Naptár & Házi'), icon: <Calendar className="h-3.5 w-3.5" /> },
-            { id: 'shopping_checklists', label: tx('Bevásárlólista & Checklistek'), icon: <ShoppingCart className="h-3.5 w-3.5" /> },
-            { id: 'appliances_warranties_qr', label: tx('Gépek, Garanciák & QR Leltár'), icon: <QrCode className="h-3.5 w-3.5" /> },
-            { id: 'pets_gifts_roles', label: tx('Kisállat, Ajándék & Szerepkörök'), icon: <Dog className="h-3.5 w-3.5" /> },
+            {
+              id: 'calendar_homework',
+              label: tx('Családi Naptár & Házi'),
+              icon: <Calendar className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'shopping_checklists',
+              label: tx('Bevásárlólista & Checklistek'),
+              icon: <ShoppingCart className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'appliances_warranties_qr',
+              label: tx('Gépek, Garanciák & QR Leltár'),
+              icon: <QrCode className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'pets_gifts_roles',
+              label: tx('Kisállat, Ajándék & Szerepkörök'),
+              icon: <Dog className="h-3.5 w-3.5" />,
+            },
           ] as const
         ).map((tab) => (
           <button
@@ -203,7 +233,9 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">{statusMsg}</div>
+        <div className="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono">
+          {statusMsg}
+        </div>
       )}
 
       {/* SECTION 1: Family Calendar & Homework */}
@@ -223,7 +255,10 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                   {
                     title: taskTitle,
                     assignedTo: taskAssignee,
-                    rotationGroup: taskRotation.split(',').map((s) => s.trim()).filter(Boolean),
+                    rotationGroup: taskRotation
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                     visibility: taskVis,
                     date: new Date().toISOString().slice(0, 10),
                   },
@@ -266,16 +301,24 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                 <option value="adults_only">{tx('Csak felnőttek')}</option>
                 <option value="owner_only">{tx('Csak tulajdonos')}</option>
               </select>
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Családi feladat')}
               </button>
             </form>
 
             <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
               {(data?.calendarTasks || []).map((t) => (
-                <div key={t.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                <div
+                  key={t.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                >
                   <div>
-                    <div className={`font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                    <div
+                      className={`font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-900'}`}
+                    >
                       {t.title}
                     </div>
                     <div className="text-[11px] text-slate-500">
@@ -284,7 +327,14 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                   </div>
                   <button
                     type="button"
-                    onClick={() => void callReq(`/api/batch07/family/tasks/${t.id}/toggle`, 'PATCH', {}, tx('Feladat frissítve (rotáció léptetve).'))}
+                    onClick={() =>
+                      void callReq(
+                        `/api/batch07/family/tasks/${t.id}/toggle`,
+                        'PATCH',
+                        {},
+                        tx('Feladat frissítve (rotáció léptetve).')
+                      )
+                    }
                     className="px-2.5 py-1 border border-slate-300 rounded bg-white hover:bg-slate-100"
                   >
                     {t.done ? tx('Újranyit') : tx('Kész')}
@@ -335,15 +385,23 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                 placeholder={tx('Feladat')}
                 className="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="sm:col-span-2 px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Házi feladat')}
               </button>
             </form>
             <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
               {(data?.homework || []).map((h) => (
-                <div key={h.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                <div
+                  key={h.id}
+                  className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                >
                   <div>
-                    <div className={`font-semibold ${h.done ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                    <div
+                      className={`font-semibold ${h.done ? 'line-through text-slate-400' : 'text-slate-900'}`}
+                    >
                       {h.studentName} · {h.subject}: {h.title}
                     </div>
                     <div className="text-[11px] font-mono text-slate-500">
@@ -352,7 +410,14 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                   </div>
                   <button
                     type="button"
-                    onClick={() => void callReq(`/api/batch07/family/homework/${h.id}/toggle`, 'PATCH', {}, tx('Házi állapot frissítve.'))}
+                    onClick={() =>
+                      void callReq(
+                        `/api/batch07/family/homework/${h.id}/toggle`,
+                        'PATCH',
+                        {},
+                        tx('Házi állapot frissítve.')
+                      )
+                    }
                     className="px-2.5 py-1 border border-slate-300 rounded bg-white hover:bg-slate-100"
                   >
                     {h.done ? tx('Visszavon') : tx('Kész')}
@@ -376,7 +441,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!shopText.trim()) return;
-                await callReq('/api/batch07/family/shopping', 'POST', { text: shopText.trim() }, tx('Tétel hozzáadva a bevásárlólistához.'));
+                await callReq(
+                  '/api/batch07/family/shopping',
+                  'POST',
+                  { text: shopText.trim() },
+                  tx('Tétel hozzáadva a bevásárlólistához.')
+                );
                 setShopText('');
               }}
               className="flex gap-2 text-xs"
@@ -389,25 +459,47 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                 placeholder={tx('Pl. Teljes kiőrlésű kenyér, tej...')}
                 className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Hozzáad')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-64 overflow-y-auto text-xs">
               {(data?.shoppingList.items || []).map((it) => (
-                <div key={it.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2">
+                <div
+                  key={it.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2"
+                >
                   <label className="flex items-center gap-2 cursor-pointer flex-1">
                     <input
                       type="checkbox"
                       checked={it.done}
-                      onChange={() => void callReq(`/api/batch07/family/shopping/${it.id}/toggle`, 'PATCH', {}, tx('Lista frissítve.'))}
+                      onChange={() =>
+                        void callReq(
+                          `/api/batch07/family/shopping/${it.id}/toggle`,
+                          'PATCH',
+                          {},
+                          tx('Lista frissítve.')
+                        )
+                      }
                     />
-                    <span className={it.done ? 'line-through text-slate-400' : 'text-slate-800'}>{it.text}</span>
+                    <span className={it.done ? 'line-through text-slate-400' : 'text-slate-800'}>
+                      {it.text}
+                    </span>
                   </label>
                   <button
                     type="button"
                     aria-label={tx('Tétel törlése: {0}', it.text)}
-                    onClick={() => void callReq(`/api/batch07/family/shopping/${it.id}`, 'DELETE', null, tx('Tétel törölve.'))}
+                    onClick={() =>
+                      void callReq(
+                        `/api/batch07/family/shopping/${it.id}`,
+                        'DELETE',
+                        null,
+                        tx('Tétel törölve.')
+                      )
+                    }
                     className="text-slate-400 hover:text-red-600 p-1"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -418,15 +510,24 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-900">{tx('Költözés & Háztartás Checklist-ek')}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {tx('Költözés & Háztartás Checklist-ek')}
+            </h3>
             {restricted ? (
-              <p className="text-xs text-slate-500">{tx('Ez a szakasz csak felnőtt vagy tulajdonos szerepkörben érhető el.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Ez a szakasz csak felnőtt vagy tulajdonos szerepkörben érhető el.')}
+              </p>
             ) : (
               <>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    await callReq('/api/batch07/family/checklists', 'POST', { title: clTitle, kind: clKind }, tx('Háztartási checklist létrehozva.'));
+                    await callReq(
+                      '/api/batch07/family/checklists',
+                      'POST',
+                      { title: clTitle, kind: clKind },
+                      tx('Háztartási checklist létrehozva.')
+                    );
                   }}
                   className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"
                 >
@@ -448,13 +549,19 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                     <option value="seasonal_clean">{tx('Nagytakarítás')}</option>
                     <option value="emergency">{tx('Vészhelyzeti készlet')}</option>
                   </select>
-                  <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                  >
                     {tx('+ Checklist')}
                   </button>
                 </form>
                 <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
                   {(data?.checklists || []).map((cl) => (
-                    <div key={cl.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                    <div
+                      key={cl.id}
+                      className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1"
+                    >
                       <div className="font-semibold text-slate-900">{cl.title}</div>
                       {cl.items.map((it) => (
                         <label key={it.id} className="flex items-center gap-2 cursor-pointer">
@@ -462,10 +569,19 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                             type="checkbox"
                             checked={it.done}
                             onChange={() =>
-                              void callReq(`/api/batch07/family/checklists/${cl.id}/toggle`, 'PATCH', { itemId: it.id }, tx('Checklist frissítve.'))
+                              void callReq(
+                                `/api/batch07/family/checklists/${cl.id}/toggle`,
+                                'PATCH',
+                                { itemId: it.id },
+                                tx('Checklist frissítve.')
+                              )
                             }
                           />
-                          <span className={it.done ? 'line-through text-slate-400' : 'text-slate-700'}>{it.text}</span>
+                          <span
+                            className={it.done ? 'line-through text-slate-400' : 'text-slate-700'}
+                          >
+                            {it.text}
+                          </span>
                         </label>
                       ))}
                     </div>
@@ -478,10 +594,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
       )}
 
       {/* SECTION 3: Appliances, Warranties, Room QR */}
-      {section === 'appliances_warranties_qr' && (
-        restricted ? (
+      {section === 'appliances_warranties_qr' &&
+        (restricted ? (
           <div className="bg-white border border-slate-200 rounded-xl p-6 text-xs text-slate-600">
-            {tx('A háztartási gépek, garanciák és QR leltár adatai gyermek vagy vendég szerepkörben védettek.')}
+            {tx(
+              'A háztartási gépek, garanciák és QR leltár adatai gyermek vagy vendég szerepkörben védettek.'
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -496,7 +614,11 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                   await callReq(
                     '/api/batch07/family/appliances',
                     'POST',
-                    { applianceName: appName, room: appRoom, intervalDays: Number(appInterval) || 180 },
+                    {
+                      applianceName: appName,
+                      room: appRoom,
+                      intervalDays: Number(appInterval) || 180,
+                    },
                     tx('Gép karbantartási napló mentve.')
                   );
                 }}
@@ -525,20 +647,37 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                     className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
                   />
                 </div>
-                <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                <button
+                  type="submit"
+                  className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                >
                   {tx('+ Gép felvétele')}
                 </button>
               </form>
               <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
                 {(data?.appliances || []).map((a) => (
-                  <div key={a.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2">
+                  <div
+                    key={a.id}
+                    className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center justify-between gap-2"
+                  >
                     <div>
-                      <div className="font-semibold">{a.applianceName} ({a.room})</div>
-                      <div className="text-[11px] font-mono text-slate-500">{tx('Következő:')} {a.nextDueAt}</div>
+                      <div className="font-semibold">
+                        {a.applianceName} ({a.room})
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {tx('Következő:')} {a.nextDueAt}
+                      </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => void callReq(`/api/batch07/family/appliances/${a.id}/serviced`, 'PATCH', {}, tx('Ma szervizelve rögzítve.'))}
+                      onClick={() =>
+                        void callReq(
+                          `/api/batch07/family/appliances/${a.id}/serviced`,
+                          'PATCH',
+                          {},
+                          tx('Ma szervizelve rögzítve.')
+                        )
+                      }
                       className="px-2 py-1 text-[11px] border border-slate-300 rounded bg-white hover:bg-slate-100"
                     >
                       {tx('Ma kész')}
@@ -587,24 +726,32 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                     className="px-2.5 py-1.5 font-mono border border-slate-300 rounded-lg"
                   />
                 </div>
-                <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                <button
+                  type="submit"
+                  className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                >
                   {tx('+ Garancia figyelése')}
                 </button>
               </form>
               <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
                 {(data?.warranties || []).map((w) => (
-                  <div key={w.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2">
+                  <div
+                    key={w.id}
+                    className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2"
+                  >
                     <div>
                       <div className="font-semibold">{w.productName}</div>
-                      <div className="text-[11px] font-mono text-slate-500">{w.expiresAt} ({w.daysRemaining} d)</div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {w.expiresAt} ({w.daysRemaining} d)
+                      </div>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] self-start ${
                         w.status === 'expired'
                           ? 'bg-red-100 text-red-800'
                           : w.status === 'expiring_soon'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
                       {w.status}
@@ -654,18 +801,34 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                   placeholder={tx('Sorozatszám / megjegyzés')}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
                 />
-                <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                <button
+                  type="submit"
+                  className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                >
                   {tx('+ QR Címke Generálása')}
                 </button>
               </form>
               <div className="space-y-2 max-h-56 overflow-y-auto text-xs">
                 {(data?.roomInventory || []).map((inv) => (
-                  <div key={inv.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center gap-2.5">
-                    <img src={inv.qrSvgDataUrl} alt={inv.qrCodeId} className="h-14 w-14 rounded border border-slate-200 bg-white shrink-0" />
+                  <div
+                    key={inv.id}
+                    className="p-2 bg-slate-50 border border-slate-200 rounded flex items-center gap-2.5"
+                  >
+                    <img
+                      src={inv.qrSvgDataUrl}
+                      alt={inv.qrCodeId}
+                      className="h-14 w-14 rounded border border-slate-200 bg-white shrink-0"
+                    />
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold truncate">{inv.room}: {inv.itemName}</div>
+                      <div className="font-semibold truncate">
+                        {inv.room}: {inv.itemName}
+                      </div>
                       <div className="font-mono text-[11px] text-slate-500">{inv.qrCodeId}</div>
-                      <a href={inv.qrSvgDataUrl} download={`${inv.qrCodeId}.svg`} className="text-[11px] text-slate-700 underline">
+                      <a
+                        href={inv.qrSvgDataUrl}
+                        download={`${inv.qrCodeId}.svg`}
+                        className="text-[11px] text-slate-700 underline"
+                      >
                         {tx('SVG letöltése')}
                       </a>
                     </div>
@@ -674,8 +837,7 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
               </div>
             </div>
           </div>
-        )
-      )}
+        ))}
 
       {/* SECTION 4: Pets, Gifts, Roles */}
       {section === 'pets_gifts_roles' && (
@@ -724,15 +886,22 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                 placeholder={tx('Bejegyzés címe')}
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Naplóbejegyzés')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.petLogs || []).map((p) => (
                 <div key={p.id} className="p-2 bg-slate-50 border border-slate-200 rounded">
-                  <div className="font-semibold">{p.petName} · {p.title}</div>
-                  <div className="text-[11px] font-mono text-slate-500">{p.entryKind} · {p.date}</div>
+                  <div className="font-semibold">
+                    {p.petName} · {p.title}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500">
+                    {p.entryKind} · {p.date}
+                  </div>
                 </div>
               ))}
             </div>
@@ -744,7 +913,9 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
               {tx('Ajándék & Születésnap Emlékeztető')}
             </h3>
             {restricted ? (
-              <p className="text-xs text-slate-500">{tx('Ajándékötletek rejtve a korlátozott nézetben.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx('Ajándékötletek rejtve a korlátozott nézetben.')}
+              </p>
             ) : (
               <>
                 <form
@@ -753,7 +924,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                     await callReq(
                       '/api/batch07/family/gifts',
                       'POST',
-                      { personName: giftPerson, occasion: 'birthday', eventDateMMdd: giftMmdd, initialIdea: giftIdea },
+                      {
+                        personName: giftPerson,
+                        occasion: 'birthday',
+                        eventDateMMdd: giftMmdd,
+                        initialIdea: giftIdea,
+                      },
                       tx('Ajándék emlékeztető mentve.')
                     );
                   }}
@@ -782,13 +958,19 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                     placeholder={tx('Ajándékötlet')}
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
                   />
-                  <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+                  <button
+                    type="submit"
+                    className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+                  >
                     {tx('+ Emlékeztető')}
                   </button>
                 </form>
                 <div className="space-y-2 max-h-48 overflow-y-auto text-xs">
                   {(data?.gifts || []).map((g) => (
-                    <div key={g.id} className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1">
+                    <div
+                      key={g.id}
+                      className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1"
+                    >
                       <div className="font-semibold">
                         {g.personName} ({g.nextEventDate})
                       </div>
@@ -797,16 +979,31 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                           <input
                             type="checkbox"
                             checked={idea.bought}
-                            onChange={() => void callReq(`/api/batch07/family/gifts/${g.id}/ideas`, 'POST', { toggleIdeaId: idea.id }, tx('Ajándékötlet frissítve.'))}
+                            onChange={() =>
+                              void callReq(
+                                `/api/batch07/family/gifts/${g.id}/ideas`,
+                                'POST',
+                                { toggleIdeaId: idea.id },
+                                tx('Ajándékötlet frissítve.')
+                              )
+                            }
                           />
-                          <span className={idea.bought ? 'line-through text-slate-400' : 'text-slate-700'}>{idea.text}</span>
+                          <span
+                            className={
+                              idea.bought ? 'line-through text-slate-400' : 'text-slate-700'
+                            }
+                          >
+                            {idea.text}
+                          </span>
                         </label>
                       ))}
                       <div className="flex gap-1">
                         <input
                           type="text"
                           value={giftNewIdea[g.id] || ''}
-                          onChange={(e) => setGiftNewIdea((prev) => ({ ...prev, [g.id]: e.target.value }))}
+                          onChange={(e) =>
+                            setGiftNewIdea((prev) => ({ ...prev, [g.id]: e.target.value }))
+                          }
                           placeholder={tx('Új ötlet...')}
                           className="flex-1 px-2 py-1 text-[11px] border border-slate-300 rounded"
                         />
@@ -815,7 +1012,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                           onClick={() => {
                             const txt = (giftNewIdea[g.id] || '').trim();
                             if (!txt) return;
-                            void callReq(`/api/batch07/family/gifts/${g.id}/ideas`, 'POST', { ideaText: txt }, tx('Ötlet hozzáadva.'));
+                            void callReq(
+                              `/api/batch07/family/gifts/${g.id}/ideas`,
+                              'POST',
+                              { ideaText: txt },
+                              tx('Ötlet hozzáadva.')
+                            );
                             setGiftNewIdea((prev) => ({ ...prev, [g.id]: '' }));
                           }}
                           className="px-2 py-1 text-[11px] bg-slate-900 text-white rounded"
@@ -838,7 +1040,12 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await callReq('/api/batch07/family/roles', 'POST', { displayName: roleName, role: roleType }, tx('Családtag profil mentve.'));
+                await callReq(
+                  '/api/batch07/family/roles',
+                  'POST',
+                  { displayName: roleName, role: roleType },
+                  tx('Családtag profil mentve.')
+                );
               }}
               className="space-y-2 text-xs"
             >
@@ -859,16 +1066,24 @@ export const FamilyHomePanel: React.FC<{ onRefreshState: () => Promise<void> }> 
                 <option value="kid">{tx('Gyermek')}</option>
                 <option value="guest">{tx('Vendég')}</option>
               </select>
-              <button type="submit" className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg"
+              >
                 {tx('+ Szerepkör mentése')}
               </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.profiles || []).map((p) => (
-                <div key={p.id} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2">
+                <div
+                  key={p.id}
+                  className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between gap-2"
+                >
                   <div>
                     <div className="font-semibold">{p.displayName}</div>
-                    <div className="text-[11px] font-mono text-slate-500">{p.allowedSections.join(', ')}</div>
+                    <div className="text-[11px] font-mono text-slate-500">
+                      {p.allowedSections.join(', ')}
+                    </div>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-mono self-start">
                     {p.role}

@@ -32,8 +32,12 @@ export function clampExecTimeoutSeconds(value?: number): number {
 }
 
 export function clampLongExecTimeoutSeconds(value?: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_LONG_EXEC_TIMEOUT_SECONDS;
-  return Math.min(MAX_LONG_EXEC_TIMEOUT_SECONDS, Math.max(MIN_LONG_EXEC_TIMEOUT_SECONDS, Math.round(value)));
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    return DEFAULT_LONG_EXEC_TIMEOUT_SECONDS;
+  return Math.min(
+    MAX_LONG_EXEC_TIMEOUT_SECONDS,
+    Math.max(MIN_LONG_EXEC_TIMEOUT_SECONDS, Math.round(value))
+  );
 }
 
 export function isLongRunningCommand(command: string): boolean {
@@ -62,7 +66,13 @@ export function formatExecTimeoutMessage(timeoutSec: number): string {
 
 export function isExecTimeoutError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
-  const e = err as { code?: string; errno?: string | number; signal?: string; killed?: boolean; message?: string };
+  const e = err as {
+    code?: string;
+    errno?: string | number;
+    signal?: string;
+    killed?: boolean;
+    message?: string;
+  };
   if (e.code === 'ETIMEDOUT' || e.errno === 'ETIMEDOUT') return true;
   if (e.killed && e.signal === 'SIGTERM') return true;
   if (typeof e.message === 'string' && /ETIMEDOUT|timed?\s*out/i.test(e.message)) return true;
@@ -81,7 +91,10 @@ export function rewriteSudoNonInteractive(command: string): string {
   return command.replace(/(^|[;|&]\s*)sudo\b(?!\s+-[a-zA-Z]*n\b)/g, '$1sudo -n');
 }
 
-export function rewriteCommandArgsWithSudoN(bin: string, args: string[]): { bin: string; args: string[] } {
+export function rewriteCommandArgsWithSudoN(
+  bin: string,
+  args: string[]
+): { bin: string; args: string[] } {
   if (path.basename(bin) === 'sudo') {
     const first = args[0] || '';
     if (first !== '-n' && !/^-[a-zA-Z]*n/.test(first)) {
@@ -144,8 +157,8 @@ export function checkSudoNopasswd(opts?: {
     typeof opts?.isRoot === 'boolean'
       ? opts.isRoot
       : typeof process.getuid === 'function'
-      ? process.getuid() === 0
-      : false;
+        ? process.getuid() === 0
+        : false;
   const visudoCommand = 'sudo visudo -f /etc/sudoers.d/novaswarm';
   const sudoersLine = `${username} ALL=(ALL) NOPASSWD:ALL`;
   const checkedAt = new Date().toISOString();
@@ -399,7 +412,9 @@ export async function runTrackedHostCommand(params: {
         killedByKillSwitch: false,
         sudoMissingNopasswd: false,
         timeoutSec,
-        errorMessage: ok ? undefined : (stderr.trim() || `Parancs hibakóddal lépett ki (${code ?? 'ismeretlen'}).`),
+        errorMessage: ok
+          ? undefined
+          : stderr.trim() || `Parancs hibakóddal lépett ki (${code ?? 'ismeretlen'}).`,
       });
     });
   });
@@ -456,7 +471,10 @@ const FORBIDDEN_CONTROL_PLANE_PATH_RE =
   /^\/api\/(settings|autonomy-profile|auth|kill-switch|system|providers|agents|telegram|approvals|v\d+\/(tools|settings|autonomy|migrate|system))/i;
 
 function isLocalInterfaceHostname(hostRaw: string): boolean {
-  const host = hostRaw.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  const host = hostRaw
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
   if (
     host === 'localhost' ||
     host === '127.0.0.1' ||
@@ -482,7 +500,10 @@ function isLocalInterfaceHostname(hostRaw: string): boolean {
   return false;
 }
 
-export function isForbiddenAgentControlPlaneUrl(rawUrl: string): { forbidden: boolean; reason?: string } {
+export function isForbiddenAgentControlPlaneUrl(rawUrl: string): {
+  forbidden: boolean;
+  reason?: string;
+} {
   try {
     const u = new URL(rawUrl);
     if (!FORBIDDEN_CONTROL_PLANE_PATH_RE.test(u.pathname)) {
@@ -548,7 +569,11 @@ export async function toggleFullAutonomyProfile(params: {
 
     const pw = normalizePasswordInput(params.password || '');
     if (!pw || !verifyWebAuthPassword(pw)) {
-      const fail = recordLoginFailure(ip, Date.now(), 'Hibás operátori jelszó Teljes autonómia profil aktiváláshoz');
+      const fail = recordLoginFailure(
+        ip,
+        Date.now(),
+        'Hibás operátori jelszó Teljes autonómia profil aktiváláshoz'
+      );
       return {
         ok: false,
         statusCode: 401,
@@ -636,7 +661,9 @@ export function getLatestPhoenixSnapshotTimestamp(
   backupsDir = path.join(process.cwd(), 'backups')
 ): string | null {
   const s = getState();
-  let latestMs = s.settings.lastPhoenixSnapshotAt ? Date.parse(s.settings.lastPhoenixSnapshotAt) : 0;
+  let latestMs = s.settings.lastPhoenixSnapshotAt
+    ? Date.parse(s.settings.lastPhoenixSnapshotAt)
+    : 0;
   if (!Number.isFinite(latestMs)) latestMs = 0;
 
   try {

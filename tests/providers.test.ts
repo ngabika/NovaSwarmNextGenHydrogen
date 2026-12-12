@@ -16,11 +16,29 @@ test('Round-robin key pool rotation & failover chain (Gemini -> OpenRouter -> Ol
   state.settings.primaryProvider = 'gemini';
   state.settings.secondaryProvider = 'openrouter';
   state.settings.providerKeys.gemini = [
-    { id: 'gem-1', label: 'Gemini Key 1', maskedKey: 'AIza...1111', enabled: true, failureCount: 0 },
-    { id: 'gem-2', label: 'Gemini Key 2', maskedKey: 'AIza...2222', enabled: true, failureCount: 0 },
+    {
+      id: 'gem-1',
+      label: 'Gemini Key 1',
+      maskedKey: 'AIza...1111',
+      enabled: true,
+      failureCount: 0,
+    },
+    {
+      id: 'gem-2',
+      label: 'Gemini Key 2',
+      maskedKey: 'AIza...2222',
+      enabled: true,
+      failureCount: 0,
+    },
   ];
   state.settings.providerKeys.openrouter = [
-    { id: 'or-1', label: 'OpenRouter Key 1', maskedKey: 'sk-o...9999', enabled: true, failureCount: 0 },
+    {
+      id: 'or-1',
+      label: 'OpenRouter Key 1',
+      maskedKey: 'sk-o...9999',
+      enabled: true,
+      failureCount: 0,
+    },
   ];
   resetInMemoryStateForTests(state);
 
@@ -82,14 +100,23 @@ test('Round-robin key pool rotation & failover chain (Gemini -> OpenRouter -> Ol
   assert.equal(totalOutageRes.degradedMode, true);
   assert.ok(totalOutageRes.queueId);
   assert.match(totalOutageRes.errorSummary || '', /\[gemini\/Gemini Key 1\]: túl sok kérés/);
-  assert.match(totalOutageRes.errorSummary || '', /\[openrouter\/OpenRouter Key 1\]: érvénytelen kulcs/);
+  assert.match(
+    totalOutageRes.errorSummary || '',
+    /\[openrouter\/OpenRouter Key 1\]: érvénytelen kulcs/
+  );
   assert.match(totalOutageRes.errorSummary || '', /\[ollama\]: időtúllépés/);
 });
 
 test('Dynamic model discovery + local cost table + OpenRouter exact $0 free filtering', async () => {
   const state = createInitialState();
   state.settings.providerKeys.gemini = [
-    { id: 'env-gemini-default', label: 'Env', maskedKey: 'AIza...env', enabled: true, failureCount: 0 },
+    {
+      id: 'env-gemini-default',
+      label: 'Env',
+      maskedKey: 'AIza...env',
+      enabled: true,
+      failureCount: 0,
+    },
   ];
   resetInMemoryStateForTests(state);
 
@@ -99,19 +126,40 @@ test('Dynamic model discovery + local cost table + OpenRouter exact $0 free filt
       return new Response(
         JSON.stringify({
           models: [
-            { name: 'models/gemini-4-hydrogen', displayName: 'Gemini 4 Hydrogen', inputTokenLimit: 1000000 },
-            { name: 'models/gemini-4-argon', displayName: 'Gemini 4 Argon', inputTokenLimit: 2000000 },
+            {
+              name: 'models/gemini-4-hydrogen',
+              displayName: 'Gemini 4 Hydrogen',
+              inputTokenLimit: 1000000,
+            },
+            {
+              name: 'models/gemini-4-argon',
+              displayName: 'Gemini 4 Argon',
+              inputTokenLimit: 2000000,
+            },
           ],
         }),
-        { status: 200, headers: { 'x-ratelimit-remaining-requests': '18', 'x-ratelimit-limit-requests': '30' } }
+        {
+          status: 200,
+          headers: { 'x-ratelimit-remaining-requests': '18', 'x-ratelimit-limit-requests': '30' },
+        }
       );
     }
     if (url.includes('openrouter.ai')) {
       return new Response(
         JSON.stringify({
           data: [
-            { id: 'meta-llama/llama-3.3-70b:free', name: 'Llama 3.3 Free', context_length: 128000, pricing: { prompt: '0', completion: '0' } },
-            { id: 'anthropic/claude-3.7-sonnet', name: 'Claude 3.7', context_length: 200000, pricing: { prompt: '0.000003', completion: '0.000015' } },
+            {
+              id: 'meta-llama/llama-3.3-70b:free',
+              name: 'Llama 3.3 Free',
+              context_length: 128000,
+              pricing: { prompt: '0', completion: '0' },
+            },
+            {
+              id: 'anthropic/claude-3.7-sonnet',
+              name: 'Claude 3.7',
+              context_length: 200000,
+              pricing: { prompt: '0.000003', completion: '0.000015' },
+            },
           ],
         }),
         { status: 200 }

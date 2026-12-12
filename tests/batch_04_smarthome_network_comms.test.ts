@@ -60,7 +60,7 @@ import {
 } from '../server/network/networkDiagnosticsSuite';
 import { listFeatureFlags } from '../server/platform/pluginManager';
 import { createApiRouter } from '../server/routes/api';
-import { createBatch04Router } from '../server/routes/batch04Router';
+import { createBatch04Router } from '../server/routes/smarthomeNetworkCommsRouter';
 import { closeWalDatabaseForTests } from '../server/state/sqliteWal';
 import {
   createInitialState,
@@ -326,7 +326,11 @@ test('F031 & F032: Lifecycle tracking + watch + approval-gated router block (NEV
       lastSeenAt: new Date().toISOString(),
     },
   ]);
-  assert.ok((getState().deviceLifecycleEvents || []).some((e) => e.deviceId === 'dev-unk-1' && e.transition === 'appeared'));
+  assert.ok(
+    (getState().deviceLifecycleEvents || []).some(
+      (e) => e.deviceId === 'dev-unk-1' && e.transition === 'appeared'
+    )
+  );
 
   const watched = markDeviceWatched({
     deviceId: 'dev-unk-1',
@@ -353,11 +357,26 @@ test('F031 & F032: Lifecycle tracking + watch + approval-gated router block (NEV
 });
 
 test('F033, F034 & F035: Speedtest trends, internal DNS/TCP service monitor, and OpenWrt/UniFi/MikroTik router adapters', async () => {
-  await runLanSpeedtestWithTrend(async () => ({ pingMs: 12, downloadMbps: 100, uploadMbps: 25, source: 'simulated_local' }));
-  const spdDown = await runLanSpeedtestWithTrend(async () => ({ pingMs: 24, downloadMbps: 60, uploadMbps: 15, source: 'simulated_local' }));
+  await runLanSpeedtestWithTrend(async () => ({
+    pingMs: 12,
+    downloadMbps: 100,
+    uploadMbps: 25,
+    source: 'simulated_local',
+  }));
+  const spdDown = await runLanSpeedtestWithTrend(async () => ({
+    pingMs: 24,
+    downloadMbps: 60,
+    uploadMbps: 15,
+    source: 'simulated_local',
+  }));
   assert.equal(spdDown.trendDirection, 'down');
 
-  const svc = upsertInternalServiceTarget({ name: 'Belső DNS', host: '192.168.1.1', port: 53, checkKind: 'dns' });
+  const svc = upsertInternalServiceTarget({
+    name: 'Belső DNS',
+    host: '192.168.1.1',
+    port: 53,
+    checkKind: 'dns',
+  });
   const checked = await runInternalServiceChecks(async (target) => ({
     ok: target.id === svc.id ? false : true,
     latencyMs: 12,
@@ -366,11 +385,22 @@ test('F033, F034 & F035: Speedtest trends, internal DNS/TCP service monitor, and
   assert.equal(checked[0].status, 'down');
   assert.equal(checked[0].consecutiveFailures, 1);
 
-  assert.throws(() => upsertInternalServiceTarget({ name: 'Public', host: '1.1.1.1', checkKind: 'dns' }), /RFC1918|privát/i);
+  assert.throws(
+    () => upsertInternalServiceTarget({ name: 'Public', host: '1.1.1.1', checkKind: 'dns' }),
+    /RFC1918|privát/i
+  );
 
   const snap = await fetchRouterClientsAndBandwidth(
     { routerKind: 'openwrt', routerName: 'Otthoni OpenWrt', routerIp: '192.168.1.1' },
-    async () => [{ hostname: 'laptop', ip: '192.168.1.50', mac: 'aa:11:22:33:44:55', rxMbps: 14.5, txMbps: 2.5 }]
+    async () => [
+      {
+        hostname: 'laptop',
+        ip: '192.168.1.50',
+        mac: 'aa:11:22:33:44:55',
+        rxMbps: 14.5,
+        txMbps: 2.5,
+      },
+    ]
   );
   assert.equal(snap.routerKind, 'openwrt');
   assert.equal(snap.clientsCount, 1);
@@ -487,7 +517,11 @@ test('F091, F092 & F094: Telegram topic routing, inline quick buttons, and Matri
   assert.equal(tgSend.messageThreadId, 42);
   assert.equal(capturedPayload.message_thread_id, 42);
 
-  const btn = upsertTelegramQuickButton({ label: 'Hálózati Audit', callbackCommand: '/port_audit', row: 0 });
+  const btn = upsertTelegramQuickButton({
+    label: 'Hálózati Audit',
+    callbackCommand: '/port_audit',
+    row: 0,
+  });
   const kb = buildInlineKeyboardFromConfig();
   assert.ok(kb.flat().some((b) => b.callback_data === '/port_audit'));
   assert.equal(deleteTelegramQuickButton(btn.id), true);
@@ -524,7 +558,11 @@ test('F091, F092 & F094: Telegram topic routing, inline quick buttons, and Matri
 });
 
 test('F093, F095, F096 & F100: SMTP daily digest read-only gate, quiet hours vs emergency breakthrough, and digest flush', async () => {
-  updateDailyEmailDigestConfig({ enabled: true, recipientEmail: 'op@local.lan', sendTimeHHMM: '08:00' });
+  updateDailyEmailDigestConfig({
+    enabled: true,
+    recipientEmail: 'op@local.lan',
+    sendTimeHHMM: '08:00',
+  });
   const emailRes = await sendDailyEmailDigestNow();
   assert.equal(emailRes.ok, false);
   assert.equal(emailRes.blockedReadOnly, true);
@@ -579,7 +617,10 @@ test('F097, F098 & F099: Voice transcript to Kanban task, HU/EN/DE auto-reply, a
   assert.ok(getState().kanban.some((c) => c.id === vtask.createdKanbanId));
 
   assert.equal(detectLanguageHeuristic('Hallo, bitte prüfe das System heute!'), 'de');
-  const enReply = await generateMultilingualAutoReply({ incomingText: 'Hello, please check system status', allowAiRouter: false });
+  const enReply = await generateMultilingualAutoReply({
+    incomingText: 'Hello, please check system status',
+    allowAiRouter: false,
+  });
   assert.equal(enReply.detectedLanguage, 'en');
   assert.match(enReply.replyText, /System nominal/i);
 
@@ -592,7 +633,9 @@ test('F097, F098 & F099: Voice transcript to Kanban task, HU/EN/DE auto-reply, a
   assert.equal(blockedSend.ok, false);
   assert.equal(blockedSend.blockedBySwitch, true);
 
-  const blockedImp = importCalendarInviteIcsGuarded('BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Test\nEND:VEVENT\nEND:VCALENDAR');
+  const blockedImp = importCalendarInviteIcsGuarded(
+    'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Test\nEND:VEVENT\nEND:VCALENDAR'
+  );
   assert.equal(blockedImp.ok, false);
   assert.equal(blockedImp.blockedBySwitch, true);
 
@@ -622,8 +665,14 @@ test('Batch 04 Feature Flags, HTTP API endpoints, and agent x-novaswarm-tool tam
 
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(() => {}));
-  app.use('/api/batch04', createBatch04Router(() => {}));
+  app.use(
+    '/api',
+    createApiRouter(() => {})
+  );
+  app.use(
+    '/api/batch04',
+    createBatch04Router(() => {})
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -667,14 +716,24 @@ test('Batch 04 Feature Flags, HTTP API endpoints, and agent x-novaswarm-tool tam
     const badSnmp = await fetch(`${base}/api/batch04/network/snmp/sample`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: 'sw-1', host: '192.168.1.2', cpuPct: 20, rxKbps: 100, txKbps: 50, mode: 'write' }),
+      body: JSON.stringify({
+        deviceId: 'sw-1',
+        host: '192.168.1.2',
+        cpuPct: 20,
+        rxKbps: 100,
+        txKbps: 50,
+        mode: 'write',
+      }),
     });
     assert.equal(badSnmp.status, 400);
 
     // 5. Comms overview works
     const cmRes = await fetch(`${base}/api/batch04/comms/overview`);
     assert.equal(cmRes.status, 200);
-    const cmJson = (await cmRes.json()) as { calendarInviteEnabled: boolean; quickButtons: unknown[] };
+    const cmJson = (await cmRes.json()) as {
+      calendarInviteEnabled: boolean;
+      quickButtons: unknown[];
+    };
     assert.equal(cmJson.calendarInviteEnabled, false);
     assert.ok(cmJson.quickButtons.length >= 1);
   } finally {

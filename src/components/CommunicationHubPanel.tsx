@@ -69,7 +69,9 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
   const [dispSeverity, setDispSeverity] = useState<NotificationSeverity>('warning');
 
   // F097 Voice to Kanban
-  const [voiceTranscript, setVoiceTranscript] = useState('Ellenőrizd holnap reggel a hűtési görbét.');
+  const [voiceTranscript, setVoiceTranscript] = useState(
+    'Ellenőrizd holnap reggel a hűtési görbét.'
+  );
 
   // F098 Multilingual
   const [multiInput, setMultiInput] = useState('Hello, please check system status!');
@@ -96,9 +98,21 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
   }, [load]);
 
   const sections: Array<{ id: CommsTab; label: string; icon: React.ReactNode }> = [
-    { id: 'telegram', label: tx('Telegram Topic & Gyorsgombok'), icon: <MessageSquare className="h-3.5 w-3.5" /> },
-    { id: 'email_quiet_digest', label: tx('SMTP Jelentés, Csendes Órák & Digest'), icon: <Moon className="h-3.5 w-3.5" /> },
-    { id: 'voice_lang_ics', label: tx('Hang→Ügy, Többnyelvű & Naptár (.ics)'), icon: <CalendarPlus className="h-3.5 w-3.5" /> },
+    {
+      id: 'telegram',
+      label: tx('Telegram Topic & Gyorsgombok'),
+      icon: <MessageSquare className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'email_quiet_digest',
+      label: tx('SMTP Jelentés, Csendes Órák & Digest'),
+      icon: <Moon className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'voice_lang_ics',
+      label: tx('Hang→Ügy, Többnyelvű & Naptár (.ics)'),
+      icon: <CalendarPlus className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -110,7 +124,9 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
             {tx('Kommunikáció és Értesítési Központ')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Telegram témák és gombok, SMTP napi jelentés, Matrix/Discord/Slack, csendes órák, digest, többnyelvű válasz és .ics meghívók.')}
+            {tx(
+              'Telegram témák és gombok, SMTP napi jelentés, Matrix/Discord/Slack, csendes órák, digest, többnyelvű válasz és .ics meghívók.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -144,7 +160,9 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
       {tab === 'telegram' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3">
-            <h3 className="text-sm font-semibold">{tx('Telegram Topic útválasztás (thread ID)')}</h3>
+            <h3 className="text-sm font-semibold">
+              {tx('Telegram Topic útválasztás (thread ID)')}
+            </h3>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -162,21 +180,47 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               }}
               className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
             >
-              <input type="text" value={topicName} onChange={(e) => setTopicName(e.target.value)} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <select value={topicCategory} onChange={(e) => setTopicCategory(e.target.value as TelegramTopicRoute['category'])} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900">
+              <input
+                type="text"
+                value={topicName}
+                onChange={(e) => setTopicName(e.target.value)}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <select
+                value={topicCategory}
+                onChange={(e) => setTopicCategory(e.target.value as TelegramTopicRoute['category'])}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              >
                 <option value="alerts">{tx('Riasztások')}</option>
                 <option value="kanban">Kanban</option>
                 <option value="smarthome">{tx('Okosotthon')}</option>
                 <option value="costs">{tx('Költségek')}</option>
                 <option value="reports">{tx('Jelentések')}</option>
               </select>
-              <input type="number" min="1" value={topicThreadId} onChange={(e) => setTopicThreadId(Number(e.target.value))} placeholder="Thread ID" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Útvonal')}</button>
+              <input
+                type="number"
+                min="1"
+                value={topicThreadId}
+                onChange={(e) => setTopicThreadId(Number(e.target.value))}
+                placeholder="Thread ID"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('+ Útvonal')}
+              </button>
             </form>
             <div className="space-y-1.5">
               {(data?.topicRoutes || []).map((tr) => (
-                <div key={tr.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between">
-                  <span>{tr.topicName} ({tr.category})</span>
+                <div
+                  key={tr.id}
+                  className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between"
+                >
+                  <span>
+                    {tr.topicName} ({tr.category})
+                  </span>
                   <span className="font-mono">thread #{tr.messageThreadId}</span>
                 </div>
               ))}
@@ -184,7 +228,9 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3">
-            <h3 className="text-sm font-semibold">{tx('Szerkeszthető Telegram inline gyorsgombok')}</h3>
+            <h3 className="text-sm font-semibold">
+              {tx('Szerkeszthető Telegram inline gyorsgombok')}
+            </h3>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -198,18 +244,43 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               }}
               className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"
             >
-              <input type="text" value={btnLabel} onChange={(e) => setBtnLabel(e.target.value)} placeholder={tx('Gomb felirat')} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={btnCmd} onChange={(e) => setBtnCmd(e.target.value)} placeholder="/statusz" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Gyorsgomb')}</button>
+              <input
+                type="text"
+                value={btnLabel}
+                onChange={(e) => setBtnLabel(e.target.value)}
+                placeholder={tx('Gomb felirat')}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={btnCmd}
+                onChange={(e) => setBtnCmd(e.target.value)}
+                placeholder="/statusz"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('+ Gyorsgomb')}
+              </button>
             </form>
             <div className="space-y-1.5">
               {(data?.quickButtons || []).map((b) => (
-                <div key={b.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center">
-                  <span>{b.label} <span className="font-mono text-slate-500">({b.callbackCommand})</span></span>
+                <div
+                  key={b.id}
+                  className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center"
+                >
+                  <span>
+                    {b.label}{' '}
+                    <span className="font-mono text-slate-500">({b.callbackCommand})</span>
+                  </span>
                   <button
                     type="button"
                     onClick={async () => {
-                      await fetch(`/api/batch04/comms/quick-buttons/${encodeURIComponent(b.id)}`, { method: 'DELETE' });
+                      await fetch(`/api/batch04/comms/quick-buttons/${encodeURIComponent(b.id)}`, {
+                        method: 'DELETE',
+                      });
                       await load();
                     }}
                     className="text-red-600 text-[11px]"
@@ -220,7 +291,8 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               ))}
             </div>
             <div className="text-[11px] text-slate-500">
-              {tx('Matrix / Discord / Slack csatlakozók')}: {(data?.channelConnectors || []).filter((c) => c.enabled).length} {tx('aktív')}
+              {tx('Matrix / Discord / Slack csatlakozók')}:{' '}
+              {(data?.channelConnectors || []).filter((c) => c.enabled).length} {tx('aktív')}
             </div>
           </div>
         </div>
@@ -234,15 +306,30 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               {tx('Napi e-mail (SMTP) jelentés')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              <input type="email" value={digestEmail} onChange={(e) => setDigestEmail(e.target.value)} placeholder="operator@example.com" className="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={digestTime} onChange={(e) => setDigestTime(e.target.value)} className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="email"
+                value={digestEmail}
+                onChange={(e) => setDigestEmail(e.target.value)}
+                placeholder="operator@example.com"
+                className="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={digestTime}
+                onChange={(e) => setDigestTime(e.target.value)}
+                className="px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <button
                 type="button"
                 onClick={async () => {
                   await fetch('/api/batch04/comms/email-digest/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ enabled: true, recipientEmail: digestEmail, sendTimeHHMM: digestTime }),
+                    body: JSON.stringify({
+                      enabled: true,
+                      recipientEmail: digestEmail,
+                      sendTimeHHMM: digestTime,
+                    }),
                   });
                   setStatusMsg(tx('Napi e-mail jelentés mentve.'));
                   await load();
@@ -300,21 +387,44 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
                     await fetch('/api/settings', {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ quietHoursEnabled: e.target.checked, quietHoursStart: quietStart, quietHoursEnd: quietEnd }),
+                      body: JSON.stringify({
+                        quietHoursEnabled: e.target.checked,
+                        quietHoursStart: quietStart,
+                        quietHoursEnd: quietEnd,
+                      }),
                     });
                     await Promise.all([load(), onRefreshState()]);
                   }}
                 />
                 <span>{tx('Csendes órák aktívak')}</span>
               </label>
-              <input type="text" value={quietStart} onChange={(e) => setQuietStart(e.target.value)} className="w-16 px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={quietStart}
+                onChange={(e) => setQuietStart(e.target.value)}
+                className="w-16 px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <span>–</span>
-              <input type="text" value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} className="w-16 px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={quietEnd}
+                onChange={(e) => setQuietEnd(e.target.value)}
+                className="w-16 px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
             </div>
 
             <div className="flex gap-1.5 text-xs">
-              <input type="text" value={dispTitle} onChange={(e) => setDispTitle(e.target.value)} className="flex-1 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <select value={dispSeverity} onChange={(e) => setDispSeverity(e.target.value as NotificationSeverity)} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900">
+              <input
+                type="text"
+                value={dispTitle}
+                onChange={(e) => setDispTitle(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <select
+                value={dispSeverity}
+                onChange={(e) => setDispSeverity(e.target.value as NotificationSeverity)}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              >
                 <option value="info">Info</option>
                 <option value="warning">{tx('Figyelmeztetés')}</option>
                 <option value="critical">{tx('Kritikus')}</option>
@@ -326,10 +436,23 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
                   const r = await fetch('/api/batch04/comms/dispatch', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ title: dispTitle, body: 'Batch 04 szabályozott teszt', severity: dispSeverity }),
+                    body: JSON.stringify({
+                      title: dispTitle,
+                      body: 'Batch 04 szabályozott teszt',
+                      severity: dispSeverity,
+                    }),
                   });
-                  const d = (await r.json()) as { heldForDigestCount: number; emergencyBreakthrough: boolean };
-                  setStatusMsg(tx('Értesítés kiküldve (digestben: {0}, áttörés: {1}).', d.heldForDigestCount, d.emergencyBreakthrough ? 'IGEN' : 'NEM'));
+                  const d = (await r.json()) as {
+                    heldForDigestCount: number;
+                    emergencyBreakthrough: boolean;
+                  };
+                  setStatusMsg(
+                    tx(
+                      'Értesítés kiküldve (digestben: {0}, áttörés: {1}).',
+                      d.heldForDigestCount,
+                      d.emergencyBreakthrough ? 'IGEN' : 'NEM'
+                    )
+                  );
                   await load();
                 }}
                 className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
@@ -348,7 +471,12 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               <Mic className="h-4 w-4 text-slate-600" />
               {tx('Hangüzenet → Kanban ügy')}
             </h3>
-            <textarea rows={2} value={voiceTranscript} onChange={(e) => setVoiceTranscript(e.target.value)} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+            <textarea
+              rows={2}
+              value={voiceTranscript}
+              onChange={(e) => setVoiceTranscript(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+            />
             <button
               type="button"
               onClick={async () => {
@@ -358,7 +486,15 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
                   body: JSON.stringify({ transcript: voiceTranscript, createKanban: true }),
                 });
                 const d = (await r.json()) as { record?: VoiceToTaskRecord };
-                setStatusMsg(d.record ? tx('Kanban ügy létrehozva ({0}): {1}', d.record.detectedLanguage, d.record.extractedTitle) : 'OK');
+                setStatusMsg(
+                  d.record
+                    ? tx(
+                        'Kanban ügy létrehozva ({0}): {1}',
+                        d.record.detectedLanguage,
+                        d.record.extractedTitle
+                      )
+                    : 'OK'
+                );
                 await Promise.all([load(), onRefreshState()]);
               }}
               className="w-full px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded"
@@ -372,7 +508,12 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               <Languages className="h-4 w-4 text-slate-600" />
               {tx('Többnyelvű válasz-automatika (HU / EN / DE)')}
             </h3>
-            <input type="text" value={multiInput} onChange={(e) => setMultiInput(e.target.value)} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+            <input
+              type="text"
+              value={multiInput}
+              onChange={(e) => setMultiInput(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+            />
             <button
               type="button"
               onClick={async () => {
@@ -388,7 +529,11 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
             >
               {tx('Nyelv felismerése & Válasz')}
             </button>
-            {multiPreview && <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">{multiPreview}</div>}
+            {multiPreview && (
+              <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                {multiPreview}
+              </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3">
@@ -411,15 +556,29 @@ export const CommunicationHubPanel: React.FC<{ onRefreshState: () => Promise<voi
               />
               <span>{tx('Naptári meghívó kapcsoló (alapból KI)')}</span>
             </label>
-            <input type="text" value={invTitle} onChange={(e) => setInvTitle(e.target.value)} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-            <input type="email" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+            <input
+              type="text"
+              value={invTitle}
+              onChange={(e) => setInvTitle(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+            />
+            <input
+              type="email"
+              value={invEmail}
+              onChange={(e) => setInvEmail(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+            />
             <button
               type="button"
               onClick={async () => {
                 const r = await fetch('/api/batch04/comms/calendar-invites', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ title: invTitle, startAt: new Date(Date.now() + 86400_000).toISOString(), attendeeEmail: invEmail }),
+                  body: JSON.stringify({
+                    title: invTitle,
+                    startAt: new Date(Date.now() + 86400_000).toISOString(),
+                    attendeeEmail: invEmail,
+                  }),
                 });
                 const d = (await r.json()) as { message?: string };
                 setStatusMsg(d.message || 'OK');

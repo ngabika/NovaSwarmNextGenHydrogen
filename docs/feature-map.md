@@ -19,7 +19,7 @@
 | Éjszakai Álmodás (REM), SkillDraft és Reflexion | `agents-dreaming-evolution` | `—` | `agents` | `mod-memory` | `src/components/MemoryDreamingView.tsx` | 2 |
 | Lokális Dokumentumtár (RAG) és Obsidian Wiki Vault | `agents-local-rag-wiki` | `—` | `agents` | `mod-memory` | `src/components/MemoryDreamingView.tsx` | 2 |
 | Obsidian Wiki Vault és Napi Jegyzet | `agents-obsidian-wiki` | `—` | `agents` | `mod-memory` | `src/components/MemoryDreamingView.tsx` | 3 |
-| Személyiségek (Persona), Ténybank, Célfák és Tervezőstúdió | `agents-personas-cognitive` | `—` | `agents` | `mod-agents-roster` | `src/components/Batch8SingularityPanel.tsx` | 2 |
+| Személyiségek (Persona), Ténybank, Célfák és Tervezőstúdió | `agents-personas-cognitive` | `—` | `agents` | `mod-agents-roster` | `src/components/EcosystemBlueprintsLabPanel.tsx` | 2 |
 | Küldetések és Folyamat-felügyelet | `tools-missions` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 1 |
 | Saját Eszközök (Sandbox JS / Python / Shell Builder) | `tools-dynamic-tools` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 3 |
 | Mélykutatás (Deep Research) | `tools-deep-research` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 3 |
@@ -27,17 +27,17 @@
 | Kód-összehasonlító & PR Átnéző | `tools-diff-pr-review` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 3 |
 | Nyelvtanulás & SM-2 Tanulókártyák | `tools-lang-flashcards` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 3 |
 | Modell-összehasonlító Aréna | `tools-model-arena` | `—` | `tools_home` | `mod-workbench` | `src/components/WorkbenchView.tsx` | 3 |
-| Fejlesztői Ellenőrző (Röntgen, CVE, Regex/Cron, Terhelés, DB, SEO) | `tools-devops-xray` | `—` | `tools_home` | `mod-workbench` | `src/components/Batch3DevOpsPanel.tsx` | 3 |
-| Adat, QR, Grafikonszerkesztő & Színkontraszt Stúdió | `tools-data-creative` | `—` | `tools_home` | `mod-workbench` | `src/components/Batch3DataCreativePanel.tsx` | 3 |
-| Kreatív & Okos Eszközök (Mini-App, Mock API, Vita, Matematikai grafikon, Diák) | `tools-omni-studio` | `—` | `tools_home` | `mod-workbench` | `src/components/Batch4OmniWorkbenchPanel.tsx` | 3 |
+| Fejlesztői Ellenőrző (Röntgen, CVE, Regex/Cron, Terhelés, DB, SEO) | `tools-devops-xray` | `—` | `tools_home` | `mod-workbench` | `src/components/DevOpsLabPanel.tsx` | 3 |
+| Adat, QR, Grafikonszerkesztő & Színkontraszt Stúdió | `tools-data-creative` | `—` | `tools_home` | `mod-workbench` | `src/components/DataCreativeLabPanel.tsx` | 3 |
+| Kreatív & Okos Eszközök (Mini-App, Mock API, Vita, Matematikai grafikon, Diák) | `tools-omni-studio` | `—` | `tools_home` | `mod-workbench` | `src/components/OmniWorkbenchLabPanel.tsx` | 3 |
 | Webes Terminál (PTY), Munkamenetek és Felvételek | `tools-terminal-pty` | `—` | `tools_home` | `mod-terminal` | `src/components/TerminalView.tsx` | 2 |
 | Okosotthon (Home Assistant REST & MQTT) & Szobatérkép | `home-smarthome-ha` | `—` | `tools_home` | `mod-personal-life` | `src/components/EcosystemView.tsx` | 2 |
 | Napi Szokások & Pomodoro Fókuszidőzítő | `life-habits-focus` | `—` | `tools_home` | `mod-personal-life` | `src/components/EcosystemView.tsx` | 3 |
 | Személyes Kiadáskövető & Banki CSV Import | `life-expenses-csv` | `—` | `tools_home` | `mod-personal-life` | `src/components/EcosystemView.tsx` | 3 |
 | Napi Napló (Hangulat & Energiaszint) | `life-daily-journal` | `—` | `tools_home` | `mod-personal-life` | `src/components/EcosystemView.tsx` | 3 |
 | Bevásárlólista, Közös Listák & Előfizetések | `life-lists-subs` | `—` | `tools_home` | `mod-personal-life` | `src/components/EcosystemView.tsx` | 3 |
-| Ismerősök, Csomagkövetés, Heti Étrend, Deviza & ÁFA | `life-portal-contacts-fx` | `—` | `tools_home` | `mod-personal-life` | `src/components/Batch3LifePortalPanel.tsx` | 3 |
-| Okmányszéf, Webshop Árfigyelő, Kamra Receptek & Életiránytű (OKR) | `life-docsafe-price-recipes` | `—` | `tools_home` | `mod-personal-life` | `src/components/Batch4LifeAndAutopilotPanel.tsx` | 3 |
+| Ismerősök, Csomagkövetés, Heti Étrend, Deviza & ÁFA | `life-portal-contacts-fx` | `—` | `tools_home` | `mod-personal-life` | `src/components/LifePortalLabPanel.tsx` | 3 |
+| Okmányszéf, Webshop Árfigyelő, Kamra Receptek & Életiránytű (OKR) | `life-docsafe-price-recipes` | `—` | `tools_home` | `mod-personal-life` | `src/components/LifeAutopilotLabPanel.tsx` | 3 |
 | Automatizált Munkafolyamatok (Trigger → Feltétel → Lépések) | `auto-workflows` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 1 |
 | Egyéni Bejövő Webhookok (/hooks/:slug) | `auto-webhooks` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 2 |
 | RSS / Atom Hírfigyelő & Napi Összefoglaló | `auto-rss-briefing` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 2 |
@@ -46,7 +46,7 @@
 | Figyelt GitHub Repository-k | `auto-github-repos` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 2 |
 | Weboldal-változás Figyelő, Podcast & YouTube Elemző | `auto-web-watchdog-media` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 2 |
 | Ágens, Skill & Workflow Adatmentés (Export / Import) | `auto-bundle-export` | `—` | `automations` | `mod-automations` | `src/components/EcosystemView.tsx` | 2 |
-| Üzemmód-profilok, Gyors Automaták, Makrók & Életmód Segédek | `auto-life-modes-routines` | `—` | `automations` | `mod-automations` | `src/components/Batch7UniverseLabPanel.tsx` | 2 |
+| Üzemmód-profilok, Gyors Automaták, Makrók & Életmód Segédek | `auto-life-modes-routines` | `—` | `automations` | `mod-automations` | `src/components/KnowledgeOpsLabPanel.tsx` | 2 |
 | AI Router, Kulcs-Pool & Google Cloud Projekt-kvóták | `models-router-pool` | `—` | `models_keys` | `mod-models` | `src/components/ModelsRouterView.tsx` | 1 |
 | Helyi Ollama Modellek & Hardver-érzékeny Választó | `models-ollama-local` | `—` | `models_keys` | `mod-models` | `src/components/ModelsRouterView.tsx` | 1 |
 | OpenAI-kompatibilis Gateway, Virtuális Kulcsok & Szemantikus Cache | `models-gateway-cache` | `—` | `models_keys` | `mod-models` | `src/components/ModelsRouterView.tsx` | 1 |
@@ -60,12 +60,12 @@
 | Haladó Beállítások (Hang/TTS, Föderáció, Sandbox JS, MCP Whitelist, AES Mentés) | `sec-settings-advanced` | `—` | `system_security` | `mod-settings` | `src/components/SettingsView.tsx` | 2 |
 | Üzemeltetés, Jóváhagyások, Uptime/SSL & Biztonsági Mentés | `sec-ops-backup-uptime` | `—` | `system_security` | `mod-system-ops` | `src/components/SystemOpsView.tsx` | 2 |
 | Önfejlesztés, Diff Patch & GitHub OTA Frissítés | `sec-ops-selfmod-ota` | `—` | `system_security` | `mod-system-ops` | `src/components/SystemOpsView.tsx` | 3 |
-| Szerver, Konténerek (Docker), Systemd, SSH Flotta, Tűzfal & Fürt | `sec-ops-infra-cluster` | `—` | `system_security` | `mod-system-ops` | `src/components/Batch3InfraClusterPanel.tsx` | 3 |
+| Szerver, Konténerek (Docker), Systemd, SSH Flotta, Tűzfal & Fürt | `sec-ops-infra-cluster` | `—` | `system_security` | `mod-system-ops` | `src/components/InfraClusterLabPanel.tsx` | 3 |
 | Diagnosztika, Biztonsági Pontszám, Auto-Doctor,.env & Ütemező | `sec-ops-diagnostics-env` | `—` | `system_security` | `mod-system-ops` | `src/components/SystemOpsView.tsx` | 3 |
-| Hardver Szenzorok, Behatolás-szűrő, Okosmérő, LAN Drop & Fájlkezelő | `sec-ops-pi-hardware-files` | `—` | `system_security` | `mod-system-ops` | `src/components/Batch4HardwareNetPanel.tsx` | 3 |
-| SSH Költöztető, Hardver-Önhangoló, Proaktív Második Én & Böngészőfigyelő | `sec-ops-migrator-autotuner` | `—` | `system_security` | `mod-system-ops` | `src/components/Batch5MigrationAndAutoPanel.tsx` | 3 |
-| Swarm Mesh Offload, LAN Őrszem, Sebességteszt, Watchtower & Körkép | `sec-ops-network-failover-apex` | `—` | `system_security` | `mod-system-ops` | `src/components/Batch6ApexLabPanel.tsx` | 3 |
-| Tudás, Tervező Stúdió, Pénzügyi/Matematikai Kalkulátorok & Képességkatalógus | `sec-studio-singularity-catalog` | `—` | `system_security` | `mod-system-ops` | `src/components/Batch8SingularityPanel.tsx` | 3 |
+| Hardver Szenzorok, Behatolás-szűrő, Okosmérő, LAN Drop & Fájlkezelő | `sec-ops-pi-hardware-files` | `—` | `system_security` | `mod-system-ops` | `src/components/HardwareNetLabPanel.tsx` | 3 |
+| SSH Költöztető, Hardver-Önhangoló, Proaktív Második Én & Böngészőfigyelő | `sec-ops-migrator-autotuner` | `—` | `system_security` | `mod-system-ops` | `src/components/MigrationAutopilotLabPanel.tsx` | 3 |
+| Swarm Mesh Offload, LAN Őrszem, Sebességteszt, Watchtower & Körkép | `sec-ops-network-failover-apex` | `—` | `system_security` | `mod-system-ops` | `src/components/AutonomyRulesLabPanel.tsx` | 3 |
+| Tudás, Tervező Stúdió, Pénzügyi/Matematikai Kalkulátorok & Képességkatalógus | `sec-studio-singularity-catalog` | `—` | `system_security` | `mod-system-ops` | `src/components/EcosystemBlueprintsLabPanel.tsx` | 3 |
 | Funkciók (Modulok megjelenítése és elrejtése a menüben) | `sec-modules-visibility` | `—` | `system_security` | `mod-settings` | `src/components/ModulesPage.tsx` | 2 |
 | Platform & Modul-áruház (Sandbox Pluginok, Feature Flagek & Pi 2GB RAM Védő) | `sec-platform-store` | `—` | `system_security` | `mod-system-ops` | `src/components/PlatformFoundationsPanel.tsx` | 3 |
 | Platform Megbízhatóság, Önteszt, Rollback, SQLite Migrációk & Konfig Export | `sec-platform-reliability` | `—` | `system_security` | `mod-system-ops` | `src/components/PlatformFoundationsPanel.tsx` | 3 |

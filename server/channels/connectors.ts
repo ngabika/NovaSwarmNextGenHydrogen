@@ -1,13 +1,10 @@
-import { safeFetch } from "../security/safeFetch";
+import { safeFetch } from '../security/safeFetch';
 
-const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "connectors" });
+const __sf = (u: string | URL, init?: RequestInit) =>
+  safeFetch(u, { ...(init as any), profile: 'public', caller: 'connectors' });
 
 import crypto from 'node:crypto';
-import type {
-  ChannelConnector,
-  ChannelConnectorType,
-  PairingRequest,
-} from '../../shared/types';
+import type { ChannelConnector, ChannelConnectorType, PairingRequest } from '../../shared/types';
 import { handleUserTurn } from '../agents/engine';
 import {
   appendAuditLog,
@@ -91,7 +88,9 @@ export function updateChannelPollingConfig(
 }
 
 /** M18: Bidirectional active REST polling for Discord & Slack without requiring public inbound ports */
-export async function pollExternalChannels(fetchImpl: typeof fetch = fetch): Promise<{ polled: number; processed: number }> {
+export async function pollExternalChannels(
+  fetchImpl: typeof fetch = fetch
+): Promise<{ polled: number; processed: number }> {
   const state = getState();
   if (state.settings.killSwitchActive) return { polled: 0, processed: 0 };
 
@@ -116,7 +115,10 @@ export async function pollExternalChannels(fetchImpl: typeof fetch = fetch): Pro
         const res = await fetchImpl(
           `https://discord.com/api/v10/channels/${encodeURIComponent(conn.channelId)}/messages?limit=5`,
           {
-            headers: { Authorization: `Bot ${botToken}`, 'User-Agent': 'NovaSwarm-ChannelPoller/2.0' },
+            headers: {
+              Authorization: `Bot ${botToken}`,
+              'User-Agent': 'NovaSwarm-ChannelPoller/2.0',
+            },
             signal: AbortSignal.timeout(6000),
           }
         );
@@ -184,7 +186,12 @@ export async function pollExternalChannels(fetchImpl: typeof fetch = fetch): Pro
         );
         if (!res.ok) continue;
         const data = (await res.json()) as {
-          chunk?: Array<{ event_id: string; sender?: string; type?: string; content?: { body?: string; msgtype?: string } }>;
+          chunk?: Array<{
+            event_id: string;
+            sender?: string;
+            type?: string;
+            content?: { body?: string; msgtype?: string };
+          }>;
         };
         const chronological = [...(Array.isArray(data.chunk) ? data.chunk : [])].reverse();
         for (const ev of chronological) {
@@ -234,10 +241,10 @@ export async function sendToChannelConnector(
     conn.type === 'discord'
       ? { content: text.slice(0, 1900) }
       : conn.type === 'slack'
-      ? { text: text.slice(0, 3500) }
-      : conn.type === 'matrix'
-      ? { msgtype: 'm.text', body: text.slice(0, 4000) }
-      : { source: 'novaswarm', message: text, timestamp: new Date().toISOString() };
+        ? { text: text.slice(0, 3500) }
+        : conn.type === 'matrix'
+          ? { msgtype: 'm.text', body: text.slice(0, 4000) }
+          : { source: 'novaswarm', message: text, timestamp: new Date().toISOString() };
 
   const targetUrl =
     conn.type === 'matrix' && conn.channelId && !conn.webhookUrl.includes('/_matrix/')
@@ -278,7 +285,11 @@ export function checkOrCreatePairing(params: {
   if (!state.settings.channelPairingRequired) {
     return { paired: true };
   }
-  if (params.channel === 'telegram' && state.settings.telegramChatId && params.senderId === state.settings.telegramChatId) {
+  if (
+    params.channel === 'telegram' &&
+    state.settings.telegramChatId &&
+    params.senderId === state.settings.telegramChatId
+  ) {
     return { paired: true };
   }
 
@@ -287,7 +298,8 @@ export function checkOrCreatePairing(params: {
   );
   if (existing) {
     if (existing.status === 'approved') return { paired: true };
-    if (existing.status === 'pending') return { paired: false, code: existing.code, request: existing };
+    if (existing.status === 'pending')
+      return { paired: false, code: existing.code, request: existing };
     return { paired: false };
   }
 
@@ -324,7 +336,9 @@ export function resolvePairingRequest(
   let resolved: PairingRequest | null = null;
   updateState((s) => {
     const match = s.pairingRequests.find(
-      (p) => p.status === 'pending' && (p.id === idOrCode || p.code.toUpperCase() === idOrCode.toUpperCase())
+      (p) =>
+        p.status === 'pending' &&
+        (p.id === idOrCode || p.code.toUpperCase() === idOrCode.toUpperCase())
     );
     if (!match) return;
     match.status = decision;
@@ -398,7 +412,10 @@ export async function handleInboundChannelEvent(params: {
   });
 
   if (conn.webhookUrl) {
-    void sendToChannelConnector(conn.id, `[${turn.coordinatorReply.senderName}]: ${turn.coordinatorReply.content}`);
+    void sendToChannelConnector(
+      conn.id,
+      `[${turn.coordinatorReply.senderName}]: ${turn.coordinatorReply.content}`
+    );
   }
 
   return { ok: true, replyText: turn.coordinatorReply.content };

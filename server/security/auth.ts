@@ -94,7 +94,10 @@ function getSetupLogPath(): string {
 
 export function normalizeClientIp(ip?: string): string {
   if (!ip) return 'unknown';
-  const clean = ip.replace(/^::ffff:/i, '').trim().toLowerCase();
+  const clean = ip
+    .replace(/^::ffff:/i, '')
+    .trim()
+    .toLowerCase();
   if (clean === '::1') return '127.0.0.1';
   return clean || 'unknown';
 }
@@ -332,12 +335,20 @@ function normalizeLoopbackHost(host: string): string {
 
 export function isLoopbackIp(ip?: string): boolean {
   if (!ip) return false;
-  const clean = ip.replace(/^::ffff:/i, '').trim().toLowerCase();
+  const clean = ip
+    .replace(/^::ffff:/i, '')
+    .trim()
+    .toLowerCase();
   return clean === '127.0.0.1' || clean === '::1' || clean === 'localhost';
 }
 
 function isPrivateOrLocalIpAddress(host: string): boolean {
-  const clean = host.replace(/^\[|\]$/g, '').replace(/^::ffff:/i, '').split('%')[0].trim().toLowerCase();
+  const clean = host
+    .replace(/^\[|\]$/g, '')
+    .replace(/^::ffff:/i, '')
+    .split('%')[0]
+    .trim()
+    .toLowerCase();
   if (!clean) return false;
   if (clean === '127.0.0.1' || clean === '::1' || clean === 'localhost') return true;
 
@@ -367,7 +378,10 @@ function isPrivateOrLocalIpAddress(host: string): boolean {
     for (const entries of Object.values(ifaces)) {
       if (!entries) continue;
       for (const info of entries) {
-        const addr = info.address.replace(/^::ffff:/i, '').split('%')[0].toLowerCase();
+        const addr = info.address
+          .replace(/^::ffff:/i, '')
+          .split('%')[0]
+          .toLowerCase();
         if (addr === clean) return true;
       }
     }
@@ -434,7 +448,10 @@ export function isAllowedHostHeader(hostHeader?: string): boolean {
   if (isPrivateOrLocalIpAddress(hostnameLower)) {
     return true;
   }
-  if (hostnameLower.endsWith('.local') && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$/.test(hostnameLower)) {
+  if (
+    hostnameLower.endsWith('.local') &&
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$/.test(hostnameLower)
+  ) {
     return true;
   }
 
@@ -547,11 +564,13 @@ export function getWsUpgradeDecision(req: http.IncomingMessage): {
   if (!isAllowedHostHeader(req.headers.host)) {
     return { authorized: false, statusCode: 403, reason: 'DNS_REBINDING_HOST_BLOCKED' };
   }
-  if (!verifySameOriginRequest({
-    origin: req.headers.origin,
-    referer: req.headers.referer,
-    host: req.headers.host,
-  })) {
+  if (
+    !verifySameOriginRequest({
+      origin: req.headers.origin,
+      referer: req.headers.referer,
+      host: req.headers.host,
+    })
+  ) {
     return { authorized: false, statusCode: 403, reason: 'CSRF_ORIGIN_MISMATCH' };
   }
   const state = getState();
@@ -600,11 +619,13 @@ export function requireWebAuthMiddleware(
 
   const method = (req.method || 'GET').toUpperCase();
   if (!isWebhookOrFed && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    if (!verifySameOriginRequest({
-      origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
-      referer: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
-      host: hostHeader,
-    })) {
+    if (
+      !verifySameOriginRequest({
+        origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        referer: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
+        host: hostHeader,
+      })
+    ) {
       res.status(403).json({
         error: 'Érvénytelen Origin/Host fejléc (CSRF / DNS-rebinding védelem).',
         code: 'CSRF_ORIGIN_MISMATCH',
@@ -613,7 +634,8 @@ export function requireWebAuthMiddleware(
     }
   }
 
-  const rawAuthHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+  const rawAuthHeader =
+    typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
   if (rawAuthHeader && rawAuthHeader.trim().toLowerCase().startsWith('bearer nsw_')) {
     const scoped = authenticateScopedApiToken(rawAuthHeader, method, p);
     if (scoped.authorized) {
@@ -647,7 +669,8 @@ export function requireWebAuthMiddleware(
       return;
     }
     res.status(401).json({
-      error: 'Operátori kezdő jelszó beállítása szükséges egyszeri setup-kóddal (LAN hozzáférés zárolva).',
+      error:
+        'Operátori kezdő jelszó beállítása szükséges egyszeri setup-kóddal (LAN hozzáférés zárolva).',
       code: 'AUTH_SETUP_REQUIRED',
     });
     return;

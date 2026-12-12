@@ -42,11 +42,7 @@ interface NetworkOverview {
   printerNasReports: PrinterNasHealthReport[];
 }
 
-type NetSection =
-  | 'lifecycle_watch'
-  | 'speed_services'
-  | 'router_wol_audit'
-  | 'groups_snmp_nas';
+type NetSection = 'lifecycle_watch' | 'speed_services' | 'router_wol_audit' | 'groups_snmp_nas';
 
 export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise<void> }> = ({
   onRefreshState,
@@ -108,10 +104,26 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
   }, [load]);
 
   const tabs: Array<{ id: NetSection; label: string; icon: React.ReactNode }> = [
-    { id: 'lifecycle_watch', label: tx('Élettörténet & Őrszem'), icon: <History className="h-3.5 w-3.5" /> },
-    { id: 'speed_services', label: tx('Sebességtrend & Belső DNS/Ping'), icon: <Activity className="h-3.5 w-3.5" /> },
-    { id: 'router_wol_audit', label: tx('Router Adapter, WoL & Port Audit'), icon: <Router className="h-3.5 w-3.5" /> },
-    { id: 'groups_snmp_nas', label: tx('Csoportok, SNMP & Nyomtató/NAS'), icon: <HardDrive className="h-3.5 w-3.5" /> },
+    {
+      id: 'lifecycle_watch',
+      label: tx('Élettörténet & Őrszem'),
+      icon: <History className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'speed_services',
+      label: tx('Sebességtrend & Belső DNS/Ping'),
+      icon: <Activity className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'router_wol_audit',
+      label: tx('Router Adapter, WoL & Port Audit'),
+      icon: <Router className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'groups_snmp_nas',
+      label: tx('Csoportok, SNMP & Nyomtató/NAS'),
+      icon: <HardDrive className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -123,7 +135,9 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
             {tx('Hálózat és Eszközök Diagnosztikai Stúdió')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tx('Szigorúan RFC1918 LAN hatókör. Router-tiltás kizárólag jóváhagyással; SNMP kizárólag csak olvasás.')}
+            {tx(
+              'Szigorúan RFC1918 LAN hatókör. Router-tiltás kizárólag jóváhagyással; SNMP kizárólag csak olvasás.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -181,32 +195,71 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs"
             >
-              <input type="text" value={watchIp} onChange={(e) => setWatchIp(e.target.value)} placeholder="192.168.1.99" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={watchMac} onChange={(e) => setWatchMac(e.target.value)} placeholder="MAC" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={watchLabel} onChange={(e) => setWatchLabel(e.target.value)} placeholder={tx('Címke')} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Megfigyelés')}</button>
+              <input
+                type="text"
+                value={watchIp}
+                onChange={(e) => setWatchIp(e.target.value)}
+                placeholder="192.168.1.99"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={watchMac}
+                onChange={(e) => setWatchMac(e.target.value)}
+                placeholder="MAC"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={watchLabel}
+                onChange={(e) => setWatchLabel(e.target.value)}
+                placeholder={tx('Címke')}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('+ Megfigyelés')}
+              </button>
             </form>
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto">
               {(data?.watchedDevices || []).map((w) => (
-                <div key={w.id} className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div
+                  key={w.id}
+                  className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2"
+                >
                   <div>
-                    <div className="font-semibold">{w.label} · <span className="font-mono">{w.ip}</span></div>
-                    <div className="font-mono text-[11px] text-slate-500">{w.mac} · {w.watchStatus}</div>
+                    <div className="font-semibold">
+                      {w.label} · <span className="font-mono">{w.ip}</span>
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-500">
+                      {w.mac} · {w.watchStatus}
+                    </div>
                   </div>
                   <button
                     type="button"
-                    disabled={w.watchStatus === 'blocked_via_router' || w.watchStatus === 'block_pending_approval'}
+                    disabled={
+                      w.watchStatus === 'blocked_via_router' ||
+                      w.watchStatus === 'block_pending_approval'
+                    }
                     onClick={async () => {
                       const r = await fetch('/api/batch04/network/block-request', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ deviceId: w.deviceId, reason: 'Ismeretlen eszköz tiltási javaslat' }),
+                        body: JSON.stringify({
+                          deviceId: w.deviceId,
+                          reason: 'Ismeretlen eszköz tiltási javaslat',
+                        }),
                       });
                       const d = (await r.json()) as { approval?: { id: string }; error?: string };
                       setStatusMsg(
                         r.ok
-                          ? tx('Router-tiltási kérelem (#{0}) várakozik emberi jóváhagyásra.', d.approval?.id.slice(0, 8) || '')
+                          ? tx(
+                              'Router-tiltási kérelem (#{0}) várakozik emberi jóváhagyásra.',
+                              d.approval?.id.slice(0, 8) || ''
+                            )
                           : d.error || 'Hiba'
                       );
                       await Promise.all([load(), onRefreshState()]);
@@ -228,14 +281,24 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
             </h3>
             <div className="space-y-1.5 max-h-64 overflow-y-auto text-xs">
               {(data?.lifecycleEvents || []).length === 0 ? (
-                <div className="text-slate-500">{tx('Még nincs rögzített élettörténeti esemény.')}</div>
+                <div className="text-slate-500">
+                  {tx('Még nincs rögzített élettörténeti esemény.')}
+                </div>
               ) : (
                 (data?.lifecycleEvents || []).map((ev) => (
-                  <div key={ev.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between gap-2">
+                  <div
+                    key={ev.id}
+                    className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between gap-2"
+                  >
                     <div>
-                      <span className="font-mono font-semibold uppercase text-[11px]">[{ev.transition}]</span> {ev.detail}
+                      <span className="font-mono font-semibold uppercase text-[11px]">
+                        [{ev.transition}]
+                      </span>{' '}
+                      {ev.detail}
                     </div>
-                    <span className="font-mono text-[11px] text-slate-500 shrink-0">{new Date(ev.timestamp).toLocaleTimeString(intlLocale)}</span>
+                    <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                      {new Date(ev.timestamp).toLocaleTimeString(intlLocale)}
+                    </span>
                   </div>
                 ))
               )}
@@ -257,7 +320,11 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
                 onClick={async () => {
                   const r = await fetch('/api/batch04/network/speedtest', { method: 'POST' });
                   const d = (await r.json()) as { record?: LanSpeedtestTrendRecord };
-                  setStatusMsg(d.record ? `${d.record.downloadMbps} Mbps ↓ / ${d.record.uploadMbps} Mbps ↑ (${d.record.pingMs} ms)` : tx('Sebességmérés kész.'));
+                  setStatusMsg(
+                    d.record
+                      ? `${d.record.downloadMbps} Mbps ↓ / ${d.record.uploadMbps} Mbps ↑ (${d.record.pingMs} ms)`
+                      : tx('Sebességmérés kész.')
+                  );
                   await load();
                 }}
                 className="px-3 py-1 text-xs font-semibold bg-slate-900 text-white rounded"
@@ -267,9 +334,16 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
             </div>
             <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs font-mono tabular-nums">
               {(data?.speedtests || []).map((sp) => (
-                <div key={sp.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between">
-                  <span>{sp.downloadMbps}↓ / {sp.uploadMbps}↑ Mbps · {sp.pingMs} ms</span>
-                  <span className="text-slate-500">{sp.trendDirection.toUpperCase()} ({sp.source})</span>
+                <div
+                  key={sp.id}
+                  className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between"
+                >
+                  <span>
+                    {sp.downloadMbps}↓ / {sp.uploadMbps}↑ Mbps · {sp.pingMs} ms
+                  </span>
+                  <span className="text-slate-500">
+                    {sp.trendDirection.toUpperCase()} ({sp.source})
+                  </span>
                 </div>
               ))}
             </div>
@@ -299,28 +373,70 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
                 const r = await fetch('/api/batch04/network/services', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ name: svcName, host: svcHost, port: Number(svcPort), checkKind: svcKind }),
+                  body: JSON.stringify({
+                    name: svcName,
+                    host: svcHost,
+                    port: Number(svcPort),
+                    checkKind: svcKind,
+                  }),
                 });
                 const d = (await r.json()) as { error?: string };
-                setStatusMsg(r.ok ? tx('Figyelt belső szolgáltatás hozzáadva.') : d.error || 'Hiba');
+                setStatusMsg(
+                  r.ok ? tx('Figyelt belső szolgáltatás hozzáadva.') : d.error || 'Hiba'
+                );
                 await load();
               }}
               className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
             >
-              <input type="text" value={svcName} onChange={(e) => setSvcName(e.target.value)} placeholder={tx('Név')} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={svcHost} onChange={(e) => setSvcHost(e.target.value)} placeholder="192.168.1.1" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="number" min="1" max="65535" value={svcPort} onChange={(e) => setSvcPort(Number(e.target.value))} className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <select value={svcKind} onChange={(e) => setSvcKind(e.target.value as typeof svcKind)} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900">
+              <input
+                type="text"
+                value={svcName}
+                onChange={(e) => setSvcName(e.target.value)}
+                placeholder={tx('Név')}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={svcHost}
+                onChange={(e) => setSvcHost(e.target.value)}
+                placeholder="192.168.1.1"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="number"
+                min="1"
+                max="65535"
+                value={svcPort}
+                onChange={(e) => setSvcPort(Number(e.target.value))}
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <select
+                value={svcKind}
+                onChange={(e) => setSvcKind(e.target.value as typeof svcKind)}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              >
                 <option value="tcp_ping">TCP Ping</option>
                 <option value="dns">DNS</option>
               </select>
-              <button type="submit" className="col-span-2 sm:col-span-4 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Belső cél hozzáadása')}</button>
+              <button
+                type="submit"
+                className="col-span-2 sm:col-span-4 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('+ Belső cél hozzáadása')}
+              </button>
             </form>
             <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
               {(data?.serviceChecks || []).map((sc) => (
-                <div key={sc.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between">
-                  <span>{sc.name} ({sc.host}:{sc.port || 80})</span>
-                  <span className={`font-mono font-semibold ${sc.status === 'up' ? 'text-emerald-700 dark:text-emerald-400' : sc.status === 'down' ? 'text-red-700' : 'text-slate-500'}`}>
+                <div
+                  key={sc.id}
+                  className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between"
+                >
+                  <span>
+                    {sc.name} ({sc.host}:{sc.port || 80})
+                  </span>
+                  <span
+                    className={`font-mono font-semibold ${sc.status === 'up' ? 'text-emerald-700 dark:text-emerald-400' : sc.status === 'down' ? 'text-red-700' : 'text-slate-500'}`}
+                  >
                     {sc.status.toUpperCase()} {sc.latencyMs !== null ? `${sc.latencyMs} ms` : ''}
                   </span>
                 </div>
@@ -352,20 +468,44 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="space-y-2 text-xs"
             >
-              <select value={routerKind} onChange={(e) => setRouterKind(e.target.value as typeof routerKind)} className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900">
+              <select
+                value={routerKind}
+                onChange={(e) => setRouterKind(e.target.value as typeof routerKind)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              >
                 <option value="openwrt">OpenWrt</option>
                 <option value="unifi">UniFi</option>
                 <option value="mikrotik">MikroTik</option>
               </select>
-              <input type="text" value={routerName} onChange={(e) => setRouterName(e.target.value)} className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={routerName}
+                onChange={(e) => setRouterName(e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <div className="flex gap-1.5">
-                <input type="text" value={routerIp} onChange={(e) => setRouterIp(e.target.value)} className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-                <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Lekérdezés')}</button>
+                <input
+                  type="text"
+                  value={routerIp}
+                  onChange={(e) => setRouterIp(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+                >
+                  {tx('Lekérdezés')}
+                </button>
               </div>
             </form>
             {(data?.routerSnapshots || []).slice(0, 3).map((rs) => (
-              <div key={rs.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]">
-                <div className="font-semibold">{rs.routerName} ({rs.routerIp}) · {rs.clientsCount} kliens</div>
+              <div
+                key={rs.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]"
+              >
+                <div className="font-semibold">
+                  {rs.routerName} ({rs.routerIp}) · {rs.clientsCount} kliens
+                </div>
                 <div className="text-slate-500">{rs.sourceNote}</div>
               </div>
             ))}
@@ -391,23 +531,54 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={wolName} onChange={(e) => setWolName(e.target.value)} placeholder={tx('Gép neve')} className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={wolName}
+                onChange={(e) => setWolName(e.target.value)}
+                placeholder={tx('Gép neve')}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <div className="flex gap-1.5">
-                <input type="text" value={wolMac} onChange={(e) => setWolMac(e.target.value)} className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-                <input type="text" value={wolTime} onChange={(e) => setWolTime(e.target.value)} className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+                <input
+                  type="text"
+                  value={wolMac}
+                  onChange={(e) => setWolMac(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
+                <input
+                  type="text"
+                  value={wolTime}
+                  onChange={(e) => setWolTime(e.target.value)}
+                  className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
               </div>
-              <button type="submit" className="w-full px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Ütemezés mentése')}</button>
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('+ Ütemezés mentése')}
+              </button>
             </form>
             {(data?.wolSchedules || []).map((w) => (
-              <div key={w.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center">
+              <div
+                key={w.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center"
+              >
                 <div>
-                  <div className="font-semibold">{w.name} ({w.cronOrTimeHHMM})</div>
-                  <div className="font-mono text-[11px] text-slate-500">{w.mac} · {w.machineState}</div>
+                  <div className="font-semibold">
+                    {w.name} ({w.cronOrTimeHHMM})
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-500">
+                    {w.mac} · {w.machineState}
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={async () => {
-                    const r = await fetch(`/api/batch04/network/wol-schedule/${encodeURIComponent(w.id)}/trigger`, { method: 'POST' });
+                    const r = await fetch(
+                      `/api/batch04/network/wol-schedule/${encodeURIComponent(w.id)}/trigger`,
+                      { method: 'POST' }
+                    );
                     const d = (await r.json()) as { message?: string };
                     setStatusMsg(d.message || tx('Magic packet elküldve.'));
                     await load();
@@ -427,7 +598,13 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               {tx('Passzív LAN port-audit (RFC1918)')}
             </h3>
             <div className="flex gap-1.5 text-xs">
-              <input type="text" value={auditHost} onChange={(e) => setAuditHost(e.target.value)} placeholder="127.0.0.1 / 192.168.1.1" className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={auditHost}
+                onChange={(e) => setAuditHost(e.target.value)}
+                placeholder="127.0.0.1 / 192.168.1.1"
+                className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <button
                 type="button"
                 onClick={async () => {
@@ -446,10 +623,15 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               </button>
             </div>
             {(data?.portAudits || []).slice(0, 3).map((pa) => (
-              <div key={pa.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1">
+              <div
+                key={pa.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1"
+              >
                 <div className="font-semibold">{pa.summary}</div>
                 <div className="font-mono text-slate-600 dark:text-slate-400">
-                  {pa.openPorts.length > 0 ? pa.openPorts.map((o) => `${o.port}(${o.service})`).join(', ') : tx('Nincs nyitott port a vizsgált listán')}
+                  {pa.openPorts.length > 0
+                    ? pa.openPorts.map((o) => `${o.port}(${o.service})`).join(', ')
+                    : tx('Nincs nyitott port a vizsgált listán')}
                 </div>
               </div>
             ))}
@@ -473,7 +655,10 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
                     name: grpName,
-                    tags: grpTags.split(',').map((s) => s.trim()).filter(Boolean),
+                    tags: grpTags
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                     deviceIds: (data?.inventory || []).slice(0, 2).map((d) => d.id),
                   }),
                 });
@@ -482,22 +667,44 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="space-y-2 text-xs"
             >
-              <input type="text" value={grpName} onChange={(e) => setGrpName(e.target.value)} className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={grpName}
+                onChange={(e) => setGrpName(e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               <div className="flex gap-1.5">
-                <input type="text" value={grpTags} onChange={(e) => setGrpTags(e.target.value)} className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-                <button type="submit" className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('+ Csoport')}</button>
+                <input
+                  type="text"
+                  value={grpTags}
+                  onChange={(e) => setGrpTags(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+                >
+                  {tx('+ Csoport')}
+                </button>
               </div>
             </form>
             {(data?.deviceGroups || []).map((g) => (
-              <div key={g.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between">
+              <div
+                key={g.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs flex justify-between"
+              >
                 <div>
                   <div className="font-semibold">{g.name}</div>
-                  <div className="font-mono text-[11px] text-slate-500">{g.tags.join(', ')} ({g.deviceIds.length})</div>
+                  <div className="font-mono text-[11px] text-slate-500">
+                    {g.tags.join(', ')} ({g.deviceIds.length})
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={async () => {
-                    await fetch(`/api/batch04/network/groups/${encodeURIComponent(g.id)}`, { method: 'DELETE' });
+                    await fetch(`/api/batch04/network/groups/${encodeURIComponent(g.id)}`, {
+                      method: 'DELETE',
+                    });
                     await load();
                   }}
                   className="text-[11px] text-red-600"
@@ -536,14 +743,42 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="grid grid-cols-2 gap-1.5 text-xs"
             >
-              <input type="text" value={snmpHost} onChange={(e) => setSnmpHost(e.target.value)} className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="number" min="0" max="100" value={snmpCpu} onChange={(e) => setSnmpCpu(Number(e.target.value))} placeholder="CPU %" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="number" value={snmpTemp} onChange={(e) => setSnmpTemp(Number(e.target.value))} placeholder="Temp °C" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <button type="submit" className="px-2 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Minta rögzítés')}</button>
+              <input
+                type="text"
+                value={snmpHost}
+                onChange={(e) => setSnmpHost(e.target.value)}
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={snmpCpu}
+                onChange={(e) => setSnmpCpu(Number(e.target.value))}
+                placeholder="CPU %"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="number"
+                value={snmpTemp}
+                onChange={(e) => setSnmpTemp(Number(e.target.value))}
+                placeholder="Temp °C"
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-2 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('Minta rögzítés')}
+              </button>
             </form>
             {(data?.snmpSamples || []).slice(0, 4).map((sm) => (
-              <div key={sm.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-mono">
-                {sm.host} · CPU {sm.cpuPct}% · {sm.tempC ?? '-'}°C · RX {sm.rxKbps} / TX {sm.txKbps} kbps [RO]
+              <div
+                key={sm.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-mono"
+              >
+                {sm.host} · CPU {sm.cpuPct}% · {sm.tempC ?? '-'}°C · RX {sm.rxKbps} / TX {sm.txKbps}{' '}
+                kbps [RO]
               </div>
             ))}
           </div>
@@ -566,7 +801,10 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
                     host: pnasHost,
                     tonerOrInkPct: pnasKind === 'printer' ? Number(pnasToner) : undefined,
                     smartHealthOk: true,
-                    volumes: pnasKind === 'nas' ? [{ name: 'volume1', usedPct: Number(pnasUsedPct), freeGb: 450 }] : [],
+                    volumes:
+                      pnasKind === 'nas'
+                        ? [{ name: 'volume1', usedPct: Number(pnasUsedPct), freeGb: 450 }]
+                        : [],
                   }),
                 });
                 setStatusMsg(tx('Nyomtató / NAS állapot ellenőrizve.'));
@@ -574,23 +812,67 @@ export const NetworkDevicesStudioPanel: React.FC<{ onRefreshState: () => Promise
               }}
               className="grid grid-cols-2 gap-1.5 text-xs"
             >
-              <select value={pnasKind} onChange={(e) => setPnasKind(e.target.value as 'printer' | 'nas')} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900">
+              <select
+                value={pnasKind}
+                onChange={(e) => setPnasKind(e.target.value as 'printer' | 'nas')}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              >
                 <option value="nas">NAS</option>
                 <option value="printer">{tx('Nyomtató')}</option>
               </select>
-              <input type="text" value={pnasName} onChange={(e) => setPnasName(e.target.value)} className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
-              <input type="text" value={pnasHost} onChange={(e) => setPnasHost(e.target.value)} className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+              <input
+                type="text"
+                value={pnasName}
+                onChange={(e) => setPnasName(e.target.value)}
+                className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
+              <input
+                type="text"
+                value={pnasHost}
+                onChange={(e) => setPnasHost(e.target.value)}
+                className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+              />
               {pnasKind === 'printer' ? (
-                <input type="number" min="0" max="100" value={pnasToner} onChange={(e) => setPnasToner(Number(e.target.value))} placeholder="Toner %" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={pnasToner}
+                  onChange={(e) => setPnasToner(Number(e.target.value))}
+                  placeholder="Toner %"
+                  className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
               ) : (
-                <input type="number" min="0" max="100" value={pnasUsedPct} onChange={(e) => setPnasUsedPct(Number(e.target.value))} placeholder="Kötet %" className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900" />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={pnasUsedPct}
+                  onChange={(e) => setPnasUsedPct(Number(e.target.value))}
+                  placeholder="Kötet %"
+                  className="px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                />
               )}
-              <button type="submit" className="col-span-2 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded">{tx('Állapot ellenőrzése')}</button>
+              <button
+                type="submit"
+                className="col-span-2 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
+              >
+                {tx('Állapot ellenőrzése')}
+              </button>
             </form>
             {(data?.printerNasReports || []).map((rep) => (
-              <div key={rep.id} className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]">
-                <div className="font-semibold">{rep.deviceName} ({rep.host}) · [{rep.status.toUpperCase()}]</div>
-                {rep.alerts.length > 0 ? <div className="text-amber-700">{rep.alerts.join(' · ')}</div> : <div className="text-emerald-700">{tx('Minden érték normál tartományban')}</div>}
+              <div
+                key={rep.id}
+                className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]"
+              >
+                <div className="font-semibold">
+                  {rep.deviceName} ({rep.host}) · [{rep.status.toUpperCase()}]
+                </div>
+                {rep.alerts.length > 0 ? (
+                  <div className="text-amber-700">{rep.alerts.join(' · ')}</div>
+                ) : (
+                  <div className="text-emerald-700">{tx('Minden érték normál tartományban')}</div>
+                )}
               </div>
             ))}
           </div>

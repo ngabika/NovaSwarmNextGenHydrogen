@@ -81,18 +81,28 @@ export const MemoryDreamingView: React.FC<Props> = ({
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
-  const [subTab, setSubTab] = useState<'memory' | 'knowledge' | 'evolution' | 'rag' | 'wiki'>('memory');
+  const [subTab, setSubTab] = useState<'memory' | 'knowledge' | 'evolution' | 'rag' | 'wiki'>(
+    'memory'
+  );
 
   useEffect(() => {
     const id = requestedSubTab?.id;
     if (!id) return;
-    if (id === 'memory' || id === 'knowledge' || id === 'evolution' || id === 'rag' || id === 'wiki') {
+    if (
+      id === 'memory' ||
+      id === 'knowledge' ||
+      id === 'evolution' ||
+      id === 'rag' ||
+      id === 'wiki'
+    ) {
       setSubTab(id);
     }
   }, [requestedSubTab]);
   const [query, setQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<MemoryTier | 'all'>('all');
-  const [searchResults, setSearchResults] = useState<Array<MemoryEntry & { score?: number }> | null>(null);
+  const [searchResults, setSearchResults] = useState<Array<
+    MemoryEntry & { score?: number }
+  > | null>(null);
   const [vaultNotes, setVaultNotes] = useState<Array<{ path: string; content: string }>>([]);
   const [graphData, setGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>({
     nodes: [],
@@ -125,7 +135,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
   const [wikiDraftContent, setWikiDraftContent] = useState('');
   const [wikiMsg, setWikiMsg] = useState<string | null>(null);
   const [wikiQuery, setWikiQuery] = useState('');
-  const [wikiHits, setWikiHits] = useState<Array<{ path: string; line: number; excerpt: string }>>([]);
+  const [wikiHits, setWikiHits] = useState<Array<{ path: string; line: number; excerpt: string }>>(
+    []
+  );
   const [wikiBacklinks, setWikiBacklinks] = useState<string[]>([]);
 
   const loadVaultAndGraph = async () => {
@@ -226,7 +238,11 @@ export const MemoryDreamingView: React.FC<Props> = ({
       };
       setDreamMsg(
         data.executed
-          ? tx('Álmodás kész: Light={0}, Deep tartósítva={1}', data.lightCount, data.deepPromotedCount)
+          ? tx(
+              'Álmodás kész: Light={0}, Deep tartósítva={1}',
+              data.lightCount,
+              data.deepPromotedCount
+            )
           : tx('Kihagyva: {0}', data.skippedReason || '')
       );
       await onRefreshState();
@@ -246,7 +262,12 @@ export const MemoryDreamingView: React.FC<Props> = ({
         cooledToCold: number;
       };
       setDecayMsg(
-        tx('Salience frissítve: {0} csökkent · Hot→Warm: {1} · Warm→Cold: {2}', data.decayed, data.warmedToWarm, data.cooledToCold)
+        tx(
+          'Salience frissítve: {0} csökkent · Hot→Warm: {1} · Warm→Cold: {2}',
+          data.decayed,
+          data.warmedToWarm,
+          data.cooledToCold
+        )
       );
       await onRefreshState();
       await loadVaultAndGraph();
@@ -338,7 +359,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
     }
     const r = await fetch(`/api/memory/wiki/search?q=${encodeURIComponent(wikiQuery.trim())}`);
     if (r.ok) {
-      const d = (await r.json()) as { hits?: Array<{ path: string; line: number; excerpt: string }> };
+      const d = (await r.json()) as {
+        hits?: Array<{ path: string; line: number; excerpt: string }>;
+      };
       setWikiHits(d.hits || []);
     }
   };
@@ -419,17 +442,20 @@ export const MemoryDreamingView: React.FC<Props> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">
-              {t('dailyBudget')}
-            </h2>
+            <h2 className="text-base font-semibold text-slate-900">{t('dailyBudget')}</h2>
             <span className="text-xs font-mono tabular-nums text-slate-600">
-              ${settings.dailySpendUsd.toFixed(4)} / ${settings.dailyCostLimitUsd.toFixed(2)} USD ({spendPercent}%)
+              ${settings.dailySpendUsd.toFixed(4)} / ${settings.dailyCostLimitUsd.toFixed(2)} USD (
+              {spendPercent}%)
             </span>
           </div>
           <div className="h-2.5 bg-slate-100 rounded overflow-hidden">
             <div
               className={`h-full transition-all ${
-                spendPercent >= 90 ? 'bg-red-600' : spendPercent >= 70 ? 'bg-amber-500' : 'bg-slate-900'
+                spendPercent >= 90
+                  ? 'bg-red-600'
+                  : spendPercent >= 70
+                    ? 'bg-amber-500'
+                    : 'bg-slate-900'
               }`}
               style={{ width: `${spendPercent}%` }}
             />
@@ -437,7 +463,8 @@ export const MemoryDreamingView: React.FC<Props> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>{tx('85% felett automatikus Ollama átállás.')}</span>
             <span className="font-mono tabular-nums text-slate-700">
-              Hot:{tierCounts.hot} · Warm:{tierCounts.warm} · Cold:{tierCounts.cold} · Shared:{tierCounts.shared}
+              Hot:{tierCounts.hot} · Warm:{tierCounts.warm} · Cold:{tierCounts.cold} · Shared:
+              {tierCounts.shared}
             </span>
           </div>
         </div>
@@ -449,7 +476,8 @@ export const MemoryDreamingView: React.FC<Props> = ({
                 {tx('Álmodási Ciklus (Light · Deep · REM) & Salience')}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Idle: {settings.dreamingIdleMinutes} {tx('perc · Hőkorlát:')} {settings.thermalThrottleCelsius}°C
+                Idle: {settings.dreamingIdleMinutes} {tx('perc · Hőkorlát:')}{' '}
+                {settings.thermalThrottleCelsius}°C
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -483,7 +511,14 @@ export const MemoryDreamingView: React.FC<Props> = ({
           [
             { id: 'memory', label: tx('Memória & Tudásgráf') },
             { id: 'knowledge', label: tx('Tudásközpont & Q&A') },
-            { id: 'evolution', label: tx('Álmodás, SkillDraft ({0}) & Reflexion ({1})', dreamSkillDrafts.length, reflexionSuggestions.length) },
+            {
+              id: 'evolution',
+              label: tx(
+                'Álmodás, SkillDraft ({0}) & Reflexion ({1})',
+                dreamSkillDrafts.length,
+                reflexionSuggestions.length
+              ),
+            },
             { id: 'rag', label: tx('Lokális RAG ({0}) & Offline Tudástár', ragDocs.length) },
             { id: 'wiki', label: tx('Obsidian Wiki ({0})', vaultNotes.length) },
           ] as const
@@ -493,7 +528,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
             type="button"
             onClick={() => setSubTab(item.id)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              subTab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              subTab === item.id
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             {item.label}
@@ -560,13 +597,18 @@ export const MemoryDreamingView: React.FC<Props> = ({
 
               <div className="space-y-3 max-h-[340px] overflow-y-auto">
                 {displayedMemories.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-8 text-center">{tx('Még nincs rögzített tartós memória ebben a rétegben.')}</p>
+                  <p className="text-xs text-slate-500 py-8 text-center">
+                    {tx('Még nincs rögzített tartós memória ebben a rétegben.')}
+                  </p>
                 ) : (
                   displayedMemories.map((m) => {
                     const tier = m.tier ?? 'warm';
                     const salience = m.salience ?? m.importanceScore;
                     return (
-                      <div key={m.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                      <div
+                        key={m.id}
+                        className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                           <div className="font-mono">
                             <span className="font-semibold uppercase text-slate-900">{tier}</span> ·{' '}
@@ -575,18 +617,23 @@ export const MemoryDreamingView: React.FC<Props> = ({
                           </div>
                           <span className="font-mono tabular-nums">
                             sal={salience.toFixed(2)}
-                            {'score' in m && m.score !== undefined ? ` · rrf=${m.score}` : ` · ${m.createdAt.slice(0, 10)}`}
+                            {'score' in m && m.score !== undefined
+                              ? ` · rrf=${m.score}`
+                              : ` · ${m.createdAt.slice(0, 10)}`}
                           </span>
                         </div>
                         <p className="text-sm text-slate-800 whitespace-pre-wrap">{m.content}</p>
                         {m.relations && m.relations.length > 0 && (
                           <div className="text-[11px] font-mono text-slate-600">
-                            {tx('Kapcsolatok:')} {m.relations.map((r) => `${r.relation} -> ${r.target}`).join(' · ')}
+                            {tx('Kapcsolatok:')}{' '}
+                            {m.relations.map((r) => `${r.relation} -> ${r.target}`).join(' · ')}
                           </div>
                         )}
                         {m.supersededBy && (
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-amber-800">
-                            <span>{tx('Felülírva újabb ténnyel:')} {m.supersededBy}</span>
+                            <span>
+                              {tx('Felülírva újabb ténnyel:')} {m.supersededBy}
+                            </span>
                             <button
                               type="button"
                               onClick={() => void handleRestoreMemory(m.id)}
@@ -602,7 +649,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
                           </div>
                         )}
                         {m.obsidianPath && (
-                          <div className="text-[11px] font-mono text-slate-500">{m.obsidianPath}</div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {m.obsidianPath}
+                          </div>
                         )}
                       </div>
                     );
@@ -611,8 +660,13 @@ export const MemoryDreamingView: React.FC<Props> = ({
               </div>
             </div>
 
-            <form onSubmit={handleAddMemory} className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-3 h-fit">
-              <h3 className="text-base font-semibold text-slate-900">{tx('Új Tartós Memória & Obsidian Jegyzet')}</h3>
+            <form
+              onSubmit={handleAddMemory}
+              className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-3 h-fit"
+            >
+              <h3 className="text-base font-semibold text-slate-900">
+                {tx('Új Tartós Memória & Obsidian Jegyzet')}
+              </h3>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="text"
@@ -700,13 +754,17 @@ export const MemoryDreamingView: React.FC<Props> = ({
                 >
                   +
                 </button>
-                <span>{graphData.nodes.length} {tx('csomópont ·')} {graphData.edges.length} {tx('él')}</span>
+                <span>
+                  {graphData.nodes.length} {tx('csomópont ·')} {graphData.edges.length} {tx('él')}
+                </span>
               </div>
             </div>
 
             {graphData.nodes.length === 0 ? (
               <p className="text-xs text-slate-500 py-6 text-center">
-                {tx('A tudásgráf automatikusan épül, amint memóriabejegyzések kerülnek a vektoros tárba.')}
+                {tx(
+                  'A tudásgráf automatikusan épül, amint memóriabejegyzések kerülnek a vektoros tárba.'
+                )}
               </p>
             ) : (
               <div className="border border-slate-200 rounded-lg bg-slate-50 overflow-hidden">
@@ -745,8 +803,8 @@ export const MemoryDreamingView: React.FC<Props> = ({
                       node.kind === 'entity'
                         ? '#0f172a'
                         : node.kind === 'tag'
-                        ? '#1e40af'
-                        : '#047857';
+                          ? '#1e40af'
+                          : '#047857';
                     return (
                       <g
                         key={node.id}
@@ -792,14 +850,20 @@ export const MemoryDreamingView: React.FC<Props> = ({
             ) : (
               <div className="space-y-3 max-h-[380px] overflow-y-auto">
                 {dreamJournal.map((j) => (
-                  <div key={j.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                  <div
+                    key={j.id}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5"
+                  >
                     <div className="text-xs text-slate-500 font-mono tabular-nums">
-                      {new Date(j.timestamp).toLocaleString(intlLocale)} · Light:{j.phaseSummary.lightCandidates} · Deep:{j.phaseSummary.deepPromoted}
+                      {new Date(j.timestamp).toLocaleString(intlLocale)} · Light:
+                      {j.phaseSummary.lightCandidates} · Deep:{j.phaseSummary.deepPromoted}
                     </div>
                     <p className="text-sm text-slate-800">{j.narrative}</p>
                     {j.morningDigest && (
                       <div className="p-2 bg-white border border-slate-200 rounded text-xs text-slate-700 whitespace-pre-wrap">
-                        <span className="font-semibold text-slate-900">{tx('Reggeli Összefoglaló:')} </span>
+                        <span className="font-semibold text-slate-900">
+                          {tx('Reggeli Összefoglaló:')}{' '}
+                        </span>
                         {j.morningDigest}
                       </div>
                     )}
@@ -815,11 +879,18 @@ export const MemoryDreamingView: React.FC<Props> = ({
               {tx('Álmodásból Javasolt Skillek')}
             </h3>
             {dreamSkillDrafts.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Az álmodási ciklus ismétlődő témákból automatikusan Skill vázlatokat javasol.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx(
+                  'Az álmodási ciklus ismétlődő témákból automatikusan Skill vázlatokat javasol.'
+                )}
+              </p>
             ) : (
               <div className="space-y-3 max-h-[380px] overflow-y-auto">
                 {dreamSkillDrafts.map((d) => (
-                  <div key={d.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
+                  <div
+                    key={d.id}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs"
+                  >
                     <div className="font-semibold text-slate-900">{d.name}</div>
                     <div className="text-slate-600">{d.description}</div>
                     <pre className="p-2 bg-white border border-slate-200 rounded font-mono text-[11px] overflow-x-auto">
@@ -831,11 +902,14 @@ export const MemoryDreamingView: React.FC<Props> = ({
                       </pre>
                     )}
                     {d.testReport && (
-                      <div className="font-mono text-[10px] text-slate-600 whitespace-pre-wrap">{d.testReport}</div>
+                      <div className="font-mono text-[10px] text-slate-600 whitespace-pre-wrap">
+                        {d.testReport}
+                      </div>
                     )}
                     {d.promotedSkillId ? (
                       <div className="font-mono text-emerald-700">
-                        {tx('Előléptetve (')}{d.promotedSkillId}) {d.testPassed === true ? tx('· Önteszt OK ✅') : ''}
+                        {tx('Előléptetve (')}
+                        {d.promotedSkillId}) {d.testPassed === true ? tx('· Önteszt OK ✅') : ''}
                       </div>
                     ) : (
                       <button
@@ -856,13 +930,22 @@ export const MemoryDreamingView: React.FC<Props> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-            <h3 className="text-base font-semibold text-slate-900">{tx('Reflexion Öntanuló Prompt Javaslatok')}</h3>
+            <h3 className="text-base font-semibold text-slate-900">
+              {tx('Reflexion Öntanuló Prompt Javaslatok')}
+            </h3>
             {reflexionSuggestions.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Ha egy ágens ismétlődő hibát vagy eszközkudarcot vét, a Reflexion motor javaslatot készít.')}</p>
+              <p className="text-xs text-slate-500">
+                {tx(
+                  'Ha egy ágens ismétlődő hibát vagy eszközkudarcot vét, a Reflexion motor javaslatot készít.'
+                )}
+              </p>
             ) : (
               <div className="space-y-3 max-h-[380px] overflow-y-auto">
                 {reflexionSuggestions.map((r) => (
-                  <div key={r.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
+                  <div
+                    key={r.id}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs"
+                  >
                     <div className="font-semibold text-slate-900">
                       {r.agentName} · <span className="font-normal text-slate-600">{r.reason}</span>
                     </div>
@@ -870,7 +953,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
                       {r.proposedPrompt}
                     </div>
                     {r.applied ? (
-                      <div className="font-mono text-emerald-700">{tx('Alkalmazva az ágens promptjára')}</div>
+                      <div className="font-mono text-emerald-700">
+                        {tx('Alkalmazva az ágens promptjára')}
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -914,16 +999,26 @@ export const MemoryDreamingView: React.FC<Props> = ({
                 />
               </label>
             </div>
-            {ragStatus && <div className="p-2 bg-slate-50 border border-slate-200 rounded text-xs font-mono">{ragStatus}</div>}
+            {ragStatus && (
+              <div className="p-2 bg-slate-50 border border-slate-200 rounded text-xs font-mono">
+                {ragStatus}
+              </div>
+            )}
             <div className="space-y-2 max-h-[320px] overflow-y-auto">
               {ragDocs.length === 0 ? (
-                <p className="text-xs text-slate-500">{tx('Nincs még feltöltött dokumentum a rag-docs/ mappában.')}</p>
+                <p className="text-xs text-slate-500">
+                  {tx('Nincs még feltöltött dokumentum a rag-docs/ mappában.')}
+                </p>
               ) : (
                 ragDocs.map((d) => (
-                  <div key={d.name} className="p-3 bg-slate-50 border border-slate-200 rounded flex justify-between text-xs">
+                  <div
+                    key={d.name}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded flex justify-between text-xs"
+                  >
                     <span className="font-mono font-semibold text-slate-900">{d.name}</span>
                     <span className="font-mono text-slate-500 tabular-nums">
-                      {(d.sizeBytes / 1024).toFixed(1)} KB · {new Date(d.updatedAt).toLocaleDateString(intlLocale)}
+                      {(d.sizeBytes / 1024).toFixed(1)} KB ·{' '}
+                      {new Date(d.updatedAt).toLocaleDateString(intlLocale)}
                     </span>
                   </div>
                 ))
@@ -939,7 +1034,8 @@ export const MemoryDreamingView: React.FC<Props> = ({
               </h3>
               {offlineStats && (
                 <span className="text-xs font-mono text-slate-500 tabular-nums">
-                  {offlineStats.ragDocsCount} {tx('doksi ·')} {offlineStats.memoryCount} {tx('memória ·')} {offlineStats.vaultFilesCount} wiki
+                  {offlineStats.ragDocsCount} {tx('doksi ·')} {offlineStats.memoryCount}{' '}
+                  {tx('memória ·')} {offlineStats.vaultFilesCount} wiki
                 </span>
               )}
             </div>
@@ -951,38 +1047,54 @@ export const MemoryDreamingView: React.FC<Props> = ({
                 placeholder={tx('Pl. systemd, docker, ssh, raspberry, git, ufw...')}
                 className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
               />
-              <button type="submit" className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg"
+              >
                 {tx('Keresés')}
               </button>
             </form>
             <div className="space-y-2 max-h-[300px] overflow-y-auto">
               {!offlineResult ? (
                 <p className="text-xs text-slate-500">
-                  {tx('Helyi keresés internet nélkül a tartós memóriákban, feltöltött RAG dokumentumokban, Obsidian jegyzetekben és a Linux man oldalakban.')}
+                  {tx(
+                    'Helyi keresés internet nélkül a tartós memóriákban, feltöltött RAG dokumentumokban, Obsidian jegyzetekben és a Linux man oldalakban.'
+                  )}
                 </p>
               ) : offlineResult.memoryHits.length === 0 &&
                 offlineResult.localDocHits.length === 0 &&
                 !offlineResult.manPageExcerpt ? (
-                <p className="text-xs text-slate-500">{tx('Nincs találat erre a kifejezésre a helyi tudástárban.')}</p>
+                <p className="text-xs text-slate-500">
+                  {tx('Nincs találat erre a kifejezésre a helyi tudástárban.')}
+                </p>
               ) : (
                 <>
                   {offlineResult.memoryHits.map((m, idx) => (
-                    <div key={`mem-${idx}`} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+                    <div
+                      key={`mem-${idx}`}
+                      className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs"
+                    >
                       <div className="font-semibold text-slate-900">
-                        {tx('Memória:')} {m.entity} · <span className="font-mono text-slate-500">score={m.score}</span>
+                        {tx('Memória:')} {m.entity} ·{' '}
+                        <span className="font-mono text-slate-500">score={m.score}</span>
                       </div>
                       <p className="text-slate-700 whitespace-pre-wrap">{m.content}</p>
                     </div>
                   ))}
                   {offlineResult.localDocHits.map((d, idx) => (
-                    <div key={`doc-${idx}`} className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+                    <div
+                      key={`doc-${idx}`}
+                      className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs"
+                    >
                       <div className="font-mono font-semibold text-slate-900">{d.file}</div>
                       <p className="text-slate-700 whitespace-pre-wrap">{d.excerpt}</p>
                     </div>
                   ))}
                   {offlineResult.manPageExcerpt && (
                     <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
-                      <div className="font-semibold text-slate-900">{tx('Linux man oldal kivonat')}</div>
+                      <div className="font-semibold text-slate-900">
+                        {tx('Linux man oldal kivonat')}
+                      </div>
                       <pre className="font-mono text-[11px] text-slate-700 whitespace-pre-wrap">
                         {offlineResult.manPageExcerpt}
                       </pre>
@@ -1039,8 +1151,13 @@ export const MemoryDreamingView: React.FC<Props> = ({
             {wikiHits.length > 0 && (
               <div className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1 max-h-36 overflow-y-auto text-[11px]">
                 <div className="font-semibold text-slate-700 flex justify-between">
-                  <span>{tx('Keresési találatok (')}{wikiHits.length})</span>
-                  <button type="button" onClick={() => setWikiHits([])} className="text-slate-400">×</button>
+                  <span>
+                    {tx('Keresési találatok (')}
+                    {wikiHits.length})
+                  </span>
+                  <button type="button" onClick={() => setWikiHits([])} className="text-slate-400">
+                    ×
+                  </button>
                 </div>
                 {wikiHits.map((h, i) => (
                   <button
@@ -1057,7 +1174,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
                     }}
                     className="w-full text-start p-1 hover:bg-white rounded"
                   >
-                    <div className="font-mono font-semibold text-slate-900">{h.path}:{h.line}</div>
+                    <div className="font-mono font-semibold text-slate-900">
+                      {h.path}:{h.line}
+                    </div>
                     <div className="text-slate-600 truncate">{h.excerpt}</div>
                   </button>
                 ))}
@@ -1076,7 +1195,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
                       void handleLoadBacklinks(n.path);
                     }}
                     className={`flex-1 text-start px-2.5 py-1.5 rounded font-mono truncate ${
-                      wikiSelectedPath === n.path ? 'bg-slate-900 text-white' : 'bg-slate-50 hover:bg-slate-100 text-slate-800'
+                      wikiSelectedPath === n.path
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-800'
                     }`}
                   >
                     {n.path}
@@ -1099,7 +1220,9 @@ export const MemoryDreamingView: React.FC<Props> = ({
                   {tx('Hivatkozó Jegyzetek (Backlinks:')} {wikiBacklinks.length})
                 </div>
                 {wikiBacklinks.length === 0 ? (
-                  <p className="text-[11px] text-slate-500">{tx('Nincs bejövő [[wikilink]] erre a jegyzetre.')}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {tx('Nincs bejövő [[wikilink]] erre a jegyzetre.')}
+                  </p>
                 ) : (
                   <div className="flex flex-wrap gap-1">
                     {wikiBacklinks.map((bl) => (
@@ -1126,7 +1249,10 @@ export const MemoryDreamingView: React.FC<Props> = ({
             )}
           </div>
 
-          <form onSubmit={handleSaveWiki} className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <form
+            onSubmit={handleSaveWiki}
+            className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <input
                 type="text"
@@ -1155,7 +1281,13 @@ export const MemoryDreamingView: React.FC<Props> = ({
         </div>
       )}
       {subTab === 'knowledge' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Személyes Tudásközpont betöltése...')}</div>}>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              {tx('Személyes Tudásközpont betöltése...')}
+            </div>
+          }
+        >
           <KnowledgeHubPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}

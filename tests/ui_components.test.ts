@@ -46,9 +46,7 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 }
 
 function wrapHu(node: React.ReactElement): string {
-  return renderToStaticMarkup(
-    React.createElement(LocaleProvider, { lang: 'hu', children: node })
-  );
+  return renderToStaticMarkup(React.createElement(LocaleProvider, { lang: 'hu', children: node }));
 }
 
 test('deriveAutonomyMode classifies safe, autonomous, full, and custom combinations', () => {

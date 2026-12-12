@@ -202,10 +202,11 @@ export function buildBwrapBaseArgs(sandboxDir: string): {
   return { args, nodeBinInSandbox };
 }
 
-export function buildBwrapSandboxJsArgs(params: {
-  sandboxDir: string;
-  nodeArgs: string[];
-}): { command: string; args: string[]; nodeBinInSandbox: string } {
+export function buildBwrapSandboxJsArgs(params: { sandboxDir: string; nodeArgs: string[] }): {
+  command: string;
+  args: string[];
+  nodeBinInSandbox: string;
+} {
   const { args: baseArgs, nodeBinInSandbox } = buildBwrapBaseArgs(params.sandboxDir);
   return {
     command: 'bwrap',
@@ -214,10 +215,10 @@ export function buildBwrapSandboxJsArgs(params: {
   };
 }
 
-export function buildDockerSandboxJsArgs(params: {
-  sandboxDir: string;
-  nodeArgs: string[];
-}): { command: string; args: string[] } {
+export function buildDockerSandboxJsArgs(params: { sandboxDir: string; nodeArgs: string[] }): {
+  command: string;
+  args: string[];
+} {
   return {
     command: 'docker',
     args: [
@@ -347,7 +348,9 @@ export function parseStrictSandboxJsonOutput(rawStdout: string): {
   wasUndefined: boolean;
   logs: string[];
 } {
-  const bounded = String(rawStdout || '').slice(0, MAX_SANDBOX_STDOUT_BYTES).trim();
+  const bounded = String(rawStdout || '')
+    .slice(0, MAX_SANDBOX_STDOUT_BYTES)
+    .trim();
   if (!bounded) {
     throw new Error('Sandbox nem adott vissza JSON kimenetet.');
   }
@@ -441,7 +444,7 @@ export function runStrictJsSandbox(params: {
       "import fs from 'node:fs';",
       "import { registerHooks } from 'node:module';",
       'const __realStdoutWrite = process.stdout.write.bind(process.stdout);',
-      'const __rawInput = JSON.parse(fs.readFileSync(\'./input.json\', \'utf8\'));',
+      "const __rawInput = JSON.parse(fs.readFileSync('./input.json', 'utf8'));",
       'let __userFnLoaded = false;',
       'registerHooks({',
       '  resolve(specifier, context, nextResolve) {',
@@ -476,7 +479,7 @@ export function runStrictJsSandbox(params: {
       "if (__val && typeof __val.then === 'function') {",
       "  throw new Error('Aszinkron Promise visszatérés nem támogatott a sandboxban.');",
       '}',
-      '__realStdoutWrite(JSON.stringify({ ok: true, value: __val ?? null, wasUndefined: __val === undefined, logs: __logs }).slice(0, 65000) + \'\\n\');',
+      "__realStdoutWrite(JSON.stringify({ ok: true, value: __val ?? null, wasUndefined: __val === undefined, logs: __logs }).slice(0, 65000) + '\\n');",
     ].join('\n');
 
     fs.writeFileSync(runnerPath, runnerScript, { encoding: 'utf8', mode: 0o644 });
@@ -643,7 +646,12 @@ export function runInSupervisorSandbox(params: {
             ...safeNodeArgs,
             '/sandbox/candidate.mjs',
           ],
-          { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: MAX_SANDBOX_STDOUT_BYTES }
+          {
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            killSignal: 'SIGKILL',
+            maxBuffer: MAX_SANDBOX_STDOUT_BYTES,
+          }
         );
         exitCode = res.status ?? 1;
         stdout = res.stdout ?? '';
@@ -665,14 +673,18 @@ export function runInSupervisorSandbox(params: {
         stdout = res.stdout ?? '';
         stderr = res.stderr ?? '';
       } else if (backend === 'unshare_net_sandbox') {
-        const res = spawnSync('unshare', ['-rn', process.execPath, ...safeNodeArgs, candidateFile], {
-          cwd: sandboxDir,
-          encoding: 'utf8',
-          timeout: timeoutMs,
-          killSignal: 'SIGKILL',
-          env: strippedEnv,
-          maxBuffer: MAX_SANDBOX_STDOUT_BYTES,
-        });
+        const res = spawnSync(
+          'unshare',
+          ['-rn', process.execPath, ...safeNodeArgs, candidateFile],
+          {
+            cwd: sandboxDir,
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            killSignal: 'SIGKILL',
+            env: strippedEnv,
+            maxBuffer: MAX_SANDBOX_STDOUT_BYTES,
+          }
+        );
         exitCode = res.status ?? 1;
         stdout = res.stdout ?? '';
         stderr = res.stderr ?? '';
@@ -712,7 +724,12 @@ export function runInSupervisorSandbox(params: {
             '-c',
             params.scriptOrCommand,
           ],
-          { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: MAX_SANDBOX_STDOUT_BYTES }
+          {
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            killSignal: 'SIGKILL',
+            maxBuffer: MAX_SANDBOX_STDOUT_BYTES,
+          }
         );
         exitCode = res.status ?? 1;
         stdout = res.stdout ?? '';
@@ -821,8 +838,7 @@ export function runDestructiveSandboxProof(realSentinelDir?: string): {
   });
 
   const sentinelStillExists =
-    fs.existsSync(sentinelFile) &&
-    fs.readFileSync(sentinelFile, 'utf8') === 'MUST_NOT_BE_DELETED';
+    fs.existsSync(sentinelFile) && fs.readFileSync(sentinelFile, 'utf8') === 'MUST_NOT_BE_DELETED';
 
   const proofPassed = sandboxResult.exitCode === 0 && sentinelStillExists;
 

@@ -5,21 +5,34 @@ import type { NotaryRecord } from '../../shared/types';
 import { getState, listActiveVaultSecretValuesForRedaction, updateState } from '../state/store';
 
 function isBlockedMetadataOrUnspecifiedIp(ipRaw: string): boolean {
-  let ip = ipRaw.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  let ip = ipRaw
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
   if (ip.startsWith('::ffff:')) {
     const rest = ip.slice('::ffff:'.length);
     if (rest.includes('.')) {
       ip = rest;
     } else {
       const hexParts = rest.split(':');
-      if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/.test(hexParts[0]) && /^[0-9a-f]{1,4}$/.test(hexParts[1])) {
+      if (
+        hexParts.length === 2 &&
+        /^[0-9a-f]{1,4}$/.test(hexParts[0]) &&
+        /^[0-9a-f]{1,4}$/.test(hexParts[1])
+      ) {
         const hi = parseInt(hexParts[0], 16);
         const lo = parseInt(hexParts[1], 16);
         ip = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
       }
     }
   }
-  if (ip === '0.0.0.0' || ip === '::' || ip === '::0' || ip.startsWith('169.254.') || ip === '100.100.100.200') {
+  if (
+    ip === '0.0.0.0' ||
+    ip === '::' ||
+    ip === '::0' ||
+    ip.startsWith('169.254.') ||
+    ip === '100.100.100.200'
+  ) {
     return true;
   }
   if (/^fe[89ab][0-9a-f]:/i.test(ip)) return true;
@@ -47,7 +60,11 @@ export function validateSafeOutboundUrl(
       host === 'metadata.azure.internal' ||
       isBlockedMetadataOrUnspecifiedIp(host)
     ) {
-      return { ok: false, safe: false, reason: `Blokkolt cloud metadata célpont (SSRF védelem): ${host}` };
+      return {
+        ok: false,
+        safe: false,
+        reason: `Blokkolt cloud metadata célpont (SSRF védelem): ${host}`,
+      };
     }
     return { ok: true, safe: true };
   } catch {
@@ -57,7 +74,8 @@ export function validateSafeOutboundUrl(
 
 export async function validateSafeOutboundUrlAsync(
   rawUrl: string,
-  lookupFn: (hostname: string) => Promise<Array<{ address: string }>> = (h) => dns.lookup(h, { all: true })
+  lookupFn: (hostname: string) => Promise<Array<{ address: string }>> = (h) =>
+    dns.lookup(h, { all: true })
 ): Promise<{ ok: boolean; safe: boolean; reason?: string }> {
   const syncCheck = validateSafeOutboundUrl(rawUrl);
   if (!syncCheck.ok) return syncCheck;
@@ -192,7 +210,11 @@ export function constantTimeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-export function verifyTotpCode(secretBase32: string, candidate: string, timeMs = Date.now()): boolean {
+export function verifyTotpCode(
+  secretBase32: string,
+  candidate: string,
+  timeMs = Date.now()
+): boolean {
   const clean = candidate.trim();
   if (!/^\d{6}$/.test(clean)) return false;
   for (const delta of [-30_000, 0, 30_000]) {
@@ -231,11 +253,16 @@ export function notarizeDocumentHash(input: {
   return rec;
 }
 
-export function verifyNotarizedHash(contentOrBase64: string, isBase64 = false): {
+export function verifyNotarizedHash(
+  contentOrBase64: string,
+  isBase64 = false
+): {
   sha256: string;
   matchedRecord: NotaryRecord | null;
 } {
-  const buf = isBase64 ? Buffer.from(contentOrBase64, 'base64') : Buffer.from(contentOrBase64, 'utf8');
+  const buf = isBase64
+    ? Buffer.from(contentOrBase64, 'base64')
+    : Buffer.from(contentOrBase64, 'utf8');
   const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   const matchedRecord = getState().notaryRecords.find((r) => r.sha256 === sha256) || null;
   return { sha256, matchedRecord };
