@@ -56,7 +56,11 @@ test('Supervisor sandbox isolates destructive deletion commands and leaves real 
   const sentinelDir = fs.mkdtempSync(path.join(os.tmpdir(), 'novaswarm-test-sentinel-'));
   try {
     const proof = runDestructiveSandboxProof(sentinelDir);
-    assert.equal(proof.proofPassed, true);
+    assert.equal(
+      proof.proofPassed,
+      true,
+      `Sandbox proof failed: mode=${proof.sandboxResult.isolationMode} exit=${proof.sandboxResult.exitCode} sentinel=${proof.sentinelStillExists} stderr=${proof.sandboxResult.stderr}`
+    );
     assert.equal(proof.sentinelStillExists, true);
     assert.equal(fs.readFileSync(proof.sentinelFile, 'utf8'), 'MUST_NOT_BE_DELETED');
   } finally {

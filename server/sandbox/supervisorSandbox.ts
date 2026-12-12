@@ -704,6 +704,10 @@ export function runInSupervisorSandbox(params: {
       }
     } else {
       if (backend === 'docker_no_network') {
+        const hostUserArgs =
+          typeof process.getuid === 'function' && typeof process.getgid === 'function'
+            ? ['--user', `${process.getuid()}:${process.getgid()}`]
+            : [];
         const res = spawnSync(
           'docker',
           [
@@ -715,11 +719,14 @@ export function runInSupervisorSandbox(params: {
             '--pids-limit=32',
             '--memory=128m',
             '--cpus=0.5',
+            ...hostUserArgs,
+            '--tmpfs',
+            '/tmp:rw,noexec,nosuid,size=16m',
             '-v',
             `${sandboxDir}:/sandbox:rw`,
             '-w',
             '/sandbox',
-            'alpine:latest',
+            'node:22-alpine',
             'sh',
             '-c',
             params.scriptOrCommand,
