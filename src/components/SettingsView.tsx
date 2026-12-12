@@ -12,7 +12,12 @@ import { InfoHint } from './InfoHint';
 import { SUPPORTED_LANGUAGES, useLocale } from '../locales/translations';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import { deriveAutonomyMode } from './AutonomyModeSelector';
-import type { UiComplexityMode } from '../utils/uiPrefs';
+import {
+  applyAccessibilityToDocument,
+  setAccessibilityPrefs,
+  type UiComplexityMode,
+  type UiFontScale,
+} from '../utils/uiPrefs';
 
 interface Props {
   language?: LanguageCode;
@@ -251,7 +256,7 @@ export const SettingsView: React.FC<Props> = ({
   );
   const matchesD = Boolean(
     sq &&
-      'okos funkciók skill benchmark mcp auto discover reggeli jelentés szabálymotor külső titkosított mentés aes-256-gcm költség energia monitor naptár email hangvezérlés katalógus whitelist stdio http host tdp watt áramár usb ssh rsync s3 adattörlés reset'.includes(
+      'okos funkciók skill benchmark mcp auto discover reggeli jelentés szabálymotor külső titkosított mentés aes-256-gcm költség energia monitor naptár email hangvezérlés katalógus whitelist stdio http host tdp watt áramár usb ssh rsync s3 adattörlés reset rotáció zram karbantartási ablak támadásszimuláció lejárat allowlist'.includes(
         sq
       )
   );
@@ -491,6 +496,93 @@ export const SettingsView: React.FC<Props> = ({
                   <span>{tx('Kávézó Mód (Privacy Mask) — összegek elrejtése')}</span>
                 </label>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Batch 01: Akadálymentesítés, Adatvédelem & Platform */}
+        <div
+          data-testid="settings-platform-accessibility-card"
+          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {tx('Akadálymentesítés, Hibajelentés és Külső API')}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {tx('Betűméret skála, kontrasztos megjelenés, opcionális helyi hibajelentő és read-only külső token hozzáférés.')}
+              </p>
+            </div>
+            <a
+              href="/api/platform/reliability/config/export"
+              download="novaswarm-config-export.json"
+              className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 whitespace-nowrap"
+            >
+              {tx('Konfig Export (JSON)')}
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="set-ui-font-scale" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {tx('Betűméret skála')}
+              </label>
+              <select
+                id="set-ui-font-scale"
+                value={form.uiFontScale || 'normal'}
+                onChange={(e) => {
+                  const nextScale = e.target.value as UiFontScale;
+                  setForm({ ...form, uiFontScale: nextScale });
+                  const saved = setAccessibilityPrefs({
+                    fontScale: nextScale,
+                    highContrast: Boolean(form.highContrastMode),
+                  });
+                  applyAccessibilityToDocument(saved);
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+              >
+                <option value="normal">{tx('Normál (100%)')}</option>
+                <option value="large">{tx('Nagy (112.5%)')}</option>
+                <option value="xl">{tx('Extra nagy (125%)')}</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col justify-center gap-2 pt-1">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.highContrastMode)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForm({ ...form, highContrastMode: checked });
+                    const saved = setAccessibilityPrefs({
+                      fontScale: (form.uiFontScale as UiFontScale) || 'normal',
+                      highContrast: checked,
+                    });
+                    applyAccessibilityToDocument(saved);
+                  }}
+                />
+                <span>{tx('Magas kontrasztú mód (WCAG fókusz)')}</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.localErrorReporterEnabled)}
+                  onChange={(e) => setForm({ ...form, localErrorReporterEnabled: e.target.checked })}
+                />
+                <span>{tx('Helyi anonimizált hibajelentő (opt-in, csak helyben)')}</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.scopedApiTokensEnabled)}
+                  onChange={(e) => setForm({ ...form, scopedApiTokensEnabled: e.target.checked })}
+                />
+                <span>{tx('Külső read-only Bearer API tokenek engedélyezése')}</span>
+              </label>
             </div>
           </div>
         </div>
@@ -2096,6 +2188,128 @@ export const SettingsView: React.FC<Props> = ({
               </div>
             </div>
 
+            {/* Batch 02: Security Defense, Pi Maintenance & Memory Retention */}
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3 text-xs">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {tx('Védelem, Pi Karbantartás & Tudásmegőrzés (Batch 02)')}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Kulcs rotációs figyelmeztetés (nap)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={7}
+                    max={365}
+                    value={form.secretRotationMaxAgeDays ?? 90}
+                    onChange={(e) =>
+                      setForm({ ...form, secretRotationMaxAgeDays: Number(e.target.value) || 90 })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Támadásszimuláció ütemezés (óra)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={168}
+                    value={form.attackSimScheduleHours ?? 24}
+                    onChange={(e) =>
+                      setForm({ ...form, attackSimScheduleHours: Number(e.target.value) || 24 })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Memória elévülési határ (nap)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={7}
+                    max={365}
+                    value={form.memoryStaleAfterDays ?? 60}
+                    onChange={(e) =>
+                      setForm({ ...form, memoryStaleAfterDays: Number(e.target.value) || 60 })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Karbantartási ablak (HH:MM-HH:MM)')}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.maintenanceWindow || '03:00-04:00'}
+                    onChange={(e) => setForm({ ...form, maintenanceWindow: e.target.value })}
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Pi CPU Governor Profil')}
+                  </label>
+                  <select
+                    value={form.performanceProfileMode || 'auto'}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        performanceProfileMode: e.target.value as Settings['performanceProfileMode'],
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                  >
+                    <option value="auto">auto</option>
+                    <option value="ondemand">ondemand</option>
+                    <option value="powersave">powersave</option>
+                    <option value="performance">performance</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('ZRAM célméret (MB)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={128}
+                    max={4096}
+                    value={form.zramTargetMb ?? 512}
+                    onChange={(e) => setForm({ ...form, zramTargetMb: Number(e.target.value) || 512 })}
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.outboundToolAllowlistEnabled)}
+                    onChange={(e) =>
+                      setForm({ ...form, outboundToolAllowlistEnabled: e.target.checked })
+                    }
+                  />
+                  <span>{tx('Kimenő eszközforgalmi allowlist aktív')}</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.autoSecurityUpdatesEnabled)}
+                    onChange={(e) =>
+                      setForm({ ...form, autoSecurityUpdatesEnabled: e.target.checked })
+                    }
+                  />
+                  <span>{tx('Automatikus biztonsági frissítés a karbantartási ablakban')}</span>
+                </label>
+              </div>
+            </div>
+
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -2211,6 +2425,87 @@ export const SettingsView: React.FC<Props> = ({
                 </div>
               )}
               {extBackupMsg && <div className="font-mono text-[11px] text-slate-800">{extBackupMsg}</div>}
+            </div>
+
+            {/* Batch 03: Routing Preset, Budget Guard, Solar & Agent Clarification */}
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3 text-xs">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {tx('Modell-intelligencia, Napkelte/Napnyugta & Kérdezési Küszöb (Batch 03)')}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Router profil (Batch 03)')}
+                  </label>
+                  <select
+                    value={form.routingPreset || 'balanced'}
+                    onChange={(e) =>
+                      setForm({ ...form, routingPreset: e.target.value as Settings['routingPreset'] })
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                  >
+                    <option value="eco">{tx('Takarékos (eco)')}</option>
+                    <option value="balanced">{tx('Kiegyensúlyozott (balanced)')}</option>
+                    <option value="max_quality">{tx('Max minőség (max_quality)')}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Hívásonkénti költségőr ($)')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min={0.01}
+                    max={50}
+                    value={form.promptBudgetGuardUsd ?? 0.25}
+                    onChange={(e) =>
+                      setForm({ ...form, promptBudgetGuardUsd: Number(e.target.value) || 0.25 })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Alapértelmezett szélesség (Lat)')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    min={-90}
+                    max={90}
+                    value={form.defaultSolarLat ?? 47.4979}
+                    onChange={(e) =>
+                      setForm({ ...form, defaultSolarLat: Number(e.target.value) })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {tx('Alapértelmezett hosszúság (Lon)')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    min={-180}
+                    max={180}
+                    value={form.defaultSolarLon ?? 19.0402}
+                    onChange={(e) =>
+                      setForm({ ...form, defaultSolarLon: Number(e.target.value) })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-transparent"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.agentAskWhenUncertain ?? true}
+                  onChange={(e) => setForm({ ...form, agentAskWhenUncertain: e.target.checked })}
+                />
+                <span>{tx('Kérdezzen vissza az ágens, ha kritikus információ hiányzik („Kérdezz, ha kell”)')}</span>
+              </label>
             </div>
 
             <div className="p-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-[11px]">

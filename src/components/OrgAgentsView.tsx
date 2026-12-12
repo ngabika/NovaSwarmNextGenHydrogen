@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Gauge, GitBranch, Globe, Moon, Play, Plus, RefreshCw, Send, Share2, Shield, Trash2 } from 'lucide-react';
 import type {
   Agent,
@@ -16,6 +16,13 @@ import { InfoHint } from './InfoHint';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import type { UiComplexityMode } from '../utils/uiPrefs';
 
+const AgentIntelligencePanel = lazy(() =>
+  import('./AgentIntelligencePanel').then((m) => ({ default: m.AgentIntelligencePanel }))
+);
+const AgentRolesCollabPanel = lazy(() =>
+  import('./AgentRolesCollabPanel').then((m) => ({ default: m.AgentRolesCollabPanel }))
+);
+
 interface Props {
   language?: LanguageCode;
   agents: Agent[];
@@ -25,6 +32,7 @@ interface Props {
   federationEnabled: boolean;
   agentBenchmarks?: AgentBenchmarkRun[];
   nightShiftRuns?: NightShiftRun[];
+  requestedSubTab?: { id: string; nonce: number } | null;
   uiComplexityMode?: UiComplexityMode;
   onRefreshState: () => Promise<void>;
 }
@@ -321,10 +329,23 @@ export const OrgAgentsView: React.FC<Props> = ({
   federationEnabled,
   agentBenchmarks = [],
   nightShiftRuns = [],
+  requestedSubTab,
   uiComplexityMode = 'simple',
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
+  const [activeSubTab, setActiveSubTab] = useState<'org' | 'intelligence' | 'roles_collab'>('org');
+
+  useEffect(() => {
+    if (!requestedSubTab?.id) return;
+    if (requestedSubTab.id === 'intelligence') {
+      setActiveSubTab('intelligence');
+    } else if (requestedSubTab.id === 'roles_collab') {
+      setActiveSubTab('roles_collab');
+    } else if (requestedSubTab.id === 'org') {
+      setActiveSubTab('org');
+    }
+  }, [requestedSubTab]);
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [parentAgentId, setParentAgentId] = useState<string>('');
@@ -479,6 +500,49 @@ export const OrgAgentsView: React.FC<Props> = ({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-xl p-2">
+        <button
+          type="button"
+          data-testid="agents-subtab-org"
+          onClick={() => setActiveSubTab('org')}
+          className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            activeSubTab === 'org' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {tx('Szervezet és Föderáció')}
+        </button>
+        <button
+          type="button"
+          data-testid="agents-subtab-intelligence"
+          onClick={() => setActiveSubTab('intelligence')}
+          className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            activeSubTab === 'intelligence' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {tx('Ágens-intelligencia és Tervezés')}
+        </button>
+        <button
+          type="button"
+          data-testid="agents-subtab-roles-collab"
+          onClick={() => setActiveSubTab('roles_collab')}
+          className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            activeSubTab === 'roles_collab' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {tx('Szerepkörök & Együttműködés')}
+        </button>
+      </div>
+
+      {activeSubTab === 'intelligence' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Ágens-intelligencia modul betöltése...')}</div>}>
+          <AgentIntelligencePanel agents={agents} onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : activeSubTab === 'roles_collab' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Szerepkörök és együttműködés modul betöltése...')}</div>}>
+          <AgentRolesCollabPanel agents={agents} onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : (
+      <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between">
@@ -930,6 +994,8 @@ export const OrgAgentsView: React.FC<Props> = ({
       </div>
       </div>
       </CollapsibleSection>
+      </>
+      )}
     </div>
   );
 };

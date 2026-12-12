@@ -1,12 +1,16 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
+  Bell,
   BookOpen,
+  Briefcase,
   Calendar,
   CheckCircle2,
+  Compass,
   CreditCard,
   Download,
   Eye,
   GitBranch,
+  HeartPulse,
   Home,
   ListChecks,
   Mail,
@@ -17,9 +21,13 @@ import {
   RefreshCw,
   Reply,
   Rss,
+  Share2,
+  Sliders,
   Timer,
   Trash2,
+  Tv,
   Upload,
+  Users,
   Wallet,
   Webhook,
   Workflow,
@@ -35,6 +43,45 @@ const Batch3LifePortalPanel = lazy(() =>
 const Batch4LifeAndAutopilotPanel = lazy(() =>
   import('./Batch4LifeAndAutopilotPanel').then((m) => ({ default: m.Batch4LifeAndAutopilotPanel }))
 );
+const AutomationStudioPanel = lazy(() =>
+  import('./AutomationStudioPanel').then((m) => ({ default: m.AutomationStudioPanel }))
+);
+const SmartHomeStudioPanel = lazy(() =>
+  import('./SmartHomeStudioPanel').then((m) => ({ default: m.SmartHomeStudioPanel }))
+);
+const CommunicationHubPanel = lazy(() =>
+  import('./CommunicationHubPanel').then((m) => ({ default: m.CommunicationHubPanel }))
+);
+const AgendaProductivityPanel = lazy(() =>
+  import('./AgendaProductivityPanel').then((m) => ({ default: m.AgendaProductivityPanel }))
+);
+const PersonalFinancePanel = lazy(() =>
+  import('./PersonalFinancePanel').then((m) => ({ default: m.PersonalFinancePanel }))
+);
+const HealthLifestylePanel = lazy(() =>
+  import('./HealthLifestylePanel').then((m) => ({ default: m.HealthLifestylePanel }))
+);
+const TravelLocalPanel = lazy(() =>
+  import('./TravelLocalPanel').then((m) => ({ default: m.TravelLocalPanel }))
+);
+const FamilyHomePanel = lazy(() =>
+  import('./FamilyHomePanel').then((m) => ({ default: m.FamilyHomePanel }))
+);
+const BusinessSuitePanel = lazy(() =>
+  import('./BusinessSuitePanel').then((m) => ({ default: m.BusinessSuitePanel }))
+);
+const IntegrationsHubPanel = lazy(() =>
+  import('./IntegrationsHubPanel').then((m) => ({ default: m.IntegrationsHubPanel }))
+);
+const VoiceSpeechPanel = lazy(() =>
+  import('./VoiceSpeechPanel').then((m) => ({ default: m.VoiceSpeechPanel }))
+);
+const FileShareHubPanel = lazy(() =>
+  import('./FileShareHubPanel').then((m) => ({ default: m.FileShareHubPanel }))
+);
+const QuizStudioPanel = lazy(() =>
+  import('./QuizStudioPanel').then((m) => ({ default: m.QuizStudioPanel }))
+);
 
 interface Props {
   state: NovaSwarmState;
@@ -44,6 +91,8 @@ interface Props {
 
 type EcoTab =
   | 'workflows'
+  | 'automation_studio'
+  | 'comms_hub'
   | 'webhooks'
   | 'rss'
   | 'email'
@@ -57,11 +106,22 @@ type EcoTab =
   | 'lists_subs'
   | 'life_portal'
   | 'life_os_b4'
+  | 'agenda_hub'
+  | 'finance_studio'
+  | 'health_studio'
+  | 'travel_local'
+  | 'family_home'
+  | 'business_suite'
+  | 'integrations_hub'
+  | 'voice_speech'
+  | 'file_sharing'
+  | 'quiz_studio'
   | 'bundle';
 
 export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
   const [tab, setTab] = useState<EcoTab>('workflows');
+  const [smartHomeSubMode, setSmartHomeSubMode] = useState<'studio' | 'ha'>('studio');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -69,6 +129,8 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
     if (!id) return;
     const valid: EcoTab[] = [
       'workflows',
+      'automation_studio',
+      'comms_hub',
       'webhooks',
       'rss',
       'email',
@@ -82,6 +144,16 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       'lists_subs',
       'life_portal',
       'life_os_b4',
+      'agenda_hub',
+      'finance_studio',
+      'health_studio',
+      'travel_local',
+      'family_home',
+      'business_suite',
+      'integrations_hub',
+      'voice_speech',
+      'file_sharing',
+      'quiz_studio',
       'bundle',
     ];
     if (valid.includes(id as EcoTab)) {
@@ -223,6 +295,8 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
 
   const tabs: Array<{ id: EcoTab; label: string; icon: React.ReactNode; hint: string }> = [
     { id: 'workflows', label: tx('Automatizmusok'), icon: <Workflow className="h-3.5 w-3.5" />, hint: tx('„Ha ez történik, akkor csináld azt” szabályok: időzítőre vagy eseményre automatikus feladatok indítása.') },
+    { id: 'automation_studio', label: tx('Szabálystúdió & 50 Sablon'), icon: <Sliders className="h-3.5 w-3.5" />, hint: tx('50 magyar szabály-sablon, vizuális feltételszerkesztő, 7 napos szimuláció, napkelte/napnyugta és HMAC webhookok.') },
+    { id: 'comms_hub', label: tx('Kommunikáció & Értesítők'), icon: <Bell className="h-3.5 w-3.5" />, hint: tx('Telegram topic útvonalak és gyorsgombok, SMTP napi jelentés, csendes órák, digest, többnyelvű válasz és .ics meghívók.') },
     { id: 'webhooks', label: tx('Külső Értesítők'), icon: <Webhook className="h-3.5 w-3.5" />, hint: tx('Egyedi webcímek (webhookok), amelyeken külső appok értesíteni tudják a rendszeredet.') },
     { id: 'rss', label: tx('Hírek & Briefing'), icon: <Rss className="h-3.5 w-3.5" />, hint: tx('Kedvenc híroldalaid követése és napi összefoglaló készítése a friss cikkekből.') },
     { id: 'email', label: tx('Email Postafiók'), icon: <Mail className="h-3.5 w-3.5" />, hint: tx('Bejövő levelek olvasása és válaszok küldése a saját IMAP/SMTP postafiókodon keresztül.') },
@@ -236,6 +310,16 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
     { id: 'expenses', label: tx('Kiadások & CSV'), icon: <Wallet className="h-3.5 w-3.5" />, hint: tx('Napi költések rögzítése vagy banki CSV kivonat gyors összesítése.') },
     { id: 'life_portal', label: tx('Ismerősök, Csomagok & Valuta'), icon: <Package className="h-3.5 w-3.5" />, hint: tx('Személyes névjegyek, csomagkövetés, heti étrend, devizaváltó és nyilvános megosztási linkek.') },
     { id: 'life_os_b4', label: tx('Okmányszéf, Árfigyelő & Receptek'), icon: <CheckCircle2 className="h-3.5 w-3.5" />, hint: tx('Garanciák és iratok lejárati figyelője, webshop árfigyelés, otthoni hozzávalókból receptötletek és céltervező.') },
+    { id: 'agenda_hub', label: tx('Napirend & GTD'), icon: <ListChecks className="h-3.5 w-3.5" />, hint: tx('Reggeli csomag, ismétlődő GTD teendők, csendes fókuszvédelem, Pomodoro, heti terv és gyorsrögzítés.') },
+    { id: 'finance_studio', label: tx('Pénzügy Stúdió'), icon: <CreditCard className="h-3.5 w-3.5" />, hint: tx('Kizárólag helyi személyes pénzügyi nyilvántartó, CSV import, rezsi emlékeztetők, keretek, árfolyamok és helyi blokk-OCR.') },
+    { id: 'health_studio', label: tx('Egészség & Életmód'), icon: <HeartPulse className="h-3.5 w-3.5" />, hint: tx('Nem orvosi, szigorúan helyi vitamin-emlékeztető, víz/étkezés, edzésnapló, hűtő lejárat, titkosított étrend és pollenfigyelő.') },
+    { id: 'travel_local', label: tx('Utazás & Helyi'), icon: <Compass className="h-3.5 w-3.5" />, hint: tx('Magyar időjárás-előrejelzés, MÁV/BKK/Volán késés-figyelő, útvonal, üzemanyagár, ünnepnapok, csillagászat és úti költségosztó.') },
+    { id: 'family_home', label: tx('Család & Otthon'), icon: <Users className="h-3.5 w-3.5" />, hint: tx('Helyi-első családi naptár rotációval, házi feladatok, bevásárlólista, háztartási gépek, QR leltár, garancia és szerepkörök.') },
+    { id: 'business_suite', label: tx('Vállalkozás & NovaRent'), icon: <Briefcase className="h-3.5 w-3.5" />, hint: tx('Ügyfél-CRM, HUF/ÁFA ajánlat és számla (PDF/HTML), eszközbérlés, készletküszöb, szerződések, robots-tiszteletben tartó árfigyelő és üzleti Kanban.') },
+    { id: 'integrations_hub', label: tx('Integrációk Hub'), icon: <Sliders className="h-3.5 w-3.5" />, hint: tx('Home Assistant, MQTT (+/#), Zigbee2MQTT, CalDAV/ICS, Nextcloud/WebDAV, Immich, Paperless-ngx, Plex/Jellyfin, Pi-hole/AdGuard és Prometheus.') },
+    { id: 'voice_speech', label: tx('Hang & Beszéd'), icon: <Mic className="h-3.5 w-3.5" />, hint: tx('Helyi ébresztőszó, offline STT, magyar TTS, okosotthon hangparancsok, éjszakai csendes mód és Telegram hangválasz.') },
+    { id: 'file_sharing', label: tx('Fájl- & Adatmegosztás'), icon: <Share2 className="h-3.5 w-3.5" />, hint: tx('LAN QR fájlmegosztás, vágólap-szinkron, Syncthing, letöltő, kereső, duplikáció, mappamegfigyelő, képfeldolgozó és riportcsomagok.') },
+    { id: 'quiz_studio', label: 'Kvíz Stúdió (TikTok Live)', icon: <Tv className="h-3.5 w-3.5" />, hint: 'Opcionális TikTok Live interaktív kvíz, AI kérdésgenerálás, Power-up ajándékok és 9:16 Overlay (alapból kikapcsolva).' },
     { id: 'bundle', label: tx('Adatmentés Export/Import'), icon: <Download className="h-3.5 w-3.5" />, hint: tx('Beállítások és adatok biztonságos (jelszavak és kulcsok nélküli) mentése vagy áttöltése fájlba.') },
   ];
 
@@ -902,91 +986,124 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
 
       {tab === 'smarthome' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
-            {tx('Szobákba rendezés és szokástanulás az Autonómia Központban érhető el.')}
-          </div>
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">{tx('Okosotthon (Home Assistant REST & MQTT)')}</h2>
-            <button
-              type="button"
-              onClick={async () => {
-                const r = await fetch('/api/smarthome/ha/states');
-                const d = (await r.json()) as { ok: boolean; entities: Array<{ entity_id: string; state: string }>; error?: string };
-                if (d.ok) setHaStates(d.entities);
-                else setStatusMsg(d.error || tx('HA nem érhető el'));
-              }}
-              className="px-3 py-1.5 text-xs bg-slate-900 text-white rounded"
-            >
-              {tx('HA Entitások Lekérése')}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" value={mqttTopic} onChange={(e) => setMqttTopic(e.target.value)} placeholder="MQTT Topic" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-            <input type="text" value={mqttMsg} onChange={(e) => setMqttMsg(e.target.value)} placeholder={tx('MQTT Üzenet')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-            <button
-              type="button"
-              onClick={async () => {
-                const r = await fetch('/api/smarthome/mqtt/publish', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ topic: mqttTopic, message: mqttMsg }),
-                });
-                const d = (await r.json()) as { message?: string };
-                setStatusMsg(d.message || tx('MQTT küldve'));
-              }}
-              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded"
-            >
-              {tx('MQTT Publikálás')}
-            </button>
-          </div>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!shName.trim() || !shEntity.trim()) return;
-              await fetch('/api/smarthome/devices', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: shName, kind: shKind, entityOrTopic: shEntity }),
-              });
-              setShName('');
-              setShEntity('');
-              await onRefreshState();
-            }}
-            className="grid grid-cols-1 sm:grid-cols-4 gap-2"
-          >
-            <input type="text" value={shName} onChange={(e) => setShName(e.target.value)} placeholder={tx('Eszköz neve')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
-            <select value={shKind} onChange={(e) => setShKind(e.target.value as typeof shKind)} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white">
-              <option value="home_assistant">Home Assistant</option>
-              <option value="mqtt">MQTT Topic</option>
-            </select>
-            <input type="text" value={shEntity} onChange={(e) => setShEntity(e.target.value)} placeholder={tx('light.nappali vagy topic')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
-            <button type="submit" className="px-3 py-1.5 text-xs bg-slate-900 text-white rounded">{tx('+ Mentés')}</button>
-          </form>
-
-          {haStates.length > 0 && (
-            <div className="max-h-48 overflow-y-auto space-y-1">
-              {haStates.map((e) => (
-                <div key={e.entity_id} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between text-xs font-mono">
-                  <span>{e.entity_id} = {e.state}</span>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const domain = e.entity_id.split('.')[0];
-                      await fetch('/api/smarthome/ha/call', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ domain, service: 'toggle', entityId: e.entity_id }),
-                      });
-                    }}
-                    className="px-2 py-0.5 bg-white border border-slate-300 rounded"
-                  >
-                    {tx('Átkapcsolás')}
-                  </button>
-                </div>
-              ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                data-testid="smarthome-submode-studio"
+                onClick={() => setSmartHomeSubMode('studio')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
+                  smartHomeSubMode === 'studio' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-300'
+                }`}
+              >
+                {tx('Okosotthon Stúdió (Jelenetek, Energia, Klíma, Kamera)')}
+              </button>
+              <button
+                type="button"
+                data-testid="smarthome-submode-ha"
+                onClick={() => setSmartHomeSubMode('ha')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
+                  smartHomeSubMode === 'ha' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-300'
+                }`}
+              >
+                {tx('Home Assistant & MQTT Alapvezérlés')}
+              </button>
             </div>
+            <span className="text-[11px] text-slate-500">
+              {tx('Szobákba rendezés és szokástanulás az Autonómia Központban érhető el.')}
+            </span>
+          </div>
+
+          {smartHomeSubMode === 'studio' ? (
+            <Suspense fallback={<div className="p-4 text-xs text-slate-500">{tx('Okosotthon Stúdió betöltése...')}</div>}>
+              <SmartHomeStudioPanel onRefreshState={onRefreshState} />
+            </Suspense>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-slate-900">{tx('Okosotthon (Home Assistant REST & MQTT)')}</h2>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const r = await fetch('/api/smarthome/ha/states');
+                    const d = (await r.json()) as { ok: boolean; entities: Array<{ entity_id: string; state: string }>; error?: string };
+                    if (d.ok) setHaStates(d.entities);
+                    else setStatusMsg(d.error || tx('HA nem érhető el'));
+                  }}
+                  className="px-3 py-1.5 text-xs bg-slate-900 text-white rounded"
+                >
+                  {tx('HA Entitások Lekérése')}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" value={mqttTopic} onChange={(e) => setMqttTopic(e.target.value)} placeholder="MQTT Topic" className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
+                <input type="text" value={mqttMsg} onChange={(e) => setMqttMsg(e.target.value)} placeholder={tx('MQTT Üzenet')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const r = await fetch('/api/smarthome/mqtt/publish', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ topic: mqttTopic, message: mqttMsg }),
+                    });
+                    const d = (await r.json()) as { message?: string };
+                    setStatusMsg(d.message || tx('MQTT küldve'));
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded"
+                >
+                  {tx('MQTT Publikálás')}
+                </button>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!shName.trim() || !shEntity.trim()) return;
+                  await fetch('/api/smarthome/devices', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: shName, kind: shKind, entityOrTopic: shEntity }),
+                  });
+                  setShName('');
+                  setShEntity('');
+                  await onRefreshState();
+                }}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-2"
+              >
+                <input type="text" value={shName} onChange={(e) => setShName(e.target.value)} placeholder={tx('Eszköz neve')} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded" />
+                <select value={shKind} onChange={(e) => setShKind(e.target.value as typeof shKind)} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white">
+                  <option value="home_assistant">Home Assistant</option>
+                  <option value="mqtt">MQTT Topic</option>
+                </select>
+                <input type="text" value={shEntity} onChange={(e) => setShEntity(e.target.value)} placeholder={tx('light.nappali vagy topic')} className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded" />
+                <button type="submit" className="px-3 py-1.5 text-xs bg-slate-900 text-white rounded">{tx('+ Mentés')}</button>
+              </form>
+
+              {haStates.length > 0 && (
+                <div className="max-h-48 overflow-y-auto space-y-1">
+                  {haStates.map((e) => (
+                    <div key={e.entity_id} className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between text-xs font-mono">
+                      <span>{e.entity_id} = {e.state}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const domain = e.entity_id.split('.')[0];
+                          await fetch('/api/smarthome/ha/call', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ domain, service: 'toggle', entityId: e.entity_id }),
+                          });
+                        }}
+                        className="px-2 py-0.5 bg-white border border-slate-300 rounded"
+                      >
+                        {tx('Átkapcsolás')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1756,6 +1873,78 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       {tab === 'life_os_b4' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Okmányszéf & Életmód betöltése...')}</div>}>
           <Batch4LifeAndAutopilotPanel state={state} onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'automation_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Szabálystúdió betöltése...')}</div>}>
+          <AutomationStudioPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'comms_hub' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Kommunikációs központ betöltése...')}</div>}>
+          <CommunicationHubPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'agenda_hub' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Napirend & GTD betöltése...')}</div>}>
+          <AgendaProductivityPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'finance_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Pénzügy Stúdió betöltése...')}</div>}>
+          <PersonalFinancePanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'health_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Egészség & Életmód Stúdió betöltése...')}</div>}>
+          <HealthLifestylePanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'travel_local' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Utazás & Helyi modul betöltése...')}</div>}>
+          <TravelLocalPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'family_home' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Család & Otthon modul betöltése...')}</div>}>
+          <FamilyHomePanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'business_suite' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Vállalkozás & NovaRent modul betöltése...')}</div>}>
+          <BusinessSuitePanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'integrations_hub' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Integrációk Hub betöltése...')}</div>}>
+          <IntegrationsHubPanel state={state} onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'voice_speech' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Hang és beszéd modul betöltése...')}</div>}>
+          <VoiceSpeechPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'file_sharing' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Fájl- és adatmegosztási modul betöltése...')}</div>}>
+          <FileShareHubPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'quiz_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Kvíz Stúdió betöltése…</div>}>
+          <QuizStudioPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
     </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -43,6 +43,19 @@ import { useLocale } from '../locales/translations';
 import { AutonomyModeSelector } from './AutonomyModeSelector';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import type { UiComplexityMode } from '../utils/uiPrefs';
+
+const SecurityDefensePanel = lazy(() =>
+  import('./SecurityDefensePanel').then((m) => ({ default: m.SecurityDefensePanel }))
+);
+const NetworkDevicesStudioPanel = lazy(() =>
+  import('./NetworkDevicesStudioPanel').then((m) => ({ default: m.NetworkDevicesStudioPanel }))
+);
+const PrivacyCompliancePanel = lazy(() =>
+  import('./PrivacyCompliancePanel').then((m) => ({ default: m.PrivacyCompliancePanel }))
+);
+const AdvancedAutonomyPanel = lazy(() =>
+  import('./AdvancedAutonomyPanel').then((m) => ({ default: m.AdvancedAutonomyPanel }))
+);
 
 interface TotalAutonomyStatusResponse {
   totalAutonomyEnabled: boolean;
@@ -96,7 +109,9 @@ interface NetworkDevicesResponse {
 
 interface Props {
   settings?: Settings;
+  requestedSubTab?: { id: string; nonce: number } | null;
   uiComplexityMode?: UiComplexityMode;
+  onNavigate?: (viewId: string, subTab?: string) => void;
   onOpenAdvancedSettings?: () => void;
   onRefreshState: () => Promise<void>;
 }
@@ -122,11 +137,29 @@ function isSecretFieldName(field: string): boolean {
 
 export const AutonomyCenterView: React.FC<Props> = ({
   settings,
+  requestedSubTab,
   uiComplexityMode = 'simple',
+  onNavigate,
   onOpenAdvancedSettings,
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
+  const [panelTab, setPanelTab] = useState<
+    'guarantees' | 'defense' | 'network_studio' | 'privacy_compliance' | 'advanced_autonomy'
+  >('guarantees');
+
+  useEffect(() => {
+    const id = requestedSubTab?.id;
+    if (
+      id === 'defense' ||
+      id === 'guarantees' ||
+      id === 'network_studio' ||
+      id === 'privacy_compliance' ||
+      id === 'advanced_autonomy'
+    ) {
+      setPanelTab(id);
+    }
+  }, [requestedSubTab]);
   const [statusData, setStatusData] = useState<TotalAutonomyStatusResponse | null>(null);
   const [networkData, setNetworkData] = useState<NetworkDevicesResponse>({
     devices: [],
@@ -566,6 +599,89 @@ export const AutonomyCenterView: React.FC<Props> = ({
           )}
         </div>
       </div>
+
+      {/* Sub-navigation between Guarantees/LAN & Security Defense Center */}
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg max-w-full">
+        <button
+          type="button"
+          data-testid="autonomy-subtab-guarantees"
+          onClick={() => setPanelTab('guarantees')}
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            panelTab === 'guarantees'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+          }`}
+        >
+          {tx('Garanciák, Célciklus & LAN Eszközök')}
+        </button>
+        <button
+          type="button"
+          data-testid="autonomy-subtab-defense"
+          onClick={() => setPanelTab('defense')}
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            panelTab === 'defense'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+          }`}
+        >
+          {tx('Védelmi Biztonsági Központ')}
+        </button>
+        <button
+          type="button"
+          data-testid="autonomy-subtab-network-studio"
+          onClick={() => setPanelTab('network_studio')}
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            panelTab === 'network_studio'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+          }`}
+        >
+          {tx('Hálózat, Router, SNMP & Port Audit')}
+        </button>
+        <button
+          type="button"
+          data-testid="autonomy-subtab-privacy-compliance"
+          onClick={() => setPanelTab('privacy_compliance')}
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            panelTab === 'privacy_compliance'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+          }`}
+        >
+          {tx('Adatvédelem & Megfelelés (Y)')}
+        </button>
+        <button
+          type="button"
+          data-testid="autonomy-subtab-advanced-autonomy"
+          onClick={() => setPanelTab('advanced_autonomy')}
+          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            panelTab === 'advanced_autonomy'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+          }`}
+        >
+          {tx('Haladó Autonómia & Tanulás (Z)')}
+        </button>
+      </div>
+
+      {panelTab === 'defense' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Védelmi központ betöltése...')}</div>}>
+          <SecurityDefensePanel onNavigate={onNavigate} onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : panelTab === 'network_studio' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Hálózati diagnosztika betöltése...')}</div>}>
+          <NetworkDevicesStudioPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : panelTab === 'privacy_compliance' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Adatvédelmi és megfelelési panel betöltése...')}</div>}>
+          <PrivacyCompliancePanel settings={settings} onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : panelTab === 'advanced_autonomy' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Haladó autonómia és tanulás panel betöltése...')}</div>}>
+          <AdvancedAutonomyPanel settings={settings} onRefreshState={onRefreshState} />
+        </Suspense>
+      ) : (
+        <>
 
       {/* Unlock form when LOCKDOWN is active */}
       {statusData.lockdownActive && (
@@ -1741,6 +1857,8 @@ export const AutonomyCenterView: React.FC<Props> = ({
           </div>
         ) : null}
       </div>
+        </>
+      )}
     </div>
   );
 };

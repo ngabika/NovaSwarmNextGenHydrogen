@@ -1,5 +1,18 @@
 import crypto from 'node:crypto';
 import express from 'express';
+import { recordLoginEvent } from '../security/defensiveSuite';
+import { createBatch03Router } from './batch03Router';
+import { createBatch04Router } from './batch04Router';
+import { createBatch05Router } from './batch05Router';
+import { createBatch06Router } from './batch06Router';
+import { createBatch07Router } from './batch07Router';
+import { createBatch08Router } from './batch08Router';
+import { createBatch09Router } from './batch09Router';
+import { createBatch10Router } from './batch10Router';
+import {
+  applyApprovedRouterBlock,
+  syncLifecycleWithInventory,
+} from '../network/networkDiagnosticsSuite';
 import type {
   Agent,
   ChannelConnectorType,
@@ -359,7 +372,10 @@ import {
   performWebSearch,
   runHeadlessBrowserAction,
 } from '../web/searchAndBrowser';
-import { buildOpenApiSpec } from '../power/devOpsStudio';
+import { buildExtendedOpenApiSpec } from '../platform/openapi';
+import { runUnifiedDoctor } from '../platform/reliabilityAndDiagnostics';
+import { createBatch02Router } from './batch02Router';
+import { createPlatformRouter } from './platformRouter';
 import { createUniversalV3Router } from './universalV3Router';
 import { createUniversalV4Router } from './universalV4Router';
 import { createUniversalV5Router } from './universalV5Router';
@@ -436,10 +452,15 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   router.post('/auth/login', (req, res) => {
     const s = getState().settings;
     const hasPw = hasWebAuthPassword();
+    const clientIp = extractClientIp(req);
+    const userAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : 'unknown';
+
     if (!s.webAuthEnabled && !hasPw) {
+      recordLoginEvent({ ip: clientIp, userAgent, ok: true, mode: 'passwordless_lan' });
       return res.json({ ok: true, authenticated: true, passwordlessMode: true });
     }
     if (s.webAuthEnabled && !hasPw) {
+      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'NO_PASSWORD_CONFIGURED' });
       return res.status(401).json({
         error:
           "Félbehagyott telepítés: nincs beállított operátori jelszó. Állíts be jelszót helyben vagy a 'novaswarm set-password' paranccsal.",
@@ -447,9 +468,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       });
     }
 
-    const clientIp = extractClientIp(req);
     const rateCheck = checkLoginRateLimit(clientIp);
     if (!rateCheck.allowed) {
+      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'AUTH_RATE_LIMITED' });
       appendAuditLog({
         type: 'security',
         sourceAgentId: 'web-auth',
@@ -471,6 +492,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const token = authenticateOperatorPassword(normalizedPw);
     if (!token) {
       const fail = recordLoginFailure(clientIp);
+      recordLoginEvent({ ip: clientIp, userAgent, ok: false, mode: 'password', reason: 'INVALID_PASSWORD' });
       return res.status(401).json({
         error:
           fail.retryAfterSeconds > 0
@@ -480,6 +502,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       });
     }
     clearLoginFailures(clientIp);
+    const loginMeta = recordLoginEvent({ ip: clientIp, userAgent, ok: true, mode: 'password' });
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.cookie(WEB_SESSION_COOKIE_NAME, token, {
       httpOnly: true,
@@ -488,7 +511,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
       path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    res.json({ ok: true, authenticated: true });
+    res.json({ ok: true, authenticated: true, isNewDevice: loginMeta.isNewDevice });
   });
 
   router.post('/auth/logout', (req, res) => {
@@ -1262,6 +1285,141 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
         }
         if (typeof patch.webPushEnabled === 'boolean') s.settings.webPushEnabled = patch.webPushEnabled;
         if (typeof patch.voiceControlEnabled === 'boolean') s.settings.voiceControlEnabled = patch.voiceControlEnabled;
+        if (patch.routingPreset === 'eco' || patch.routingPreset === 'balanced' || patch.routingPreset === 'max_quality') {
+          s.settings.routingPreset = patch.routingPreset;
+        }
+        if (typeof patch.promptBudgetGuardUsd === 'number' && patch.promptBudgetGuardUsd >= 0.01) {
+          s.settings.promptBudgetGuardUsd = Math.min(100, Number(patch.promptBudgetGuardUsd.toFixed(4)));
+        }
+        if (typeof patch.defaultSolarLat === 'number' && patch.defaultSolarLat >= -90 && patch.defaultSolarLat <= 90) {
+          s.settings.defaultSolarLat = Number(patch.defaultSolarLat.toFixed(4));
+        }
+        if (typeof patch.defaultSolarLon === 'number' && patch.defaultSolarLon >= -180 && patch.defaultSolarLon <= 180) {
+          s.settings.defaultSolarLon = Number(patch.defaultSolarLon.toFixed(4));
+        }
+        if (patch.holidayCountry === 'HU') {
+          s.settings.holidayCountry = 'HU';
+        }
+        if (typeof patch.agentAskWhenUncertain === 'boolean') {
+          s.settings.agentAskWhenUncertain = patch.agentAskWhenUncertain;
+        }
+        // Batch 04 Smart Home & Comms settings (privacy switches guarded against agent header)
+        if (typeof patch.energyKwhPriceHuf === 'number' && Number.isFinite(patch.energyKwhPriceHuf) && patch.energyKwhPriceHuf >= 1) {
+          s.settings.energyKwhPriceHuf = Math.min(2000, Math.round(patch.energyKwhPriceHuf));
+        }
+        if (typeof patch.smarthomePresenceHomeDelayMin === 'number' && Number.isFinite(patch.smarthomePresenceHomeDelayMin)) {
+          s.settings.smarthomePresenceHomeDelayMin = Math.max(0, Math.min(60, Math.round(patch.smarthomePresenceHomeDelayMin)));
+        }
+        if (typeof patch.cameraCloudUploadAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.cameraCloudUploadAllowed = patch.cameraCloudUploadAllowed;
+        }
+        if (typeof patch.quietHoursEnabled === 'boolean') {
+          s.settings.quietHoursEnabled = patch.quietHoursEnabled;
+        }
+        if (typeof patch.quietHoursStart === 'string' && /^\d{2}:\d{2}$/.test(patch.quietHoursStart.trim())) {
+          s.settings.quietHoursStart = patch.quietHoursStart.trim();
+        }
+        if (typeof patch.quietHoursEnd === 'string' && /^\d{2}:\d{2}$/.test(patch.quietHoursEnd.trim())) {
+          s.settings.quietHoursEnd = patch.quietHoursEnd.trim();
+        }
+        if (typeof patch.digestIntervalMinutes === 'number' && patch.digestIntervalMinutes >= 5) {
+          s.settings.digestIntervalMinutes = Math.min(1440, Math.round(patch.digestIntervalMinutes));
+        }
+        if (typeof patch.multilingualAutoReplyEnabled === 'boolean') {
+          s.settings.multilingualAutoReplyEnabled = patch.multilingualAutoReplyEnabled;
+        }
+        if (typeof patch.calendarInviteEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.calendarInviteEnabled = patch.calendarInviteEnabled;
+        }
+        // Batch 05 Agenda & Personal Finance settings (financeCloudAiAllowed defaults false & tamper-guarded)
+        if (typeof patch.financeCloudAiAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.financeCloudAiAllowed = patch.financeCloudAiAllowed;
+        }
+        if (typeof patch.focusGuardActive === 'boolean') {
+          s.settings.focusGuardActive = patch.focusGuardActive;
+          if (!patch.focusGuardActive) s.settings.focusGuardUntil = null;
+        }
+        if (typeof patch.focusGuardAllowUrgent === 'boolean') {
+          s.settings.focusGuardAllowUrgent = patch.focusGuardAllowUrgent;
+        }
+        // Batch 06 Health & Lifestyle privacy switch (local-first default false & tamper-guarded)
+        if (typeof patch.healthCloudAiAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.healthCloudAiAllowed = patch.healthCloudAiAllowed;
+        }
+        // Batch 07 Travel, Family & Business settings (familyCloudAiAllowed & robotsRespectEnabled tamper-guarded)
+        if (typeof patch.familyCloudAiAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.familyCloudAiAllowed = patch.familyCloudAiAllowed;
+        }
+        if (
+          typeof patch.familyActiveRole === 'string' &&
+          ['owner', 'adult', 'kid', 'guest'].includes(patch.familyActiveRole) &&
+          !req.headers['x-novaswarm-tool']
+        ) {
+          s.settings.familyActiveRole = patch.familyActiveRole;
+        }
+        if (typeof patch.defaultTravelOriginCity === 'string' && patch.defaultTravelOriginCity.trim()) {
+          s.settings.defaultTravelOriginCity = patch.defaultTravelOriginCity.trim().slice(0, 80);
+        }
+        if (typeof patch.robotsRespectEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.robotsRespectEnabled = patch.robotsRespectEnabled;
+        }
+        // Batch 08 Data, Office & External Integrations privacy/safety switches (tamper-guarded)
+        if (typeof patch.dataCloudAiAllowed === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.dataCloudAiAllowed = patch.dataCloudAiAllowed;
+        }
+        if (typeof patch.sqlReadOnlyEnforced === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.sqlReadOnlyEnforced = patch.sqlReadOnlyEnforced;
+        }
+        if (typeof patch.integrationsWriteEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.integrationsWriteEnabled = patch.integrationsWriteEnabled;
+        }
+        if (typeof patch.integrationsDefaultTimeoutMs === 'number' && Number.isFinite(patch.integrationsDefaultTimeoutMs)) {
+          s.settings.integrationsDefaultTimeoutMs = Math.max(500, Math.min(30_000, Math.round(patch.integrationsDefaultTimeoutMs)));
+        }
+        // Batch 09 Privacy & Risk-based Autonomy controls (tamper-guarded against agent tool header)
+        if (typeof patch.privacyLocalOnlySensitive === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.privacyLocalOnlySensitive = patch.privacyLocalOnlySensitive;
+        }
+        if (typeof patch.privacyAutoMaskInbound === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.privacyAutoMaskInbound = patch.privacyAutoMaskInbound;
+        }
+        if (typeof patch.riskBasedPostAlertInFullMode === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.riskBasedPostAlertInFullMode = patch.riskBasedPostAlertInFullMode;
+        }
+        // Batch 10 Voice profile, quiet mode, file sharing & QA controls (tamper-guarded against agent tool header)
+        if (typeof patch.voiceProfileSpeed === 'number' && Number.isFinite(patch.voiceProfileSpeed)) {
+          s.settings.voiceProfileSpeed = Math.max(0.5, Math.min(2.0, Number(patch.voiceProfileSpeed.toFixed(2))));
+        }
+        if (typeof patch.voiceProfilePitch === 'number' && Number.isFinite(patch.voiceProfilePitch)) {
+          s.settings.voiceProfilePitch = Math.max(0.5, Math.min(2.0, Number(patch.voiceProfilePitch.toFixed(2))));
+        }
+        if (typeof patch.voiceProfileVoiceName === 'string' && patch.voiceProfileVoiceName.trim()) {
+          s.settings.voiceProfileVoiceName = patch.voiceProfileVoiceName.trim().slice(0, 64);
+        }
+        if (typeof patch.voiceNightQuietEnabled === 'boolean') {
+          s.settings.voiceNightQuietEnabled = patch.voiceNightQuietEnabled;
+        }
+        if (typeof patch.voiceNightQuietStart === 'string' && /^\d{2}:\d{2}$/.test(patch.voiceNightQuietStart.trim())) {
+          s.settings.voiceNightQuietStart = patch.voiceNightQuietStart.trim();
+        }
+        if (typeof patch.voiceNightQuietEnd === 'string' && /^\d{2}:\d{2}$/.test(patch.voiceNightQuietEnd.trim())) {
+          s.settings.voiceNightQuietEnd = patch.voiceNightQuietEnd.trim();
+        }
+        if (typeof patch.voiceActionFeedbackEnabled === 'boolean') {
+          s.settings.voiceActionFeedbackEnabled = patch.voiceActionFeedbackEnabled;
+        }
+        if (typeof patch.voiceSmartHomeWriteEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.voiceSmartHomeWriteEnabled = patch.voiceSmartHomeWriteEnabled;
+        }
+        if (typeof patch.downloadManagerAllowExternal === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.downloadManagerAllowExternal = patch.downloadManagerAllowExternal;
+        }
+        if (typeof patch.syncthingUrl === 'string') {
+          s.settings.syncthingUrl = patch.syncthingUrl.trim();
+        }
+        if (typeof patch.qaMockProvidersEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
+          s.settings.qaMockProvidersEnabled = patch.qaMockProvidersEnabled;
+        }
       });
       if (typeof patch.externalBackupPassword === 'string' && patch.externalBackupPassword.trim()) {
         saveExternalBackupPassword(patch.externalBackupPassword.trim());
@@ -3050,6 +3208,9 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     const { decision } = req.body as { decision: 'approved' | 'rejected' };
     const resolved = resolveApproval(req.params.id, decision, 'web');
     if (!resolved) return res.status(404).json({ error: 'Függőben lévő kérelem nem található.' });
+    if (resolved.type === 'router_block' && resolved.status === 'approved') {
+      applyApprovedRouterBlock(resolved);
+    }
     broadcastEvent('state:updated');
     res.json({ approval: resolved });
   });
@@ -3241,7 +3402,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.post('/system/doctor', async (_req, res) => {
-    const out = await runSwarmAutoDoctor();
+    const out = await runUnifiedDoctor();
     broadcastEvent('state:updated');
     res.json(out);
   });
@@ -4431,7 +4592,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
   });
 
   router.get('/openapi.json', (_req, res) => {
-    res.json(buildOpenApiSpec());
+    res.json(buildExtendedOpenApiSpec());
   });
 
   // ===== Total Autonomy, Lockdown, Security Restore, Watchdog & Decision Log =====
@@ -4726,6 +4887,7 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     try {
       const { targets } = (req.body || {}) as { targets?: string[] };
       const out = await discoverLanDevicesSafe({ targets });
+      syncLifecycleWithInventory(out.devices || getState().lanDeviceInventory || []);
       buildOrRefreshWorldModel();
       broadcastEvent('state:updated');
       res.json(out);
@@ -4839,6 +5001,16 @@ export function createApiRouter(broadcastEvent: (type: string, payload?: unknown
     }
   });
 
+  router.use('/platform', createPlatformRouter(broadcastEvent));
+  router.use('/batch02', createBatch02Router(broadcastEvent));
+  router.use('/batch03', createBatch03Router(broadcastEvent));
+  router.use('/batch04', createBatch04Router(broadcastEvent));
+  router.use('/batch05', createBatch05Router(broadcastEvent));
+  router.use('/batch06', createBatch06Router(broadcastEvent));
+  router.use('/batch07', createBatch07Router(broadcastEvent));
+  router.use('/batch08', createBatch08Router(broadcastEvent));
+  router.use('/batch09', createBatch09Router(broadcastEvent));
+  router.use('/batch10', createBatch10Router(broadcastEvent));
   router.use('/v3', createUniversalV3Router(broadcastEvent));
   router.use('/v4', createUniversalV4Router(broadcastEvent));
   router.use('/v5', createUniversalV5Router(broadcastEvent));

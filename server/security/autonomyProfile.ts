@@ -424,6 +424,12 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'killSwitchActive',
   'emailCalendarWriteEnabled',
   'mcpWhitelistedCatalogSources',
+  'privacyLocalOnlySensitive',
+  'privacyAutoMaskInbound',
+  'riskBasedPostAlertInFullMode',
+  'voiceSmartHomeWriteEnabled',
+  'downloadManagerAllowExternal',
+  'qaMockProvidersEnabled',
 ] as const;
 
 export function getChangedSecuritySettingsKeys(

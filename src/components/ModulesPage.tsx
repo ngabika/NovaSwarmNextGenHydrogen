@@ -1,5 +1,6 @@
-import React from 'react';
-import { Eye, EyeOff, Lock, RotateCcw, Search, Sliders } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, Cpu, Eye, EyeOff, Flag, Lock, RotateCcw, Search, Sliders } from 'lucide-react';
+import type { FeatureFlagConfig, FeatureFlagStage, ModuleResourceBudget } from '../../shared/types';
 import { MODULE_DEFINITIONS, MAIN_MENUS } from '../featureManifest';
 import { useLocale } from '../locales/translations';
 import { ActionBar, SurfaceCard } from './ui/SharedPrimitives';
@@ -22,8 +23,45 @@ export const ModulesPage: React.FC<Props> = ({
   const { tx } = useLocale();
   const hiddenSet = new Set(hiddenModules);
   const visibleCount = MODULE_DEFINITIONS.length - hiddenSet.size;
-
   const menuNameMap = new Map(MAIN_MENUS.map((m) => [m.id, m.labelHu]));
+
+  const [budgets, setBudgets] = useState<ModuleResourceBudget[]>([]);
+  const [lowRamPiMode, setLowRamPiMode] = useState(false);
+  const [ramTotalMb, setRamTotalMb] = useState<number | null>(null);
+  const [loadedModules, setLoadedModules] = useState<string[]>([]);
+  const [flags, setFlags] = useState<FeatureFlagConfig[]>([]);
+  const [confirmHeavyId, setConfirmHeavyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetch('/api/platform/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { budget?: { budgets?: ModuleResourceBudget[]; lowRamPiMode?: boolean; ramTotalMb?: number }; lazy?: { loaded?: string[] } } | null) => {
+        if (d?.budget?.budgets) setBudgets(d.budget.budgets);
+        if (typeof d?.budget?.lowRamPiMode === 'boolean') setLowRamPiMode(d.budget.lowRamPiMode);
+        if (typeof d?.budget?.ramTotalMb === 'number') setRamTotalMb(d.budget.ramTotalMb);
+        if (d?.lazy?.loaded) setLoadedModules(d.lazy.loaded);
+      })
+      .catch(() => {});
+
+    void fetch('/api/platform/flags')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { flags?: FeatureFlagConfig[] } | null) => {
+        if (d?.flags) setFlags(d.flags);
+      })
+      .catch(() => {});
+  }, []);
+
+  const budgetMap = new Map(budgets.map((b) => [b.moduleId, b]));
+  const loadedSet = new Set(loadedModules);
+
+  const handleToggleClick = (moduleId: string, currentlyHidden: boolean, isHeavy: boolean) => {
+    if (currentlyHidden && isHeavy && lowRamPiMode && confirmHeavyId !== moduleId) {
+      setConfirmHeavyId(moduleId);
+      return;
+    }
+    setConfirmHeavyId(null);
+    onToggleModule(moduleId, !currentlyHidden);
+  };
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -56,6 +94,18 @@ export const ModulesPage: React.FC<Props> = ({
         }
       />
 
+      {lowRamPiMode && (
+        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-100 flex items-center gap-2">
+          <Cpu className="h-4 w-4 shrink-0" />
+          <span>
+            {tx(
+              'Alacsony RAM védőmód aktív ({0} MB): a nagy memóriaigényű modulok visszakapcsolása előtt megerősítést kérünk.',
+              ramTotalMb ?? 2048
+            )}
+          </span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <SurfaceCard className="!p-3.5">
           <div className="text-slate-500 dark:text-slate-400">{tx('Összes modul')}</div>
@@ -80,6 +130,8 @@ export const ModulesPage: React.FC<Props> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {MODULE_DEFINITIONS.map((mod) => {
           const isHidden = hiddenSet.has(mod.id);
+          const budget = budgetMap.get(mod.id);
+          const isLoaded = loadedSet.has(mod.id);
           return (
             <div
               key={mod.id}
@@ -90,7 +142,7 @@ export const ModulesPage: React.FC<Props> = ({
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
               }`}
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -111,7 +163,7 @@ export const ModulesPage: React.FC<Props> = ({
                       type="button"
                       aria-pressed={!isHidden}
                       data-testid={`module-toggle-${mod.id}`}
-                      onClick={() => onToggleModule(mod.id, !isHidden)}
+                      onClick={() => handleToggleClick(mod.id, isHidden, Boolean(budget?.heavy))}
                       className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg border shrink-0 whitespace-nowrap ${
                         isHidden
                           ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
@@ -126,6 +178,57 @@ export const ModulesPage: React.FC<Props> = ({
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   {mod.descriptionHu}
                 </p>
+                {budget && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      RAM {budget.ramMb} MB
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      CPU {budget.cpuPct}%
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      {tx('Lemez')} {budget.diskMb} MB
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      ${budget.estimatedCostUsd.toFixed(2)}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      {isLoaded ? tx('Betöltve') : tx('Lusta')}
+                    </span>
+                    {budget.heavy && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold">
+                        {tx('Nehéz modul')}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {confirmHeavyId === mod.id && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-200">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      {tx('Figyelem: magas RAM igény ({0} MB). Biztosan megjeleníted?', budget?.ramMb ?? 150)}
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmHeavyId(null);
+                          onToggleModule(mod.id, false);
+                        }}
+                        className="px-2 py-0.5 bg-amber-800 text-white rounded font-medium"
+                      >
+                        {tx('Bekapcsolás mégis')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmHeavyId(null)}
+                        className="px-2 py-0.5 border border-amber-400 rounded"
+                      >
+                        {tx('Mégse')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -146,6 +249,67 @@ export const ModulesPage: React.FC<Props> = ({
           );
         })}
       </div>
+
+      {flags.length > 0 && (
+        <SurfaceCard className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold flex items-center gap-1.5">
+              <Flag className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+              {tx('Feature Flagek & Fokozatos Bevezetés')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => onOpenModule('system', 'platform')}
+              className="text-xs font-mono text-slate-500 hover:underline"
+            >
+              {tx('Platform & Modul-áruház →')}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+            {flags.map((fl) => (
+              <div
+                key={fl.id}
+                className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="font-mono font-semibold truncate">{fl.id}</div>
+                  {fl.description && <div className="text-[11px] text-slate-500 truncate">{fl.description}</div>}
+                </div>
+                <select
+                  value={fl.stage}
+                  aria-label={fl.id}
+                  onChange={async (e) => {
+                    const stage = e.target.value as FeatureFlagStage;
+                    const res = await fetch(`/api/platform/flags/${encodeURIComponent(fl.id)}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        stage,
+                        rolloutPct: stage === 'off' ? 0 : stage === 'beta' ? 50 : 100,
+                      }),
+                    });
+                    if (res.ok) {
+                      setFlags((prev) =>
+                        prev.map((item) =>
+                          item.id === fl.id
+                            ? { ...item, stage, rolloutPct: stage === 'off' ? 0 : stage === 'beta' ? 50 : 100 }
+                            : item
+                        )
+                      );
+                    }
+                  }}
+                  className="px-2 py-1 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 shrink-0"
+                >
+                  <option value="off">off</option>
+                  <option value="beta">beta</option>
+                  <option value="on">on</option>
+                </select>
+              </div>
+            ))}
+          </div>
+        </SurfaceCard>
+      )}
     </div>
   );
 };
+

@@ -223,6 +223,135 @@ Jelmagyarázat a státuszokhoz: **javítva** | **részben javítva** | **nyitva*
   - Javítva a 390px mobil fejléc (`Ma` cím összenyomódása egy betűre a hosszú jóváhagyási gomb miatt).
   - **Nem ellenőrizhető:** fizikai Raspberry Pi / ARM64 eszköz, külső okosotthon / LAN hardver és éles Git repó commit/push műveletek (`.git` hiánya miatt).
 
+### 2.19. Batch 01 — Platform Alapok, Megbízhatóság és Felhasználói Élmény (`feature/batch-01`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben):** `F281–F290` (AC: Platform & Teljesítmény), `F211–F220` (V: Megbízhatóság & Karbantartás), `F201–F210` (U: Felület & Használhatóság).
+- **Biztonsági és Architektúra Ellenőrzés (pontos `fájl:sor` hivatkozásokkal):**
+  - **Központi AI Router izoláció (`server/providers/router.ts`, `server/platform/reliabilityAndDiagnostics.ts:137-143`):** A Batch 01 moduljai (`server/platform/**`, `server/routes/platformRouter.ts`) egyetlen közvetlen LLM/szolgáltatói hívást sem tartalmaznak; a `runCoreSelfTests()` ellenőrzi a központi router meglétét, a `server/providers/router.ts` megkerülése nulla.
+  - **Plugin Bizalmi Határ & Sandbox (`server/platform/pluginManager.ts:172-240, 285-384, 478-562`):** Az inline beküldött modulok (`inlineCandidate`) kliens által állított `sourceOrigin` / `riskLevel` mezőit a szerver teljesen figyelmen kívül hagyja, automatikusan `'untrusted_external'` + `'high'` kockázatra minősíti, és `ApprovalRequest` tulajdonosi jóváhagyási kapuba teszi (`pending_approval`). Távoli katalógus URL (`:172-181`) csak `isCatalogSourceWhitelisted()` + `validateSafeOutboundUrl()` (SSRF-védelem) átjutása után hívható le. Minden `sandbox_js` végrehajtás (`:525-531`) kizárólag a fail-closed `runStrictJsSandbox()` motoron (`docker` vagy `bwrap --tmpfs /`) fut.
+  - **Korlátozott külső API token tűzfal (`server/platform/openapi.ts:14-41, 106-156`, `server/security/auth.ts:616-628`, `server/routes/platformRouter.ts:378-415`):** A `nsw_` előtagú külső Bearer tokenek alapból le vannak tiltva (`scopedApiTokensEnabled: false`), SHA-256 hash-sel és `constantTimeEqual()` összevetéssel tárolódnak. Engedélyezve is kizárólag a `GET` kéréseket engedik az `ALLOWED_READ_PATH_SCOPES` listáról; minden `POST`/`PATCH`/`DELETE` művelet és érzékeny útvonal (`/auth`, `/settings`, `/autonomy-profile`, `/total-autonomy`, `/system/ops`, `/system/terminal`, `/network/devices`, `/mcp`, valamint új token létrehozása/visszavonása) szigorúan `HTTP 403` választ kap.
+  - **Opt-in PII-maszkolt hibajelentő (`server/platform/reliabilityAndDiagnostics.ts:291-321`):** `localErrorReporterEnabled` alapból `false`. Bekapcsolva `redactLeakedSecrets()` + regex szűréssel eltávolítja az IPv4 címeket (`[IP]`), e-maileket (`[EMAIL]`), `/home/[USER]` / `/Users/[USER]` útvonalakat és API kulcsokat; külső szerverre semmi nem megy.
+  - **Konfiguráció-import védelmi korlát (`server/platform/reliabilityAndDiagnostics.ts:376-470`):** Exportnál a titkok maszkolva vannak (`secretsMasked: true`), importnál a `forbiddenKeys` halmaz (`providerKeys`, `telegramBotToken`, `webAuthEnabled`, `hostPermissionsGranted`, `fullAutonomousMode`, `totalAutonomyEnabled`, `lockdownActive`, `__proto__`) blokkolja a biztonsági és hitelesítési állapot meggyengítését.
+  - **SQLite migrátor és frissítési rollback (`server/platform/migrations.ts:58-153`, `server/platform/reliabilityAndDiagnostics.ts:186-288`):** Verziózott séma-migrációk SHA-256 ellenőrzőösszeggel, `--dry-run` móddal és `BEGIN IMMEDIATE`/`ROLLBACK` tranzakcióval; hiba esetén a `verifyUpdateHealthOrRollback()` visszaállítja a frissítés előtti beállításokat és biztonsági snapshotot (`restoreSecuritySnapshot`).
+  - **Sima HTTP LAN & Opcionális Jelszó & Totális Autonómia 3 garancia:** Változatlanul érintetlen; `auth.ts` LAN loopback/HTTP szabályai és `totalAutonomy.ts` garanciái sértetlenek.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_01_platform_and_ui.test.ts` (18/18 sikeres), `tests/i18n.test.ts` + `tests/ui_feature_manifest.test.ts` (9/9 sikeres), `npm run lint`, `npm test`, `npm run build` és Playwright headless Chromium asztali (`1440×900`) + mobil (`390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** fizikai Raspberry Pi 4 2 GB (`aarch64`) hardver, konténerből hiányzó `docker`/`bwrap` binárisok élő sandbox indítása, élő külső távoli modul-index URL-ek, valamint `.git` könyvtár hiányában az éles git commit/push végrehajtása.
+
+### 2.20. Batch 02 — Védelmi Biztonság, Raspberry Pi Üzemeltetés és Személyes Tudás (`feature/batch-02`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `60/300`):** `F081–F090` (I: Biztonság védelmi), `F071–F080` (H: Rendszerüzemeltetés Pi), `F011–F020` (B: Memória és tudás).
+- **Biztonsági és Architektúra Ellenőrzés (ellenőrzött `fájl:sor` hivatkozásokkal):**
+  - **Központi AI Router kizárólagossága (`server/providers/router.ts`, `server/memory/knowledgeSuite.ts:25, 401, 491`):** Minden AI-alapú Batch 02 művelet (dokumentum Q&A szintézis, időszakos jegyzet-összefoglaló) kizárólag az `invokeWithFailover()` híváson keresztül halad át; az `@google/genai` SDK továbbra is csak a `server/providers/router.ts` fájlban szerepel (`tests/batch_02_security_pi_memory.test.ts` architektúra-őrszem tesztelve).
+  - **Belépés-követés & Kulcsrotáció & Titokmaszkolás (`server/routes/api.ts:447, 451, 461, 483, 493`, `server/security/defensiveSuite.ts:67-171, 184-331`):** Minden sikeres, sikertelen és jelszó nélküli LAN belépés rögzíti az IP + User-Agent SHA-256 eszközujjlenyomatot; új megbízható eszköznél audit + Telegram riasztás megy. A `maskSecretsInLogsAndText()` az alap vault/API-kulcs mintákon túl elfedi a `Authorization: Bearer ...`, URL query `token=`/`api_key=` és PEM privát kulcs blokkokat is.
+  - **Támadásszimuláció, Kockázat-besorolás & Kimenő Allowlist (`server/security/defensiveSuite.ts:353-426, 449-570, 576-819`, `server/agents/tools.ts:395, 811`, `server/power/universalSuite.ts:1181`):** Az `evaluateOutboundAgentUrl()` opcionális domain/wildcard fehérlistája mind a fő ágenseszközökben, mind a webes eszközökben érvényesül a `validateSafeOutboundUrl()` SSRF kapu felett; a 6-próbás szimuláció ellenőrzi a prompt injekciót, kártékony HTML script eltávolítást, `169.254.169.254` / IPv6-mapped SSRF blokkot, titokszűrést és path traversalt.
+  - **Weboldal-mentés SSRF védelem (`server/memory/knowledgeSuite.ts:70-139`):** Minden letöltött webcím átmegy `validateSafeOutboundUrlAsync()` (cloud metadata / DNS rebinding ellen) és `evaluateOutboundAgentUrl()` ellenőrzésen, a mentett tartalom pedig kifejezett `untrustedExternal: true` megjelöléssel kerül a memóriába és RAG-ba.
+  - **Gazdagép-műveletek Fail-Closed Védelme (`server/infra/piOpsSuite.ts:322-428, 695-752, 839-861, 930-952`):** Élő `apt-get` frissítés csak a konfigurált karbantartási ablakon (`maintenanceWindow`) belül és `assertHostPermission()` engedéllyel indul, előtte kötelező `createPreUpdateCheckpoint()` + `verifyUpdateHealthOrRollback()` készül. Azonnali `reboot` (`:725`) és NUT UPS áramkimaradási leállítás (`:845`) szigorúan emberi `ApprovalRequest` jóváhagyási soron keresztül fut; a `cpufreq`/`zram0` írás csak `assertHostPermission()` engedéllyel aktiválható.
+  - **Titkosított Tudásbázis Export/Import (`server/memory/knowledgeSuite.ts:875-1103`) & Ideiglenes Visszaállítási Próba (`server/security/defensiveSuite.ts:1063-1135`):** `scrypt` kulcslevezetés + `aes-256-gcm` hitelesített titkosítás SHA-256 integritási ellenőrzéssel; az automatikus backup-teszt az OS ideiglenes mappájába ír, visszafejt, majd a `finally` ágban törli az átmeneti könyvtárat.
+  - **Sima HTTP LAN & Opcionális Jelszó & Totális Autonómia 3 garancia:** Változatlanul érintetlen (`server/routes/batch02Router.ts` a meglévő `apiRouter` session/auth védelme alatt fut a `server/routes/api.ts:4854` soron).
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_02_security_pi_memory.test.ts` (14/14 sikeres), `tests/i18n.test.ts` + `tests/ui_feature_manifest.test.ts` (9/9 sikeres), `npm run lint` (0 hiba), `npm run build` (sikeres), `npm test` (203 sikeres, 4 kihagyott docker/bwrap teszt, 1 környezeti `bun.lock` higiéniai teszt) és Playwright headless Chromium (`1440×900` + `390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** fizikai Raspberry Pi 4 2 GB (`aarch64`) hardveres SMART/`vcgencmd`/hőérzékelők/`apt-get`/NUT UPS `upsc`/`cpufreq`/`zram0`, hiányzó `docker`/`bwrap` konténeres binárisok, élő külső CVE/web feedek és `.git` könyvtár hiányában az éles git commit/push műveletek.
+
+### 2.21. Batch 03 — Modellek és Kulcsok, Ágens-Intelligencia és Automatizmus Stúdió (`feature/batch-03`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `90/300`):** `F021–F030` (C: Modell- és kulcskezelés), `F001–F010` (A: Ágens-intelligencia és tervezés), `F051–F060` (F: Automatizmusok).
+- **Biztonsági és Architektúra Ellenőrzés (ellenőrzött `fájl:sor` hivatkozásokkal):**
+  - **Központi AI Router & Helyi Ollama határ (`server/providers/router.ts:234-270, 2876-2942`, `server/providers/modelIntelligenceSuite.ts:22-31, 586-662`, `server/agents/agentIntelligenceSuite.ts:18, 379, 649`):** Az `@google/genai` SDK és az összes közvetlen Ollama HTTP végpont (`/api/tags`, `/api/pull`, `/api/delete`) kizárólag a `server/providers/router.ts` fájlban szerepel; a `tests/smart_routing_and_ollama.test.ts` statikus architektúra-tesztje az ellenőrzés során elkapta és kikényszerítette az Ollama végpontok `router.ts`-be mozgatását (`0` szabálysértés).
+  - **Aláírt HMAC-SHA256 Webhookok & Replay Védelem (`server/automation/automationStudioSuite.ts:733-872`, `server.ts`, `server/routes/batch03Router.ts:544-599`):** A `POST /hooks/signed/:slug` publikus végpontot a meglévő `publicRateLimiter` védi; az aláíró kulcs `setNamedSecret()` titkos széfben tárolódik; ellenőrzésnél kötelező a `sha256=` hex formátum, konfigurálható `replayWindowSec` időbélyeg-ablak, nonce ismétlődés tiltása (`HTTP 409`) és `crypto.timingSafeEqual` összevetés (`HTTP 403`).
+  - **Költségkeret-védelem & Titokmaszkolt Szabályexport (`server/providers/modelIntelligenceSuite.ts:431-481`, `server/automation/automationStudioSuite.ts:875-893`):** Hívás előtti token+USD keretőr (`promptBudgetGuardUsd`, alap `$0.25`) figyelmeztetéssel túllépés esetén; szabálycsomag exportnál az API kulcs-minták (`AIza...`, `sk-...`) maszkolódnak (`secretsStripped: true`), és duplikációszűrt import történik.
+  - **Sima HTTP LAN & Opcionális Jelszó & Totális Autonómia 3 garancia:** Változatlanul érintetlen (`server/routes/batch03Router.ts` a meglévő autentikációs réteg mögött, `PATCH /api/settings` kizárólag a 6 új biztonságos beállítást engedélyezi; `/hooks/signed/:slug` aláírás-hitelesített).
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_03_models_agents_automations.test.ts` (`13/13` sikeres), `tests/i18n.test.ts` + `tests/ui_feature_manifest.test.ts` (`9/9` sikeres), `npm run lint` (`0` TypeScript hiba), `npm run build` (`vite build` sikeres), `npm test` (`217/221` sikeres, `4` konténeres docker/bwrap teszt jogosan kihagyva, `0` sikertelen; a régi környezeti `bun.lock` törölve) és Playwright headless Chromium (`1440×900` + `390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** `.git` könyvtár hiánya miatt a tényleges `feature/batch-03` branch/commitok/push futtatása, éles felhős API kulcsos LLM hívások valós válaszdíj-/késleltetés-mérése (A/B teszt és folytatás offline/fake invoke segítségével tesztelve), élő helyi Ollama modell letöltése (`pull`) és törlése (`delete`) fizikai Ollama démonnal, valamint külső harmadik féltől érkező élő webhook forgalom.
+
+### 2.22. Batch 04 — Okosotthon Stúdió, Hálózat és Eszközök, valamint Kommunikációs Központ (`feature/batch-04`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `120/300` — `40%`):** `F041–F050` (E: Okosotthon), `F031–F040` (D: Hálózat és eszközök), `F091–F100` (J: Kommunikáció).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Kamera helyi feldolgozás alapértelmezése (`server/integrations/smartHomeStudioSuite.ts:690-738`, `server/routes/api.ts:1307-1309`):** A `summarizeOwnerCameraEventLocally()` akkor sem küld felhőbe (`allowCloudSummary: false`, `cloudUploadBlocked: true`), ha a hívó fél explicit `requestCloudSummary: true` értékkel kéri, amíg a `settings.cameraCloudUploadAllowed` kifejezetten nincs bekapcsolva (alapból `false`, és `x-novaswarm-tool` fejléc alatt módosíthatatlan).
+  - **Szigorú RFC1918 LAN határ & Emberi Jóváhagyású Router-Tiltás (`server/network/networkDiagnosticsSuite.ts:24-30, 145-224, 515-554`, `server/routes/api.ts:3116`, `server/telegram/bot.ts:619`):** Minden LAN jelenlét, belső szolgáltatás-figyelés, router-lekérdezés és passzív port-audit az `isPrivateLanTarget()` segítségével elutasítja a publikus IP-címeket (pl. `8.8.8.8`, `1.1.1.1`). Az ismeretlen eszközök routeres tiltása (`requestRouterBlockApproval`) **mindig** explicit emberi `ApprovalRequest` (`router_block`) jóváhagyást hoz létre, amely kizárólag Web UI vagy Telegram `/approve` után alkalmazódik (`applyApprovedRouterBlock`).
+  - **Csak-olvasás SNMP & Router Széf-hitelesítés (`server/network/networkDiagnosticsSuite.ts:384-407, 591-621`):** A `recordSnmpMetricReadOnly()` dobja az `Error`-t, ha `mode === 'write'`; a router adapter (`OpenWrt` / `UniFi` / `MikroTik`) nem próbálgat alapértelmezett jelszavakat, hanem kizárólag a titkosított `getDeviceCredentialSecret()` széfből olvas.
+  - **SMTP Read-Only Kapu, Naptár Opt-In & Csendes Órák (`server/channels/communicationHubSuite.ts:169-233, 400-417, 562-660`, `server/routes/api.ts:1325-1327`):** A napi e-mail (SMTP) jelentés tiszteletben tartja az `emailCalendarWriteEnabled` kaput; a `.ics` naptári meghívó generálás és import a dedikált `calendarInviteEnabled` kapcsolóhoz van kötve (alapból `false`, `x-novaswarm-tool` elől védve); a csendes órák éjfélen átívelve fogják meg az alacsony/közepes riasztásokat, miközben az `emergency` jelzések azonnal áttörnek.
+  - **Teszt által feltárt valós hibák javítása:** A `tests/batch_04_smarthome_network_comms.test.ts` megírása során kiderült, hogy a nyelvfelismerő heurisztika a német `ü`/`ö` betűk (pl. *prüfe*) miatt tévesen magyarnak jelölte a német üzeneteket — súlyozott nyelvpontozással (`detectLanguageHeuristic`) javítva; továbbá a TypeScript szigorú ellenőrzés (`tsc --noEmit`) javította a `Matrix` csatornatípus (`ChatThread.channelSource` / `UnifiedMessage.channel`) és a `dispatchWebPushNotification` (`delivered`) kompatibilitását.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_04_smarthome_network_comms.test.ts` (`14/14` sikeres), `tests/i18n.test.ts` (`6/6`), `tests/ui_feature_manifest.test.ts` (`3/3`, `157` manifest bejegyzés), `tests/smart_routing_and_ollama.test.ts` (`7/7`), `npm run lint` (`0` TypeScript hiba), `npm run build` (`vite build` sikeres), valamint Playwright élő Chromium ellenőrzés (`1440×900` és `390×844`).
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-04` branch/commitok/push futtatása; fizikai okoskonnektorok, kamerák, termosztátok, mágnesszelepek és okoshangszórók vezérlése; fizikai `OpenWrt` / `UniFi` / `MikroTik` router, `SNMP` démon, nyomtató, `NAS` SMART lemez és valós `Wake-on-LAN` gép; élő `Telegram` fórum topikok, `SMTP` szerver, valamint `Matrix` / `Discord` / `Slack` végpontok.
+
+### 2.23. Batch 05 — Fejlesztői Stúdió, Napirend & GTD és Helyi Személyes Pénzügy Stúdió (`feature/batch-05`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `150/300` — `50%`):** `F061–F070` (G: Fejlesztői eszközök), `F101–F110` (K: Napirend és produktivitás), `F111–F120` (L: Pénzügy — szigorúan helyi, nem pénzügyi tanácsadás).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Diff Review Szigorú Sandbox & Engedélylistás CI/Teszt (`server/devtools/devToolsSuite.ts:249-302, 393-423, 733-753, 1041-1137`, `server/sandbox/supervisorSandbox.ts:385-562`):** A `runSandboxedCodeReview()` kötelezően a `runStrictJsSandbox()` motort hívja (`NO_SANDBOX_BACKEND` módban fail-closed elutasítással, soha nem esik vissza nem izolált `eval()`-ra), és `untrustedExternal: true` jelöléssel kezeli a diffeket és `journalctl`/`nginx` naplókat. A tesztfuttató kizárólag az engedélylistás preseteket vagy `^tests\/[a-zA-Z0-9_-]+\.test\.ts$` útvonalat engedi (`hostPermissionsGranted` mögött), a Docker `stop` mindig `ApprovalRequest` emberi jóváhagyást hoz létre, a helyi Pi CI pedig parancs-engedélylistát és `crypto.timingSafeEqual` alapú `x-hub-signature-256` HMAC-SHA256 aláírást követel meg.
+  - **Titok-maszkoló Konfig-eltérés és Repo Titokkereső (`server/devtools/devToolsSuite.ts:880-1035`):** A `detectConfigDrift()` minden érzékeny kulcsot (`SECRET|TOKEN|KEY|PASSWORD|DSN|AUTH|PRIVATE|HASH`) `[MASZKOLT_TITOK]` előnézettel ad vissza; a `scanSecretsSafely()` kizárólag maszkolt előnézetet (`AIza***...`) generál, így nyers API vagy privát kulcsot sosem tárol vagy jelenít meg.
+  - **Szigorúan Helyi Pénzügy & Nem-tanácsadási Garancia (`server/finance/personalFinanceSuite.ts:22-27, 689-702, 725-842`, `server/routes/api.ts`):** A `financeCloudAiAllowed` beállítás alapértelmezése `false`, és az `x-novaswarm-tool` (ágens) kérésekből `PATCH /api/settings` alatt sem kapcsolható be. A helyi számla-OCR (`parseLocalReceiptOcr`) szigorúan `localOnly: true` módban fut és automatikusan maszkolja a 13–19 jegyű kártyaszámokat (`****-****-****`). Az összes analitikai és adóév-gyűjtő export tartalmazza a `FINANCE_NON_ADVISORY_NOTICE_HU` nyilatkozatot.
+  - **Napirend, Gyorsrögzítés & Teszt által feltárt hibák javítása:** A `shared/types.ts:239-260` kibővült az `IdeaStatus` (`'inbox' | 'promoted' | 'archived'`) és `IdeaItem.tags` mezőkkel; a `server/telegram/bot.ts` korábbi duplikált `/otlet ` elágazását eltávolítottuk, hogy a `F109` (`/rogzit`, `/capture`, `/todo`, `/otlet`) parancs-választó hibátlanul fusson miközben `/inbox` változatlanul az Email Triage funkciót szolgálja ki; és az UI manifest 187 elemre bővült `180` új Batch 05 fordítási kulccsal mind a 11 nyelven.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_05_devtools_agenda_finance.test.ts` (`13/13` sikeres), `tests/i18n.test.ts` (`6/6`), `tests/ui_feature_manifest.test.ts` (`3/3`, `187` manifest bejegyzés), valamint a teljes regressziós csomag, `npm run lint`, `npm run build` és élő Chromium ellenőrzés futtatva.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-05` branch/commitok/push végrehajtása; élő Docker démon (`docker ps`/restart/logs) és valódi `bwrap` izolációs konténer-bináris; gazdagépi `journalctl`/`nginx` rendszernaplók; natív `tesseract` OCR bináris és valódi fényképezett blokk-képek; élő külső `api.frankfurter.app` hálózati válaszok; valamint élő Telegram Bot API kommunikáció.
+
+### 2.24. Batch 06 — Egészség & Életmód (Nem Orvosi), Tanulás & Tartalom és Média & Kreatív Stúdió (`feature/batch-06`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `180/300` — `60%`):** `F121–F130` (M: Egészség és életmód — nem orvosi tanács, adat helyben marad), `F131–F140` (N: Tanulás és tartalom), `F141–F150` (O: Média és kreatív).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Allergia/Étrend Vault Titkosítás & Nem-Orvosi Határ (`server/wellness/healthLifestyleSuite.ts:23-26, 528-643`, `server/routes/api.ts:1342-1343`):** Az érzékeny étrendi és allergén-adatok **soha** nem kerülnek a sima `.state.json`-ba: a `saveEncryptedDietProfile()` kizárólag a meglévő AES-256-GCM titkosított `.secrets.vault.json` tárba ír (`setNamedSecret('health_diet_profile_enc', ...)`), a `settings` pedig csak a `healthDietProfileConfigured` jelzőbitet tárolja. A `healthCloudAiAllowed` kapcsoló alapból `false`, és az `x-novaswarm-tool` fejléc alatt `PATCH /api/settings` kérésből sem kapcsolható be; minden összesítő tartalmazza a `HEALTH_NON_MEDICAL_NOTICE_HU` nyilatkozatot.
+  - **SSRF & Külső Tartalomvédelem (`server/wellness/healthLifestyleSuite.ts:666-670`, `server/learning/learningContentSuite.ts:151-185, 533-536`):** Az Open-Meteo levegőminőség/pollen figyelő, az URL-összefoglaló és a többforrásos kutatási dosszié kötelezően átmegy `validateSafeOutboundUrlAsync()` (és összefoglalónál `evaluateOutboundAgentUrl()`) ellenőrzésen; minden letöltött külső szöveg `[NEM MEGBÍZHATÓ KÜLSŐ TARTALOM]` keretbe és `untrustedExternal: true` jelzéssel kerül mentésre.
+  - **Központi AI Router & Pi 2 GB RAM Vision Védelem (`server/providers/router.ts:2057`, `server/platform/pluginManager.ts:61`, `server/media/mediaCreativeSuite.ts:111-164`):** Minden AI/STT/Vision hívás (`runLanguagePracticeTurn`, `summarizeArticleOrVideo`, `explainConceptDualMode`, `translateWithGlossary`, `transcribeVoiceNoteLocalFirst`, `captionImageAccessible`, `generatePresentationOutline`, `generateCreativeWritingDraft`) kizárólag a `server/providers/router.ts` segédfüggvényein keresztül fut; `media.localVisionCaption` 2 GB RAM (Pi) környezetben alapból `off` (`pi_ram_guard_metadata` tartalékkal).
+  - **Munkaterület-védelem, `shell: false` Binárisok & XSS-mentes SVG (`server/media/mediaCreativeSuite.ts:23-43, 170-333, 391-465, 609-657`):** A fotó-duplikátumkereső (`assertWorkspaceSafePath`) megakadályozza a `../` path traversalt; a `resizeOrConvertImageSafe` eltávolítja a `<script>` blokkokat SVG-ből, és a `magick`/`ffmpeg`/`piper`/`espeak-ng` hívások szigorúan `execFileSync` (`shell: false`) módban futnak; a képeslap-generátor minden szövegmezőt XML-escape-el (`escapeXml`) és `<img>`-ként jelenít meg (`dangerouslySetInnerHTML` nélkül).
+  - **Teszt által feltárt valós megfigyelések és javítások:** A Batch 06 i18n szinkronizáció során a `tests/i18n.test.ts` kiszűrte a nem-magyar kulcsfájlok ékezetes hibáit és hiányzó értékeit; a `tests/batch_06_health_learning_media.test.ts` pontosította a `sharedLists` séma-ellenőrzést (`name` + `items`) és igazolta a `169.254.169.254` SSRF-blokkolást és a `health_diet_profile_enc` vault-izolációt.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_06_health_learning_media.test.ts`, `tests/i18n.test.ts` (`6/6`), `tests/ui_feature_manifest.test.ts` (`3/3`, `217` manifest bejegyzés), valamint a teljes regressziós csomag, `npm run lint`, `npm run build` és élő Chromium (`1440×900` és `390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-06` branch/commitok/push végrehajtása; natív gazdagépi `whisper-cli`, `piper`, `espeak-ng`, `magick` és `ffmpeg` binárisok élő futása; élő Open-Meteo hálózati válaszok külső interneten keresztül; élő külső Web Speech API hangkimenet a böngészőben; valamint fizikai 2 GB RAM Raspberry Pi Vision terhelés.
+
+### 2.25. Batch 07 — Utazás és Helyi (Magyarország), Család és Otthoni Szervezés, valamint Vállalkozás / NovaRent (`feature/batch-07`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `210/300` — `70%`):** `F151–F160` (P: Utazás és helyi — Magyarország), `F161–F170` (Q: Család és otthoni szervezés), `F171–F180` (R: Vállalkozás / NovaRent).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **SSRF & `robots.txt` Védelem (`server/travel/travelLocalSuite.ts:109-112, 213-216, 439-442, 641-645`, `server/business/businessSuite.ts:568-668`, `server/routes/api.ts:1360-1362`):** Az Open-Meteo időjárás, MÁV/BKK menetrendi URL, üzemanyagár URL, helyi esemény RSS és a nyilvános árfigyelő minden külső hívás előtt lefuttatja a `validateSafeOutboundUrlAsync()` DNS/CIDR/IPv6 SSRF ellenőrzést (`169.254.169.254` / RFC1918 letiltva). A nyilvános árfigyelő (`addOrCheckPublicPriceMonitor`) az `evaluateRobotsTxtPermission()` segítségével letölti és tiszteletben tartja a célwebhely `/robots.txt` szabályait; a `robotsRespectEnabled` kapcsoló `PATCH /api/settings`-ben `x-novaswarm-tool` fejléccel védve van ágens-felülírás ellen.
+  - **Helyi-Első Családi Adatvédelem & Szerepkör-Szűrés (`server/family/familyHomeSuite.ts:22-27, 550-635`, `server/routes/api.ts:1346-1350`):** A `familyCloudAiAllowed` alapértelmezett értéke `false` és ágens-fejléc (`x-novaswarm-tool`) alatt módosíthatatlan. A `getFilteredFamilyOverviewForRole()` szerveroldalon szűri a válaszokat `kid` és `guest` szerepkörökre (`restrictedView: true`, elrejtve a háztartási gépek, ajándékok, QR-leltár, garanciák, checklistek és `owner_only` feladatok adatai).
+  - **XSS-mentes QR SVG, HTML/PDF Export & `router.ts` Határ (`server/family/familyHomeSuite.ts:32-90`, `server/business/businessSuite.ts:14, 18-34, 177-232, 471-487, 733-750`):** A szobai QR-generátor (`generateQrSvgSafe`) XML-escape-eli a címkéket (`escapeXml`), és kizárólag `data:image/svg+xml;base64` `<img>`-ként rendereli (nulla `<script>`, nulla `dangerouslySetInnerHTML`). A számla/ajánlat export HTML-escape-elt nézetet (`escapeHtml`) és tiszta Node `%PDF-1.4` bájtsort (`buildMinimalInvoicePdfBuffer`) állít elő külső natív függőség nélkül. Az AI-alapú ügyfélszolgálati és marketing vázlatok kizárólag a `server/providers/router.ts` `invokeWithFailover()` hívásán haladnak át, `untrustedExternal: true` injekciós figyelmeztetéssel.
+  - **Tamper Guard & Auditnapló (`server/business/businessSuite.ts:353-358`, `server/routes/api.ts:1346-1365, 4950`):** A NovaRent eszközkiadás (`checkoutRentalAsset`) tiltja a dupla kiadást és kötelező auditnaplót ír; a Batch 07 REST útvonalai a `/api/batch07/*` alútvonalra kerültek felcsatolásra; az `src/featureManifest.ts` összesen `267` bejegyzést tartalmaz (`clickDepth <= 3`), és mind a 11 nyelv (beleértve az `en..ar` kulcstáblákat) átesett a szigorú i18n ellenőrzésen.
+  - **Teszt által feltárt valós javítások:** A locale-bővítés során a `Győr` városnév nem-magyar kulcstáblából eltávolítva (`Gyor`), a kulcsbeszúrás a `phrases` blokk záró `};`-jére javítva (minden nem-HU nyelvben `core` helyett `phrases` végére), valamint a gyökérkönyvtárból a felesleges `bun.lock` eltávolítva a `repo_hygiene` szabálynak megfelelően.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_07_travel_family_business.test.ts`, `tests/i18n.test.ts`, `tests/ui_feature_manifest.test.ts`, `tests/repo_hygiene.test.ts`, teljes `npm test`, `npm run lint`, `npm run build` és élő Chromium (`1440×900` és `390×844`) ellenőrzés futtatva.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-07` branch/commitok/push végrehajtása; élő Open-Meteo, MÁV/BKK/Volán, üzemanyagár és külső RSS/webshop `robots.txt` válaszok internetes végpontokról (mockkal és offline fallbackkal tesztelve).
+
+### 2.26. Batch 08 — Adat & Elemzés Stúdió, Dokumentumok & Irodai Műhely, valamint Külső Integrációk Hub (`feature/batch-08`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `240/300` — `80%`):** `F181–F190` (S: Adat és elemzés), `F191–F200` (T: Dokumentumok és irodai), `F221–F230` (W: Külső integrációk — saját szerverek/szolgáltatások, nincs kötelező felhő/OAuth).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Csak Olvasható SQLite, Formula-Injekció Elleni Export & XSS-mentes SVG (`server/data/dataAnalyticsSuite.ts:24-58, 326, 359-478, 480-546`, `server/routes/api.ts:1365-1372`):** A `sqlReadOnlyEnforced: true` alapértelmezett mód és a tamper-védett `PATCH /api/settings` (`x-novaswarm-tool` blokkolás) megakadályozza a `DROP`/`INSERT`/`DELETE`/`ATTACH` és láncolt (`;`) utasításokat. Az adat-exportok (`sanitizeCsvFormulaCell`) `'` karakterrel semlegesítik az `= + - @ \t \r` táblázat-injekciós payloadokat. Az SVG grafikon- (`generateSafeChartSvg`) és QR/vonalkód-generátor (`buildQrSvg`/`buildLinearBarcodeSvg`) minden szöveget XML-escape-el, eltávolít minden `<script>` elemet és a kliensen kizárólag `data:image/svg+xml;base64` `<img>`-ként jelenik meg (`dangerouslySetInnerHTML` nélkül).
+  - **Vault Titokkezelés, SSRF-védelem & Prompt Injection Izoláció (`server/data/dataAnalyticsSuite.ts:1035-1159`, `server/integrations/externalIntegrationsSuite.ts:33-125, 210-335`):** Az adatcsatlakozók (`data_conn_<id>`) és külső integrációk (`integ_<kind>_<id>`) hitelesítő adatai kizárólag a titkosított `.secrets.vault.json` tárolóba kerülnek — plaintext titok sosem íródik a `.state.json`-ba (`hasNamedSecret`). Minden külső végpont-hívás kötelezően átesik `validateSafeOutboundUrlAsync()` (`169.254.169.254` / privát IP tiltás) és adatcsatlakozóknál `evaluateOutboundAgentUrl()` allowlist ellenőrzésen; minden bejövő külső adat (`MQTT`, `ICS`, `Paperless OCR`, `REST/CSV`) `untrustedExternal: true` jelöléssel izolált.
+  - **Workspace-korlátozott Mapparendező, HU PII Maszkolás & Írásvédelmi Korlátok (`server/office/documentOfficeSuite.ts:517-680`, `server/integrations/externalIntegrationsSuite.ts:225-252, 400-439, 533-540, 633-664`):** A mapparendező (`assertInsideWorkspaceRoot`) `path.resolve` + `fs.realpathSync` segítségével tiltja a `../` és symlink kiszökéseket, és `dryRun: true` módban indul; a HU PII anonimizáló maszkolja a TAJ, Adóazonosító (`8\d{9}`), IBAN, email, `+36`/`06` telefon, IPv4 és Vault/API titok mintákat (Paperless-ngx OCR találatokon is automatikusan lefut). Home Assistant szervizhívásokhoz `integrationsWriteEnabled === true` szükséges (különben `ApprovalRequest` jön létre), Zigbee `permit_join` kizárólag `1–254` mp közt engedett, WebDAV pedig blokkolja a `..` útvonalakat.
+  - **Teszt által feltárt valós javítások:** A regressziós teszt során javítottuk a `+36 30 xxx xxxx` nemzetközi magyar mobilszám-formátum zárójel nélküli PII felismerését (`server/office/documentOfficeSuite.ts:571`), valamint a Node 22 `node:sqlite` szigorú idézőjel-kezeléséhez igazítottuk a `data-query` CLI alapértelmezett `sqlite_master` lekérdezését (`WHERE type='table'`, `scripts/novaswarm-cli.ts:882`).
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_08_data_office_integrations.test.ts`, `tests/i18n.test.ts` (`6/6`), `tests/ui_feature_manifest.test.ts` (`3/3`), `tests/repo_hygiene.test.ts`, teljes `npm test`, `npm run lint`, `npm run build` és élő Chromium (`1440×900` és `390×844`) ellenőrzés futtatva.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-08` branch/commitok/push végrehajtása; valamint élő helyi Home Assistant, MQTT broker, Zigbee2MQTT, Nextcloud/CalDAV, Immich, Paperless-ngx, Plex/Jellyfin, Pi-hole/AdGuard és Prometheus hálózati kiszolgálók külső példányai (mockkal, minta payloadokkal és offline fallbackkal ellenőrizve).
+
+### 2.27. Batch 09 — Ágens-szerepkörök & Együttműködés, Adatvédelem & Megfelelés, valamint Haladó Autonómia & Tanulás (`feature/batch-09`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `270/300` — `90%`):** `F231–F240` (X: Ágens-szerepkörök és együttműködés), `F241–F250` (Y: Adatvédelem és megfelelés), `F251–F260` (Z: Haladó autonómia és tanulás).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Központi AI Router & Handoff/Bundle Titokvédelem (`server/agents/agentRolesCollabSuite.ts:183-310, 448-503, 612-796`):** A `runAgentDebateSession()` és `runAutonomyExperimentAB()` (`server/agents/advancedAutonomyLearningSuite.ts:250-343`) kizárólag a központi `invokeWithFailover()` útvonalon hív modellt (`@google/genai` továbbra is csak a `router.ts`-ben szerepel). A strukturált handoff (`createAgentHandoffProtocol`) automatikusan futtatja a `maskPersonalDataForExport()` szűrőt; a `NOVASWARM-AGENT-BUNDLE-V1` export (`exportAgentSanitizedBundle`) levágja a Telegram bot tokent és minden titkot; importnál (`importAgentSanitizedBundle`) a `hostExecutionEnabled` kötelezően `false` marad. A közösségi import (`importCommunityAgentTemplate`) megköveteli a `communityAgentWhitelistedOrigins` egyezést ÉS a `validateSafeOutboundUrlAsync()` SSRF ellenőrzést (ellenkező esetben HTTP 403).
+  - **Sérthetetlen Audit Hash-Lánc Védelem Elfelejtésnél & Tamper Guardok (`server/security/privacyComplianceSuite.ts:173-269, 454-479`, `server/routes/api.ts:1379-1388`, `server/security/autonomyProfile.ts:408-436`):** A Right-to-be-Forgotten (`runRightToBeForgottenWizard`) törli a kért alany találatait a memóriákból, ténybankból, CRM névjegyekből és archívumból, miközben **szigorúan érintetlenül hagyja a `state.auditLogs` és `audit-chain.jsonl` láncolatot** (`verifyAuditLogChain().valid === true`). A `privacyLocalOnlySensitive`, `privacyAutoMaskInbound` és `riskBasedPostAlertInFullMode` kulcsok szerepelnek a `SECURITY_CRITICAL_SETTINGS_KEYS` listában, és `PATCH /api/settings` alatt védettek `!req.headers['x-novaswarm-tool']` ellenőrzéssel. Érzékeny PII észlelésekor `guardSensitiveTaskCloudDispatch()` `privacyLocalOnlySensitive === true` mellett megtagadja a felhős küldést.
+  - **AES-256-GCM + `scryptSync` Vault Mappák & Jelszóvédett Export (`server/security/privacyComplianceSuite.ts:480-676`):** Mind a széfmappák, mind a `NOVASWARM-ENC-EXPORT-V1` exportcsomagok véletlen 16 bájtos `salt`-tal, 12 bájtos IV-vel, `crypto.scryptSync(..., 32)` kulcslevezetéssel és AES-256-GCM autentikált titkosítással + authTag ellenőrzéssel készülnek; hibás jelszóra determinisztikusan hibát dobnak.
+  - **Kockázatalapú Jóváhagyási Kapu & Totális Autonómia 3 Garancia (`server/agents/advancedAutonomyLearningSuite.ts:416-483`):** Az `evaluateRiskBasedOperation()` Teljes módban (`fullAutonomousMode`) utólagos `RiskPostActionAlert`-et rögzít, míg Biztonságos/Felügyelt módban valódi `ApprovalRequest`-et ad a sorba — a 3 sérthetetlen garancia (`appendOnlyAudit`, `/stop` LOCKDOWN, `securityRestore`) érintetlen.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_09_roles_privacy_autonomy.test.ts`, `tests/i18n.test.ts`, `tests/ui_feature_manifest.test.ts` (`327` manifest bejegyzés), `tests/repo_hygiene.test.ts`, teljes `npm test`, `npm run lint`, `npm run build` és Playwright élő Chromium (`1440×900` és `390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a tényleges `feature/batch-09` branch/commitok/push végrehajtása, külső éles közösségi ágens-sablon CDN/GitHub végpontok, valamint élő külső felhős LLM válaszidő/díj éles API kulcsokkal (determinisztikus offline/stub routerrel tesztelve).
+
+### 2.28. Batch 10 — Hang és beszéd (helyi), Fájl- és adatmegosztás, valamint Tesztelés és minőség (`feature/batch-10`)
+
+- **Hatókör (`30` funkció, mind `kész` a `FEATURES.md`-ben, összesen `300/300` — `100%`):** `F261–F270` (AA: Hang és beszéd helyben), `F271–F280` (AB: Fájl- és adatmegosztás), `F291–F300` (AD: Tesztelés és minőség).
+- **Biztonsági és Architektúra Ellenőrzés (`fájl:sor` hivatkozásokkal):**
+  - **Helyi TTS/STT `shell: false`, Csendes Órák & Tamper Guardok (`server/voice/voiceSpeechSuite.ts`, `server/routes/api.ts`, `server/routes/batch10Router.ts`, `server/security/autonomyProfile.ts`):** A `whisper`, `piper` és `espeak-ng` hívások kizárólag `execFileSync(..., { shell: false })` formában futhatnak a munkaterületre zárt fájlon (`resolveWorkspaceSafePath`); a `voiceSmartHomeWriteEnabled` alapértelmezett értéke `false` (alapból száraz próba / `dryRun`), és az `x-novaswarm-tool` fejléc alatt `PATCH /api/settings` és `/api/batch10/voice/*` kérésekből sem kapcsolható be. Az éjszakai csendes mód éjfélen átívelve némítja a beszédet és visszajelzéseket, miközben az `emergency: true` jelzések áttörnek.
+  - **Workspace-védett Fájlmegosztás, SSRF Védelem, `scrypt` Linkjelszó & XSS-mentes QR/HTML (`server/fileshare/fileShareSuite.ts`):** A `resolveWorkspaceSafePath()` elutasítja a null-bájtot, a `..` traversal-t, a szimbolikus kiszökést (`realpathSync`), valamint a `.secrets.*` és `.state.json` érzékeny állományokat; a Syncthing és Letöltés-kezelő minden külső URL-t a `validateSafeOutboundUrlAsync()` DNS/CIDR/IPv6 SSRF szűrőn futtat át (`127.0.0.1` és `169.254.169.254` blokkolva). A lejáró linkek `crypto.scryptSync` + `timingSafeEqual` jelszóellenőrzést, `maxDownloads` (`HTTP 429`) és `revoked` (`HTTP 410`) védelmet használnak; a QR SVG `<script>`-mentes (`data:image/svg+xml;base64`), a képfeldolgozó törli az EXIF/GPS blokkokat és az SVG `<script>` blokkokat, a HTML jelentések pedig `escapeHtml()` szűréssel készülnek.
+  - **Központi AI Router & Nem-Romboló QA Szimuláció (`server/qa/testingQualitySuite.ts`):** Az `@google/genai` továbbra is csak a `server/providers/router.ts`-ben használatos; a v1->aktuális `runUpgradeSimulationTest()` kizárólag memóriában fut (`0` éles fájlírás); a `qaMockProvidersEnabled` tamper-védett az `x-novaswarm-tool` kérésekkel szemben; a `verifyDocumentationCommands()` ellenőrzi a `README.md` parancsait.
+  - **Sima HTTP LAN & Opcionális Jelszó & Totális Autonómia 3 garancia:** Változatlanul érintetlen.
+- **Tesztelési és böngészős ellenőrzési összegzés:**
+  - `tests/batch_10_voice_fileshare_qa.test.ts`, `tests/i18n.test.ts`, `tests/ui_feature_manifest.test.ts` (`357` manifest bejegyzés), `tests/repo_hygiene.test.ts`, teljes `npm test`, `npm run lint`, `npm run build` és Playwright élő Chromium (`1440×900` + `390×844`) ellenőrzés.
+  - **Nem ellenőrizhető élesben:** `.git` hiánya miatt a `feature/batch-10` branch/commitok/push futtatása; fizikai Raspberry Pi hangszóró / mikrofon és külső natív `piper` / `whisper` / `Syncthing` démonok élő hálózaton (száraz próba + offline fallback + integrációs tesztek ellenőrizték).
+
 ---
 
 ## 3. Funkció-Felülvizsgálat (~560 README ígéret vs. Valós Kód)
@@ -333,3 +462,257 @@ Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`docke
    git push -u origin feature/ui-simplify
    ```
 
+8. **Batch 01 (`feature/batch-01`) külön commitok létrehozása a saját git repódban:**
+   ```bash
+   git checkout -b feature/batch-01
+   git add FEATURES.md shared/types.ts config/module-catalog.json server/state/sqliteWal.ts server/state/store.ts
+   git commit -m "feat(platform): add FEATURES.md registry, WAL maintenance and Batch 01 types"
+
+   git add server/platform/ server/routes/platformRouter.ts server/routes/api.ts server/security/auth.ts scripts/novaswarm-cli.ts
+   git commit -m "feat(platform): implement plugin store, DAG, job queue, quotas, cache, migrations, event bus, doctor and scoped OpenAPI tokens"
+
+   git add src/utils/uiPrefs.ts src/utils/offlineQueue.ts src/data/changelog.ts src/index.css src/featureManifest.ts src/components/PlatformFoundationsPanel.tsx src/components/OverviewDashboard.tsx src/components/SettingsView.tsx src/components/SystemOpsView.tsx src/components/ModulesPage.tsx src/components/PWAControls.tsx src/App.tsx src/locales/
+   git commit -m "feat(ux): add Ma card reorder, tour, what's new, accessibility scales, offline queue and 11-locale sync"
+
+   git add tests/batch_01_platform_and_ui.test.ts AUDIT.md README.md FEATURES.md
+   git commit -m "test(batch-01): add Batch 01 platform/UI regression tests and update docs"
+   git push -u origin feature/batch-01
+   ```
+
+7. **Külön `feature/ui-simplify` branch és több-commitos mentés a saját git repódban:**
+   ```bash
+   git checkout -b feature/ui-simplify
+   git add src/featureManifest.ts src/utils/uiPrefs.ts src/components/ui/SharedPrimitives.tsx tests/ui_feature_manifest.test.ts
+   git commit -m "feat(ui): add feature manifest safeguard, route migration and shared UI primitives"
+
+   git add src/components/AutonomyModeSelector.tsx src/components/AutonomyCenterView.tsx src/components/ModulesPage.tsx src/components/OverviewDashboard.tsx
+   git commit -m "feat(ui): redesign Ma dashboard, unified autonomy selector and module visibility page"
+
+   git add src/components/SettingsView.tsx src/components/SwarmChatView.tsx src/components/CommandPalette.tsx src/components/ModelsRouterView.tsx src/components/McpSkillsView.tsx src/components/OrgAgentsView.tsx src/components/WorkbenchView.tsx src/components/EcosystemView.tsx src/components/MemoryDreamingView.tsx src/components/SystemOpsView.tsx src/components/Batch8SingularityPanel.tsx src/App.tsx
+   git commit -m "feat(ui): simplify navigation into 7 menus, inline chat action cards and mobile bottom bar"
+
+   git add src/locales/ tests/ui_components.test.ts AUDIT.md README.md
+   git commit -m "docs(ui): sync 11 locales, add UI component tests and update AUDIT/README"
+   git push -u origin feature/ui-simplify
+   ```
+
+8. **Batch 01 (`feature/batch-01`) külön commitok létrehozása a saját git repódban:**
+   ```bash
+   git checkout -b feature/batch-01
+   git add FEATURES.md shared/types.ts config/module-catalog.json server/state/sqliteWal.ts server/state/store.ts
+   git commit -m "feat(platform): add FEATURES.md registry, WAL maintenance and Batch 01 types"
+
+   git add server/platform/ server/routes/platformRouter.ts server/routes/api.ts server/security/auth.ts scripts/novaswarm-cli.ts
+   git commit -m "feat(platform): implement plugin store, DAG, job queue, quotas, cache, migrations, event bus, doctor and scoped OpenAPI tokens"
+
+   git add src/utils/uiPrefs.ts src/utils/offlineQueue.ts src/data/changelog.ts src/index.css src/featureManifest.ts src/components/PlatformFoundationsPanel.tsx src/components/OverviewDashboard.tsx src/components/SettingsView.tsx src/components/SystemOpsView.tsx src/components/ModulesPage.tsx src/components/PWAControls.tsx src/App.tsx src/locales/
+   git commit -m "feat(ux): add Ma card reorder, tour, what's new, accessibility scales, offline queue and 11-locale sync"
+
+   git add tests/batch_01_platform_and_ui.test.ts AUDIT.md README.md FEATURES.md
+   git commit -m "test(batch-01): add Batch 01 platform/UI regression tests and update docs"
+   git push -u origin feature/batch-01
+   ```
+
+9. **Batch 02 (`feature/batch-02`) külön commitok létrehozása a saját git repódban:**
+   ```bash
+   git checkout -b feature/batch-02
+   git add shared/types.ts server/state/store.ts server/rag/documents.ts
+   git commit -m "feat(batch-02): add defensive security, Pi ops and knowledge hub types + DOCX extractor"
+
+   git add server/security/defensiveSuite.ts server/routes/api.ts server/agents/tools.ts server/power/universalSuite.ts
+   git commit -m "feat(security): implement Batch 02 defensive security suite F081-F090"
+
+   git add server/infra/piOpsSuite.ts server/memory/knowledgeSuite.ts server/routes/batch02Router.ts scripts/novaswarm-cli.ts
+   git commit -m "feat(pi,memory): implement Batch 02 Pi operations F071-F080 and knowledge hub F011-F020"
+
+   git add src/components/SecurityDefensePanel.tsx src/components/PiOpsPanel.tsx src/components/KnowledgeHubPanel.tsx \
+     src/components/AutonomyCenterView.tsx src/components/SystemOpsView.tsx src/components/MemoryDreamingView.tsx \
+     src/components/SettingsView.tsx src/App.tsx src/featureManifest.ts src/locales/
+   git commit -m "feat(ui,i18n): add Batch 02 panels, settings wiring and 11-locale translations"
+
+   git add tests/batch_02_security_pi_memory.test.ts FEATURES.md AUDIT.md README.md
+   git commit -m "test(batch-02): add Batch 02 tests and update FEATURES, AUDIT and README"
+   git push -u origin feature/batch-02
+   ```
+
+10. **Batch 03 (`feature/batch-03`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-03
+    git add shared/types.ts server/state/store.ts server/providers/router.ts
+    git commit -m "feat(batch-03): add model intelligence, agent planning and automation studio types, store and router Ollama helpers"
+
+    git add server/providers/modelIntelligenceSuite.ts server/agents/agentIntelligenceSuite.ts server/automation/automationStudioSuite.ts
+    git commit -m "feat(batch-03): implement Batch 03 model intelligence F021-F030, agent planning F001-F010 and automation studio F051-F060"
+
+    git add server/routes/batch03Router.ts server/routes/api.ts server.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-03): wire batch03Router, signed webhooks and CLI commands"
+
+    git add src/components/ModelIntelligencePanel.tsx src/components/AgentIntelligencePanel.tsx src/components/AutomationStudioPanel.tsx \
+      src/components/ModelsRouterView.tsx src/components/OrgAgentsView.tsx src/components/EcosystemView.tsx \
+      src/components/SettingsView.tsx src/App.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 03 panels, feature manifest entries and 11-locale translations"
+
+    git add tests/batch_03_models_agents_automations.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-03): add Batch 03 regression tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-03
+    ```
+
+11. **Batch 04 (`feature/batch-04`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-04
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts server/channels/connectors.ts
+    git commit -m "feat(batch-04): add Smart Home, Network Diagnostics, Communication Hub and Matrix types & store"
+
+    git add server/integrations/smartHomeStudioSuite.ts server/network/networkDiagnosticsSuite.ts server/channels/communicationHubSuite.ts
+    git commit -m "feat(batch-04): implement Smart Home F041-F050, Network F031-F040 and Comms Hub F091-F100"
+
+    git add server/routes/batch04Router.ts server/routes/api.ts server/telegram/bot.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-04): mount batch04Router, router_block Telegram approval and CLI commands"
+
+    git add src/components/SmartHomeStudioPanel.tsx src/components/NetworkDevicesStudioPanel.tsx src/components/CommunicationHubPanel.tsx \
+      src/components/EcosystemView.tsx src/components/AutonomyCenterView.tsx src/components/McpSkillsView.tsx \
+      src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 04 UI panels, feature manifest entries and 11-locale translations"
+
+    git add tests/batch_04_smarthome_network_comms.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-04): add Batch 04 regression tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-04
+    ```
+
+12. **Batch 05 (`feature/batch-05`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-05
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts
+    git commit -m "feat(batch-05): add DevTools, Agenda GTD and Personal Finance types, store and flags"
+
+    git add server/devtools/devToolsSuite.ts server/productivity/agendaSuite.ts server/finance/personalFinanceSuite.ts
+    git commit -m "feat(batch-05): implement DevTools F061-F070, Agenda GTD F101-F110 and Local Finance F111-F120"
+
+    git add server/routes/batch05Router.ts server/routes/api.ts server/telegram/bot.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-05): mount batch05Router, financeCloudAiAllowed tamper guard, Telegram quick capture and CLI"
+
+    git add src/components/DevToolsStudioPanel.tsx src/components/AgendaProductivityPanel.tsx src/components/PersonalFinancePanel.tsx \
+      src/components/WorkbenchView.tsx src/components/EcosystemView.tsx src/components/SettingsView.tsx \
+      src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 05 panels, manifest entries (187) and 11-locale translations"
+
+    git add tests/batch_05_devtools_agenda_finance.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-05): add Batch 05 tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-05
+    ```
+
+13. **Batch 06 (`feature/batch-06`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-06
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts server/providers/router.ts
+    git commit -m "feat(batch-06): add health/learning/media types, store, Pi vision flag and describeImageWithVisionRouter"
+
+    git add server/wellness/healthLifestyleSuite.ts server/learning/learningContentSuite.ts server/media/mediaCreativeSuite.ts
+    git commit -m "feat(batch-06): implement Wellness F121-F130, Learning F131-F140 and Media Creative F141-F150"
+
+    git add server/routes/batch06Router.ts server/routes/api.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-06): mount batch06Router, healthCloudAiAllowed tamper guard and CLI commands"
+
+    git add src/components/HealthLifestylePanel.tsx src/components/LearningContentPanel.tsx src/components/MediaCreativePanel.tsx \
+      src/components/EcosystemView.tsx src/components/WorkbenchView.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 06 panels, 217 manifest entries and 11-locale translations"
+
+    git add tests/batch_06_health_learning_media.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-06): add Batch 06 tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-06
+    ```
+
+14. **Batch 07 (`feature/batch-07`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-07
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts
+    git commit -m "feat(batch-07): add travel, family and business/NovaRent types, store and flags"
+
+    git add server/travel/travelLocalSuite.ts server/family/familyHomeSuite.ts server/business/businessSuite.ts
+    git commit -m "feat(batch-07): implement Travel F151-F160, Family F161-F170 and Business/NovaRent F171-F180"
+
+    git add server/routes/batch07Router.ts server/routes/api.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-07): mount batch07Router, family/robots tamper guards and CLI commands"
+
+    git add src/components/TravelLocalPanel.tsx src/components/FamilyHomePanel.tsx src/components/BusinessSuitePanel.tsx \
+      src/components/EcosystemView.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 07 panels, 267 manifest entries and 11-locale translations"
+
+    git add tests/batch_07_travel_family_business.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-07): add Batch 07 tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-07
+    ```
+
+15. **Batch 08 (`feature/batch-08`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-08
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts
+    git commit -m "feat(batch-08): add Data Analytics, Office Documents and Integrations Hub types, store & flags"
+
+    git add server/data/dataAnalyticsSuite.ts server/office/documentOfficeSuite.ts server/integrations/externalIntegrationsSuite.ts
+    git commit -m "feat(batch-08): implement Data F181-F190, Office F191-F200 and Integrations Hub F221-F230"
+
+    git add server/routes/batch08Router.ts server/routes/api.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-08): mount batch08Router, read-only/write tamper guards & CLI commands"
+
+    git add src/components/DataAnalyticsPanel.tsx src/components/DocumentOfficePanel.tsx src/components/IntegrationsHubPanel.tsx \
+      src/components/WorkbenchView.tsx src/components/EcosystemView.tsx src/components/OverviewDashboard.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 08 UI studios, Today KPI strip, manifest entries & 11-locale sync"
+
+    git add tests/batch_08_data_office_integrations.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-08): add Batch 08 tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-08
+    ```
+
+16. **Batch 09 (`feature/batch-09`) külön commitok létrehozása a saját git repódban:**
+    ```bash
+    git checkout -b feature/batch-09
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts
+    git commit -m "feat(batch-09): add Agent Roles, Privacy Compliance and Advanced Autonomy types, store & flags"
+
+    git add server/agents/agentRolesCollabSuite.ts server/security/privacyComplianceSuite.ts server/agents/advancedAutonomyLearningSuite.ts
+    git commit -m "feat(batch-09): implement Roles F231-F240, Privacy F241-F250 and Advanced Autonomy F251-F260"
+
+    git add server/routes/batch09Router.ts server/routes/api.ts server/security/autonomyProfile.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-09): mount batch09Router, privacy/risk tamper guards and CLI commands"
+
+    git add src/components/AgentRolesCollabPanel.tsx src/components/PrivacyCompliancePanel.tsx src/components/AdvancedAutonomyPanel.tsx \
+      src/components/OrgAgentsView.tsx src/components/AutonomyCenterView.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 09 panels, 327 manifest entries and 11-locale translations"
+
+    git add tests/batch_09_roles_privacy_autonomy.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-09): add Batch 09 tests and update FEATURES, AUDIT and README"
+    git push -u origin feature/batch-09
+    ```
+
+17. **Batch 10 (`feature/batch-10`) külön commitok létrehozása a saját git repódban (300/300 teljesség):**
+    ```bash
+    git checkout -b feature/batch-10
+    git add shared/types.ts server/state/store.ts server/platform/pluginManager.ts server/security/autonomyProfile.ts
+    git commit -m "feat(batch-10): add Voice, FileShare and QA types, store persistence and tamper flags"
+
+    git add server/voice/voiceSpeechSuite.ts server/fileshare/fileShareSuite.ts server/qa/testingQualitySuite.ts
+    git commit -m "feat(batch-10): implement Voice F261-F270, FileShare F271-F280 and QA Suite F291-F300"
+
+    git add server/routes/batch10Router.ts server/routes/api.ts scripts/novaswarm-cli.ts
+    git commit -m "feat(batch-10): mount batch10Router, passworded expiring share routes and CLI commands"
+
+    git add src/components/VoiceSpeechPanel.tsx src/components/FileShareHubPanel.tsx src/components/TestingQualityPanel.tsx \
+      src/components/EcosystemView.tsx src/components/SystemOpsView.tsx src/featureManifest.ts src/locales/
+    git commit -m "feat(ui,i18n): add Batch 10 panels, 357 manifest entries and 11-locale sync"
+
+    git add tests/batch_10_voice_fileshare_qa.test.ts FEATURES.md AUDIT.md README.md
+    git commit -m "test(batch-10): reach 300/300 features with Batch 10 tests, docs and QA verification"
+    git push -u origin feature/batch-10
+    ```
+
+
+## Kvíz Stúdió (QZ-001–QZ-010) Biztonsági Áttekintés
+
+- **Központi router kényszer**: minden LLM hívás kizárólag `server/providers/router.ts` (`invokeWithFailover`, `taskType: 'quiz_json'`) útvonalán halad (`server/quiz/generator.ts`). Saját SDK vagy API kulcs nincs.
+- **Nem megbízható külső bemenet izolációja**: a TikTok chat, felhasználónevek és ajándék-üzenetek soha nem kerülnek be utasításként a modell promptjába; a témaszavazás szigorúan numerikus (`1–4`), a témanév `sanitizeTopicForPrompt`-on megy át.
+- **Titokkezelés és audit**: az RTMP URL és stream kulcs titkosítva a `.secrets.vault.json` tárolóba kerül (`saveQuizRtmpSecrets`), naplóban/kimenetben maszkolva (`[MASKED_KEY]` / `maskSecret`), az indítás/leállítás/kulcscsere események az append-only audit láncba íródnak.
+- **Overlay jogosultság és CSP**: a `/quiz-overlay`, `/api/quiz/overlay/:token` és `/ws/quiz` végpontok kizárólag **olvasási** jogú, újragenerálható random tokennel használhatók; módosító kérések `403`-at kapnak; avatar URL csak TikTok CDN allowlistről engedélyezett.
+- **LOCKDOWN**: `server/security/totalAutonomy.ts` `activateEmergencyLockdown()` minden esetben leállítja a `quizStudioManager`-t és a headless streamert.
+- **Adatbázis izoláció**: dedikált `quiz-studio.sqlite` WAL fájl (`.gitignore`-ban szerepel), `server/platform/migrations.ts` migrációval, 30 napos retention és `forgetQuizViewer` GDPR törléssel.
+- **Git megjegyzés**: a futtató környezetben nem található `.git` könyvtár, ezért `feature/quiz-studio` branch / commit / PR nem hozható létre lokálisan.

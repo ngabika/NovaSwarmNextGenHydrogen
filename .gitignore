@@ -21,5 +21,6 @@ dev-dist/
 /skills/
 /rag-docs/
 /novaswarm.sqlite*
+/quiz-studio.sqlite*
 .playwright-cli/
 

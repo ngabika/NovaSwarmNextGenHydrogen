@@ -204,6 +204,11 @@ export async function activateEmergencyLockdown(
 
   const terminatedProcesses = terminateActiveHostProcesses();
 
+  // Always stop Quiz Studio connector & headless streamer on LOCKDOWN
+  import('../quiz/manager')
+    .then(({ quizStudioManager }) => quizStudioManager.stop('lockdown'))
+    .catch(() => {});
+
   let lockfilePath: string | null = null;
   const payload = JSON.stringify({
     lockedAt: now,

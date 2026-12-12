@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   FileText,
@@ -23,6 +23,10 @@ import type {
   Settings,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
+
+const KnowledgeHubPanel = lazy(() =>
+  import('./KnowledgeHubPanel').then((m) => ({ default: m.KnowledgeHubPanel }))
+);
 
 interface Props {
   language?: LanguageCode;
@@ -77,12 +81,12 @@ export const MemoryDreamingView: React.FC<Props> = ({
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
-  const [subTab, setSubTab] = useState<'memory' | 'evolution' | 'rag' | 'wiki'>('memory');
+  const [subTab, setSubTab] = useState<'memory' | 'knowledge' | 'evolution' | 'rag' | 'wiki'>('memory');
 
   useEffect(() => {
     const id = requestedSubTab?.id;
     if (!id) return;
-    if (id === 'memory' || id === 'evolution' || id === 'rag' || id === 'wiki') {
+    if (id === 'memory' || id === 'knowledge' || id === 'evolution' || id === 'rag' || id === 'wiki') {
       setSubTab(id);
     }
   }, [requestedSubTab]);
@@ -478,6 +482,7 @@ export const MemoryDreamingView: React.FC<Props> = ({
         {(
           [
             { id: 'memory', label: tx('Memória & Tudásgráf') },
+            { id: 'knowledge', label: tx('Tudásközpont & Q&A') },
             { id: 'evolution', label: tx('Álmodás, SkillDraft ({0}) & Reflexion ({1})', dreamSkillDrafts.length, reflexionSuggestions.length) },
             { id: 'rag', label: tx('Lokális RAG ({0}) & Offline Tudástár', ragDocs.length) },
             { id: 'wiki', label: tx('Obsidian Wiki ({0})', vaultNotes.length) },
@@ -1148,6 +1153,11 @@ export const MemoryDreamingView: React.FC<Props> = ({
             />
           </form>
         </div>
+      )}
+      {subTab === 'knowledge' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Személyes Tudásközpont betöltése...')}</div>}>
+          <KnowledgeHubPanel onRefreshState={onRefreshState} />
+        </Suspense>
       )}
     </div>
   );

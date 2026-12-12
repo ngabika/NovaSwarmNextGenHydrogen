@@ -1,13 +1,17 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
+  BarChart3,
   BookOpen,
   Code2,
   Database,
   Download,
+  FileAudio,
   FileSpreadsheet,
+  FileText,
   Flame,
   GitCompare,
   Globe,
+  GraduationCap,
   Languages,
   Play,
   Plus,
@@ -40,6 +44,21 @@ const Batch3DataCreativePanel = lazy(() =>
 const Batch4OmniWorkbenchPanel = lazy(() =>
   import('./Batch4OmniWorkbenchPanel').then((m) => ({ default: m.Batch4OmniWorkbenchPanel }))
 );
+const DevToolsStudioPanel = lazy(() =>
+  import('./DevToolsStudioPanel').then((m) => ({ default: m.DevToolsStudioPanel }))
+);
+const LearningContentPanel = lazy(() =>
+  import('./LearningContentPanel').then((m) => ({ default: m.LearningContentPanel }))
+);
+const MediaCreativePanel = lazy(() =>
+  import('./MediaCreativePanel').then((m) => ({ default: m.MediaCreativePanel }))
+);
+const DataAnalyticsPanel = lazy(() =>
+  import('./DataAnalyticsPanel').then((m) => ({ default: m.DataAnalyticsPanel }))
+);
+const DocumentOfficePanel = lazy(() =>
+  import('./DocumentOfficePanel').then((m) => ({ default: m.DocumentOfficePanel }))
+);
 
 interface Props {
   state: NovaSwarmState;
@@ -56,6 +75,11 @@ type WorkbenchTab =
   | 'lang_learn'
   | 'arena'
   | 'devops'
+  | 'dev_studio'
+  | 'learning_studio'
+  | 'media_studio'
+  | 'data_analytics'
+  | 'office_docs'
   | 'data_creative'
   | 'omni_b4';
 
@@ -92,6 +116,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       'lang_learn',
       'arena',
       'devops',
+      'dev_studio',
+      'learning_studio',
+      'media_studio',
+      'data_analytics',
+      'office_docs',
       'data_creative',
       'omni_b4',
     ];
@@ -181,6 +210,11 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
     { id: 'lang_learn', label: tx('Nyelv & Tanulókártyák ({0})', dueCards.length), icon: <Languages className="h-3.5 w-3.5" />, hint: tx('Fordítás, ismétlésen alapuló tanulókártyák (SM-2) és formázott riportok készítése.') },
     { id: 'arena', label: tx('Modell-összehasonlító'), icon: <Scale className="h-3.5 w-3.5" />, hint: tx('Ugyanazt a kérdést egyszerre több AI modellnek is felteheted, hogy lásd, melyik ad jobb választ.') },
     { id: 'devops', label: tx('Fejlesztői Ellenőrző'), icon: <ShieldCheck className="h-3.5 w-3.5" />, hint: tx('Kódbázis áttekintő, sebezhetőség-kereső, regex/ütemező tesztelő és terheléspróba.') },
+    { id: 'dev_studio', label: tx('Fejlesztői Stúdió'), icon: <Code2 className="h-3.5 w-3.5" />, hint: tx('Git figyelés, sandbox diff review, engedélylistás tesztfuttató, Docker/Compose, naplóelemző, titokkereső, helyi CI és README generátor.') },
+    { id: 'learning_studio', label: tx('Tanulás & Tartalom'), icon: <GraduationCap className="h-3.5 w-3.5" />, hint: tx('SM-2 tanulókártyák, nyelvgyakorló beszélgetőtárs, URL/videó összefoglaló, olvasólista, kvízek, kutatási dossziék és tanulási tervek.') },
+    { id: 'media_studio', label: tx('Média & Kreatív Stúdió'), icon: <FileAudio className="h-3.5 w-3.5" />, hint: tx('Hangjegyzet-átírás, kép alt-szöveg, fotórendező, biztonságos méretezés, TTS, prezentációk, SVG képeslap és szövegírás.') },
+    { id: 'data_analytics', label: tx('Adat & Elemzés'), icon: <BarChart3 className="h-3.5 w-3.5" />, hint: tx('CSV/XML elemző, SVG grafikonok, csak olvasható SQLite, adattisztító, anomália- és trend-előrejelzés, KPI kártyák és Vault adatcsatlakozók.') },
+    { id: 'office_docs', label: tx('Dokumentumok & Irodai'), icon: <FileText className="h-3.5 w-3.5" />, hint: tx('PDF összefűzés/vágás/aláírás, dokumentum-sablonok, levél-szerkesztő, diff, HU személyes adat maszkolás, mapparendező és QR/vonalkód.') },
     { id: 'data_creative', label: tx('Adat, QR & Képek'), icon: <Sparkles className="h-3.5 w-3.5" />, hint: tx('Táblázat-kezelés, grafikonrajzolás, offline QR kód generálás és képek GPS/EXIF adatainak törlése.') },
     { id: 'omni_b4', label: tx('Kreatív & Okos Eszközök'), icon: <Flame className="h-3.5 w-3.5" />, hint: tx('További kreatív, írói, tervező és kísérleti eszközök gyűjteménye.') },
   ];
@@ -1267,6 +1301,36 @@ export const WorkbenchView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       {subTab === 'devops' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('DevOps & CVE modul betöltése...')}</div>}>
           <Batch3DevOpsPanel />
+        </Suspense>
+      )}
+
+      {subTab === 'dev_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Fejlesztői Stúdió betöltése...')}</div>}>
+          <DevToolsStudioPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {subTab === 'learning_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Tanulás & Tartalom Stúdió betöltése...')}</div>}>
+          <LearningContentPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {subTab === 'media_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Média & Kreatív Stúdió betöltése...')}</div>}>
+          <MediaCreativePanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {subTab === 'data_analytics' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Adat & Elemzés Stúdió betöltése...')}</div>}>
+          <DataAnalyticsPanel state={state} onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {subTab === 'office_docs' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Dokumentumok & Irodai műhely betöltése...')}</div>}>
+          <DocumentOfficePanel state={state} onRefreshState={onRefreshState} />
         </Suspense>
       )}
 

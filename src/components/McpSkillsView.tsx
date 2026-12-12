@@ -1387,6 +1387,7 @@ export const McpSkillsView: React.FC<Props> = ({
             >
               <option value="discord">Discord</option>
               <option value="slack">Slack</option>
+              <option value="matrix">Matrix</option>
               <option value="webhook">Webhook</option>
             </select>
             <input
@@ -1435,7 +1436,7 @@ export const McpSkillsView: React.FC<Props> = ({
 
           <div className="space-y-2 max-h-[280px] overflow-y-auto">
             {channelConnectors.length === 0 ? (
-              <p className="text-xs text-slate-500">{tx('Nincs beállított Discord, Slack vagy Webhook csatlakozó.')}</p>
+              <p className="text-xs text-slate-500">{tx('Nincs beállított Discord, Slack, Matrix vagy Webhook csatlakozó.')}</p>
             ) : (
               channelConnectors.map((c) => {
                 const draft = pollForm[c.id] || {
@@ -1472,7 +1473,7 @@ export const McpSkillsView: React.FC<Props> = ({
                     <div className="font-mono text-[11px] text-slate-500 truncate">
                       {tx('Bejövő endpoint:')} <span className="text-slate-700">/api/channels/inbound/{c.id}</span>
                     </div>
-                    {(c.type === 'discord' || c.type === 'slack') && (
+                    {(c.type === 'discord' || c.type === 'slack' || c.type === 'matrix') && (
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 pt-1 border-t border-slate-200">
                         <input
                           type="text"

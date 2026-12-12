@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Download, WifiOff } from 'lucide-react';
+import { Bell, Download, RefreshCw, WifiOff } from 'lucide-react';
 import { useLocale } from '../locales/translations';
+import { flushOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -33,22 +34,36 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const [offlineQueueCount, setOfflineQueueCount] = useState<number>(() => getOfflineQueue().length);
 
   const isSecurePushOrigin =
     typeof window !== 'undefined' &&
     (window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
   useEffect(() => {
+    const syncQueueCount = () => setOfflineQueueCount(getOfflineQueue().length);
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
+    const onOnline = () => {
+      setIsOnline(true);
+      void flushOfflineQueue().then((res) => {
+        setOfflineQueueCount(res.remaining.length);
+        if (res.sent > 0) {
+          setPushMsg(tx('Offline várólista szinkronizálva ({0} művelet).', res.sent));
+        }
+      });
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      syncQueueCount();
+    };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('storage', syncQueueCount);
 
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && isSecurePushOrigin) {
       void navigator.serviceWorker.ready
@@ -66,8 +81,9 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('storage', syncQueueCount);
     };
-  }, [isSecurePushOrigin]);
+  }, [isSecurePushOrigin, tx]);
 
   const handleInstall = async () => {
     if (deferredPrompt) {
@@ -179,6 +195,40 @@ export const PWAControls: React.FC<Props> = ({ webPushEnabled = true }) => {
           <WifiOff className="h-3.5 w-3.5" />
           {t('pwaOffline')}
         </span>
+      )}
+
+      {offlineQueueCount > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            void flushOfflineQueue().then((res) => {
+              setOfflineQueueCount(res.remaining.length);
+              setPushMsg(tx('Offline várólista szinkronizálva ({0} művelet).', res.sent));
+            });
+          }}
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono border border-amber-300 bg-amber-50 text-amber-900 rounded-lg whitespace-nowrap shrink-0"
+          title={tx('Sor újraküldése')}
+        >
+          <RefreshCw className="h-3 w-3" />
+          {offlineQueueCount}
+        </button>
+      )}
+
+      {offlineQueueCount > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            void flushOfflineQueue().then((res) => {
+              setOfflineQueueCount(res.remaining.length);
+              setPushMsg(tx('Offline várólista szinkronizálva ({0} művelet).', res.sent));
+            });
+          }}
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono border border-amber-300 bg-amber-50 text-amber-900 rounded-lg whitespace-nowrap shrink-0"
+          title={tx('Sor újraküldése')}
+        >
+          <RefreshCw className="h-3 w-3" />
+          {offlineQueueCount}
+        </button>
       )}
 
       {notifPerm === 'default' && typeof Notification !== 'undefined' && isSecurePushOrigin && (

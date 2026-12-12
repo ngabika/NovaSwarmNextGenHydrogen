@@ -54,13 +54,18 @@ import {
   type ViewRouteId,
 } from './featureManifest';
 import {
+  applyAccessibilityToDocument,
+  getAccessibilityPrefs,
   getHiddenModules,
   getUiComplexityMode,
+  isGuidedTourDismissed,
   migrateLegacyUiPreferences,
   resetHiddenModules,
+  setGuidedTourDismissed,
   setModuleHidden,
   setUiComplexityMode,
   type UiComplexityMode,
+  type UiFontScale,
 } from './utils/uiPrefs';
 import {
   getLanguageDir,
@@ -132,6 +137,8 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guidedTourOpen, setGuidedTourOpen] = useState(false);
+  const [guidedTourStep, setGuidedTourStep] = useState(0);
   const [externalDraft, setExternalDraft] = useState<{ text: string; nonce: number } | null>(null);
   const [reminderBanner, setReminderBanner] = useState<string | null>(null);
 
@@ -334,7 +341,30 @@ export default function App() {
     const isDark = mode === 'dark' || mode === 'high_contrast';
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.setAttribute('data-theme', mode);
-  }, [state?.settings.themeMode]);
+    const localAcc = getAccessibilityPrefs();
+    const fontScale: UiFontScale =
+      state?.settings.uiFontScale === 'large' || state?.settings.uiFontScale === 'xl'
+        ? state.settings.uiFontScale
+        : state?.settings.uiFontScale === 'normal'
+        ? 'normal'
+        : localAcc.fontScale;
+    const highContrast =
+      typeof state?.settings.highContrastMode === 'boolean'
+        ? state.settings.highContrastMode || mode === 'high_contrast'
+        : localAcc.highContrast || mode === 'high_contrast';
+    applyAccessibilityToDocument({ fontScale, highContrast });
+  }, [state?.settings.themeMode, state?.settings.uiFontScale, state?.settings.highContrastMode]);
+
+  useEffect(() => {
+    if (!state?.settings.onboardingCompleted) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') return;
+    }
+    if (!isGuidedTourDismissed()) {
+      setGuidedTourOpen(true);
+    }
+  }, [state?.settings.onboardingCompleted]);
 
   useEffect(() => {
     let lastGTime = 0;
@@ -375,6 +405,7 @@ export default function App() {
           m: { view: 'memory', sub: 'memory' },
           k: { view: 'models' },
           r: { view: 'system', sub: 'ops' },
+          p: { view: 'system', sub: 'platform' },
           t: { view: 'autonomy' },
           s: { view: 'settings' },
         };
@@ -1225,7 +1256,11 @@ export default function App() {
                 state={state}
                 hardware={hardware}
                 uiMode={uiComplexityMode}
-                onNavigate={(tab, sub) => navigateTo(tab, sub)}
+                onNavigate={(tab, sub, inner) => navigateTo(tab, sub, inner)}
+                onOpenGuidedTour={() => {
+                  setGuidedTourStep(0);
+                  setGuidedTourOpen(true);
+                }}
                 onRefreshState={fetchState}
               />
             )}
@@ -1263,6 +1298,7 @@ export default function App() {
                 federationEnabled={state.settings.federationEnabled}
                 agentBenchmarks={state.agentBenchmarks || []}
                 nightShiftRuns={state.nightShiftRuns || []}
+                requestedSubTab={requestedSubTab}
                 uiComplexityMode={uiComplexityMode}
                 onRefreshState={fetchState}
               />
@@ -1291,6 +1327,7 @@ export default function App() {
                 virtualKeys={state.virtualKeys}
                 gatewayAnalytics={state.gatewayAnalytics}
                 cacheSize={cacheSize}
+                requestedSubTab={requestedSubTab}
                 uiComplexityMode={uiComplexityMode}
                 onRefreshState={fetchState}
               />
@@ -1351,13 +1388,16 @@ export default function App() {
                 requestedInnerTab={requestedInnerTab}
                 uiComplexityMode={uiComplexityMode}
                 onOpenAdvancedSettings={() => navigateTo('settings', 'advanced')}
+                onNavigate={(tab, sub, inner) => navigateTo(tab, sub, inner)}
                 onRefreshState={fetchState}
               />
             )}
             {activeTab === 'autonomy' && (
               <AutonomyCenterView
                 settings={state.settings}
+                requestedSubTab={requestedSubTab}
                 uiComplexityMode={uiComplexityMode}
+                onNavigate={(tab, sub) => navigateTo(tab, sub)}
                 onOpenAdvancedSettings={() => navigateTo('settings', 'advanced')}
                 onRefreshState={fetchState}
               />
@@ -1637,9 +1677,143 @@ export default function App() {
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>g → a</span><span>{tr(lang, 'navAgents')}</span></div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>g → m</span><span>{tr(lang, 'navMemory')}</span></div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>g → r</span><span>{tr(lang, 'navSystem')}</span></div>
+              <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>g → p</span><span>{tx(lang, 'Platform & Modul-áruház')}</span></div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>g → t</span><span>{tr(lang, 'navAutonomy')}</span></div>
               <div className="flex justify-between py-1"><span>g → s</span><span>{tr(lang, 'navSettings')}</span></div>
             </div>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShortcutsOpen(false);
+                  setGuidedTourStep(0);
+                  setGuidedTourOpen(true);
+                }}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:opacity-90"
+              >
+                {tx(lang, 'Bevezető túra indítása')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {guidedTourOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guided-tour-title"
+          data-testid="guided-tour-modal"
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-6 space-y-4 shadow-2xl">
+            {(() => {
+              const tourSteps = [
+                {
+                  title: tx(lang, '1. Ma — Helyzetkép és Gyors műveletek'),
+                  desc: tx(lang, 'A kezdőlapon egyetlen pillantással látod a szolgáltatást, az Ollama állapotot, a teendőket, a gyors gombokat és átrendezheted a kártyákat.'),
+                  actionLabel: tx(lang, 'Ugrás a Ma nézetre'),
+                  action: () => navigateTo('overview'),
+                },
+                {
+                  title: tx(lang, '2. Ctrl+K parancskereső és „Mit tud?” katalógus'),
+                  desc: tx(lang, 'A Ctrl+K gyorskeresővel bármelyik modulra ugorhatsz, a csillaggal kedvenceket jelölhetsz, a „Mit tud?” fülön pedig minden funkció leírását és a változásnaplót is megtalálod.'),
+                  actionLabel: tx(lang, '„Mit tud?” megnyitása'),
+                  action: () => navigateTo('system', 'platform', 'discover'),
+                },
+                {
+                  title: tx(lang, '3. Autonómia és a 3 sérthetetlen garancia'),
+                  desc: tx(lang, 'Az Autonómia központban szabályozhatod a jogosultságokat; a /stop vészleállító, az audit-lánc és a pillanatkép-visszaállítás mindig véd.'),
+                  actionLabel: tx(lang, 'Autonómia központ'),
+                  action: () => navigateTo('autonomy'),
+                },
+                {
+                  title: tx(lang, '4. Platform, Modul-áruház és Offline sor'),
+                  desc: tx(lang, 'Telepíts ellenőrzött bővítményeket szigorú sandboxban, futtass Self-Test és Doctor diagnosztikát, állíts be betűméretet vagy dolgozz offline műveleti sorral.'),
+                  actionLabel: tx(lang, 'Platform & Modul-áruház'),
+                  action: () => navigateTo('system', 'platform', 'store'),
+                },
+              ];
+              const step = tourSteps[guidedTourStep] || tourSteps[0];
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wide text-slate-500">
+                      {tx(lang, 'Bevezető túra')} · {guidedTourStep + 1}/{tourSteps.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={tr(lang, 'closeBtn')}
+                      onClick={() => setGuidedTourOpen(false)}
+                      className="text-slate-400 hover:text-slate-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <h2 id="guided-tour-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    {step.title}
+                  </h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {step.desc}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuidedTourDismissed(true);
+                          setGuidedTourOpen(false);
+                        }}
+                        className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                      >
+                        {tx(lang, 'Ne mutassa többet')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          step.action();
+                          setGuidedTourOpen(false);
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {step.actionLabel}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {guidedTourStep > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setGuidedTourStep((s) => Math.max(0, s - 1))}
+                          className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg"
+                        >
+                          {tx(lang, 'Előző')}
+                        </button>
+                      )}
+                      {guidedTourStep < tourSteps.length - 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => setGuidedTourStep((s) => Math.min(tourSteps.length - 1, s + 1))}
+                          className="px-3.5 py-1.5 text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg"
+                        >
+                          {tx(lang, 'Következő')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuidedTourDismissed(true);
+                            setGuidedTourOpen(false);
+                          }}
+                          className="px-3.5 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg"
+                        >
+                          {tx(lang, 'Kész')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

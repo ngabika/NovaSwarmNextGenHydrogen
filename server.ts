@@ -31,6 +31,8 @@ import {
   pullOllamaModelViaRouter,
 } from './server/providers/router';
 import { createApiRouter } from './server/routes/api';
+import { createQuizRouter } from './server/routes/quizRouter';
+import { quizStudioManager } from './server/quiz/manager';
 import {
   ensureOneTimeSetupCode,
   getWsUpgradeDecision,
@@ -91,6 +93,9 @@ import {
   processDueCountdownTimers,
 } from './server/power/batch7UniverseEngine';
 import { speakOnHostSpeaker } from './server/system/ops';
+import { processNextPriorityJobs } from './server/platform/jobQueue';
+import { runPlatformMigrations } from './server/platform/migrations';
+import { recordAnonymizedError, runCoreSelfTests } from './server/platform/reliabilityAndDiagnostics';
 
 dotenv.config();
 
@@ -98,6 +103,11 @@ const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function bootstrap() {
+  try {
+    runPlatformMigrations();
+  } catch (err) {
+    recordAnonymizedError(err, 'startup_migrations', 'server');
+  }
   const app = express();
   app.use(requireAllowedHostMiddleware);
   app.use(createSelectiveJsonBodyMiddleware());
@@ -115,7 +125,9 @@ async function bootstrap() {
   // WebSocket hub for /ws/events (live state push) and /ws/terminal (real PTY streaming)
   const wssEvents = new WebSocketServer({ noServer: true });
   const wssTerminal = new WebSocketServer({ noServer: true });
+  const wssQuiz = new WebSocketServer({ noServer: true });
   const eventClients = new Set<WebSocket>();
+  const quizClients = new Set<WebSocket>();
 
   let stateUpdatedTimer: ReturnType<typeof setTimeout> | null = null;
   const emitWsPacket = (type: string, payload?: unknown) => {
@@ -188,7 +200,43 @@ async function bootstrap() {
     });
   });
 
+  wssQuiz.on('connection', (ws) => {
+    quizClients.add(ws);
+    // Send initial read-only snapshot immediately
+    ws.send(JSON.stringify({ type: 'quiz:snapshot', payload: quizStudioManager.engine.buildOverlaySnapshot() }));
+    ws.on('close', () => quizClients.delete(ws));
+  });
+
+  quizStudioManager.subscribe((snapshot) => {
+    const packet = JSON.stringify({ type: 'quiz:snapshot', payload: snapshot });
+    for (const client of quizClients) {
+      if (client.readyState === 1) {
+        client.send(packet);
+      }
+    }
+  });
+
   server.on('upgrade', (request, socket, head) => {
+    const parsedUrl = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+    const pathname = parsedUrl.pathname;
+
+    // /ws/quiz accepts read-only Overlay clients with valid regenerable token OR authenticated Admin clients
+    if (pathname === '/ws/quiz') {
+      const decision = getWsUpgradeDecision(request);
+      const token = parsedUrl.searchParams.get('token');
+      const tokenOk = quizStudioManager.verifyOverlayToken(token);
+      if (!decision.authorized && !tokenOk) {
+        const statusText = decision.statusCode === 403 ? 'Forbidden' : 'Unauthorized';
+        socket.write(`HTTP/1.1 ${decision.statusCode || 403} ${statusText}\r\n\r\n`);
+        socket.destroy();
+        return;
+      }
+      wssQuiz.handleUpgrade(request, socket, head, (ws) => {
+        wssQuiz.emit('connection', ws, request);
+      });
+      return;
+    }
+
     const decision = getWsUpgradeDecision(request);
     if (!decision.authorized) {
       const statusText = decision.statusCode === 403 ? 'Forbidden' : 'Unauthorized';
@@ -196,7 +244,6 @@ async function bootstrap() {
       socket.destroy();
       return;
     }
-    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname;
     if (pathname === '/ws/events') {
       wssEvents.handleUpgrade(request, socket, head, (ws) => {
         wssEvents.emit('connection', ws, request);
@@ -217,7 +264,25 @@ async function bootstrap() {
   // Mount OpenAI-compatible AI Gateway Proxy (/v1/models, /v1/chat/completions, /v1/embeddings)
   app.use('/v1', apiRateLimiter, createOpenAiProxyRouter(broadcastEvent));
 
-  // Mount Custom Incoming Webhooks (/hooks/:slug)
+  // Mount Custom Incoming Webhooks (/hooks/:slug & /hooks/signed/:slug)
+  app.post('/hooks/signed/:slug', publicRateLimiter, async (req, res) => {
+    try {
+      const { verifyAndTriggerSignedWebhook } = await import('./server/automation/automationStudioSuite');
+      const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+      const out = verifyAndTriggerSignedWebhook({
+        slug: req.params.slug,
+        rawBody,
+        signatureHeader: req.header('x-novaswarm-signature') || req.header('x-hub-signature-256') || undefined,
+        timestampHeader: req.header('x-novaswarm-timestamp') || undefined,
+        nonceHeader: req.header('x-novaswarm-nonce') || undefined,
+      });
+      broadcastEvent('state:updated');
+      res.status(out.statusCode).json(out);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   app.post('/hooks/:slug', async (req, res) => {
     try {
       const secret = req.header('x-webhook-secret') || req.query.secret?.toString();
@@ -296,6 +361,27 @@ async function bootstrap() {
     }
     return res.download(out.filePath, out.fileName);
   });
+
+  // Standalone lightweight 1080x1920 TikTok Live Quiz Overlay (read-only token required)
+  app.get('/quiz-overlay', publicRateLimiter, (req, res) => {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    if (!quizStudioManager.verifyOverlayToken(token)) {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+      return res.status(403).send('<!doctype html><html lang="hu"><body style="background:#090d16;color:#f87171;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0"><h2>Érvénytelen vagy hiányzó Overlay token.</h2></body></html>');
+    }
+    const overlayFile = path.join(process.cwd(), 'public', 'quiz-overlay.html');
+    if (!fs.existsSync(overlayFile)) {
+      return res.status(404).send('Quiz overlay fájl nem található.');
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com https://*.muscdn.com; connect-src 'self' ws: wss:;"
+    );
+    return res.sendFile(overlayFile);
+  });
+
+  // Mount Quiz Studio API (read-only overlay snapshot & admin routes)
+  app.use('/api/quiz', apiRateLimiter, createQuizRouter());
 
   // Mount NovaSwarm Control Plane API routes
   app.use('/api', apiRateLimiter, createApiRouter(broadcastEvent));
@@ -564,6 +650,9 @@ async function bootstrap() {
       void processLlmRequestQueueTick().then((qOut) => {
         if (qOut.completed > 0) broadcastEvent('state:updated');
       });
+      void processNextPriorityJobs().then((jOut) => {
+        if (jOut.processed > 0) broadcastEvent('state:updated');
+      });
     }
     if (isSystemLockedDown() || !s.settings.onboardingCompleted) return;
     if (!s.channelConnectors.some((c) => c.enabled && c.pollingEnabled)) return;
@@ -657,6 +746,15 @@ async function bootstrap() {
       runSqliteMaintenance();
     } catch {
       // non-fatal
+    }
+    const selfTestEveryMs = Math.max(1, s.settings.scheduledSelfTestHours || 24) * 3600_000;
+    const lastSelfAt = s.lastSelfTestReport?.ranAt ? Date.parse(s.lastSelfTestReport.ranAt) : 0;
+    if (Date.now() - lastSelfAt >= selfTestEveryMs) {
+      try {
+        runCoreSelfTests('scheduled');
+      } catch {
+        // non-fatal
+      }
     }
   }, 15 * 60_000);
 

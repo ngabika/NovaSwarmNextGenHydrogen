@@ -83,6 +83,10 @@ while [ $# -gt 0 ]; do
       TELEGRAM_CHAT_ID="$2"
       shift 2
       ;;
+    --with-quiz-studio)
+      # Backward-compatible no-op: all modules are now installed automatically by default
+      shift
+      ;;
     --non-interactive|-y|--yes)
       NON_INTERACTIVE=1
       shift
@@ -589,5 +593,14 @@ echo "  Web UI (helyi): http://localhost:${APP_PORT}"
 if [ -n "${LAN_IP}" ]; then
   echo "  Web UI (LAN):   http://${LAN_IP}:${APP_PORT}"
 fi
-echo "  CLI jelszókezelés: novaswarm set-password | remove-password | reset-login-lock"
+echo ""
+echo "  🎬 Kvíz Stúdió és minden kiegészítő modul függőségeinek automatikus telepítése..."
+if command -v apt-get >/dev/null 2>&1; then
+  sudo apt-get update -qq && sudo apt-get install -y -qq xvfb chromium ffmpeg espeak-ng pulseaudio-utils || SKIPPED_ITEMS+=("Kvíz Stúdió rendszerfüggőségek (apt)")
+else
+  SKIPPED_ITEMS+=("Kvíz Stúdió rendszerfüggőségek (nem apt alapú rendszer)")
+fi
+(cd "${NOVASWARM_DIR}" && npm install --no-save tiktok-live-connector) || SKIPPED_ITEMS+=("tiktok-live-connector (npm)")
+echo "  ℹ️ Minden modul telepítve. A Kvíz Stúdió alapértelmezetten KI van kapcsolva; a Web UI-ban bármikor bekapcsolható."
+echo "  CLI jelszókezelés: novaswarm set-password | remove-password | reset-login-lock | quiz-streamer doctor"
 echo "============================================================"

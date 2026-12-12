@@ -28,6 +28,7 @@ import {
   type StrongSandboxBackend,
 } from '../sandbox/supervisorSandbox';
 import { isForbiddenAgentControlPlaneUrl } from '../security/autonomyProfile';
+import { evaluateOutboundAgentUrl } from '../security/defensiveSuite';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { createAndValidateSkill } from '../skills/loader';
 import { appendAuditLog, getState, updateState } from '../state/store';
@@ -1176,6 +1177,10 @@ export async function executeDynamicTool(
     const urlCheck = validateSafeOutboundUrl(url);
     if (!urlCheck.ok) {
       return { ok: false, output: urlCheck.reason || 'Tiltott célpont URL (SSRF védelem).' };
+    }
+    const allowlistCheck = evaluateOutboundAgentUrl(url);
+    if (!allowlistCheck.allowed) {
+      return { ok: false, output: allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.' };
     }
     const cpCheck = isForbiddenAgentControlPlaneUrl(url);
     if (cpCheck.forbidden) {

@@ -11,6 +11,7 @@ import {
   hasWebAuthPassword,
   verifyWebAuthPassword,
 } from '../state/store';
+import { authenticateScopedApiToken } from '../platform/openapi';
 import { constantTimeEqual } from './egressAndCrypto';
 
 export const WEB_SESSION_COOKIE_NAME = 'novaswarm_session';
@@ -610,6 +611,20 @@ export function requireWebAuthMiddleware(
       });
       return;
     }
+  }
+
+  const rawAuthHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+  if (rawAuthHeader && rawAuthHeader.trim().toLowerCase().startsWith('bearer nsw_')) {
+    const scoped = authenticateScopedApiToken(rawAuthHeader, method, p);
+    if (scoped.authorized) {
+      next();
+      return;
+    }
+    res.status(403).json({
+      error: 'Korlátozott külső API token elutasítva vagy nincs jogosultsága ehhez a végponthoz.',
+      code: scoped.reason || 'SCOPED_TOKEN_DENIED',
+    });
+    return;
   }
 
   const state = getState();

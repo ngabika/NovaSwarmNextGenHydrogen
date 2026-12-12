@@ -71,6 +71,15 @@ const Batch8SingularityPanel = lazy(() =>
 const AutonomyCenterView = lazy(() =>
   import('./AutonomyCenterView').then((m) => ({ default: m.AutonomyCenterView }))
 );
+const PlatformFoundationsPanel = lazy(() =>
+  import('./PlatformFoundationsPanel').then((m) => ({ default: m.PlatformFoundationsPanel }))
+);
+const PiOpsPanel = lazy(() =>
+  import('./PiOpsPanel').then((m) => ({ default: m.PiOpsPanel }))
+);
+const TestingQualityPanel = lazy(() =>
+  import('./TestingQualityPanel').then((m) => ({ default: m.TestingQualityPanel }))
+);
 
 interface Props {
   language?: LanguageCode;
@@ -93,6 +102,7 @@ interface Props {
   requestedInnerTab?: { id: string; nonce: number } | null;
   uiComplexityMode?: UiComplexityMode;
   onOpenAdvancedSettings?: () => void;
+  onNavigate?: (viewId: string, subTab?: string, innerTab?: string) => void;
   onRefreshState: () => Promise<void>;
 }
 
@@ -116,16 +126,19 @@ export const SystemOpsView: React.FC<Props> = ({
   requestedInnerTab,
   uiComplexityMode = 'simple',
   onOpenAdvancedSettings,
+  onNavigate,
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
-  const [subTab, setSubTab] = useState<'ops' | 'autonomy_center' | 'selfmod' | 'infra' | 'pi_hw_b4' | 'b5_migrate' | 'b6_apex' | 'b7_universe' | 'b8_omni' | 'diagnostics'>('ops');
+  const [subTab, setSubTab] = useState<'ops' | 'pi_ops' | 'platform' | 'autonomy_center' | 'selfmod' | 'infra' | 'pi_hw_b4' | 'b5_migrate' | 'b6_apex' | 'b7_universe' | 'b8_omni' | 'qa_studio' | 'diagnostics'>('ops');
 
   useEffect(() => {
     const id = requestedSubTab?.id;
     if (!id) return;
     if (
       id === 'ops' ||
+      id === 'pi_ops' ||
+      id === 'platform' ||
       id === 'autonomy_center' ||
       id === 'selfmod' ||
       id === 'infra' ||
@@ -134,6 +147,7 @@ export const SystemOpsView: React.FC<Props> = ({
       id === 'b6_apex' ||
       id === 'b7_universe' ||
       id === 'b8_omni' ||
+      id === 'qa_studio' ||
       id === 'diagnostics'
     ) {
       setSubTab(id);
@@ -506,6 +520,8 @@ export const SystemOpsView: React.FC<Props> = ({
           {(
             [
               { id: 'ops', label: tx('Üzemeltetés & Mentés'), hint: tx('Jóváhagyásra váró műveletek, uptime és SSL figyelés, valamint teljes biztonsági mentések és visszaállítás.') },
+              { id: 'pi_ops', label: tx('Pi Üzemeltetés'), hint: tx('Tárhely-elhasználódás, hőfok/feszültség előrejelzés, öngyógyítás, tisztító, NUT UPS és 30 napos napló.') },
+              { id: 'platform', label: tx('Platform & Modul-áruház'), hint: tx('Bővítmény-piactér szigorú sandboxszal, Feature Flagek, SQLite migrációk, OpenAPI tokenek, Önteszt és „Mit tud?” katalógus.') },
               { id: 'autonomy_center', label: tx('Autonómia központ'), hint: tx('Totális autonómia garanciák, LOCKDOWN vészleállító, biztonsági visszaállítási pontok, LAN felderítés és döntési napló.') },
               { id: 'selfmod', label: tx('Önfejlesztés & Frissítés'), hint: tx('A program önmódosító előzményei és hivatalos GitHub frissítések ellenőrzése vagy telepítése.') },
               { id: 'infra', label: tx('Szerver & Konténerek'), hint: tx('Docker konténerek, Linux szolgáltatások (systemd), helyi eszközök, VPN és távoli SSH gépek kezelése.') },
@@ -514,6 +530,7 @@ export const SystemOpsView: React.FC<Props> = ({
               { id: 'b6_apex', label: tx('Hálózat & Tartalék'), hint: tx('Haladó hálózati eszközök, tartalék csomópontok és megbízhatósági ellenőrzések.') },
               { id: 'b7_universe', label: tx('Életvitel & Automaták'), hint: tx('Napi rutinokat segítő gyors automaták, árfolyam- és üzemmód-vezérlők.') },
               { id: 'b8_omni', label: tx('Tudás & Tervező Stúdió'), hint: tx('Személyiségek (personák), ténybank, döntési mátrixok, célfák és további segédeszközök.') },
+              { id: 'qa_studio', label: tx('Tesztelés & Minőség'), hint: tx('300/300 funkció önteszt-jegyzék, kaosz-tesztek, Pi benchmark, CI biztonság és hatáselemző.') },
               { id: 'diagnostics', label: tx('Diagnosztika & Naplók'), hint: tx('Biztonsági pontszám, környezeti változók, ütemezett feladatok, hibakereső és aláírt auditnapló export.') },
             ] as const
           ).map((tabItem) => (
@@ -2089,13 +2106,35 @@ export const SystemOpsView: React.FC<Props> = ({
           />
         </Suspense>
       )}
+      {subTab === 'pi_ops' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Pi Rendszerüzemeltetési modul betöltése...')}</div>}>
+          <PiOpsPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+      {subTab === 'platform' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Betöltés folyamatban...')}</div>}>
+          <PlatformFoundationsPanel
+            state={state}
+            requestedInnerTab={requestedInnerTab}
+            onNavigate={onNavigate}
+            onRefreshState={onRefreshState}
+          />
+        </Suspense>
+      )}
       {subTab === 'autonomy_center' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Autonómia központ betöltése...')}</div>}>
           <AutonomyCenterView
+            requestedSubTab={requestedSubTab}
             uiComplexityMode={uiComplexityMode}
+            onNavigate={onNavigate}
             onOpenAdvancedSettings={onOpenAdvancedSettings}
             onRefreshState={onRefreshState}
           />
+        </Suspense>
+      )}
+      {subTab === 'qa_studio' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Tesztelés és minőségstúdió betöltése...')}</div>}>
+          <TestingQualityPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
     </div>

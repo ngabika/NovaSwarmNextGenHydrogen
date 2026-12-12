@@ -1,0 +1,74 @@
+[
+  {
+    "id": "plugin-lan-health-probe",
+    "name": "LAN Szolgáltatás Önellőrző",
+    "version": "1.0.0",
+    "description": "Könnyű, sandboxolt JS modul a helyi szolgáltatás-mutatók és erőforrás-állapot összesítésére.",
+    "kind": "sandbox_js",
+    "riskLevel": "low",
+    "requestedPermissions": ["read:platform", "compute:sandbox"],
+    "entrypointCode": "console.log('lan-health-probe ok'); return { ok: true, plugin: 'lan-health-probe', inputKeys: Object.keys(input || {}) };",
+    "sourceOrigin": "local_catalog",
+    "resourceEstimate": {
+      "ramMb": 18,
+      "cpuPct": 3,
+      "diskMb": 1,
+      "estimatedCostUsd": 0,
+      "heavy": false
+    }
+  },
+  {
+    "id": "plugin-json-schema-validator",
+    "name": "JSON Séma & Konfig Ellenőrző",
+    "version": "1.1.0",
+    "description": "Sandboxban futó JSON-struktúra validátor ágens-kimenetekhez és webhook terhekhez.",
+    "kind": "sandbox_js",
+    "riskLevel": "low",
+    "requestedPermissions": ["compute:sandbox"],
+    "entrypointCode": "const keys = Object.keys(input || {}); console.log('validated keys:', keys.length); return { ok: typeof input === 'object' && input !== null, keys };",
+    "sourceOrigin": "local_catalog",
+    "resourceEstimate": {
+      "ramMb": 16,
+      "cpuPct": 2,
+      "diskMb": 1,
+      "estimatedCostUsd": 0,
+      "heavy": false
+    }
+  },
+  {
+    "id": "plugin-pi-thermal-advisor",
+    "name": "Raspberry Pi Hőmérséklet Tanácsadó",
+    "version": "1.0.2",
+    "description": "Elemzi a Raspberry Pi 4 2GB hőmérsékleti küszöbeit és RAM-kímélő futási ajánlást ad.",
+    "kind": "sandbox_js",
+    "riskLevel": "low",
+    "requestedPermissions": ["read:state", "compute:sandbox"],
+    "entrypointCode": "const tempC = Number(input?.tempC ?? 52); const ramPct = Number(input?.ramPct ?? 64); const advice = tempC >= 75 ? 'throttle_heavy_modules' : ramPct >= 82 ? 'unload_idle_models' : 'nominal'; console.log('pi-advisor:', advice); return { ok: true, advice, tempC, ramPct };",
+    "sourceOrigin": "local_catalog",
+    "resourceEstimate": {
+      "ramMb": 20,
+      "cpuPct": 4,
+      "diskMb": 2,
+      "estimatedCostUsd": 0,
+      "heavy": false
+    }
+  },
+  {
+    "id": "plugin-heavy-vector-indexer",
+    "name": "Nagy Helyi Vektor-Indexelő Motor",
+    "version": "1.0.0",
+    "description": "Nehéz helyi embedding/vektor index-karbantartó modul (2 GB RAM alatt alapból tiltva/figyelmeztetve).",
+    "kind": "sandbox_js",
+    "riskLevel": "medium",
+    "requestedPermissions": ["read:state", "compute:sandbox"],
+    "entrypointCode": "console.log('sandbox-vector-dryrun'); return { ok: true, indexedBatches: 1, note: 'sandbox-vector-dryrun' };",
+    "sourceOrigin": "local_catalog",
+    "resourceEstimate": {
+      "ramMb": 480,
+      "cpuPct": 45,
+      "diskMb": 120,
+      "estimatedCostUsd": 0,
+      "heavy": true
+    }
+  }
+]

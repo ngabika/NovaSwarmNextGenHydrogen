@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -37,6 +37,10 @@ import { useLocale, type PhraseKey } from '../locales/translations';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import type { UiComplexityMode } from '../utils/uiPrefs';
 
+const ModelIntelligencePanel = lazy(() =>
+  import('./ModelIntelligencePanel').then((m) => ({ default: m.ModelIntelligencePanel }))
+);
+
 interface Props {
   language?: LanguageCode;
   settings: Settings;
@@ -48,6 +52,7 @@ interface Props {
   virtualKeys: VirtualKey[];
   gatewayAnalytics: GatewayAnalytics;
   cacheSize: number;
+  requestedSubTab?: { id: string; nonce: number } | null;
   uiComplexityMode?: UiComplexityMode;
   onRefreshState: () => Promise<void>;
 }
@@ -172,11 +177,22 @@ export const ModelsRouterView: React.FC<Props> = ({
   virtualKeys,
   gatewayAnalytics,
   cacheSize,
+  requestedSubTab,
   uiComplexityMode = 'simple',
   onRefreshState,
 }) => {
   const { t, tx, intlLocale } = useLocale();
   const TASK_TYPES = TASK_TYPE_LABELS.map((item) => ({ id: item.id, label: tx(item.huLabel) }));
+  const [activeSubTab, setActiveSubTab] = useState<'router' | 'intelligence'>('router');
+
+  useEffect(() => {
+    if (!requestedSubTab?.id) return;
+    if (requestedSubTab.id === 'intelligence') {
+      setActiveSubTab('intelligence');
+    } else if (requestedSubTab.id === 'router') {
+      setActiveSubTab('router');
+    }
+  }, [requestedSubTab]);
 
   // Single + bulk key pool management
   const [newKeyProvider, setNewKeyProvider] = useState<ProviderId>('gemini');
@@ -639,6 +655,39 @@ export const ModelsRouterView: React.FC<Props> = ({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-xl p-2">
+        <button
+          type="button"
+          data-testid="models-subtab-router"
+          onClick={() => setActiveSubTab('router')}
+          className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            activeSubTab === 'router' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {tx('Modellútválasztó & Kulcsok')}
+        </button>
+        <button
+          type="button"
+          data-testid="models-subtab-intelligence"
+          onClick={() => setActiveSubTab('intelligence')}
+          className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            activeSubTab === 'intelligence' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {tx('Modell-intelligencia és Optimalizálás')}
+        </button>
+      </div>
+
+      {activeSubTab === 'intelligence' ? (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Modell-intelligencia modul betöltése...')}</div>}>
+          <ModelIntelligencePanel
+            settings={settings}
+            discoveredModels={discoveredModels}
+            onRefreshState={onRefreshState}
+          />
+        </Suspense>
+      ) : (
+      <>
       {/* Router Chain & Discovery Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1702,6 +1751,8 @@ export const ModelsRouterView: React.FC<Props> = ({
           </div>
           </div>
           </CollapsibleSection>
+      </>
+      )}
     </div>
   );
 };

@@ -50,6 +50,7 @@ import {
   rewriteSudoNonInteractive,
   runTrackedHostCommand,
 } from '../security/autonomyProfile';
+import { evaluateOutboundAgentUrl } from '../security/defensiveSuite';
 import {
   notarizeDocumentHash,
   validateSafeOutboundUrl,
@@ -391,6 +392,8 @@ export async function executeAgentTool(params: {
       const url = String(args.url || '').trim();
       const safeUrl = validateSafeOutboundUrl(url, getState().settings.lanSubnetAllowlist);
       if (!safeUrl.safe) throw new Error(safeUrl.reason || 'Tiltott vagy érvénytelen URL.');
+      const allowlistCheck = evaluateOutboundAgentUrl(url);
+      if (!allowlistCheck.allowed) throw new Error(allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.');
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
@@ -805,6 +808,8 @@ export async function executeAgentTool(params: {
       const url = String(args.url || '').trim();
       const safeUrl = validateSafeOutboundUrl(url, getState().settings.lanSubnetAllowlist);
       if (!safeUrl.safe) throw new Error(safeUrl.reason || 'Tiltott URL.');
+      const allowlistCheck = evaluateOutboundAgentUrl(url);
+      if (!allowlistCheck.allowed) throw new Error(allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.');
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
       const method = (String(args.method || 'GET').toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE');

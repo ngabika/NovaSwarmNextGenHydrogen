@@ -95,6 +95,21 @@ export function tr(
   return template;
 }
 
+const PHRASE_OVERRIDES_STORAGE_KEY = 'novaswarm_phrase_overrides_v1';
+
+function readLivePhraseOverride(lang: LanguageCode, phrase: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PHRASE_OVERRIDES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, Record<string, string>>;
+    const candidate = parsed?.[lang]?.[phrase];
+    return typeof candidate === 'string' && candidate.trim().length > 0 ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 export function tx(
   lang: LanguageCode,
   phrase: PhraseKey | string,
@@ -103,7 +118,8 @@ export function tx(
   const bundle = LOCALES[lang] ?? LOCALES.en;
   const phrasesMap = bundle.phrases as Record<string, string>;
   const enPhrases = LOCALES.en.phrases as Record<string, string>;
-  let template = phrasesMap[phrase] ?? enPhrases[phrase] ?? phrase;
+  const liveOverride = readLivePhraseOverride(lang, phrase);
+  let template = liveOverride ?? phrasesMap[phrase] ?? enPhrases[phrase] ?? phrase;
   if (args.length > 0) {
     template = template.replace(/\{(\d+)\}/g, (_, idxStr: string) => {
       const idx = Number(idxStr);
@@ -111,6 +127,38 @@ export function tx(
     });
   }
   return template;
+}
+
+export interface TranslationCoverageItem {
+  code: LanguageCode;
+  nativeName: string;
+  totalPhrases: number;
+  translatedPhrases: number;
+  missingPhrases: number;
+  completionPct: number;
+}
+
+export function getTranslationCoverageReport(): TranslationCoverageItem[] {
+  const total = HU_PHRASE_LIST.length;
+  return SUPPORTED_LANGUAGES.map((opt) => {
+    const bundle = LOCALES[opt.code];
+    let translated = 0;
+    for (const phrase of HU_PHRASE_LIST) {
+      const val = bundle?.phrases?.[phrase];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        translated += 1;
+      }
+    }
+    const missing = Math.max(0, total - translated);
+    return {
+      code: opt.code,
+      nativeName: opt.nativeName,
+      totalPhrases: total,
+      translatedPhrases: translated,
+      missingPhrases: missing,
+      completionPct: total > 0 ? Math.round((translated / total) * 100) : 100,
+    };
+  });
 }
 
 export function speakBrowserTts(text: string, lang: LanguageCode): void {

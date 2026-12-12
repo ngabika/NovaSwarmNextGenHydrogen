@@ -213,3 +213,194 @@ export function migrateLegacyUiPreferences(storage: StorageLike | null = getDefa
     return { migrated: false, initialRoute: null };
   }
 }
+
+// ============================================================================
+// Batch 01 UX Helpers: Dashboard Card Order, Accessibility, Overrides & Tour
+// ============================================================================
+
+export type UiFontScale = 'normal' | 'large' | 'xl';
+
+export interface AccessibilityPrefs {
+  fontScale: UiFontScale;
+  highContrast: boolean;
+}
+
+export const DEFAULT_OVERVIEW_CARDS = [
+  'budget',
+  'nightshift',
+  'xp_search',
+  'hardware',
+  'kanban',
+  'uptime',
+  'briefing',
+  'habits',
+  'weather',
+  'dream',
+  'timecapsule',
+  'customWidgets',
+] as const;
+
+const BATCH01_KEYS = {
+  dashboardCardOrder: 'novaswarm_overview_card_order_v1',
+  accessibility: 'novaswarm_accessibility_v1',
+  phraseOverrides: 'novaswarm_phrase_overrides_v1',
+  guidedTourDismissed: 'novaswarm_guided_tour_dismissed_v1',
+} as const;
+
+export function getDashboardCardOrder(storage: StorageLike | null = getDefaultStorage()): string[] {
+  const defaults = [...DEFAULT_OVERVIEW_CARDS];
+  const saved = readJsonArray(storage, BATCH01_KEYS.dashboardCardOrder);
+  if (saved.length === 0) return defaults;
+  const valid = new Set<string>(defaults);
+  const merged = saved.filter((id) => valid.has(id));
+  for (const id of defaults) {
+    if (!merged.includes(id)) merged.push(id);
+  }
+  return merged;
+}
+
+export function saveDashboardCardOrder(
+  order: string[],
+  storage: StorageLike | null = getDefaultStorage()
+): string[] {
+  writeJsonArray(storage, BATCH01_KEYS.dashboardCardOrder, order);
+  return order;
+}
+
+export function moveDashboardCard(
+  order: string[],
+  cardId: string,
+  direction: 'up' | 'down',
+  storage: StorageLike | null = getDefaultStorage()
+): string[] {
+  const idx = order.indexOf(cardId);
+  if (idx === -1) return order;
+  const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (swapIdx < 0 || swapIdx >= order.length) return order;
+  const copy = [...order];
+  [copy[idx], copy[swapIdx]] = [copy[swapIdx], copy[idx]];
+  return saveDashboardCardOrder(copy, storage);
+}
+
+export function getAccessibilityPrefs(
+  storage: StorageLike | null = getDefaultStorage()
+): AccessibilityPrefs {
+  if (!storage) return { fontScale: 'normal', highContrast: false };
+  try {
+    const raw = storage.getItem(BATCH01_KEYS.accessibility);
+    if (!raw) return { fontScale: 'normal', highContrast: false };
+    const parsed = JSON.parse(raw) as Partial<AccessibilityPrefs>;
+    const fontScale: UiFontScale =
+      parsed.fontScale === 'large' || parsed.fontScale === 'xl' ? parsed.fontScale : 'normal';
+    return {
+      fontScale,
+      highContrast: parsed.highContrast === true,
+    };
+  } catch {
+    return { fontScale: 'normal', highContrast: false };
+  }
+}
+
+export function setAccessibilityPrefs(
+  prefs: AccessibilityPrefs,
+  storage: StorageLike | null = getDefaultStorage()
+): AccessibilityPrefs {
+  if (storage) {
+    try {
+      storage.setItem(BATCH01_KEYS.accessibility, JSON.stringify(prefs));
+    } catch {
+      // ignore quota errors
+    }
+  }
+  return prefs;
+}
+
+export function applyAccessibilityToDocument(prefs: AccessibilityPrefs): void {
+  if (typeof document === 'undefined') return;
+  const el = document.documentElement;
+  el.classList.remove('font-scale-large', 'font-scale-xl', 'high-contrast');
+  if (prefs.fontScale === 'large') el.classList.add('font-scale-large');
+  if (prefs.fontScale === 'xl') el.classList.add('font-scale-xl');
+  if (prefs.highContrast) el.classList.add('high-contrast');
+}
+
+export type PhraseOverridesMap = Record<string, Record<string, string>>;
+
+export function getCustomPhraseOverrides(
+  storage: StorageLike | null = getDefaultStorage()
+): PhraseOverridesMap {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(BATCH01_KEYS.phraseOverrides);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as PhraseOverridesMap;
+  } catch {
+    return {};
+  }
+}
+
+export function setCustomPhraseOverride(
+  lang: string,
+  phraseKey: string,
+  translationValue: string,
+  storage: StorageLike | null = getDefaultStorage()
+): PhraseOverridesMap {
+  const current = getCustomPhraseOverrides(storage);
+  const next: PhraseOverridesMap = { ...current };
+  const langMap = { ...(next[lang] || {}) };
+  if (translationValue.trim()) {
+    langMap[phraseKey] = translationValue.trim();
+  } else {
+    delete langMap[phraseKey];
+  }
+  next[lang] = langMap;
+  if (storage) {
+    try {
+      storage.setItem(BATCH01_KEYS.phraseOverrides, JSON.stringify(next));
+    } catch {
+      // ignore quota errors
+    }
+  }
+  return next;
+}
+
+export function resetCustomPhraseOverrides(
+  storage: StorageLike | null = getDefaultStorage()
+): PhraseOverridesMap {
+  if (storage) {
+    try {
+      storage.setItem(BATCH01_KEYS.phraseOverrides, JSON.stringify({}));
+    } catch {
+      // ignore quota errors
+    }
+  }
+  return {};
+}
+
+export function isGuidedTourDismissed(
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  if (!storage) return false;
+  try {
+    return storage.getItem(BATCH01_KEYS.guidedTourDismissed) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setGuidedTourDismissed(
+  dismissed: boolean,
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  if (storage) {
+    try {
+      storage.setItem(BATCH01_KEYS.guidedTourDismissed, dismissed ? '1' : '0');
+    } catch {
+      // ignore quota errors
+    }
+  }
+  return dismissed;
+}
+

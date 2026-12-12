@@ -35,4 +35,26 @@
     color: #f1f5f9;
     border-color: #334155;
   }
+
+  html.font-scale-large {
+    font-size: 112.5%;
+  }
+
+  html.font-scale-xl {
+    font-size: 125%;
+  }
+
+  html.high-contrast body {
+    filter: contrast(1.12);
+  }
+
+  html.high-contrast button:focus-visible,
+  html.high-contrast input:focus-visible,
+  html.high-contrast select:focus-visible,
+  html.high-contrast textarea:focus-visible,
+  html.high-contrast a:focus-visible {
+    outline: 3px solid #0284c7;
+    outline-offset: 2px;
+  }
 }
+

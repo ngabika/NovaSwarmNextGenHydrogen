@@ -7,6 +7,8 @@ import {
   runNightShiftCycle,
 } from '../agents/engine';
 import { resolvePairingRequest } from '../channels/connectors';
+import { buildInlineKeyboardFromConfig } from '../channels/communicationHubSuite';
+import { applyApprovedRouterBlock } from '../network/networkDiagnosticsSuite';
 import { pingClusterNodes, scanLanArpTable, sendWakeOnLanPacket } from '../infra/networkAndCluster';
 import { searchMemories } from '../memory/vectorStore';
 import {
@@ -103,6 +105,10 @@ import {
 } from '../power/batch8SingularityEngine';
 import type { OperatingModeId } from '../../shared/types';
 import { addPersistentMemory } from '../memory/vectorStore';
+import {
+  captureQuickItem,
+  isFocusGuardCurrentlyActive,
+} from '../productivity/agendaSuite';
 
 let pollingActive = false;
 const botOffsets = new Map<string, number>();
@@ -212,6 +218,9 @@ export async function syncTelegramBotCommands(token: string): Promise<void> {
           { command: 'v8riport', description: 'Omni vezetői Markdown riport' },
           { command: 'sudo', description: 'Jelszó nélküli sudo (NOPASSWD) ellenőrzése' },
           { command: 'kulcsok', description: 'API kulcsok, mátrix, kvóták és várólista' },
+          { command: 'rogzit', description: 'Gyorsrögzítés GTD feladatkánt vagy ötletként' },
+          { command: 'todo', description: 'GTD teendő gyors rögzítése' },
+          { command: 'otlet', description: 'Ötlet gyors mentése az Ötletládába' },
           { command: 'stop', description: 'Vészleállító (Kill-Switch)' },
         ],
       }),
@@ -278,7 +287,8 @@ export async function sendTelegramMessage(
   const chunks = splitTelegramMessageSafe(text, 3900);
   const hour = new Date().getHours();
   const disableNotification =
-    options?.silent ?? (Boolean(state.settings.telegramSilentNight) && (hour >= 23 || hour < 7));
+    options?.silent ??
+    (isFocusGuardCurrentlyActive() || (Boolean(state.settings.telegramSilentNight) && (hour >= 23 || hour < 7)));
 
   try {
     for (let i = 0; i < chunks.length; i++) {
@@ -516,26 +526,6 @@ export async function processTelegramInput(
     return `Kanban kártyák (${visible.length} db):\n${lines.join('\n')}`;
   }
 
-  if (text.startsWith('/otlet ')) {
-    const title = text.replace(/^\/otlet\s+/i, '').trim();
-    const now = new Date().toISOString();
-    updateState((s) => {
-      s.ideas.unshift({
-        id: `idea-${crypto.randomUUID().slice(0, 6)}`,
-        title,
-        description: 'Telegramon rögzített ötlet',
-        status: 'new',
-        impact: 3,
-        effort: 2,
-        score: 1,
-        comments: [],
-        createdAt: now,
-        updatedAt: now,
-      });
-    });
-    return `Ötlet rögzítve az Ötletládába: "${title}" (Impact=3, Effort=2, Score=1)`;
-  }
-
   if (text === '/memoria' || text === '/memory') {
     if (state.memories.length === 0) {
       return 'Még nincs rögzített tartós memória.';
@@ -613,7 +603,10 @@ export async function processTelegramInput(
     const match = state.approvals.find((a) => a.status === 'pending' && a.id.startsWith(idPrefix || ''));
     if (!match) return `Nem található függőben lévő jóváhagyás ezzel az azonosítóval: ${idPrefix}`;
     const decision = cmd === '/approve' ? 'approved' : 'rejected';
-    resolveApproval(match.id, decision, 'telegram');
+    const resolved = resolveApproval(match.id, decision, 'telegram');
+    if (resolved?.type === 'router_block' && resolved.status === 'approved') {
+      applyApprovedRouterBlock(resolved);
+    }
     return `Jóváhagyás (${match.title}) státusza frissítve: ${decision}.`;
   }
 
@@ -1148,6 +1141,27 @@ export async function processTelegramInput(
     return rep.markdown;
   }
 
+  /** Batch 05 Quick Capture (/rogzit, /capture, /todo, /otlet — preserving /inbox for email triage) */
+  if (
+    text.startsWith('/rogzit ') ||
+    text.startsWith('/capture ') ||
+    text.startsWith('/todo ') ||
+    text.startsWith('/otlet ')
+  ) {
+    const isIdeaCmd = text.startsWith('/otlet ');
+    const isTodoCmd = text.startsWith('/todo ');
+    const body = text.replace(/^\/(rogzit|capture|todo|otlet)\s+/i, '').trim();
+    if (!body) {
+      return 'Használat: /rogzit Szöveg (#projekt:név #sürgős) vagy /otlet Új ötlet';
+    }
+    const res = captureQuickItem({
+      text: body,
+      source: 'telegram',
+      kindOverride: isIdeaCmd ? 'idea' : isTodoCmd ? 'gtd' : 'auto',
+    });
+    return `📥 ${res.message}`;
+  }
+
   if (text === '/tts_last') {
     const lastReply = [...state.messages].reverse().find((m) => m.senderType === 'agent');
     if (!lastReply) return 'Nincs felolvasható korábbi válasz.';
@@ -1234,6 +1248,8 @@ async function downloadTelegramFileBase64(
 }
 
 export function buildTelegramStatusInlineKeyboard() {
+  const configured = buildInlineKeyboardFromConfig();
+  if (configured.length > 0) return configured;
   return [
     [
       { text: 'Állapot frissítése', callback_data: '/statusz' },

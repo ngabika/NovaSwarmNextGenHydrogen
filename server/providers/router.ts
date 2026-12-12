@@ -191,7 +191,8 @@ interface CacheEntry {
   expiresAt: number;
   normPrompt: string;
   trigrams: Map<string, number>;
-  preset: string;
+  preset: ExecutionPreset;
+  hits?: number;
 }
 const responseCache = new Map<string, CacheEntry>();
 const MAX_CACHE_ENTRIES = 200;
@@ -229,6 +230,44 @@ export function clearResponseCache(): number {
 
 export function getResponseCacheSize(): number {
   return responseCache.size;
+}
+
+export function getResponseCacheSnapshot(): {
+  entriesCount: number;
+  maxEntries: number;
+  entries: Array<{
+    keyPreview: string;
+    provider: ProviderId;
+    model: string;
+    preset: ExecutionPreset;
+    hits: number;
+    expiresInSec: number;
+  }>;
+} {
+  const now = Date.now();
+  const entries: Array<{
+    keyPreview: string;
+    provider: ProviderId;
+    model: string;
+    preset: ExecutionPreset;
+    hits: number;
+    expiresInSec: number;
+  }> = [];
+  for (const [k, v] of responseCache.entries()) {
+    entries.push({
+      keyPreview: `${k.slice(0, 10)}...`,
+      provider: v.provider,
+      model: v.model,
+      preset: v.preset,
+      hits: v.hits || 0,
+      expiresInSec: Math.max(0, Math.round((v.expiresAt - now) / 1000)),
+    });
+  }
+  return {
+    entriesCount: responseCache.size,
+    maxEntries: MAX_CACHE_ENTRIES,
+    entries: entries.slice(-20).reverse(),
+  };
 }
 
 function makeCacheKey(
@@ -1117,6 +1156,30 @@ export async function pullOllamaModelViaRouter(
   }
 }
 
+export async function unloadOllamaModelsViaRouter(
+  ollamaUrl?: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  const baseUrl = (ollamaUrl || resolveEffectiveOllamaUrl()).replace(/\/+$/, '');
+  try {
+    const res = await fetchImpl(`${baseUrl}/api/ps`, { signal: AbortSignal.timeout(2000) });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { models?: Array<{ name?: string }> };
+    for (const m of data.models || []) {
+      if (!m.name) continue;
+      await fetchImpl(`${baseUrl}/api/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: m.name, keep_alive: 0, prompt: '' }),
+        signal: AbortSignal.timeout(2000),
+      }).catch(() => {});
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function invokeOllamaBenchmarkDirect(
   model: string,
   ollamaUrl?: string,
@@ -1227,6 +1290,9 @@ export interface LlmInvokeRequest {
   audio?: InlineMediaInput;
   tools?: OpenAiToolDefinition[];
   toolChoice?: unknown;
+  responseMimeType?: string;
+  jsonSchema?: Record<string, unknown>;
+  jsonMode?: boolean;
 }
 
 export interface LlmInvokeResult {
@@ -1265,6 +1331,9 @@ export interface ProviderCallParams {
   audio?: InlineMediaInput;
   tools?: OpenAiToolDefinition[];
   toolChoice?: unknown;
+  responseMimeType?: string;
+  jsonSchema?: Record<string, unknown>;
+  jsonMode?: boolean;
   onChunk?: (delta: string) => void;
 }
 
@@ -1365,6 +1434,12 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
         },
       ];
     }
+    if (params.responseMimeType || params.jsonMode) {
+      config.responseMimeType = params.responseMimeType || 'application/json';
+    }
+    if (params.jsonSchema) {
+      config.responseJsonSchema = params.jsonSchema;
+    }
 
     if (params.onChunk && (!params.tools || params.tools.length === 0)) {
       const stream = await ai.models.generateContentStream({
@@ -1434,6 +1509,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
           ...(params.systemInstruction ? [{ role: 'system', content: params.systemInstruction }] : []),
           userMsg,
         ],
+        ...(params.jsonMode || params.responseMimeType === 'application/json' ? { format: 'json' } : {}),
         ...(params.tools && params.tools.length > 0 ? { tools: params.tools } : {}),
       }),
     });
@@ -2014,6 +2090,102 @@ export async function transcribeAudioBuffer(params: {
   }
 }
 
+/** F142: Vision alt-text & image caption strictly centralized inside router.ts (local Ollama vision first, optional cloud fallback) */
+export async function describeImageWithVisionRouter(params: {
+  imageBase64: string;
+  mimeType: string;
+  prompt?: string;
+  allowCloudFallback?: boolean;
+}): Promise<{ altText: string; detailedDescription: string; tags: string[]; engine: string; localOnly: boolean }> {
+  const s = getState();
+  const visionPrompt =
+    params.prompt?.trim() ||
+    'Adj egy rövid magyar akadálymentesítési alt-szöveget (1 mondat), majd 2-3 mondatos részletes leírást és vesszővel elválasztott címkéket a képről.';
+
+  const visionModel = s.settings.ollamaVisionModel?.trim();
+  const ollamaEndpoint = (s.settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '');
+
+  // 1. Try local Ollama multimodal vision endpoint when configured
+  if (visionModel) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const r = await fetch(`${ollamaEndpoint}/api/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: visionModel,
+          prompt: visionPrompt,
+          images: [params.imageBase64],
+          stream: false,
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+
+      if (r.ok) {
+        const d = (await r.json()) as { response?: string };
+        const raw = (d.response || '').trim();
+        if (raw) {
+          const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const altText = lines[0]?.slice(0, 140) || raw.slice(0, 140);
+          return {
+            altText,
+            detailedDescription: raw,
+            tags: ['helyi-vision', visionModel],
+            engine: `ollama:${visionModel}`,
+            localOnly: true,
+          };
+        }
+      }
+    } catch {
+      // fall through cleanly
+    }
+  }
+
+  // 2. Optional Gemini multimodal fallback strictly via router pool
+  if (params.allowCloudFallback) {
+    const picked = selectCloudKeyForMedia('gemini');
+    if (picked) {
+      const chosenModel = 'gemini-2.5-flash';
+      acquireKeySlot(picked.entry.id);
+      try {
+        const ai = new GoogleGenAI({
+          apiKey: picked.secret,
+          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+        });
+        const response = await ai.models.generateContent({
+          model: chosenModel,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: visionPrompt },
+                { inlineData: { mimeType: params.mimeType || 'image/png', data: params.imageBase64 } },
+              ],
+            },
+          ],
+        });
+        const raw = (response.text || '').trim();
+        if (raw) {
+          recordKeyUsage('gemini', picked.entry.id, chosenModel, estimateTokens(raw));
+          const firstLine = raw.split(/\r?\n/)[0] || raw;
+          return {
+            altText: firstLine.slice(0, 140),
+            detailedDescription: raw,
+            tags: ['gemini-vision', 'multimodal'],
+            engine: chosenModel,
+            localOnly: false,
+          };
+        }
+      } finally {
+        releaseKeySlot(picked.entry.id);
+      }
+    }
+  }
+
+  throw new Error('Sem aktív helyi Ollama vision modell, sem felhős tartalék nem adott képleírást.');
+}
+
 export function getModelRankingsPreview(taskType: TaskType = 'simple_fast'): RankedModelCandidate[] {
   const s = getState();
   return rankModelsForTask({
@@ -2405,6 +2577,9 @@ async function invokeWithFailoverInternal(
             audio: req.audio,
             tools: req.tools,
             toolChoice: req.toolChoice,
+            responseMimeType: req.responseMimeType,
+            jsonSchema: req.jsonSchema,
+            jsonMode: req.jsonMode,
             onChunk,
           })
         );
@@ -2515,6 +2690,9 @@ async function invokeWithFailoverInternal(
               audio: req.audio,
               tools: req.tools,
               toolChoice: req.toolChoice,
+              responseMimeType: req.responseMimeType,
+              jsonSchema: req.jsonSchema,
+              jsonMode: req.jsonMode,
               onChunk,
             });
 
@@ -2583,6 +2761,7 @@ async function invokeWithFailoverInternal(
                 normPrompt,
                 trigrams: computeTrigramFreq(normPrompt),
                 preset: effectivePreset,
+                hits: 0,
               });
             }
 
@@ -2832,3 +3011,59 @@ async function invokeWithFailoverInternal(
     attempts,
   };
 }
+
+export async function listOllamaModelsViaRouter(fetchFn: typeof fetch = fetch): Promise<{
+  ollamaUrl: string;
+  ok: boolean;
+  status: number;
+  models: Array<{
+    name: string;
+    size?: number;
+    modified_at?: string;
+    details?: { quantization_level?: string; parameter_size?: string };
+  }>;
+  error?: string;
+}> {
+  const s = getState();
+  const ollamaUrl = resolveEffectiveOllamaUrl(s).replace(/\/$/, '');
+  try {
+    const resp = await fetchFn(`${ollamaUrl}/api/tags`, { signal: AbortSignal.timeout(3500) });
+    if (!resp.ok) {
+      return { ollamaUrl, ok: false, status: resp.status, models: [], error: `Ollama HTTP ${resp.status}` };
+    }
+    const data = (await resp.json()) as {
+      models?: Array<{
+        name: string;
+        size?: number;
+        modified_at?: string;
+        details?: { quantization_level?: string; parameter_size?: string };
+      }>;
+    };
+    return { ollamaUrl, ok: true, status: resp.status, models: data.models || [] };
+  } catch (err) {
+    return {
+      ollamaUrl,
+      ok: false,
+      status: 0,
+      models: [],
+      error: err instanceof Error ? err.message : 'Ollama nem elérhető',
+    };
+  }
+}
+
+export async function deleteOllamaModelViaRouter(
+  modelName: string,
+  fetchFn: typeof fetch = fetch
+): Promise<{ ok: boolean; status: number }> {
+  const s = getState();
+  const ollamaUrl = resolveEffectiveOllamaUrl(s).replace(/\/$/, '');
+  const resp = await fetchFn(`${ollamaUrl}/api/delete`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: modelName }),
+    signal: AbortSignal.timeout(10000),
+  });
+  return { ok: resp.ok, status: resp.status };
+}
+
+

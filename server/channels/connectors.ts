@@ -92,7 +92,12 @@ export async function pollExternalChannels(fetchImpl: typeof fetch = fetch): Pro
   if (state.settings.killSwitchActive) return { polled: 0, processed: 0 };
 
   const targets = state.channelConnectors.filter(
-    (c) => c.enabled && c.pollingEnabled && c.botTokenConfigured && c.channelId && (c.type === 'discord' || c.type === 'slack')
+    (c) =>
+      c.enabled &&
+      c.pollingEnabled &&
+      c.botTokenConfigured &&
+      c.channelId &&
+      (c.type === 'discord' || c.type === 'slack' || c.type === 'matrix')
   );
   let polled = 0;
   let processed = 0;
@@ -163,6 +168,36 @@ export async function pollExternalChannels(fetchImpl: typeof fetch = fetch): Pro
           });
           processed++;
         }
+      } else if (conn.type === 'matrix') {
+        const homeserver = conn.webhookUrl.replace(/\/_matrix.*$/, '').replace(/\/+$/, '');
+        if (!homeserver) continue;
+        const res = await fetchImpl(
+          `${homeserver}/_matrix/client/v3/rooms/${encodeURIComponent(conn.channelId)}/messages?dir=b&limit=5`,
+          {
+            headers: { Authorization: `Bearer ${botToken}` },
+            signal: AbortSignal.timeout(6000),
+          }
+        );
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          chunk?: Array<{ event_id: string; sender?: string; type?: string; content?: { body?: string; msgtype?: string } }>;
+        };
+        const chronological = [...(Array.isArray(data.chunk) ? data.chunk : [])].reverse();
+        for (const ev of chronological) {
+          if (ev.type !== 'm.room.message' || !ev.content?.body?.trim()) continue;
+          if (conn.lastMessageId && ev.event_id === conn.lastMessageId) continue;
+          updateState((s) => {
+            const ref = s.channelConnectors.find((c) => c.id === conn.id);
+            if (ref) ref.lastMessageId = ev.event_id;
+          });
+          await handleInboundChannelEvent({
+            connectorId: conn.id,
+            senderId: ev.sender || 'matrix-user',
+            senderLabel: ev.sender || 'Matrix',
+            text: ev.content.body,
+          });
+          processed++;
+        }
       }
     } catch {
       // transient network poll error
@@ -196,10 +231,17 @@ export async function sendToChannelConnector(
       ? { content: text.slice(0, 1900) }
       : conn.type === 'slack'
       ? { text: text.slice(0, 3500) }
+      : conn.type === 'matrix'
+      ? { msgtype: 'm.text', body: text.slice(0, 4000) }
       : { source: 'novaswarm', message: text, timestamp: new Date().toISOString() };
 
+  const targetUrl =
+    conn.type === 'matrix' && conn.channelId && !conn.webhookUrl.includes('/_matrix/')
+      ? `${conn.webhookUrl.replace(/\/+$/, '')}/_matrix/client/v3/rooms/${encodeURIComponent(conn.channelId)}/send/m.room.message`
+      : conn.webhookUrl;
+
   try {
-    const res = await fetch(conn.webhookUrl, {
+    const res = await fetch(targetUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),

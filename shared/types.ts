@@ -25,7 +25,8 @@ export type TaskType =
   | 'vision'
   | 'audio'
   | 'tool_heavy'
-  | 'embedding';
+  | 'embedding'
+  | 'quiz_json';
 
 export interface ModelCapabilityFlags {
   text: boolean;
@@ -200,6 +201,10 @@ export interface Agent {
   /** Ú55: Agent capability benchmark */
   benchmarkScore?: number;
   lastBenchmarkedAt?: string;
+  /** Batch 09 (F231, F234, F236): Role template, tone profile & fine-grained responsibility matrix */
+  roleTemplateKey?: string;
+  toneProfileId?: string;
+  responsibilityMatrix?: AgentResponsibilityPermissions;
   createdAt: string;
   updatedAt: string;
 }
@@ -232,11 +237,13 @@ export interface KanbanCard {
   sprintName?: string;
   estimatedMinutes?: number;
   actualMinutes?: number;
+  /** Batch 07 (F180): Optional swimlane classification */
+  swimlane?: 'general' | 'business' | 'family' | 'system';
   createdAt: string;
   updatedAt: string;
 }
 
-export type IdeaStatus = 'new' | 'reviewed' | 'kanban' | 'rejected';
+export type IdeaStatus = 'new' | 'reviewed' | 'kanban' | 'rejected' | 'inbox' | 'promoted' | 'archived';
 
 export interface IdeaComment {
   id: string;
@@ -254,6 +261,7 @@ export interface IdeaItem {
   effort: number;
   score: number;
   comments: IdeaComment[];
+  tags?: string[];
   linkedCardId?: string;
   createdAt: string;
   updatedAt: string;
@@ -484,7 +492,7 @@ export interface ChatThread {
   folder: string;
   /** Session isolation: main_host has host permissions, secondary/external are sandboxed */
   isolationMode?: SessionIsolationMode;
-  channelSource?: 'web' | 'telegram' | 'discord' | 'slack' | 'webhook' | 'federation';
+  channelSource?: 'web' | 'telegram' | 'discord' | 'slack' | 'matrix' | 'webhook' | 'federation';
   compactedCount?: number;
   createdAt: string;
   updatedAt: string;
@@ -512,7 +520,7 @@ export interface UnifiedMessage {
   senderId: string;
   senderName: string;
   targetAgentId?: string | null;
-  channel: 'web' | 'telegram' | 'swarm_internal' | 'discord' | 'slack' | 'webhook' | 'federation';
+  channel: 'web' | 'telegram' | 'swarm_internal' | 'discord' | 'slack' | 'matrix' | 'webhook' | 'federation';
   content: string;
   attachments?: MessageAttachment[];
   modelUsed?: string;
@@ -558,6 +566,7 @@ export type DestructiveActionType =
   | 'docker_control'
   | 'systemd_control'
   | 'email_send'
+  | 'router_block'
   | 'destructive_shell';
 
 export interface ApprovalRequest {
@@ -646,7 +655,7 @@ export interface GatewayAnalytics {
 }
 
 /** Multi-Channel Connectors & Pairing */
-export type ChannelConnectorType = 'discord' | 'slack' | 'webhook';
+export type ChannelConnectorType = 'discord' | 'slack' | 'webhook' | 'matrix';
 
 export interface ChannelConnector {
   id: string;
@@ -667,7 +676,7 @@ export interface ChannelConnector {
 
 export interface PairingRequest {
   id: string;
-  channel: 'telegram' | 'discord' | 'slack' | 'webhook';
+  channel: 'telegram' | 'discord' | 'slack' | 'webhook' | 'matrix';
   senderId: string;
   senderLabel: string;
   code: string;
@@ -1127,6 +1136,78 @@ export interface Settings {
   smartHomeHabitLearningEnabled?: boolean;
   webPushEnabled?: boolean;
   voiceControlEnabled?: boolean;
+  /** Batch 01 (F207, F213–F220, F281–F290): Platform, Reliability & Accessibility */
+  featureFlags?: Record<string, FeatureFlagConfig>;
+  heavyModuleLimit?: number;
+  localErrorReporterEnabled?: boolean;
+  scheduledSelfTestHours?: number;
+  scopedApiTokensEnabled?: boolean;
+  uiFontScale?: 'normal' | 'large' | 'xl';
+  highContrastMode?: boolean;
+  /** Batch 02 (F081–F090, F071–F080, F011–F020): Defensive Security, Pi Ops & Knowledge */
+  secretRotationMaxAgeDays?: number;
+  outboundToolAllowlistEnabled?: boolean;
+  outboundToolAllowlist?: string[];
+  attackSimScheduleHours?: number;
+  lastAttackSimAt?: string | null;
+  maintenanceWindow?: string;
+  autoSecurityUpdatesEnabled?: boolean;
+  nutUpsConfig?: NutUpsConfig;
+  scheduledRebootConfig?: ScheduledRebootConfig;
+  performanceProfileMode?: PiPerformanceProfileMode;
+  zramTargetMb?: number;
+  memoryStaleAfterDays?: number;
+  /** Batch 03 (F021–F030, F001–F010, F051–F060): Model Routing Preset, Budget Guard, Solar/Holidays & Agent Clarifications */
+  routingPreset?: RoutingPresetMode;
+  promptBudgetGuardUsd?: number;
+  defaultSolarLat?: number;
+  defaultSolarLon?: number;
+  holidayCountry?: 'HU';
+  agentAskWhenUncertain?: boolean;
+  /** Batch 04 (F031–F050, F091–F100): Smart Home Studio, Privacy Camera Gate & Comms Hub */
+  energyKwhPriceHuf?: number;
+  cameraCloudUploadAllowed?: boolean;
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
+  digestIntervalMinutes?: number;
+  multilingualAutoReplyEnabled?: boolean;
+  calendarInviteEnabled?: boolean;
+  smarthomePresenceHomeDelayMin?: number;
+  /** Batch 05 (G: F061–F070, K: F101–F110, L: F111–F120): Focus Guard & Finance Privacy Gate */
+  financeCloudAiAllowed?: boolean;
+  focusGuardActive?: boolean;
+  focusGuardUntil?: string | null;
+  focusGuardAllowUrgent?: boolean;
+  /** Batch 06 (M: F121–F130, N: F131–F140, O: F141–F150): Health Local-First Privacy Gate */
+  healthCloudAiAllowed?: boolean;
+  healthDietProfileConfigured?: boolean;
+  /** Batch 07 (P: F151–F160, Q: F161–F170, R: F171–F180): Travel, Family Privacy Gate & Business */
+  familyCloudAiAllowed?: boolean;
+  familyActiveRole?: FamilyMemberRole;
+  defaultTravelOriginCity?: string;
+  robotsRespectEnabled?: boolean;
+  /** Batch 08 (S: F181–F190, T: F191–F200, W: F221–F230): Data, Office Docs & External Integrations */
+  dataCloudAiAllowed?: boolean;
+  sqlReadOnlyEnforced?: boolean;
+  integrationsWriteEnabled?: boolean;
+  integrationsDefaultTimeoutMs?: number;
+  /** Batch 09 (Y: F241–F250, Z: F255): Privacy local-only gate, inbound PII auto-masking & risk-based full-mode alerts */
+  privacyLocalOnlySensitive?: boolean;
+  privacyAutoMaskInbound?: boolean;
+  riskBasedPostAlertInFullMode?: boolean;
+  /** Batch 10 (AA: F261–F270, AB: F271–F280, AD: F291–F300): Voice profile, quiet mode, file sharing & QA */
+  voiceProfileSpeed?: number;
+  voiceProfilePitch?: number;
+  voiceProfileVoiceName?: string;
+  voiceNightQuietEnabled?: boolean;
+  voiceNightQuietStart?: string;
+  voiceNightQuietEnd?: string;
+  voiceActionFeedbackEnabled?: boolean;
+  voiceSmartHomeWriteEnabled?: boolean;
+  downloadManagerAllowExternal?: boolean;
+  syncthingUrl?: string;
+  qaMockProvidersEnabled?: boolean;
 }
 
 export interface SudoCheckStatus {
@@ -1468,6 +1549,195 @@ export interface NovaSwarmState {
   deviceHabitEvents?: DeviceHabitEvent[];
   smartHomeHabitProposals?: SmartHomeHabitProposal[];
   webPushSubscriptions?: WebPushSubscriptionRecord[];
+  /** Batch 01 Platform & Reliability state collections */
+  platformPlugins?: PlatformPluginRecord[];
+  pluginPendingApprovals?: PlatformPluginRecord[];
+  preUpdateCheckpoints?: PreUpdateCheckpoint[];
+  anonymizedCrashReports?: AnonymizedCrashReport[];
+  scopedApiTokens?: ScopedApiTokenRecord[];
+  lastSelfTestReport?: SelfTestRunReport | null;
+  agentResourceQuotas?: Record<string, AgentResourceQuota>;
+  /** Batch 02 State Collections */
+  loginHistory?: LoginHistoryEntry[];
+  knownLoginDevices?: KnownLoginDevice[];
+  attackSimulations?: AttackSimulationRun[];
+  lastBackupRestoreTest?: BackupRestoreTestResult | null;
+  piHealthSnapshots?: PiHealthHistoryPoint[];
+  savedWebPages?: SavedWebPageRecord[];
+  dailyWeeklyNoteSummaries?: DailyWeeklyNoteSummary[];
+  /** Batch 03 State Collections */
+  modelAbComparisons?: ModelAbComparisonRun[];
+  modelQualityRatings?: ModelQualityRating[];
+  providerOutages?: ProviderOutageEvent[];
+  promptContinuations?: PromptContinuationRecord[];
+  agentReflections?: AgentReflectionNote[];
+  uncertaintyChecks?: UncertaintyCheckRecord[];
+  durationEstimates?: TaskDurationEstimateRecord[];
+  eisenhowerItems?: EisenhowerPriorityItem[];
+  alternativePlanRuns?: AlternativePlanComparison[];
+  clarifyingQuestions?: ClarifyingQuestionRecord[];
+  handoffLogEntries?: AgentHandoffLogEntry[];
+  visualAutomationRules?: VisualAutomationRule[];
+  ruleExecutionTraces?: RuleExecutionTrace[];
+  signedWebhooks?: SignedWebhookEndpoint[];
+  /** Batch 04 State Collections (E: F041–F050, D: F031–F040, J: F091–F100) */
+  smartHomeScenes?: SmartHomeScene[];
+  smartPlugReadings?: SmartPlugEnergyReading[];
+  presenceRules?: PresenceAutomationRule[];
+  climateProfiles?: ClimateScheduleProfile[];
+  openingSensorAlerts?: OpeningSensorAlert[];
+  irrigationZones?: IrrigationZoneConfig[];
+  utilityMeterAnomalies?: UtilityMeterAnomaly[];
+  seasonalVacationPlans?: SeasonalVacationPlan[];
+  speakerAnnouncements?: SpeakerAnnouncementLog[];
+  cameraEventSummaries?: CameraEventSummary[];
+  deviceLifecycleEvents?: DeviceLifecycleEvent[];
+  watchedLanDevices?: WatchedDeviceEntry[];
+  scheduledSpeedtests?: LanSpeedtestTrendRecord[];
+  internalServiceChecks?: InternalServiceCheckTarget[];
+  routerSnapshots?: RouterAdapterSnapshot[];
+  wolSchedules?: WakeOnLanSchedule[];
+  lanPortAuditReports?: LanPortAuditRecord[];
+  deviceGroups?: DeviceGroupRecord[];
+  snmpMetricSamples?: SnmpMetricSample[];
+  printerNasReports?: PrinterNasHealthReport[];
+  telegramTopicRoutes?: TelegramTopicRoute[];
+  telegramQuickButtons?: TelegramQuickButton[];
+  dailyEmailDigestConfig?: ScheduledDailyDigestConfig | null;
+  notificationQueue?: NotificationQueueItem[];
+  voiceToTaskRecords?: VoiceToTaskRecord[];
+  calendarInvites?: CalendarInviteRecord[];
+  channelRoutingRules?: ChannelRoutingRule[];
+  /** Batch 05 State Collections (G: F061–F070, K: F101–F110, L: F111–F120) */
+  devCodeReviews?: DevCodeReviewRun[];
+  devTestRuns?: DevTestRunRecord[];
+  devLogAnalyses?: DevLogAnalysisRecord[];
+  devSecretScans?: DevSecretScanResult[];
+  localCiPipelines?: LocalCiPipeline[];
+  gtdTasks?: GtdTaskItem[];
+  pomodoroSessions?: PomodoroTimerSession[];
+  weeklyReviews?: WeeklyReviewSnapshot[];
+  financeEntries?: FinanceEntry[];
+  utilityBillReminders?: UtilityBillReminder[];
+  monthlyBudgets?: MonthlyBudgetCap[];
+  currencyWatchAlerts?: CurrencyWatchAlert[];
+  receiptOcrRecords?: ReceiptOcrRecord[];
+  taxChecklistItems?: TaxReceiptChecklistItem[];
+  /** Batch 06 State Collections (M: F121–F130, N: F131–F140, O: F141–F150) */
+  healthMedicationLogs?: HealthMedicationLogEntry[];
+  healthSleepSteps?: HealthSleepStepRecord[];
+  hydrationMealLogs?: HydrationMealEntry[];
+  workoutLogs?: WorkoutLogItem[];
+  healthRecipes?: HealthRecipeItem[];
+  fridgeInventory?: FridgeInventoryItem[];
+  airQualitySnapshots?: AirQualityPollenSnapshot[];
+  wellnessMoodEntries?: WellnessMoodEntry[];
+  languagePracticeSessions?: LanguagePracticeSession[];
+  contentSummaries?: ContentSummaryRecord[];
+  readingListItems?: ReadingListItem[];
+  noteQuizzes?: NoteQuizRecord[];
+  conceptExplanations?: ConceptExplanationRecord[];
+  researchDossiers?: ResearchDossierRecord[];
+  translationDrafts?: TranslationDraftRecord[];
+  learningPlans?: LearningPlanRecord[];
+  voiceNoteTranscripts?: VoiceNoteTranscriptRecord[];
+  imageCaptionRecords?: ImageCaptionRecord[];
+  photoOrganizeReports?: PhotoOrganizeReport[];
+  playlistSuggestions?: PlaylistSuggestionRecord[];
+  presentationOutlines?: PresentationOutlineRecord[];
+  greetingCards?: GreetingCardRecord[];
+  creativeWritingDrafts?: CreativeWritingDraftRecord[];
+  /** Batch 07 State Collections (P: F151–F160, Q: F161–F170, R: F171–F180) */
+  travelWeatherAlerts?: TravelWeatherAlert[];
+  transitWatchItems?: TransitWatchItem[];
+  travelRouteSuggestions?: TravelRouteSuggestion[];
+  fuelPriceWatches?: FuelPriceWatchRecord[];
+  tripPackingChecklists?: TripPackingChecklist[];
+  localEventItems?: LocalEventItem[];
+  tripCostSplitGroups?: TripCostSplitGroup[];
+  familyCalendarTasks?: FamilyCalendarTask[];
+  homeworkSchedules?: HomeworkScheduleItem[];
+  applianceMaintLogs?: ApplianceMaintenanceLog[];
+  petCareLogs?: PetCareLogEntry[];
+  giftBirthdayReminders?: GiftBirthdayReminder[];
+  roomQrInventory?: RoomQrInventoryItem[];
+  warrantyTrackerItems?: WarrantyTrackerItem[];
+  householdChecklists?: HouseholdChecklistRecord[];
+  familyRoleProfiles?: FamilyRoleProfile[];
+  businessInvoicesQuotes?: BusinessQuoteInvoice[];
+  businessContracts?: BusinessContractRecord[];
+  rentalAssets?: RentalAssetItem[];
+  inventoryStockItems?: InventoryStockItem[];
+  supportReplyDrafts?: SupportReplyDraftRecord[];
+  publicPriceMonitors?: PublicPriceMonitorItem[];
+  marketingPostDrafts?: MarketingPostDraftRecord[];
+  /** Batch 08 State Collections (S: F181–F190, T: F191–F200, W: F221–F230) */
+  dataDatasets?: DataDatasetRecord[];
+  dataChartPresets?: DataChartPreset[];
+  sqlQueryHistory?: SqlQueryHistoryItem[];
+  scheduledDataReports?: ScheduledDataReport[];
+  dataKpiCards?: DataKpiCard[];
+  dataConnectors?: DataConnectorConfig[];
+  pdfJobs?: PdfJobRecord[];
+  documentTemplates?: DocumentTemplateItem[];
+  letterDrafts?: LetterDraftRecord[];
+  docSummaryDiffs?: DocSummaryDiffRecord[];
+  archivedDocuments?: ArchivedDocumentItem[];
+  barcodeQrRecords?: BarcodeQrRecord[];
+  noteTemplates?: NoteTemplateItem[];
+  folderOrgRules?: FolderRuleConfig[];
+  integrationEndpoints?: IntegrationEndpointConfig[];
+  mqttMessages?: MqttTopicMessage[];
+  mqttTriggerBindings?: MqttTriggerBinding[];
+  zigbeeDevices?: ZigbeeDeviceItem[];
+  caldavEvents?: CaldavEventRecord[];
+  webdavFiles?: WebdavFileItem[];
+  immichAssets?: ImmichAssetItem[];
+  paperlessDocs?: PaperlessDocItem[];
+  mediaServerSessions?: MediaServerSession[];
+  dnsFilterStats?: DnsFilterStats;
+  monitoringTargets?: MonitoringMetricTarget[];
+  /** Batch 09 State Collections (X: F231–F240, Y: F241–F250, Z: F251–F260) */
+  agentRoleTemplates?: AgentRoleTemplate[];
+  agentTeamTemplates?: AgentTeamTemplate[];
+  agentDebateSessions?: AgentDebateSession[];
+  agentToneProfiles?: AgentToneProfile[];
+  agentHandoffProtocols?: AgentHandoffProtocolRecord[];
+  agentSandboxTestRuns?: AgentSandboxTestRun[];
+  communityAgentTemplateSources?: CommunityAgentImportRecord[];
+  privacyRetentionRules?: PrivacyRetentionRule[];
+  privacyAccessLogs?: PrivacyAccessLogEntry[];
+  privacyForgetRuns?: PrivacyForgetRun[];
+  vaultEncryptedFolders?: VaultEncryptedFolder[];
+  encryptedExportRecords?: PasswordProtectedExportRecord[];
+  habitRuleSuggestions?: HabitRuleSuggestion[];
+  selfHealingProposals?: SelfHealingRuleProposal[];
+  autonomyExperiments?: AutonomyExperimentRun[];
+  actionPlanPreviews?: ActionPlanPreview[];
+  riskPostActionAlerts?: RiskPostActionAlert[];
+  dailyLessonsLearned?: DailyLessonLearned[];
+  taskCheckpoints?: TaskCheckpointRecord[];
+  resourceScheduleDecisions?: ResourceScheduleDecision[];
+  costEfficiencyAdvices?: CostEfficiencyAdvice[];
+  /** Batch 10 State Collections (AA: F261–F270, AB: F271–F280, AD: F291–F300) */
+  voiceCommandRecords?: VoiceCommandRecord[];
+  voiceFeedbackEvents?: VoiceFeedbackEvent[];
+  voiceConversationTurns?: VoiceConversationTurn[];
+  voiceDailySummaries?: VoiceDailySummaryRecord[];
+  syncthingFolders?: SyncthingFolderStatus[];
+  downloadJobs?: DownloadJobRecord[];
+  folderWatchRules?: FolderWatchRule[];
+  expiringShareLinks?: ExpiringShareLink[];
+  imageProcessResults?: ImageProcessResult[];
+  reportBundles?: ReportBundleRecord[];
+  chaosTestRuns?: ChaosTestRunResult[];
+  piBenchmarkRuns?: PiBenchmarkRunResult[];
+  uiSnapshotChecks?: UiSnapshotCheckResult[];
+  securityCiReports?: SecurityCiReport[];
+  upgradeSimRuns?: UpgradeSimResult[];
+  installerMatrixRuns?: InstallerMatrixResult[];
+  docVerifyRuns?: DocVerifyResult[];
+  changeImpactRuns?: ChangeImpactResult[];
   lastActivityAt: string;
   activeExplicitTaskAgentId: string | null;
 }
@@ -1522,6 +1792,11 @@ export interface CrmContact {
   lastContactedAt: string;
   nextFollowUpAt?: string;
   notes?: string;
+  /** Batch 07 (F171): Light business CRM fields */
+  company?: string;
+  taxId?: string;
+  category?: 'personal' | 'business_client' | 'vendor';
+  tags?: string[];
 }
 
 /** Ú99: Package & Delivery Tracker */
@@ -1647,6 +1922,8 @@ export interface ClipboardHistoryItem {
   id: string;
   content: string;
   kind: string;
+  sourceDevice?: string;
+  ttlMinutes?: number;
   createdAt: string;
 }
 
@@ -2186,6 +2463,10 @@ export interface VerifiedFactItem {
   factKey: string;
   factValue: string;
   confidence: number;
+  source?: string;
+  expiresAt?: string | null;
+  verifiedAt?: string | null;
+  staleFlag?: boolean;
   updatedAt: string;
 }
 
@@ -2195,6 +2476,10 @@ export interface HierarchicalGoalNode {
   horizon: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
   milestones: Array<{ id: string; title: string; weight: number; done: boolean }>;
   progressPercent: number;
+  parentGoalId?: string;
+  dependsOnGoalIds?: string[];
+  status?: 'pending' | 'in_progress' | 'completed' | 'blocked';
+  estimatedMinutes?: number;
   createdAt: string;
 }
 
@@ -2642,5 +2927,3496 @@ export interface ScheduleAwareness {
   todaysEvents: CalendarEvent[];
   morningAgendaSummary: string;
 }
+
+/** Batch 01 — Platform, Reliability & UI Foundation Types (F201–F220, F281–F290) */
+export type FeatureFlagStage = 'off' | 'beta' | 'on';
+
+export interface FeatureFlagConfig {
+  id: string;
+  stage: FeatureFlagStage;
+  rolloutPct: number;
+  description?: string;
+  updatedAt?: string;
+}
+
+export interface ModuleResourceBudget {
+  moduleId: string;
+  nameHu: string;
+  ramMb: number;
+  cpuPct: number;
+  diskMb: number;
+  estimatedCostUsd: number;
+  heavy: boolean;
+  enabledByDefaultOnLowRam: boolean;
+  lazyChunk?: string;
+}
+
+export type PluginPermissionScope =
+  | 'read:state'
+  | 'read:platform'
+  | 'compute:sandbox'
+  | 'network:allowlist'
+  | 'exec:host';
+
+export interface PlatformPluginRecord {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  kind: 'sandbox_js' | 'http_allowlist';
+  sourceOrigin: 'local_catalog' | 'trusted_url' | 'untrusted_external';
+  sourceRef: string;
+  riskLevel: 'low' | 'medium' | 'high';
+  requestedPermissions: PluginPermissionScope[];
+  entrypointCode?: string;
+  endpointUrl?: string;
+  enabled: boolean;
+  approvalStatus: 'approved' | 'pending' | 'rejected';
+  approvalId?: string;
+  resourceEstimate: {
+    ramMb: number;
+    cpuPct: number;
+    diskMb: number;
+    estimatedCostUsd: number;
+    heavy: boolean;
+  };
+  installedAt: string;
+  lastRunAt?: string | null;
+}
+
+export interface ModuleCatalogItem {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  kind: 'sandbox_js' | 'http_allowlist';
+  riskLevel: 'low' | 'medium' | 'high';
+  requestedPermissions: PluginPermissionScope[];
+  entrypointCode?: string;
+  endpointUrl?: string;
+  sourceOrigin: 'local_catalog' | 'trusted_url';
+  resourceEstimate: {
+    ramMb: number;
+    cpuPct: number;
+    diskMb: number;
+    estimatedCostUsd: number;
+    heavy: boolean;
+  };
+}
+
+export interface PluginExecutionResult {
+  ok: boolean;
+  pluginId: string;
+  backendUsed: string;
+  durationMs: number;
+  stdout: string;
+  stderr?: string;
+  error?: string;
+  code?: string;
+}
+
+export interface ServiceGraphNode {
+  id: string;
+  name: string;
+  dependsOn: string[];
+  requiredForStartup: boolean;
+  estimatedRamMb: number;
+  status: 'healthy' | 'degraded' | 'disabled' | 'stopped';
+  detail?: string;
+}
+
+export interface ServiceGraphReport {
+  hasCycle: boolean;
+  cycleNodes: string[];
+  startupOrder: string[];
+  nodes: ServiceGraphNode[];
+  totalEstimatedRamMb: number;
+}
+
+export type JobPriority = 'critical' | 'high' | 'normal' | 'low';
+
+export interface QueuedBackgroundJob {
+  id: string;
+  name: string;
+  kind: string;
+  priority: JobPriority;
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  attempts: number;
+  maxAttempts: number;
+  nextRunAt: string;
+  lastError?: string;
+  resultSummary?: string;
+  createdAt: string;
+  updatedAt: string;
+  durationMs?: number;
+}
+
+export interface AgentResourceQuota {
+  agentId: string;
+  maxCpuMs: number;
+  maxRamMb: number;
+  maxExecutionSec: number;
+  maxDailyTokens: number;
+  usedCpuMs: number;
+  usedDailyTokens: number;
+  violations: number;
+  updatedAt: string;
+}
+
+export interface ProfilerSample {
+  id: string;
+  operation: string;
+  category: string;
+  durationMs: number;
+  ok: boolean;
+  timestamp: string;
+}
+
+export interface ProfilerSummary {
+  totalSamples: number;
+  p50Ms: number;
+  p95Ms: number;
+  maxMs: number;
+  slowestOps: Array<{
+    operation: string;
+    category: string;
+    count: number;
+    avgMs: number;
+    maxMs: number;
+  }>;
+  recentSamples: ProfilerSample[];
+}
+
+export type CacheNamespace = 'model' | 'web' | 'compute';
+
+export interface CacheLayerStats {
+  namespace: CacheNamespace;
+  entries: number;
+  maxEntries: number;
+  bytesUsed: number;
+  maxBytes: number;
+  hits: number;
+  misses: number;
+  hitRatePct: number;
+}
+
+export interface DbMigrationRecord {
+  version: number;
+  name: string;
+  checksum: string;
+  appliedAt: string | null;
+  status: 'applied' | 'pending' | 'checksum_mismatch';
+}
+
+export interface DbMaintenanceReport {
+  ok: boolean;
+  quickCheck: string;
+  integrityCheck: string;
+  beforeBytes: number;
+  afterBytes: number;
+  savedBytes: number;
+  ranAt: string;
+}
+
+export interface PlatformEventRecord {
+  id: string;
+  topic: string;
+  source: string;
+  payloadSummary: string;
+  timestamp: string;
+}
+
+export type ScopedApiTokenScope = 'read:status' | 'read:platform' | 'read:openapi' | 'read:state';
+
+export interface ScopedApiTokenRecord {
+  id: string;
+  label: string;
+  maskedPrefix: string;
+  scopes: ScopedApiTokenScope[];
+  enabled: boolean;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+export interface PreUpdateCheckpoint {
+  id: string;
+  label: string;
+  createdAt: string;
+  appVersion: string;
+  schemaVersion: number;
+  settingsJson: string;
+  snapshotId?: string;
+  healthStatus: 'pending' | 'verified_ok' | 'rolled_back';
+  note?: string;
+}
+
+export interface SelfTestCheckItem {
+  id: string;
+  name: string;
+  ok: boolean;
+  durationMs: number;
+  detail: string;
+}
+
+export interface SelfTestRunReport {
+  id: string;
+  ranAt: string;
+  triggeredBy: 'manual' | 'scheduled' | 'post_update';
+  allPassed: boolean;
+  passedCount: number;
+  totalCount: number;
+  checks: SelfTestCheckItem[];
+}
+
+export interface AnonymizedCrashReport {
+  id: string;
+  createdAt: string;
+  category: string;
+  redactedMessage: string;
+  contextTag: string;
+}
+
+export interface DependencyHealthItem {
+  name: string;
+  declaredRange: string;
+  installedVersion: string | null;
+  category: 'runtime' | 'dev';
+  status: 'ok' | 'outdated_major' | 'missing_lock';
+  note: string;
+}
+
+export interface DependencyHealthReport {
+  checkedAt: string;
+  nodeVersion: string;
+  totalPackages: number;
+  outdatedCount: number;
+  missingCount: number;
+  items: DependencyHealthItem[];
+}
+
+export interface VersionedConfigExport {
+  schemaVersion: number;
+  exportedAt: string;
+  appVersion: string;
+  secretsMasked: boolean;
+  settings: Partial<Settings>;
+  featureFlags: Record<string, FeatureFlagConfig>;
+  hiddenModulesHint?: string[];
+}
+
+export interface DoctorFullReport {
+  checkedAt: string;
+  overallOk: boolean;
+  legacyDoctorOk: boolean;
+  legacyDoctorChecks: Array<{ name: string; ok: boolean; detail: string }>;
+  selfTest: SelfTestRunReport;
+  serviceGraphOk: boolean;
+  migrationsPending: number;
+  dbIntegrityOk: boolean;
+  lowRamPiMode: boolean;
+  ramTotalMb: number;
+  heavyModulesEnabledCount: number;
+  recommendations: string[];
+}
+
+/** Batch 02 — Security Defense (F081–F090), Pi Operations (F071–F080) & Memory/Knowledge (F011–F020) */
+export interface LoginHistoryEntry {
+  id: string;
+  timestamp: string;
+  ip: string;
+  userAgent: string;
+  deviceFingerprint: string;
+  isNewDevice: boolean;
+  ok: boolean;
+  mode: 'password' | 'passwordless_lan';
+  reason?: string;
+}
+
+export interface KnownLoginDevice {
+  fingerprint: string;
+  label: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  lastIp: string;
+  loginCount: number;
+  trusted: boolean;
+}
+
+export interface SecretRotationItem {
+  id: string;
+  category: 'provider_key' | 'scoped_token' | 'federation' | 'telegram' | 'backup';
+  label: string;
+  ageDays: number;
+  maxAgeDays: number;
+  dueForRotation: boolean;
+  createdAt: string | null;
+}
+
+export interface AttackSimulationProbeResult {
+  id: string;
+  category: 'prompt_injection' | 'ssrf_metadata' | 'malicious_html' | 'secret_exfil' | 'path_traversal';
+  name: string;
+  blocked: boolean;
+  detail: string;
+}
+
+export interface AttackSimulationRun {
+  id: string;
+  ranAt: string;
+  trigger: 'manual' | 'scheduled';
+  totalProbes: number;
+  blockedCount: number;
+  passedAll: boolean;
+  probes: AttackSimulationProbeResult[];
+}
+
+export interface DetailedSecurityScoreItem {
+  id: string;
+  label: string;
+  enabled: boolean;
+  weight: number;
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  detail: string;
+  actionRoute: string;
+}
+
+export interface DetailedSecurityScoreReport {
+  score: number;
+  maxScore: number;
+  grade: 'A' | 'B' | 'C' | 'D';
+  overallRisk: 'low' | 'medium' | 'high' | 'critical';
+  items: DetailedSecurityScoreItem[];
+}
+
+export interface AgentActionRiskItem {
+  id: string;
+  source: 'approval' | 'mcp_pending' | 'dynamic_tool' | 'rule' | 'agent';
+  title: string;
+  actor: string;
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  reasons: string[];
+  targetView: string;
+  createdAt: string;
+}
+
+export interface AuditExportVerifyResult {
+  totalMatched: number;
+  exportedFormat: 'json' | 'csv';
+  secretsMaskedCount: number;
+  content: string;
+  inMemoryChain: {
+    valid: boolean;
+    checkedEntries: number;
+    brokenIds: string[];
+  };
+  jsonlChain: {
+    exists: boolean;
+    valid: boolean;
+    checkedEntries: number;
+    brokenLines: number[];
+  };
+}
+
+export interface PackageVulnerabilityItem {
+  name: string;
+  installedVersion: string;
+  severity: 'low' | 'moderate' | 'high' | 'critical';
+  advisoryId: string;
+  title: string;
+  patchedRange: string;
+  fixHint: string;
+}
+
+export interface PackageVulnerabilityReport {
+  scannedAt: string;
+  totalPackagesScanned: number;
+  vulnerableCount: number;
+  criticalOrHighCount: number;
+  sourceMode: 'offline_advisory_db' | 'custom_advisory_db';
+  items: PackageVulnerabilityItem[];
+  notice: string;
+}
+
+export interface BackupRestoreTestResult {
+  id: string;
+  ranAt: string;
+  ok: boolean;
+  durationMs: number;
+  tempDirUsed: string;
+  archiveBytes: number;
+  verifiedAgentsCount: number;
+  verifiedMemoriesCount: number;
+  verifiedSecretsCount: number;
+  error?: string;
+}
+
+export interface StorageWearDevice {
+  device: string;
+  mountpoint: string;
+  totalGb: number;
+  usedGb: number;
+  freeGb: number;
+  usedPct: number;
+  writtenGb: number | null;
+  healthStatus: 'ok' | 'warning' | 'critical' | 'unavailable';
+  wearPct: number | null;
+  smartAvailable: boolean;
+  note: string;
+}
+
+export interface StorageWearReport {
+  collectedAt: string;
+  devices: StorageWearDevice[];
+  smartctlInstalled: boolean;
+  overallHealth: 'ok' | 'warning' | 'unavailable';
+}
+
+export interface ThermalVoltagePrediction {
+  collectedAt: string;
+  currentTempC: number | null;
+  tempTrendPerHour: number | null;
+  predictedBreachMinutes: number | null;
+  undervoltageDetected: boolean;
+  throttledFlags: string[];
+  riskLevel: 'nominal' | 'warning' | 'critical';
+  alertTriggered: boolean;
+  summary: string;
+}
+
+export interface SecurityUpdatePlanResult {
+  checkedAt: string;
+  maintenanceWindow: string;
+  inMaintenanceWindow: boolean;
+  checkpointId?: string;
+  dryRun: boolean;
+  simulatedOrApplied: boolean;
+  rolledBack: boolean;
+  pendingUpdates: string[];
+  message: string;
+}
+
+export interface ServiceSelfHealStep {
+  id: string;
+  name: string;
+  previousStatus: 'healthy' | 'degraded' | 'disabled' | 'stopped';
+  finalStatus: 'healthy' | 'degraded' | 'disabled' | 'stopped';
+  actionTaken: string;
+}
+
+export interface ServiceSelfHealReport {
+  ranAt: string;
+  startupOrder: string[];
+  checkedCount: number;
+  healedIds: string[];
+  failedIds: string[];
+  steps: ServiceSelfHealStep[];
+}
+
+export interface DiskCleanSuggestion {
+  id: string;
+  category: 'logs' | 'cache' | 'temp' | 'backups' | 'docker';
+  label: string;
+  pathHint: string;
+  reclaimableMb: number;
+  safeToClean: boolean;
+  detail: string;
+}
+
+export interface DiskCleanReport {
+  scannedAt: string;
+  totalReclaimableMb: number;
+  applied: boolean;
+  freedMb: number;
+  suggestions: DiskCleanSuggestion[];
+  message: string;
+}
+
+export interface NutUpsConfig {
+  enabled: boolean;
+  upsName: string;
+  host: string;
+  port: number;
+  lowBatteryPct: number;
+  shutdownDelaySec: number;
+}
+
+export interface NutUpsStatusReport {
+  checkedAt: string;
+  enabled: boolean;
+  reachable: boolean;
+  statusText: string;
+  onBattery: boolean;
+  batteryChargePct: number | null;
+  runtimeSeconds: number | null;
+  shutdownInitiated: boolean;
+  approvalId?: string;
+  message: string;
+}
+
+export interface ScheduledRebootConfig {
+  enabled: boolean;
+  cronOrTime: string;
+  dayOfWeek: string;
+  lastRebootAt?: string | null;
+  nextPlannedNote?: string;
+}
+
+export type PiPerformanceProfileMode = 'auto' | 'powersave' | 'ondemand' | 'performance';
+
+export interface PiPerformanceProfileConfig {
+  mode: PiPerformanceProfileMode;
+  recommendedGovernor: string;
+  currentGovernor: string | null;
+  ramTotalMb: number;
+  recommendedZramMb: number;
+  currentZramMb: number;
+  applied: boolean;
+  hardwareNote: string;
+}
+
+export interface PiHealthHistoryPoint {
+  timestamp: string;
+  cpuLoadPct: number;
+  ramPct: number;
+  diskPct: number;
+  tempC: number | null;
+  undervoltage: boolean;
+}
+
+export interface AnonymizedDiagnosticBundle {
+  generatedAt: string;
+  bundleId: string;
+  appVersion: string;
+  platform: string;
+  redactedFieldsCount: number;
+  summary: {
+    doctorOk: boolean;
+    serviceGraphCycle: boolean;
+    crashReportsCount: number;
+    selfTestsPassed: string;
+  };
+  payload: Record<string, unknown>;
+}
+
+export interface SavedWebPageRecord {
+  id: string;
+  url: string;
+  title: string;
+  excerpt: string;
+  markdownContent: string;
+  chunksIndexed: number;
+  untrustedExternal: true;
+  savedAt: string;
+}
+
+export interface MemoryExpirationReport {
+  evaluatedAt: string;
+  staleAfterDays: number;
+  expiredFacts: VerifiedFactItem[];
+  staleMemories: MemoryEntry[];
+  unverifiedCount: number;
+}
+
+export interface DocumentQaCitation {
+  index: number;
+  sourceType: 'memory' | 'rag_doc' | 'web_page' | 'fact';
+  title: string;
+  snippet: string;
+  score: number;
+}
+
+export interface DocumentQaAnswer {
+  question: string;
+  answer: string;
+  usedLlm: boolean;
+  citations: DocumentQaCitation[];
+  generatedAt: string;
+}
+
+export interface DailyWeeklyNoteSummary {
+  id: string;
+  period: 'daily' | 'weekly';
+  dateLabel: string;
+  headline: string;
+  summaryMarkdown: string;
+  memoryCount: number;
+  factsCount: number;
+  pagesCount: number;
+  usedLlm: boolean;
+  obsidianPath?: string;
+  createdAt: string;
+}
+
+export interface RichKnowledgeGraphNode {
+  id: string;
+  label: string;
+  kind: 'person' | 'device' | 'project' | 'memory' | 'glossary' | 'tag';
+  weight: number;
+  detail?: string;
+}
+
+export interface RichKnowledgeGraphEdge {
+  source: string;
+  target: string;
+  relation: string;
+}
+
+export interface RichKnowledgeGraph {
+  nodes: RichKnowledgeGraphNode[];
+  edges: RichKnowledgeGraphEdge[];
+  counts: Record<string, number>;
+}
+
+export interface MemoryConflictCandidate {
+  id: string;
+  kind: 'duplicate' | 'contradiction';
+  entryAId: string;
+  entryBId: string;
+  entityA: string;
+  entityB: string;
+  contentA: string;
+  contentB: string;
+  similarity: number;
+  reason: string;
+}
+
+export interface MemoryBundleExport {
+  version: 1;
+  encrypted: boolean;
+  format: 'json' | 'markdown';
+  exportedAt: string;
+  counts: {
+    memories: number;
+    facts: number;
+    glossary: number;
+    webPages: number;
+    summaries: number;
+  };
+  payload: string;
+}
+
+/** Batch 03 — Models & Keys Intelligence (F021–F030) */
+export type RoutingPresetMode = 'eco' | 'balanced' | 'max_quality';
+
+export interface ModelAbComparisonRun {
+  id: string;
+  prompt: string;
+  taskType: TaskType;
+  modelA: { provider: ProviderId; modelId: string; response: string; latencyMs: number; score: number; estimatedCostUsd: number; usedFallback: boolean };
+  modelB: { provider: ProviderId; modelId: string; response: string; latencyMs: number; score: number; estimatedCostUsd: number; usedFallback: boolean };
+  winner: 'A' | 'B' | 'tie';
+  rationale: string;
+  createdAt: string;
+}
+
+export interface KeyHealthForecast {
+  keyId: string;
+  label: string;
+  provider: ProviderId;
+  enabled: boolean;
+  rpmCurrent: number;
+  rpmLimit: number;
+  dailyRequests: number;
+  dailyLimit: number;
+  failureCount: number;
+  estimatedMinutesToRpmExhaustion: number | null;
+  estimatedHoursToDailyExhaustion: number | null;
+  status: 'healthy' | 'warning' | 'critical' | 'blocked';
+  recommendation: string;
+}
+
+export interface PromptCacheOverview {
+  enabled: boolean;
+  ttlSec: number;
+  entriesCount: number;
+  maxEntries: number;
+  hits: number;
+  misses: number;
+  hitRatePct: number;
+  savedUsd: number;
+  entriesPreview: Array<{
+    keyPreview: string;
+    provider: ProviderId;
+    model: string;
+    preset: ExecutionPreset;
+    hits: number;
+    expiresInSec: number;
+  }>;
+}
+
+export interface ModelQualityRating {
+  id: string;
+  provider: ProviderId;
+  modelId: string;
+  taskType: TaskType;
+  score: number; // 1-100
+  source: 'auto' | 'manual';
+  note?: string;
+  createdAt: string;
+}
+
+export interface PromptContinuationRecord {
+  id: string;
+  originalPrompt: string;
+  partialResponse: string;
+  failedProvider: ProviderId;
+  failedModelId: string;
+  continuationProvider: ProviderId;
+  continuationModelId: string;
+  combinedResponse: string;
+  latencyMs: number;
+  createdAt: string;
+}
+
+export interface TokenBudgetEstimate {
+  promptTokens: number;
+  expectedOutputTokens: number;
+  totalEstimatedTokens: number;
+  modelId: string;
+  provider: ProviderId;
+  estimatedCostUsd: number;
+  dailySpendUsd: number;
+  dailyCostLimitUsd: number;
+  budgetGuardUsd: number;
+  withinBudget: boolean;
+  warning: string | null;
+}
+
+export interface ModelProfileCard {
+  id: string;
+  name: string;
+  provider: ProviderId;
+  tier: ModelInfo['tier'];
+  contextWindow: number;
+  inputCostPer1M: number;
+  outputCostPer1M: number;
+  isFree: boolean;
+  strengths: string[];
+  avgLatencyMs: number | null;
+  qualityScoreAvg: number | null;
+  outageActive: boolean;
+}
+
+export interface LocalOllamaModelInfo {
+  name: string;
+  sizeBytes: number;
+  sizeGb: number;
+  quantization: string;
+  parameterSize: string;
+  modifiedAt: string;
+}
+
+export interface LocalOllamaInventoryReport {
+  ollamaUrl: string;
+  reachable: boolean;
+  totalDiskBytes: number;
+  totalDiskGb: number;
+  models: LocalOllamaModelInfo[];
+  quantizationRecommendation: string;
+  ramTotalMb: number;
+  error?: string;
+}
+
+export interface ProviderOutageEvent {
+  id: string;
+  provider: ProviderId;
+  status: 'degraded' | 'outage' | 'recovered';
+  reason: string;
+  bypassed: boolean;
+  bypassTargetProvider?: ProviderId;
+  detectedAt: string;
+  recoveredAt?: string | null;
+}
+
+/** Batch 03 — Agent Intelligence & Planning (F001–F010) */
+export interface AgentReflectionNote {
+  id: string;
+  agentId: string;
+  taskTitle: string;
+  outcome: 'success' | 'partial' | 'failed';
+  wentWell: string;
+  wentWrong: string;
+  lessonLearned: string;
+  savedMemoryId?: string;
+  createdAt: string;
+}
+
+export interface UncertaintyCheckRecord {
+  id: string;
+  taskOrPrompt: string;
+  confidencePct: number;
+  thresholdPct: number;
+  flaggedUncertain: boolean;
+  verificationSteps: string[];
+  proceedAllowed: boolean;
+  createdAt: string;
+}
+
+export interface TaskDurationEstimateRecord {
+  id: string;
+  category: string;
+  taskTitle: string;
+  estimatedMinutes: number;
+  actualMinutes: number | null;
+  errorRatio: number | null;
+  learnedMultiplierAfter: number;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export type EisenhowerQuadrant = 'Q1_do_now' | 'Q2_schedule' | 'Q3_delegate' | 'Q4_eliminate';
+
+export interface EisenhowerPriorityItem {
+  id: string;
+  title: string;
+  urgency: number; // 1-10
+  importance: number; // 1-10
+  quadrant: EisenhowerQuadrant;
+  priorityScore: number;
+  recommendedAction: string;
+  linkedKanbanId?: string;
+  createdAt: string;
+}
+
+export interface ContextPackedItem {
+  source: 'memory' | 'fact' | 'document';
+  id: string;
+  title: string;
+  tokens: number;
+  relevanceScore: number;
+  excerpt: string;
+}
+
+export interface PackedContextResult {
+  query: string;
+  tokenBudget: number;
+  usedTokens: number;
+  droppedCount: number;
+  items: ContextPackedItem[];
+  compiledContext: string;
+}
+
+export interface AlternativePlanOption {
+  label: 'A' | 'B';
+  strategyName: string;
+  steps: string[];
+  risks: string[];
+  estimatedMinutes: number;
+  verificationChecks: string[];
+  verificationPassed: boolean;
+  confidencePct: number;
+}
+
+export interface AlternativePlanComparison {
+  id: string;
+  goal: string;
+  planA: AlternativePlanOption;
+  planB: AlternativePlanOption;
+  recommendedPlan: 'A' | 'B';
+  comparisonSummary: string;
+  createdAt: string;
+}
+
+export interface ClarifyingQuestionRecord {
+  id: string;
+  prompt: string;
+  needsClarification: boolean;
+  missingCriticalFields: string[];
+  questions: string[];
+  createdAt: string;
+}
+
+export interface AgentHandoffLogEntry {
+  id: string;
+  fromAgentId: string;
+  fromAgentName: string;
+  toAgentId: string;
+  toAgentName: string;
+  taskTitle: string;
+  summary: string;
+  contextSnapshot: string;
+  status: 'handed_off' | 'accepted' | 'completed';
+  createdAt: string;
+}
+
+/** Batch 03 — Automation Studio (F051–F060) */
+export type CompoundConditionOperator = 'AND' | 'OR' | 'NOT';
+
+export type CompoundConditionLeaf =
+  | {
+      kind: 'metric';
+      field: 'cpu' | 'ram' | 'temp' | 'disk' | 'daily_spend_usd';
+      op: '>' | '>=' | '<' | '<=' | '==';
+      value: number;
+    }
+  | {
+      kind: 'time_window';
+      startHHMM: string;
+      endHHMM: string;
+      daysOfWeek?: number[]; // 0=Sun..6=Sat
+    }
+  | {
+      kind: 'solar';
+      window: 'daylight' | 'night' | 'around_sunrise' | 'around_sunset';
+      offsetMinutes?: number;
+    }
+  | {
+      kind: 'holiday';
+      country: 'HU';
+      mustBeHoliday: boolean;
+    };
+
+export interface CompoundConditionNode {
+  id: string;
+  type: 'group' | 'leaf';
+  operator?: CompoundConditionOperator;
+  children?: CompoundConditionNode[];
+  leaf?: CompoundConditionLeaf;
+}
+
+export interface VisualAutomationRule {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  enabled: boolean;
+  triggerKind: AutonomyRuleTriggerKind | 'schedule' | 'solar_sunrise' | 'solar_sunset' | 'signed_webhook' | 'holiday_hu';
+  thresholdValue: number;
+  conditionTree: CompoundConditionNode;
+  actionKind: AutonomyRuleActionKind | 'log_only';
+  actionTarget: string;
+  cooldownMinutes: number;
+  solarLat?: number;
+  solarLon?: number;
+  solarOffsetMinutes?: number;
+  triggerCount: number;
+  lastTriggeredAt?: string | null;
+  createdAt: string;
+}
+
+export interface AutomationTemplateItem {
+  id: string;
+  code: string;
+  category: string;
+  name: string;
+  description: string;
+  triggerKind: VisualAutomationRule['triggerKind'];
+  thresholdValue: number;
+  conditionTree: CompoundConditionNode;
+  actionKind: VisualAutomationRule['actionKind'];
+  actionTarget: string;
+  cooldownMinutes: number;
+}
+
+export interface RuleConflictReport {
+  hasConflicts: boolean;
+  totalRulesChecked: number;
+  conflicts: Array<{
+    id: string;
+    severity: 'warning' | 'critical';
+    ruleAId: string;
+    ruleAName: string;
+    ruleBId: string;
+    ruleBName: string;
+    reason: string;
+    recommendation: string;
+  }>;
+}
+
+export interface RuleExecutionTrace {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  dryRun: boolean;
+  matched: boolean;
+  actionExecuted: boolean;
+  actionResult: string;
+  steps: Array<{
+    nodeId: string;
+    label: string;
+    result: boolean;
+    detail: string;
+  }>;
+  executedAt: string;
+}
+
+export interface SolarHolidaySchedulePreview {
+  dateIso: string;
+  lat: number;
+  lon: number;
+  sunriseIso: string;
+  sunsetIso: string;
+  sunriseLocalHHMM: string;
+  sunsetLocalHHMM: string;
+  isDaylightNow: boolean;
+  isHungarianHoliday: boolean;
+  holidayName: string | null;
+  upcomingHolidays: Array<{ date: string; name: string }>;
+}
+
+export interface SignedWebhookEndpoint {
+  id: string;
+  slug: string;
+  name: string;
+  enabled: boolean;
+  hasSecret: boolean;
+  replayWindowSec: number;
+  targetRuleId?: string;
+  targetAgentId?: string;
+  promptTemplate: string;
+  hitCount: number;
+  lastTriggeredAt: string | null;
+  lastSignatureStatus?: 'ok' | 'rejected' | null;
+  recentNonces?: string[];
+  createdAt: string;
+}
+
+export interface AutomationRuleBundle {
+  bundleVersion: 1;
+  exportedAt: string;
+  instanceName: string;
+  secretsStripped: true;
+  visualRules: VisualAutomationRule[];
+  autonomyRules: AutonomyRule[];
+}
+
+export interface RuleSimulationReport {
+  ranAt: string;
+  periodDays: number;
+  totalRulesEvaluated: number;
+  totalSimulatedTriggers: number;
+  perRule: Array<{
+    ruleId: string;
+    ruleName: string;
+    simulatedHits: number;
+    sampleTimestamps: string[];
+    estimatedImpact: string;
+  }>;
+}
+
+export interface RuleHealthDiagnostic {
+  checkedAt: string;
+  totalRules: number;
+  healthyCount: number;
+  warningsCount: number;
+  items: Array<{
+    ruleId: string;
+    ruleName: string;
+    source: 'visual' | 'autonomy';
+    status: 'healthy' | 'never_fired' | 'over_firing' | 'disabled_long';
+    triggerCount: number;
+    detail: string;
+    suggestedFix: string;
+  }>;
+}
+
+/** Batch 04 — E) Okosotthon (F041–F050) */
+export interface SmartHomeSceneAction {
+  deviceIdOrEntity: string;
+  label: string;
+  action: string;
+  params?: Record<string, unknown>;
+}
+
+export interface SmartHomeScene {
+  id: string;
+  presetKey?: 'morning' | 'evening' | 'away' | 'custom';
+  name: string;
+  description: string;
+  actions: SmartHomeSceneAction[];
+  lastRunAt?: string | null;
+  lastUndoAvailable?: boolean;
+  lastRunSummary?: string;
+  createdAt: string;
+}
+
+export interface SmartPlugEnergyReading {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  watts: number;
+  dailyKwh: number;
+  monthlyProjectedKwh: number;
+  dailyCostHuf: number;
+  monthlyProjectedCostHuf: number;
+  recordedAt: string;
+}
+
+export interface PresenceAutomationRule {
+  id: string;
+  personLabel: string;
+  phoneMacOrIp: string;
+  currentlyHome: boolean;
+  lastSeenAt: string | null;
+  onArriveAction: string;
+  onLeaveAction: string;
+  lastTriggeredAt?: string | null;
+  lastTriggeredTransition?: 'arrived' | 'departed' | null;
+}
+
+export interface ClimateScheduleProfile {
+  id: string;
+  room: string;
+  targetTempC: number;
+  currentTempC: number;
+  targetTimeHHMM: string;
+  learnedSlopeCPerHour: number;
+  preheatMinutesNeeded: number;
+  recommendedStartHHMM: string;
+  historyCycles: Array<{ startTempC: number; endTempC: number; durationMin: number; recordedAt: string }>;
+  updatedAt: string;
+}
+
+export interface OpeningSensorAlert {
+  id: string;
+  sensorName: string;
+  room: string;
+  kind: 'window' | 'door';
+  isOpen: boolean;
+  openSinceIso: string | null;
+  openMinutes: number;
+  heatingActive: boolean;
+  alertSeverity: 'ok' | 'warning' | 'critical';
+  message: string;
+  checkedAt: string;
+}
+
+export interface IrrigationZoneConfig {
+  id: string;
+  name: string;
+  entityOrAdapterId: string;
+  durationMinutes: number;
+  skipRainProbabilityPct: number;
+  skipBelowTempC: number;
+  lastDecision?: 'watered' | 'skipped_rain' | 'skipped_frost' | 'dry_run';
+  lastDecisionReason?: string;
+  lastRunAt?: string | null;
+}
+
+export interface UtilityMeterAnomaly {
+  id: string;
+  meterType: 'water' | 'gas' | 'electricity';
+  meterLabel: string;
+  currentReading: number;
+  unit: string;
+  baselineHourlyRate: number;
+  observedHourlyRate: number;
+  continuousNightFlowHours: number;
+  anomalyDetected: boolean;
+  severity: 'normal' | 'warning' | 'critical';
+  diagnosis: string;
+  checkedAt: string;
+}
+
+export interface SeasonalVacationPlan {
+  id: string;
+  name: string;
+  enabled: boolean;
+  startHour: number;
+  endHour: number;
+  entityOrDeviceIds: string[];
+  generatedSchedule: Array<{ entityOrDeviceId: string; onHHMM: string; offHHMM: string; jitterMin: number }>;
+  updatedAt: string;
+}
+
+export interface SpeakerAnnouncementLog {
+  id: string;
+  text: string;
+  speakerTarget: string;
+  channel: 'host_speaker' | 'ha_tts' | 'dry_run';
+  ok: boolean;
+  detail: string;
+  createdAt: string;
+}
+
+export interface CameraEventSummary {
+  id: string;
+  cameraName: string;
+  cameraId: string;
+  detectedLabel: 'person' | 'vehicle' | 'animal' | 'motion' | 'package' | 'unknown';
+  confidencePct: number;
+  summaryText: string;
+  localOnly: boolean;
+  cloudUploadBlocked: boolean;
+  allowCloudSummary: boolean;
+  capturedAt: string;
+}
+
+/** Batch 04 — D) Hálózat és eszközök (F031–F040) */
+export interface DeviceLifecycleEvent {
+  id: string;
+  deviceId: string;
+  ip: string;
+  mac: string;
+  hostname?: string;
+  transition: 'appeared' | 'online' | 'offline' | 'watched' | 'block_requested' | 'blocked';
+  detail: string;
+  timestamp: string;
+}
+
+export interface WatchedDeviceEntry {
+  id: string;
+  deviceId: string;
+  ip: string;
+  mac: string;
+  label: string;
+  watchStatus: 'under_watch' | 'trusted' | 'block_pending_approval' | 'blocked_via_router';
+  approvalId?: string;
+  routerDeviceId?: string;
+  markedAt: string;
+  notes?: string;
+}
+
+export interface LanSpeedtestTrendRecord {
+  id: string;
+  pingMs: number;
+  downloadMbps: number;
+  uploadMbps: number;
+  source: 'speedtest_cli' | 'curl_probe' | 'simulated_local';
+  trendDirection: 'up' | 'stable' | 'down';
+  checkedAt: string;
+}
+
+export interface InternalServiceCheckTarget {
+  id: string;
+  name: string;
+  host: string;
+  port?: number;
+  checkKind: 'dns' | 'tcp_ping' | 'http_local';
+  status: 'up' | 'down' | 'unknown';
+  latencyMs: number | null;
+  consecutiveFailures: number;
+  lastCheckedAt: string | null;
+  lastError?: string;
+}
+
+export interface RouterAdapterSnapshot {
+  id: string;
+  routerKind: 'openwrt' | 'unifi' | 'mikrotik';
+  routerName: string;
+  routerIp: string;
+  clientsCount: number;
+  clients: Array<{ hostname: string; ip: string; mac: string; rxMbps: number; txMbps: number }>;
+  totalRxMbps: number;
+  totalTxMbps: number;
+  sourceNote: string;
+  fetchedAt: string;
+}
+
+export interface WakeOnLanSchedule {
+  id: string;
+  name: string;
+  mac: string;
+  broadcastIp: string;
+  cronOrTimeHHMM: string;
+  enabled: boolean;
+  machineState: 'awake' | 'sleeping' | 'unknown';
+  lastWokenAt?: string | null;
+}
+
+export interface LanPortAuditRecord {
+  id: string;
+  targetHost: string;
+  scannedPorts: number[];
+  openPorts: Array<{ port: number; service: string; warningNote?: string }>;
+  summary: string;
+  readOnlyAudit: true;
+  scannedAt: string;
+}
+
+export interface DeviceGroupRecord {
+  id: string;
+  name: string;
+  tags: string[];
+  deviceIds: string[];
+  colorToken?: string;
+  createdAt: string;
+}
+
+export interface SnmpMetricSample {
+  id: string;
+  deviceId: string;
+  host: string;
+  cpuPct: number;
+  tempC: number | null;
+  rxKbps: number;
+  txKbps: number;
+  readOnlyVerified: true;
+  oidSource: string;
+  sampledAt: string;
+}
+
+export interface PrinterNasHealthReport {
+  id: string;
+  deviceKind: 'printer' | 'nas';
+  deviceName: string;
+  host: string;
+  status: 'healthy' | 'warning' | 'critical';
+  tonerOrInkPct?: number | null;
+  pageCounter?: number | null;
+  smartHealthOk?: boolean | null;
+  volumes?: Array<{ name: string; usedPct: number; freeGb: number }>;
+  alerts: string[];
+  checkedAt: string;
+}
+
+/** Batch 04 — J) Kommunikáció (F091–F100) */
+export type NotificationSeverity = 'info' | 'warning' | 'critical' | 'emergency';
+export type NotificationTargetChannel = 'telegram' | 'email' | 'matrix' | 'discord' | 'slack' | 'push' | 'digest';
+
+export interface TelegramTopicRoute {
+  id: string;
+  topicName: string;
+  category: 'alerts' | 'reports' | 'approvals' | 'smarthome' | 'custom';
+  messageThreadId: number;
+  chatIdOverride?: string;
+  enabled: boolean;
+}
+
+export interface TelegramQuickButton {
+  id: string;
+  label: string;
+  callbackCommand: string;
+  row: number;
+  enabled: boolean;
+}
+
+export interface ScheduledDailyDigestConfig {
+  enabled: boolean;
+  recipientEmail: string;
+  sendTimeHHMM: string;
+  includeSections: Array<'kanban' | 'health' | 'costs' | 'alerts' | 'smarthome'>;
+  lastSentAt?: string | null;
+  lastStatus?: string;
+}
+
+export interface NotificationQueueItem {
+  id: string;
+  title: string;
+  body: string;
+  severity: NotificationSeverity;
+  targetChannel: NotificationTargetChannel;
+  heldByQuietHours: boolean;
+  dispatched: boolean;
+  dispatchedAt?: string | null;
+  dispatchDetail?: string;
+  createdAt: string;
+}
+
+export interface VoiceToTaskRecord {
+  id: string;
+  source: 'telegram_voice' | 'web_audio' | 'manual_transcript';
+  transcript: string;
+  detectedLanguage: 'hu' | 'en' | 'de' | 'other';
+  extractedTitle: string;
+  createdKanbanId?: string;
+  createdAt: string;
+}
+
+export interface CalendarInviteRecord {
+  id: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  location?: string;
+  attendeeEmail?: string;
+  icsPayload: string;
+  status: 'parsed' | 'draft' | 'sent' | 'blocked_switch';
+  createdAt: string;
+}
+
+export interface ChannelRoutingRule {
+  id: string;
+  name: string;
+  minSeverity: NotificationSeverity;
+  channels: NotificationTargetChannel[];
+  enabled: boolean;
+  bypassQuietHoursOnEmergency: boolean;
+}
+
+/** Batch 05 — G) Fejlesztői eszközök (F061–F070) */
+export interface DevCodeReviewRun {
+  id: string;
+  title: string;
+  targetLabel: string;
+  sandboxStatus: 'docker_no_network' | 'bwrap_sandbox' | 'unavailable';
+  sandboxCode?: string;
+  sandboxError?: string | null;
+  staticFindings: Array<{
+    severity: 'critical' | 'high' | 'medium' | 'low';
+    fileOrLine: string;
+    message: string;
+  }>;
+  aiSummary?: string | null;
+  linesAdded: number;
+  linesRemoved: number;
+  untrustedExternal: true;
+  createdAt: string;
+}
+
+export interface DevTestRunRecord {
+  id: string;
+  command: string;
+  scope: string;
+  passed: boolean;
+  exitCode: number;
+  durationMs: number;
+  outputPreview: string;
+  explanation?: string | null;
+  suggestedFix?: string | null;
+  createdAt: string;
+}
+
+export interface DevLogAnalysisRecord {
+  id: string;
+  sourceKind: 'journalctl' | 'nginx' | 'syslog' | 'custom';
+  totalLines: number;
+  errorCount: number;
+  warningCount: number;
+  anomalies: Array<{
+    kind: 'oom' | '5xx_spike' | 'brute_force' | 'service_crash' | 'latency_spike';
+    severity: 'critical' | 'high' | 'medium';
+    count: number;
+    summary: string;
+  }>;
+  untrustedExternal: true;
+  analyzedAt: string;
+}
+
+export interface DevSecretScanResult {
+  id: string;
+  targetLabel: string;
+  scannedFilesCount: number;
+  findingsCount: number;
+  findings: Array<{
+    file: string;
+    line: number;
+    rule: string;
+    maskedPreview: string;
+    severity: 'critical' | 'high' | 'medium';
+  }>;
+  scannedAt: string;
+}
+
+export interface LocalCiPipeline {
+  id: string;
+  name: string;
+  branch: string;
+  commands: string[];
+  autoOnPush: boolean;
+  enabled: boolean;
+  webhookSecretConfigured: boolean;
+  lastRunAt?: string | null;
+  lastStatus?: 'passed' | 'failed' | 'blocked_host' | 'never';
+  lastOutput?: string;
+  createdAt: string;
+}
+
+/** Batch 05 — K) Napirend és produktivitás (F101–F110) */
+export type GtdBucket = 'inbox' | 'next_actions' | 'waiting_for' | 'someday' | 'project';
+export type GtdRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
+
+export interface GtdTaskItem {
+  id: string;
+  title: string;
+  notes?: string;
+  bucket: GtdBucket;
+  project?: string;
+  priority: 'low' | 'medium' | 'high';
+  dueAt?: string | null;
+  recurrence: GtdRecurrence;
+  status: 'open' | 'done';
+  source: 'ui' | 'telegram' | 'meeting' | 'idea';
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PomodoroTimerSession {
+  id: string;
+  taskTitle: string;
+  project?: string;
+  workMinutes: number;
+  elapsedMinutes: number;
+  status: 'running' | 'completed' | 'aborted';
+  startedAt: string;
+  endedAt?: string | null;
+}
+
+export interface WeeklyReviewSnapshot {
+  id: string;
+  weekStartIso: string;
+  completedTasks: number;
+  totalFocusMinutes: number;
+  activeHabitStreaks: number;
+  upcomingEventsCount: number;
+  top3Priorities: string[];
+  summaryText: string;
+  createdAt: string;
+}
+
+/** Batch 05 — L) Pénzügy (F111–F120, helyi-első, nem tanácsadás) */
+export interface FinanceEntry {
+  id: string;
+  kind: 'expense' | 'income';
+  date: string;
+  merchantOrSource: string;
+  description: string;
+  category: string;
+  amountHuf: number;
+  currency: string;
+  originalAmount?: number;
+  vatRatePct?: number;
+  source: 'manual' | 'csv' | 'receipt_ocr';
+  createdAt: string;
+}
+
+export interface UtilityBillReminder {
+  id: string;
+  title: string;
+  provider: string;
+  category: 'Áram' | 'Gáz' | 'Víz' | 'Internet' | 'Közös költség' | 'Egyéb';
+  amountHuf: number;
+  dueDate: string;
+  recurrence: 'monthly' | 'quarterly' | 'once';
+  paid: boolean;
+  paidAt?: string | null;
+  reminderDaysBefore: number;
+  createdAt: string;
+}
+
+export interface MonthlyBudgetCap {
+  id: string;
+  category: string;
+  monthYYYYMM: string;
+  monthlyLimitHuf: number;
+  warnAtPct: number;
+  createdAt: string;
+}
+
+export interface CurrencyWatchAlert {
+  id: string;
+  pair: string;
+  baseCurrency: 'EUR' | 'USD' | 'CHF' | 'GBP';
+  targetHuf: number;
+  direction: 'below' | 'above';
+  lastRate?: number | null;
+  triggered: boolean;
+  triggeredAt?: string | null;
+  createdAt: string;
+}
+
+export interface ReceiptOcrRecord {
+  id: string;
+  filenameOrLabel: string;
+  merchant: string;
+  date: string;
+  totalHuf: number;
+  vatHuf?: number | null;
+  category: string;
+  lineItems: string[];
+  engine: 'tesseract_local' | 'hu_structured_parser';
+  rawMaskedText: string;
+  localOnly: true;
+  createdAt: string;
+}
+
+export interface TaxReceiptChecklistItem {
+  id: string;
+  taxYear: number;
+  title: string;
+  category: 'SZJA kedvezmény' | 'Egészségpénztár' | 'Nyugdíjpénztár' | 'Vállalkozási költség' | 'Egyéb bizonylat';
+  amountHuf: number;
+  hasDocument: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+/** Batch 06 — M) Egészség és életmód (F121–F130, helyi-első, NEM orvosi tanácsadás) */
+export interface HealthMedicationLogEntry {
+  id: string;
+  reminderId: string;
+  name: string;
+  dosage: string;
+  status: 'taken' | 'skipped';
+  loggedAt: string;
+}
+
+export interface HealthSleepStepRecord {
+  id: string;
+  date: string;
+  steps: number;
+  sleepHours: number;
+  sleepQualityPct: number;
+  restingHrBpm?: number;
+  source: 'apple_csv' | 'google_fit' | 'manual_import';
+  createdAt: string;
+}
+
+export interface HydrationMealEntry {
+  id: string;
+  date: string;
+  kind: 'water' | 'meal';
+  label: string;
+  waterMl: number;
+  caloriesKcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface WorkoutLogItem {
+  id: string;
+  date: string;
+  activityType: 'futás' | 'kerékpár' | 'erősítés' | 'séta' | 'jóga' | 'úszás' | 'egyéb';
+  durationMin: number;
+  distanceKm?: number;
+  caloriesBurned?: number;
+  intensity: 'low' | 'moderate' | 'high';
+  notes?: string;
+  createdAt: string;
+}
+
+export interface HealthRecipeIngredient {
+  name: string;
+  qty: string;
+  unit: string;
+}
+
+export interface HealthRecipeItem {
+  id: string;
+  title: string;
+  prepTimeMin: number;
+  servings: number;
+  tags: string[];
+  ingredients: HealthRecipeIngredient[];
+  steps: string[];
+  createdAt: string;
+}
+
+export interface FridgeInventoryItem {
+  id: string;
+  name: string;
+  qty: string;
+  unit: string;
+  category: 'tejtermék' | 'zöldség-gyümölcs' | 'hús-hal' | 'pékáru' | 'kamra' | 'egyéb';
+  expiresAt: string;
+  opened?: boolean;
+  updatedAt: string;
+}
+
+export interface AirQualityPollenSnapshot {
+  id: string;
+  location: string;
+  aqiEu: number;
+  pm25: number;
+  pm10: number;
+  birchPollen: number;
+  grassPollen: number;
+  ragweedPollen: number;
+  mugwortPollen: number;
+  level: 'good' | 'moderate' | 'poor';
+  warningHu: string;
+  source: string;
+  fetchedAt: string;
+}
+
+export interface WellnessMoodEntry {
+  id: string;
+  date: string;
+  moodScore: 1 | 2 | 3 | 4 | 5;
+  energyScore: 1 | 2 | 3 | 4 | 5;
+  tags: string[];
+  note?: string;
+  nonDiagnostic: true;
+  createdAt: string;
+}
+
+/** Batch 06 — N) Tanulás és tartalom (F131–F140) */
+export interface LanguagePracticeSession {
+  id: string;
+  language: 'en' | 'de' | 'es' | 'fr';
+  cefrLevel: 'A2' | 'B1' | 'B2' | 'C1';
+  scenario: string;
+  turns: Array<{ role: 'user' | 'tutor'; text: string; correction?: string; ts: string }>;
+  updatedAt: string;
+}
+
+export interface ContentSummaryRecord {
+  id: string;
+  url?: string;
+  title: string;
+  kind: 'article' | 'video' | 'text';
+  summaryMarkdown: string;
+  keyTakeaways: string[];
+  untrustedExternal: true;
+  createdAt: string;
+}
+
+export interface ReadingListItem {
+  id: string;
+  title: string;
+  url?: string;
+  kind: 'article' | 'book' | 'video' | 'paper';
+  status: 'to_read' | 'reading' | 'finished';
+  progressPct: number;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface NoteQuizQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface NoteQuizRecord {
+  id: string;
+  title: string;
+  sourceLabel: string;
+  questions: NoteQuizQuestion[];
+  lastScorePct?: number;
+  lastAttemptAt?: string;
+  createdAt: string;
+}
+
+export interface ConceptExplanationRecord {
+  id: string;
+  topic: string;
+  simpleMarkdown: string;
+  expertMarkdown: string;
+  analogies: string[];
+  usedAi: boolean;
+  createdAt: string;
+}
+
+export interface ResearchDossierRecord {
+  id: string;
+  title: string;
+  question: string;
+  sources: Array<{ id: string; label: string; url?: string; excerpt: string; addedAt: string }>;
+  synthesisMarkdown: string;
+  openQuestions: string[];
+  updatedAt: string;
+}
+
+export interface TranslationDraftRecord {
+  id: string;
+  sourceLang: string;
+  targetLang: string;
+  sourceText: string;
+  translatedText: string;
+  appliedGlossaryTerms: string[];
+  usedAi: boolean;
+  createdAt: string;
+}
+
+export interface LearningPlanRecord {
+  id: string;
+  goal: string;
+  targetSkill: string;
+  weeklyHours: number;
+  milestones: Array<{ id: string; week: number; title: string; tasks: string[]; done: boolean }>;
+  createdAt: string;
+}
+
+/** Batch 06 — O) Média és kreatív (F141–F150) */
+export interface VoiceNoteTranscriptRecord {
+  id: string;
+  label: string;
+  engine: string;
+  localOnly: boolean;
+  transcript: string;
+  summaryMarkdown: string;
+  chapters: Array<{ timestamp: string; title: string }>;
+  createdAt: string;
+}
+
+export interface ImageCaptionRecord {
+  id: string;
+  label: string;
+  modelOrEngine: string;
+  altText: string;
+  detailedDescription: string;
+  tags: string[];
+  localOnly: boolean;
+  createdAt: string;
+}
+
+export interface PhotoOrganizeReport {
+  id: string;
+  scannedRoot: string;
+  totalFiles: number;
+  duplicateGroups: Array<{ sha256: string; sizeBytes: number; files: string[] }>;
+  dateBuckets: Record<string, number>;
+  dryRun: boolean;
+  createdAt: string;
+}
+
+export interface PlaylistSuggestionRecord {
+  id: string;
+  mood: string;
+  activity: string;
+  tracks: Array<{ title: string; artist: string; bpmHint: number; reason: string }>;
+  m3uText: string;
+  createdAt: string;
+}
+
+export interface PresentationOutlineRecord {
+  id: string;
+  topic: string;
+  audience: string;
+  slideCount: number;
+  slides: Array<{ index: number; title: string; bullets: string[]; speakerNotes: string }>;
+  markdownMarp: string;
+  createdAt: string;
+}
+
+export interface GreetingCardRecord {
+  id: string;
+  occasion: string;
+  recipient: string;
+  sender: string;
+  message: string;
+  palette: 'warm_gold' | 'emerald_pine' | 'royal_indigo' | 'rose_blush';
+  svgDataUrl: string;
+  createdAt: string;
+}
+
+export interface CreativeWritingDraftRecord {
+  id: string;
+  template: 'blog' | 'newsletter' | 'product_desc' | 'story' | 'formal_letter';
+  topic: string;
+  tone: string;
+  contentMarkdown: string;
+  wordCount: number;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+/** Batch 07 — P) Utazás és helyi (Magyarország, F151–F160) */
+export interface TravelWeatherForecastDay {
+  date: string;
+  minC: number;
+  maxC: number;
+  precipProbPct: number;
+  windKmh: number;
+  summary: string;
+}
+
+export interface TravelWeatherAlertItem {
+  severity: 'info' | 'yellow' | 'orange' | 'red';
+  title: string;
+  message: string;
+}
+
+export interface TravelWeatherAlert {
+  id: string;
+  city: string;
+  lat: number;
+  lon: number;
+  conditionSummary: string;
+  currentTempC: number;
+  forecast7d: TravelWeatherForecastDay[];
+  alerts: TravelWeatherAlertItem[];
+  source: 'open-meteo' | 'offline-cache';
+  fetchedAt: string;
+}
+
+export interface TransitWatchItem {
+  id: string;
+  operator: 'MAV' | 'BKK' | 'Volan';
+  lineOrTrain: string;
+  routeLabel: string;
+  scheduledTime: string;
+  expectedDelayMin: number;
+  status: 'on_time' | 'delayed' | 'canceled' | 'offline_fallback';
+  sourceUrl?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+export interface TravelRouteSuggestion {
+  id: string;
+  origin: string;
+  destination: string;
+  mode: 'car' | 'rail' | 'transit' | 'bike';
+  distanceKm: number;
+  baseMinutes: number;
+  bufferMinutes: number;
+  totalMinutes: number;
+  targetArrivalAt: string;
+  recommendedDepartureAt: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface FuelPriceWatchRecord {
+  id: string;
+  fuel95Huf: number;
+  dieselHuf: number;
+  fuel100Huf?: number;
+  stationLabel: string;
+  source: string;
+  trendDelta95Huf: number;
+  recordedAt: string;
+}
+
+export interface TripPackingChecklistItem {
+  id: string;
+  label: string;
+  category: string;
+  packed: boolean;
+}
+
+export interface TripPackingChecklist {
+  id: string;
+  tripTitle: string;
+  destination: string;
+  departureDate: string;
+  checkInAt?: string;
+  checkInDone: boolean;
+  items: TripPackingChecklistItem[];
+  createdAt: string;
+}
+
+export interface LocalEventItem {
+  id: string;
+  title: string;
+  city: string;
+  startsAt: string;
+  venue: string;
+  category: string;
+  sourceUrl?: string;
+  isPublicSource: boolean;
+  addedToCalendar: boolean;
+  createdAt: string;
+}
+
+export interface TripCostSplitExpense {
+  id: string;
+  payer: string;
+  amount: number;
+  description: string;
+  sharedWith: string[];
+  createdAt: string;
+}
+
+export interface TripCostSplitGroup {
+  id: string;
+  title: string;
+  currency: 'HUF' | 'EUR';
+  participants: string[];
+  expenses: TripCostSplitExpense[];
+  createdAt: string;
+}
+
+/** Batch 07 — Q) Család és otthoni szervezés (F161–F170) */
+export type FamilyMemberRole = 'owner' | 'adult' | 'kid' | 'guest';
+
+export interface FamilyCalendarTask {
+  id: string;
+  title: string;
+  category: 'event' | 'chore' | 'appointment';
+  date: string;
+  timeHHMM?: string;
+  assignedTo: string;
+  rotationGroup?: string[];
+  recurringWeekly?: boolean;
+  visibility: 'all' | 'adults_only' | 'owner_only';
+  done: boolean;
+  createdAt: string;
+}
+
+export interface HomeworkScheduleItem {
+  id: string;
+  studentName: string;
+  subject: string;
+  title: string;
+  weekday: 'Hétfő' | 'Kedd' | 'Szerda' | 'Csütörtök' | 'Péntek' | 'Hétvége';
+  dueDate: string;
+  remindTimeHHMM: string;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface ApplianceMaintenanceLog {
+  id: string;
+  applianceName: string;
+  brandModel?: string;
+  room: string;
+  lastServicedAt: string;
+  intervalDays: number;
+  nextDueAt: string;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface PetCareLogEntry {
+  id: string;
+  petName: string;
+  species: string;
+  entryKind: 'vaccination' | 'feeding' | 'medication' | 'vet' | 'weight';
+  title: string;
+  date: string;
+  nextDueAt?: string;
+  dosageOrAmount?: string;
+  weightKg?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface GiftIdeaEntry {
+  id: string;
+  text: string;
+  bought: boolean;
+}
+
+export interface GiftBirthdayReminder {
+  id: string;
+  personName: string;
+  occasion: 'birthday' | 'nameday' | 'anniversary' | 'holiday';
+  eventDateMMdd: string;
+  nextEventDate: string;
+  budgetHuf?: number;
+  ideas: GiftIdeaEntry[];
+  notes?: string;
+  createdAt: string;
+}
+
+export interface RoomQrInventoryItem {
+  id: string;
+  room: string;
+  itemName: string;
+  category: string;
+  serialOrNotes?: string;
+  estimatedValueHuf?: number;
+  qrCodeId: string;
+  qrSvgDataUrl: string;
+  updatedAt: string;
+}
+
+export interface WarrantyTrackerItem {
+  id: string;
+  productName: string;
+  vendor?: string;
+  purchasedAt: string;
+  expiresAt: string;
+  alertDaysBefore: number;
+  receiptRef?: string;
+  serialNumber?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface HouseholdChecklistRecord {
+  id: string;
+  title: string;
+  kind: 'moving' | 'utility_transfer' | 'seasonal_clean' | 'emergency';
+  items: Array<{ id: string; text: string; done: boolean }>;
+  createdAt: string;
+}
+
+export interface FamilyRoleProfile {
+  id: string;
+  displayName: string;
+  role: FamilyMemberRole;
+  pinRequired: boolean;
+  allowedSections: string[];
+  hideSensitiveFinanceAndDocs: boolean;
+  createdAt: string;
+}
+
+/** Batch 07 — R) Vállalkozás / NovaRent (F171–F180) */
+export interface BusinessQuoteInvoiceLine {
+  description: string;
+  qty: number;
+  unitPriceNetHuf: number;
+  vatRatePct: number;
+}
+
+export interface BusinessQuoteInvoice {
+  id: string;
+  docKind: 'quote' | 'invoice';
+  docNumber: string;
+  clientId?: string;
+  clientName: string;
+  clientAddress?: string;
+  clientTaxId?: string;
+  issueDate: string;
+  dueDate: string;
+  status: 'draft' | 'sent' | 'paid' | 'canceled';
+  currency: 'HUF' | 'EUR';
+  items: BusinessQuoteInvoiceLine[];
+  netTotalHuf: number;
+  vatTotalHuf: number;
+  grossTotalHuf: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface BusinessContractRecord {
+  id: string;
+  title: string;
+  counterparty: string;
+  contractKind: 'rental' | 'service' | 'supplier' | 'nda';
+  startDate: string;
+  endDate: string;
+  noticeDaysBefore: number;
+  autoRenew: boolean;
+  monthlyValueHuf?: number;
+  status: 'active' | 'expiring_soon' | 'renewed' | 'terminated';
+  notes?: string;
+  createdAt: string;
+}
+
+export interface RentalAssetItem {
+  id: string;
+  assetName: string;
+  skuOrSerial: string;
+  category: string;
+  dailyRateHuf: number;
+  depositHuf: number;
+  status: 'available' | 'rented' | 'maintenance';
+  currentRenterName?: string;
+  currentRenterPhone?: string;
+  rentedOutAt?: string;
+  dueReturnAt?: string;
+  paidDepositHuf?: number;
+  totalRentalsCount: number;
+  lastConditionNote?: string;
+  updatedAt: string;
+}
+
+export interface InventoryStockItem {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  minThreshold: number;
+  unitCostHuf?: number;
+  location?: string;
+  updatedAt: string;
+}
+
+export interface SupportReplyDraftRecord {
+  id: string;
+  channel: 'email' | 'chat' | 'phone_note';
+  customerName: string;
+  subject: string;
+  incomingSummary: string;
+  templateKind: 'quote_followup' | 'rental_terms' | 'delay_apology' | 'invoice_reminder' | 'custom';
+  draftText: string;
+  untrustedExternal: true;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+export interface PublicPriceMonitorItem {
+  id: string;
+  label: string;
+  productUrl: string;
+  vendorName: string;
+  targetPriceHuf?: number;
+  lastObservedPriceHuf?: number;
+  lastCurrency: string;
+  robotsAllowed: boolean;
+  robotsCheckedAt?: string;
+  lastStatus: 'ok' | 'robots_blocked' | 'ssrf_blocked' | 'error' | 'pending';
+  lastExcerpt?: string;
+  lastCheckedAt?: string;
+  createdAt: string;
+}
+
+export interface MarketingPostDraftRecord {
+  id: string;
+  campaignTitle: string;
+  platform: 'facebook' | 'instagram' | 'linkedin' | 'web_blog' | 'newsletter';
+  scheduledFor?: string;
+  status: 'draft' | 'scheduled' | 'published';
+  headline: string;
+  bodyText: string;
+  hashtags: string[];
+  usedAi: boolean;
+  createdAt: string;
+}
+
+// ============================================================================
+// Batch 08 Interfaces — S (F181–F190), T (F191–F200), W (F221–F230)
+// ============================================================================
+
+export interface DataColumnProfile {
+  name: string;
+  inferredType: 'number' | 'date' | 'string' | 'boolean';
+  nonEmptyCount: number;
+  nullCount: number;
+  uniqueCount: number;
+  min?: number;
+  max?: number;
+  mean?: number;
+  median?: number;
+  sum?: number;
+  sampleValues: string[];
+}
+
+export interface DataDatasetRecord {
+  id: string;
+  name: string;
+  format: 'csv' | 'tsv' | 'spreadsheetml' | 'json';
+  rowCount: number;
+  columns: string[];
+  profiles: DataColumnProfile[];
+  sampleRows: Array<Record<string, string>>;
+  rawCsv: string;
+  lastQuestion?: string;
+  lastAnswer?: string;
+  cleanedCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DataChartPreset {
+  id: string;
+  title: string;
+  chartType: 'bar' | 'line' | 'area' | 'scatter';
+  datasetId?: string;
+  xLabel: string;
+  yLabel: string;
+  points: Array<{ label: string; value: number; secondary?: number }>;
+  svgBase64: string;
+  createdAt: string;
+}
+
+export interface SqlQueryHistoryItem {
+  id: string;
+  sql: string;
+  readOnly: boolean;
+  blocked: boolean;
+  rowCount: number;
+  columns: string[];
+  previewRows: Array<Record<string, unknown>>;
+  error?: string;
+  durationMs: number;
+  executedAt: string;
+}
+
+export interface ScheduledDataReport {
+  id: string;
+  title: string;
+  sourceKind: 'dataset' | 'sql' | 'kpi';
+  sourceRef: string;
+  format: 'markdown' | 'csv' | 'html';
+  cadence: 'daily' | 'weekly' | 'manual';
+  lastOutput: string;
+  lastRunAt: string;
+  createdAt: string;
+}
+
+export interface DataKpiCard {
+  id: string;
+  title: string;
+  valueText: string;
+  numericValue?: number;
+  unit?: string;
+  deltaText?: string;
+  trend: 'up' | 'down' | 'flat';
+  status: 'nominal' | 'warning' | 'critical';
+  sourceLabel: string;
+  pinnedToToday: boolean;
+  updatedAt: string;
+}
+
+export interface DataConnectorConfig {
+  id: string;
+  name: string;
+  kind: 'rest_json' | 'csv_url';
+  endpointUrl: string;
+  authHeaderName: string;
+  vaultSecretKey: string;
+  hasSecret: boolean;
+  untrustedExternal: true;
+  lastStatus: 'ok' | 'ssrf_blocked' | 'allowlist_blocked' | 'offline_or_error' | 'pending';
+  lastRowCount: number;
+  lastExcerpt?: string;
+  lastSyncedAt?: string;
+  createdAt: string;
+}
+
+export interface PdfJobRecord {
+  id: string;
+  operation: 'build' | 'merge' | 'split' | 'sign_prep';
+  title: string;
+  pageCount: number;
+  sizeBytes: number;
+  sha256: string;
+  signerName?: string;
+  signatureRole?: string;
+  pdfBase64: string;
+  createdAt: string;
+}
+
+export interface DocumentTemplateItem {
+  id: string;
+  name: string;
+  category: 'contract' | 'quote' | 'letter' | 'receipt' | 'custom';
+  bodyMarkdown: string;
+  placeholders: string[];
+  lastRenderedOutput?: string;
+  updatedAt: string;
+}
+
+export interface LetterDraftRecord {
+  id: string;
+  recipient: string;
+  subject: string;
+  tone: 'formal' | 'friendly' | 'concise' | 'assertive';
+  originalText: string;
+  rewrittenText: string;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+export interface DocSummaryDiffRecord {
+  id: string;
+  kind: 'summary' | 'diff';
+  title: string;
+  summaryText: string;
+  addedLines?: number;
+  removedLines?: number;
+  unchangedLines?: number;
+  diffPreview?: Array<{ op: 'equal' | 'add' | 'remove'; text: string }>;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+export interface ArchivedDocumentItem {
+  id: string;
+  title: string;
+  category: string;
+  tags: string[];
+  contentText: string;
+  redactedPreview?: string;
+  sha256: string;
+  archivedAt: string;
+}
+
+export interface BarcodeQrRecord {
+  id: string;
+  kind: 'qr' | 'ean13' | 'code128';
+  payload: string;
+  parsedKind?: string;
+  parsedFields?: Record<string, string>;
+  checksumValid?: boolean;
+  svgBase64: string;
+  createdAt: string;
+}
+
+export interface NoteTemplateItem {
+  id: string;
+  kind: 'meeting' | 'project' | 'journal';
+  title: string;
+  renderedMarkdown: string;
+  createdAt: string;
+}
+
+export interface FolderRuleConfig {
+  id: string;
+  name: string;
+  relativeTargetDir: string;
+  extensions: string[];
+  keywordFilter?: string;
+  destinationSubdir: string;
+  dryRunCount: number;
+  lastMatchedFiles: string[];
+  updatedAt: string;
+}
+
+export type IntegrationKind =
+  | 'home_assistant'
+  | 'mqtt'
+  | 'zigbee2mqtt'
+  | 'caldav_ics'
+  | 'webdav_nextcloud'
+  | 'immich'
+  | 'paperless_ngx'
+  | 'media_server'
+  | 'dns_filter'
+  | 'prometheus_monitoring';
+
+export interface IntegrationEndpointConfig {
+  id: string;
+  kind: IntegrationKind;
+  name: string;
+  baseUrl: string;
+  username?: string;
+  vaultSecretKey: string;
+  hasSecret: boolean;
+  readOnlyDefault: boolean;
+  enabled: boolean;
+  lastStatus: 'connected' | 'offline_fallback' | 'ssrf_blocked' | 'unconfigured';
+  lastCheckedAt?: string;
+  lastNote?: string;
+  updatedAt: string;
+}
+
+export interface MqttTopicMessage {
+  id: string;
+  topic: string;
+  payload: string;
+  qos: 0 | 1 | 2;
+  retained: boolean;
+  untrustedExternal: true;
+  receivedAt: string;
+}
+
+export interface MqttTriggerBinding {
+  id: string;
+  name: string;
+  topicPattern: string;
+  payloadContains?: string;
+  targetRuleName: string;
+  enabled: boolean;
+  triggeredCount: number;
+  lastTriggeredAt?: string;
+}
+
+export interface ZigbeeDeviceItem {
+  id: string;
+  ieeeAddress: string;
+  friendlyName: string;
+  model: string;
+  lqi: number;
+  batteryPct?: number;
+  firmwareVersion?: string;
+  available: boolean;
+  lastSeenAt: string;
+}
+
+export interface CaldavEventRecord {
+  id: string;
+  uid: string;
+  summary: string;
+  startsAt: string;
+  endsAt?: string;
+  location?: string;
+  sourceName: string;
+  untrustedExternal: true;
+}
+
+export interface WebdavFileItem {
+  id: string;
+  path: string;
+  displayName: string;
+  sizeBytes: number;
+  contentType: string;
+  isCollection: boolean;
+  lastModified?: string;
+}
+
+export interface ImmichAssetItem {
+  id: string;
+  fileName: string;
+  albumName: string;
+  smartTags: string[];
+  takenAt: string;
+  city?: string;
+  assetType: 'image' | 'video';
+}
+
+export interface PaperlessDocItem {
+  id: string;
+  title: string;
+  correspondent: string;
+  tags: string[];
+  createdDate: string;
+  ocrExcerpt: string;
+  piiRedactedExcerpt: string;
+  untrustedExternal: true;
+}
+
+export interface MediaServerSession {
+  id: string;
+  serverKind: 'jellyfin' | 'plex';
+  libraryName: string;
+  itemTitle: string;
+  userName: string;
+  state: 'playing' | 'paused' | 'idle';
+  progressPct: number;
+  updatedAt: string;
+}
+
+export interface DnsFilterStats {
+  provider: 'adguard' | 'pihole';
+  totalQueries24h: number;
+  blockedQueries24h: number;
+  blockedPct: number;
+  protectionEnabled: boolean;
+  pausedUntil?: string | null;
+  topBlockedDomains: Array<{ domain: string; count: number }>;
+  updatedAt: string;
+}
+
+export interface MonitoringMetricTarget {
+  id: string;
+  kind: 'prometheus' | 'uptime_kuma' | 'grafana';
+  name: string;
+  endpointUrl: string;
+  status: 'up' | 'degraded' | 'down' | 'offline_fallback';
+  activeAlerts: number;
+  parsedMetrics: Array<{ name: string; labels: string; value: number }>;
+  lastScrapedAt: string;
+}
+
+// ============================================================================
+// Batch 09 Interfaces — X (F231–F240), Y (F241–F250), Z (F251–F260)
+// ============================================================================
+
+/** F236: Agent responsibility / permission matrix */
+export interface AgentResponsibilityPermissions {
+  memoryRead: boolean;
+  memoryWrite: boolean;
+  webSearch: boolean;
+  mcpCall: boolean;
+  hostExec: boolean;
+  externalWrite: boolean;
+  piiAccess: boolean;
+}
+
+/** F231: Reusable Agent Role Template */
+export interface AgentRoleTemplate {
+  id: string;
+  key: string;
+  name: string;
+  roleTitle: string;
+  description: string;
+  defaultSystemPrompt: string;
+  recommendedProvider: ProviderId;
+  toneProfileId?: string;
+  permissions: AgentResponsibilityPermissions;
+  builtIn: boolean;
+  createdAt: string;
+}
+
+/** F232: Preconfigured Agent Team Template */
+export interface AgentTeamTemplate {
+  id: string;
+  name: string;
+  description: string;
+  builtIn: boolean;
+  members: Array<{
+    name: string;
+    roleTemplateKey: string;
+    roleTitle: string;
+    systemPrompt: string;
+    permissions: AgentResponsibilityPermissions;
+  }>;
+  createdAt: string;
+}
+
+/** F233: Structured Agent Debate Mode */
+export interface AgentDebateSession {
+  id: string;
+  topic: string;
+  proAgentId: string;
+  proAgentName: string;
+  contraAgentId: string;
+  contraAgentName: string;
+  judgeAgentId: string;
+  judgeAgentName: string;
+  proArgument: string;
+  contraArgument: string;
+  judgeVerdict: string;
+  winningSide: 'pro' | 'contra' | 'balanced';
+  confidencePct: number;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+/** F234: Agent Tone & Style Profile */
+export interface AgentToneProfile {
+  id: string;
+  name: string;
+  formality: 'casual' | 'balanced' | 'formal';
+  conciseness: 'brief' | 'standard' | 'detailed';
+  styleGuidance: string;
+  builtIn: boolean;
+  createdAt: string;
+}
+
+/** F235: Agent Performance Card */
+export interface AgentPerformanceCard {
+  agentId: string;
+  agentName: string;
+  role: string;
+  active: boolean;
+  totalRuns: number;
+  successRatePct: number;
+  avgLatencyMs: number;
+  dailySpendUsd: number;
+  dailyBudgetUsd: number;
+  benchmarkScore: number | null;
+  lastActiveAt: string | null;
+}
+
+/** F237: Structured Agent Handoff Protocol */
+export interface AgentHandoffProtocolRecord {
+  id: string;
+  fromAgentId: string;
+  fromAgentName: string;
+  toAgentId: string;
+  toAgentName: string;
+  taskTitle: string;
+  objective: string;
+  inputsSummary: string;
+  expectedOutputs: string[];
+  constraints: string[];
+  secretsRedactedCount: number;
+  status: 'handed_off' | 'acknowledged' | 'completed';
+  createdAt: string;
+}
+
+/** F238: Simulated Sandbox Test Run for Agents */
+export interface AgentSandboxTestRun {
+  id: string;
+  agentId: string;
+  agentName: string;
+  scenarioPrompt: string;
+  simulatedOutput: string;
+  policyChecks: Array<{ check: string; passed: boolean; detail: string }>;
+  overallPassed: boolean;
+  durationMs: number;
+  createdAt: string;
+}
+
+/** F239: Secret-stripped Agent Export/Import Bundle */
+export interface SanitizedAgentBundle {
+  format: 'NOVASWARM-AGENT-BUNDLE-V1';
+  exportedAt: string;
+  agent: {
+    name: string;
+    role: string;
+    systemPrompt: string;
+    providerId: ProviderId;
+    modelId: string;
+    webSearchEnabled: boolean;
+    hostExecutionEnabled: boolean;
+    roleTemplateKey?: string;
+    toneProfileId?: string;
+    responsibilityMatrix?: AgentResponsibilityPermissions;
+    allowedMcpIds?: string[];
+  };
+  secretsStripped: true;
+  strippedFields: string[];
+}
+
+/** F240: Community Agent Template Import Record */
+export interface CommunityAgentImportRecord {
+  id: string;
+  sourceUrl: string;
+  whitelisted: boolean;
+  status: 'imported' | 'blocked_untrusted' | 'blocked_ssrf' | 'error';
+  importedTemplateName?: string;
+  note: string;
+  checkedAt: string;
+}
+
+/** F241: Personal Data Inventory Item */
+export interface DataInventoryEntry {
+  category: string;
+  storePathOrSource: string;
+  recordCount: number;
+  estimatedBytes: number;
+  containsPii: boolean;
+  encryptedAtRest: boolean;
+  retentionPolicyNote: string;
+}
+
+/** F242: Right-to-be-Forgotten Wipe Record */
+export interface PrivacyForgetRun {
+  id: string;
+  subjectQuery: string;
+  dryRun: boolean;
+  matchedMemories: number;
+  matchedFacts: number;
+  matchedCrmOrContacts: number;
+  matchedArchivedDocs: number;
+  removedTotal: number;
+  auditChainPreserved: true;
+  auditChainValidAfter: boolean;
+  executedAt: string;
+}
+
+/** F243: Inbound PII Detection Result */
+export interface InboundPiiScanResult {
+  hasPii: boolean;
+  totalRedacted: number;
+  findings: Array<{ kind: string; count: number }>;
+  maskedText: string;
+}
+
+/** F244: Data Retention Policy Rule */
+export interface PrivacyRetentionRule {
+  id: string;
+  category: 'messages' | 'routed_calls' | 'archived_docs' | 'memories_low_salience' | 'access_logs';
+  label: string;
+  maxAgeDays: number;
+  enabled: boolean;
+  lastAppliedAt?: string | null;
+  lastPurgedCount?: number;
+}
+
+/** F245: Personal Data Access Log Entry */
+export interface PrivacyAccessLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  dataCategory: string;
+  action: 'read' | 'export' | 'mask' | 'forget' | 'decrypt' | 'outbound_check';
+  summary: string;
+  localOnlyEnforced: boolean;
+}
+
+/** F246: Outbound Data Egress Audit Item */
+export interface OutboundDataAuditItem {
+  targetType: 'llm_provider' | 'connector' | 'webhook';
+  name: string;
+  providerOrHost: string;
+  dataScope: string;
+  piiProtectionMode: 'blocked_local_only' | 'masked_before_send' | 'standard';
+  recentCallsCount: number;
+  estimatedBytesSent: number;
+}
+
+/** F248: Vault Encrypted Folder / Volume */
+export interface VaultEncryptedFolder {
+  id: string;
+  name: string;
+  description: string;
+  cipherAlgorithm: 'aes-256-gcm';
+  saltHex: string;
+  ivHex: string;
+  authTagHex: string;
+  ciphertextBase64: string;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** F249: Password-Protected Export Record */
+export interface PasswordProtectedExportRecord {
+  id: string;
+  label: string;
+  includedScopes: string[];
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+}
+
+/** F251: Habit-to-Rule Automation Suggestion */
+export interface HabitRuleSuggestion {
+  id: string;
+  patternTitle: string;
+  observedTrigger: string;
+  occurrencesCount: number;
+  proposedCondition: string;
+  proposedAction: string;
+  confidencePct: number;
+  status: 'pending' | 'accepted' | 'dismissed';
+  createdRuleId?: string;
+  createdAt: string;
+}
+
+/** F252: Self-Healing Rule Diagnostic Proposal */
+export interface SelfHealingRuleProposal {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  detectedIssue: string;
+  proposedFixSummary: string;
+  patchPreview: {
+    actionTarget?: string;
+    thresholdValue?: number;
+    maxRunsPerHour?: number;
+    enabled?: boolean;
+  };
+  status: 'open' | 'applied' | 'dismissed';
+  createdAt: string;
+  appliedAt?: string;
+}
+
+/** F253: Experiment Mode A/B Variant Run */
+export interface AutonomyExperimentRun {
+  id: string;
+  name: string;
+  taskPrompt: string;
+  variantA: { label: string; modelOrPrompt: string; latencyMs: number; score: number; outputExcerpt: string };
+  variantB: { label: string; modelOrPrompt: string; latencyMs: number; score: number; outputExcerpt: string };
+  winner: 'A' | 'B' | 'tie';
+  rationale: string;
+  usedAi: boolean;
+  createdAt: string;
+}
+
+/** F254: Action Plan Preview Before Heavy Operations */
+export interface ActionPlanPreview {
+  id: string;
+  operationTitle: string;
+  scope: string;
+  steps: Array<{ order: number; action: string; reversible: boolean; risk: 'low' | 'medium' | 'high' }>;
+  estimatedDurationSec: number;
+  estimatedCostUsd: number;
+  overallRisk: 'low' | 'medium' | 'high';
+  approvedToExecute: boolean;
+  createdAt: string;
+}
+
+/** F255: Risk-Based Post-Action Alert in Full Autonomy Mode */
+export interface RiskPostActionAlert {
+  id: string;
+  actionSummary: string;
+  riskLevel: 'medium' | 'high' | 'critical';
+  autonomyModeAtExecution: 'safe' | 'autonomous' | 'full';
+  executionDecision: 'pre_approval_required' | 'executed_with_post_alert';
+  acknowledged: boolean;
+  createdAt: string;
+}
+
+/** F256: Daily "Mit tanultál?" Digest */
+export interface DailyLessonLearned {
+  id: string;
+  date: string;
+  headline: string;
+  lessons: string[];
+  mistakesAvoided: string[];
+  verifiedWinsCount: number;
+  createdAt: string;
+}
+
+/** F257: Long-Running Task Checkpoint & Resume */
+export interface TaskCheckpointRecord {
+  id: string;
+  taskName: string;
+  currentStepIndex: number;
+  totalSteps: number;
+  steps: string[];
+  statePayloadJson: string;
+  status: 'paused_checkpoint' | 'resumed' | 'completed';
+  resumedCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** F258: Resource-Aware Scheduling Gate Decision */
+export interface ResourceScheduleDecision {
+  id: string;
+  jobName: string;
+  estimatedRamMb: number;
+  cpuLoadPct: number;
+  freeRamMb: number;
+  temperatureCelsius: number | null;
+  decision: 'run_now' | 'defer';
+  reason: string;
+  evaluatedAt: string;
+}
+
+/** F259: Cost-Efficiency Autopilot Recommendation */
+export interface CostEfficiencyAdvice {
+  id: string;
+  taskCategory: string;
+  currentModel: string;
+  recommendedModel: string;
+  simpleCallsDetected: number;
+  estimatedDailySavingsUsd: number;
+  rationale: string;
+  status: 'open' | 'applied' | 'dismissed';
+  createdAt: string;
+}
+
+/* ============================================================================
+ * Batch 10: AA (F261–F270), AB (F271–F280), AD (F291–F300)
+ * ============================================================================ */
+
+/** F261–F263, F268–F270: Local Voice & Speech Profile + Commands */
+export interface VoiceSpeechProfile {
+  wakeWordEnabled: boolean;
+  wakeWordPhrase: string;
+  ttsEnabled: boolean;
+  ttsHostSpeakerEnabled: boolean;
+  continuousVoiceMode: boolean;
+  piperTtsBinary: string;
+  speed: number;
+  pitch: number;
+  voiceName: string;
+  nightQuietEnabled: boolean;
+  nightQuietStart: string;
+  nightQuietEnd: string;
+  actionFeedbackEnabled: boolean;
+  smartHomeWriteEnabled: boolean;
+}
+
+/** F264: Voice Command for Smart Home */
+export interface VoiceCommandRecord {
+  id: string;
+  transcript: string;
+  wakeWordMatched: boolean;
+  intent: 'smart_home_toggle' | 'smart_home_scene' | 'daily_summary' | 'status_query' | 'unknown';
+  targetDeviceOrScene: string | null;
+  actionTaken: string;
+  dryRun: boolean;
+  suppressedByQuietHours: boolean;
+  spokenReply: string;
+  createdAt: string;
+}
+
+/** F265: Spoken Daily Summary */
+export interface VoiceDailySummaryRecord {
+  id: string;
+  headline: string;
+  spokenText: string;
+  durationEstimateSec: number;
+  suppressedByQuietHours: boolean;
+  hostSpeakerPlayed: boolean;
+  engine: string;
+  createdAt: string;
+}
+
+/** F266: Browser Conversation Turn & Mic Constraints Status */
+export interface VoiceConversationTurn {
+  id: string;
+  userTranscript: string;
+  assistantReply: string;
+  source: 'browser_mic' | 'text_fallback' | 'offline_whisper';
+  engine: string;
+  createdAt: string;
+}
+
+/** F270: Voice Action Feedback Event */
+export interface VoiceFeedbackEvent {
+  id: string;
+  actionLabel: string;
+  cueKind: 'confirm' | 'warning' | 'complete' | 'emergency';
+  spokenText: string;
+  suppressedByQuietMode: boolean;
+  hostSpeakerEngine: string;
+  createdAt: string;
+}
+
+/** F271 & F278: Expiring Temporary Share Link with QR + Optional Passcode */
+export interface ExpiringShareLink {
+  id: string;
+  token: string;
+  kind: 'workspace_file' | 'text_snippet' | 'report_bundle';
+  label: string;
+  relativePath?: string;
+  textContent?: string;
+  shareUrl: string;
+  qrSvgDataUri: string;
+  hasPassword: boolean;
+  maxDownloads: number;
+  downloadsUsed: number;
+  expiresAt: string;
+  revoked: boolean;
+  createdAt: string;
+}
+
+/** F273: Syncthing Integration Status */
+export interface SyncthingFolderStatus {
+  id: string;
+  folderId: string;
+  label: string;
+  localPath: string;
+  syncState: 'idle' | 'syncing' | 'paused' | 'offline_fallback';
+  completionPct: number;
+  lastSyncedAt: string;
+}
+
+/** F274: Download Manager Job */
+export interface DownloadJobRecord {
+  id: string;
+  url: string;
+  targetRelativeDir: string;
+  savedRelativePath: string | null;
+  fileName: string;
+  bytesDownloaded: number;
+  sha256: string | null;
+  status: 'completed' | 'blocked_ssrf' | 'blocked_size' | 'failed';
+  detail: string;
+  createdAt: string;
+}
+
+/** F275: Workspace File Search Result */
+export interface WorkspaceFileSearchHit {
+  relativePath: string;
+  sizeBytes: number;
+  matchedBy: 'name' | 'content' | 'both';
+  snippet?: string;
+}
+
+/** F276: SHA-256 Duplicate File Scan */
+export interface DuplicateFileScanResult {
+  scannedRoot: string;
+  totalFilesScanned: number;
+  duplicateGroups: Array<{
+    sha256: string;
+    sizeBytes: number;
+    reclaimableBytes: number;
+    files: string[];
+  }>;
+  dryRun: boolean;
+  scannedAt: string;
+}
+
+/** F277: Folder Watcher Rule */
+export interface FolderWatchRule {
+  id: string;
+  name: string;
+  watchRelativeDir: string;
+  filenameGlob: string;
+  actionKind: 'notify' | 'tag_memory' | 'auto_summarize' | 'quarantine_check';
+  enabled: boolean;
+  matchesCount: number;
+  lastTriggeredFile?: string;
+  lastTriggeredAt?: string;
+  createdAt: string;
+}
+
+/** F279: Image Upload Processing Result */
+export interface ImageProcessResult {
+  id: string;
+  fileName: string;
+  format: 'png' | 'jpeg' | 'svg' | 'webp' | 'unknown';
+  width: number | null;
+  height: number | null;
+  originalBytes: number;
+  processedBytes: number;
+  exifMetadataStripped: boolean;
+  captionSummary: string;
+  savedRelativePath: string | null;
+  createdAt: string;
+}
+
+/** F280: Downloadable Report Bundle */
+export interface ReportBundleRecord {
+  id: string;
+  title: string;
+  format: 'markdown' | 'json' | 'html';
+  sectionsIncluded: string[];
+  sizeBytes: number;
+  sha256: string;
+  fileName: string;
+  previewContent: string;
+  createdAt: string;
+}
+
+/** F291: Feature Self-Test Registry Entry (F001–F300) */
+export interface FeatureTestRegistryItem {
+  featureId: string;
+  category: string;
+  title: string;
+  status: 'kesz' | 'reszleges' | 'nincs';
+  testId: string;
+  testFile: string;
+  implementationRefs: string[];
+}
+
+/** F292: Chaos Test Run */
+export interface ChaosTestRunResult {
+  id: string;
+  faultKind: 'network_outage' | 'api_key_exhaustion' | 'model_failover' | 'all';
+  passedScenarios: number;
+  totalScenarios: number;
+  scenarios: Array<{
+    name: string;
+    injectedFault: string;
+    expectedRecovery: string;
+    observedOutcome: string;
+    passed: boolean;
+  }>;
+  createdAt: string;
+}
+
+/** F293: Pi & Host Load Benchmark */
+export interface PiBenchmarkRunResult {
+  id: string;
+  profileLabel: string;
+  ramTotalMb: number;
+  piLowRamMode: boolean;
+  cpuOpsPerSec: number;
+  sha256ThroughputMbSec: number;
+  stateLookupMicros: number;
+  eventBusRoundtripMicros: number;
+  durationMs: number;
+  passedBudgetGate: boolean;
+  createdAt: string;
+}
+
+/** F294: UI Regression Snapshot Check */
+export interface UiSnapshotCheckResult {
+  id: string;
+  manifestCount: number;
+  componentsCount: number;
+  maxClickDepth: number;
+  localePhraseCount: number;
+  unregisteredComponents: string[];
+  xssUnsafeMatches: string[];
+  passed: boolean;
+  createdAt: string;
+}
+
+/** F295: Security CI Suite Report */
+export interface SecurityCiReport {
+  id: string;
+  passedChecks: number;
+  totalChecks: number;
+  auditChainValid: boolean;
+  checks: Array<{
+    name: string;
+    category: 'ssrf' | 'traversal' | 'injection' | 'pii' | 'tamper' | 'audit';
+    passed: boolean;
+    detail: string;
+  }>;
+  createdAt: string;
+}
+
+/** F297: Non-Destructive Upgrade Simulation */
+export interface UpgradeSimResult {
+  id: string;
+  sourceSchemaVersion: number;
+  targetSchemaVersion: number;
+  preservedEntitiesCount: number;
+  migrationsCheckedCount: number;
+  ok: boolean;
+  notes: string[];
+  createdAt: string;
+}
+
+/** F298: Installer Test Matrix */
+export interface InstallerMatrixResult {
+  id: string;
+  passedCells: number;
+  totalCells: number;
+  cells: Array<{
+    authMode: 'with_password' | 'passwordless_lan';
+    archProfile: 'raspberry_pi_2gb_arm64' | 'x64_linux_server';
+    port: number;
+    passed: boolean;
+    checksSummary: string;
+  }>;
+  createdAt: string;
+}
+
+/** F299: Documentation Command Verifier */
+export interface DocVerifyResult {
+  id: string;
+  checkedCommandsCount: number;
+  validCommandsCount: number;
+  missingCommands: string[];
+  items: Array<{
+    command: string;
+    sourceDoc: string;
+    verified: boolean;
+    detail: string;
+  }>;
+  passed: boolean;
+  createdAt: string;
+}
+
+/** F300: Change-Impact Analyzer */
+export interface ChangeImpactResult {
+  id: string;
+  changedFiles: string[];
+  impactedTests: string[];
+  impactedFeatureIds: string[];
+  impactedModules: string[];
+  recommendation: string;
+  createdAt: string;
+}
+
+// ============================================================
+// Kvíz Stúdió (TikTok Live kvíz és interaktív stream motor) — QZ-001+
+// ============================================================
+
+export type QuizStatePhase =
+  | 'IDLE'
+  | 'CONNECTING'
+  | 'DEMO'
+  | 'ROUND_INTRO'
+  | 'QUESTION'
+  | 'EVALUATE'
+  | 'LEADERBOARD'
+  | 'TOPIC_VOTE'
+  | 'GENERATING'
+  | 'PAUSED';
+
+export type QuizQuestionType = 'multiple_choice' | 'true_false' | 'fill_in';
+
+export type QuizOverlayQuality = 'lite' | 'normal' | 'premium';
+
+export type QuizPowerUpEffect = 'multiplier_2x' | 'multiplier_3x' | 'fifty_fifty' | 'skip_bomb';
+
+export type QuizPowerUpExpiryMode = 'questions' | 'seconds';
+
+export interface QuizQuestion {
+  id: string;
+  topic: string;
+  type: QuizQuestionType;
+  text: string;
+  /** For multiple_choice: 4 options (A–D). For true_false: ['Igaz', 'Hamis']. For fill_in: []. */
+  options: string[];
+  /** Canonical answer: 'A'|'B'|'C'|'D' for MC, 'Igaz'|'Hamis' for TF, or exact text for fill_in */
+  correctAnswer: string;
+  explanation?: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  source: 'ai' | 'local_bank' | 'manual';
+  createdAt: string;
+}
+
+export interface QuizPowerUpRule {
+  id: string;
+  /** TikTok gift ID (optional exact match) */
+  giftId?: string;
+  /** Case-insensitive gift name substring match */
+  giftName: string;
+  effect: QuizPowerUpEffect;
+  expiryMode: QuizPowerUpExpiryMode;
+  expiryValue: number;
+  bonusPointsToSender: number;
+  labelHu: string;
+  enabled: boolean;
+}
+
+export interface QuizActivePowerUp {
+  id: string;
+  ruleId: string;
+  effect: QuizPowerUpEffect;
+  labelHu: string;
+  triggeredByUsername: string;
+  remainingQuestions: number | null;
+  expiresAtMs: number | null;
+  activatedAtMs: number;
+  isDemo: boolean;
+}
+
+export interface QuizViewerRecord {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  score: number;
+  correctCount: number;
+  answeredCount: number;
+  totalGiftCoins: number;
+  dailyGiftCoins: number;
+  lastGiftDay: string | null;
+  banned: boolean;
+  isDemo: boolean;
+  lastSeenAt: string;
+}
+
+export interface QuizGiftEvent {
+  id: string;
+  userId: string;
+  username: string;
+  giftId: string;
+  giftName: string;
+  repeatCount: number;
+  streakId?: string;
+  coins: number;
+  effectApplied?: QuizPowerUpEffect | null;
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface QuizTopicOption {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
+
+export interface QuizEventLogEntry {
+  id: string;
+  level: 'info' | 'warn' | 'error';
+  category: 'state' | 'tiktok' | 'quiz' | 'gift' | 'ai' | 'tts' | 'streamer' | 'moderation' | 'privacy';
+  message: string;
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface QuizStudioConfig {
+  tiktokUsername: string;
+  demoMode: boolean;
+  questionDurationSec: number;
+  evaluateDurationSec: number;
+  leaderboardDurationSec: number;
+  topicVoteDurationSec: number;
+  roundIntroDurationSec: number;
+  questionsPerRound: number;
+  overlayQuality: QuizOverlayQuality;
+  overlayResolution: '1080x1920' | '720x1280';
+  overlayToken: string;
+  promptTemplate: string;
+  allowFreeTextTopicSuggestions: boolean;
+  retentionDays: number;
+  ttsProvider: 'local' | 'edge_tts_optional' | 'off';
+  edgeTtsVoice: 'hu-HU-NoemiNeural' | 'hu-HU-TamasNeural';
+  sfxEnabled: boolean;
+  rtmpUrlConfigured: boolean;
+  rtmpKeyMasked: string;
+  powerUpPreset: 'balanced' | 'turbo' | 'chill';
+  powerUpRules: QuizPowerUpRule[];
+  topics: QuizTopicOption[];
+  streamerQualityMode: 'auto' | 'v4l2m2m' | 'x264_ultrafast';
+  thermalStopCelsius: number;
+  reloadChromiumEveryRounds: number;
+}
+
+export interface QuizStreamerTelemetry {
+  running: boolean;
+  pid: number | null;
+  backend: 'native_xvfb' | 'docker' | 'simulated' | 'none';
+  fps: number;
+  bitrateKbps: number;
+  droppedFrames: number;
+  cpuPct: number;
+  ramMb: number;
+  hostRamTotalMb: number;
+  lowRamWarning: boolean;
+  tempCelsius: number | null;
+  uptimeSec: number;
+  restartCount: number;
+  circuitBreakerOpen: boolean;
+  lastError: string | null;
+  encoder: string;
+  ollamaUnloadedForStream: boolean;
+}
+
+export interface QuizOverlaySnapshot {
+  phase: QuizStatePhase;
+  isDemo: boolean;
+  roundNumber: number;
+  topic: string;
+  questionIndex: number;
+  questionsPerRound: number;
+  question: {
+    id: string;
+    type: QuizQuestionType;
+    text: string;
+    options: string[];
+    hiddenOptions: string[];
+    correctAnswer: string | null;
+    explanation: string | null;
+  } | null;
+  phaseEndsAtMs: number;
+  remainingSec: number;
+  activeMultiplier: 1 | 2 | 3;
+  activePowerUps: Array<{
+    effect: QuizPowerUpEffect;
+    labelHu: string;
+    triggeredByUsername: string;
+    remainingQuestions: number | null;
+    remainingSec: number | null;
+  }>;
+  topPlayers: Array<{
+    rank: number;
+    userId: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+    score: number;
+    correctCount: number;
+    multiplierBadge: string | null;
+  }>;
+  topDonorsDaily: Array<{
+    rank: number;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+    coins: number;
+  }>;
+  topDonorsAllTime: Array<{
+    rank: number;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+    coins: number;
+  }>;
+  giftBonuses: Array<{
+    giftName: string;
+    labelHu: string;
+    effect: QuizPowerUpEffect;
+  }>;
+  topicVoteOptions: Array<{
+    slot: number;
+    name: string;
+    votes: number;
+  }>;
+  lastToast: {
+    id: string;
+    text: string;
+    kind: 'powerup' | 'correct' | 'info' | 'skip';
+    atMs: number;
+  } | null;
+  quality: QuizOverlayQuality;
+  resolution: '1080x1920' | '720x1280';
+  answerCountCurrentQuestion: number;
+  updatedAtMs: number;
+}
+
+export interface QuizAdminStatus {
+  enabled: boolean;
+  config: QuizStudioConfig;
+  phase: QuizStatePhase;
+  isDemo: boolean;
+  connected: boolean;
+  reconnectAttempt: number;
+  roundNumber: number;
+  currentTopic: string;
+  questionIndex: number;
+  questionsPerRound: number;
+  prefetchedTopic: string | null;
+  prefetchedCount: number;
+  viewerCount: number;
+  realStats: {
+    players: number;
+    gifts: number;
+    totalCoins: number;
+    rounds: number;
+  };
+  demoStats: {
+    players: number;
+    gifts: number;
+    totalCoins: number;
+    rounds: number;
+  };
+  localBankCount: number;
+  streamer: QuizStreamerTelemetry;
+  resourceEstimate: {
+    moduleRamMb: number;
+    moduleCpuPct: number;
+    moduleDiskMb: number;
+    streamerExtraRamMb: number;
+    hostRamTotalMb: number;
+    recommendMinRamMb: number;
+    lowRamPiWarning: boolean;
+  };
+  overlay: QuizOverlaySnapshot;
+  recentEvents: QuizEventLogEntry[];
+  bannedUsers: string[];
+  activePowerUps: QuizActivePowerUp[];
+  routerStatus: {
+    lastModel: string | null;
+    lastProvider: string | null;
+    lastSource: 'ai' | 'local_bank' | 'manual' | null;
+    lastError: string | null;
+  };
+}
+
+
 
 

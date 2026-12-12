@@ -6,7 +6,15 @@ import { addPersistentMemoryAsync, searchMemories } from '../memory/vectorStore'
 import { appendAuditLog, getState } from '../state/store';
 import { cleanHtmlToMarkdown } from '../web/searchAndBrowser';
 
-const RAG_DOCS_DIR = path.join(process.cwd(), 'rag-docs');
+function getRagDocsDir(): string {
+  const dataDir = process.env.NOVASWARM_DATA_DIR?.trim();
+  return dataDir ? path.join(dataDir, 'rag-docs') : path.join(process.cwd(), 'rag-docs');
+}
+
+function getVaultBaseDir(): string {
+  const dataDir = process.env.NOVASWARM_DATA_DIR?.trim();
+  return dataDir ? path.join(dataDir, 'memory-vault') : path.join(process.cwd(), 'memory-vault');
+}
 
 /**
  * Pure Node.js PDF text extractor (no native C++ dependencies):
@@ -68,6 +76,73 @@ export function extractTextFromPdfBuffer(buf: Buffer): string {
     .slice(0, 12000);
 }
 
+/**
+ * F011: Pure Node.js DOCX (OpenXML ZIP + word/document.xml) text extractor
+ */
+export function extractTextFromDocxBuffer(buf: Buffer): string {
+  // Locate End of Central Directory (0x06054b50)
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, buf.length - 65558);
+  for (let i = buf.length - 22; i >= minOffset; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+
+  let xmlText = '';
+  if (eocdOffset !== -1) {
+    const cdSize = buf.readUInt32LE(eocdOffset + 12);
+    const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+    let pos = cdOffset;
+    const end = Math.min(buf.length, cdOffset + cdSize);
+
+    while (pos + 46 <= end && buf.readUInt32LE(pos) === 0x02014b50) {
+      const method = buf.readUInt16LE(pos + 10);
+      const compSize = buf.readUInt32LE(pos + 20);
+      const nameLen = buf.readUInt16LE(pos + 28);
+      const extraLen = buf.readUInt16LE(pos + 30);
+      const commentLen = buf.readUInt16LE(pos + 32);
+      const localHeaderOffset = buf.readUInt32LE(pos + 42);
+      const fileName = buf.toString('utf8', pos + 46, pos + 46 + nameLen);
+
+      if (fileName === 'word/document.xml' && localHeaderOffset + 30 <= buf.length) {
+        const lNameLen = buf.readUInt16LE(localHeaderOffset + 26);
+        const lExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
+        const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+        const compressed = buf.subarray(dataStart, dataStart + compSize);
+        if (method === 0) {
+          xmlText = compressed.toString('utf8');
+        } else if (method === 8) {
+          xmlText = zlib.inflateRawSync(compressed).toString('utf8');
+        }
+        break;
+      }
+
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+  }
+
+  if (!xmlText) {
+    return '';
+  }
+
+  return xmlText
+    .replace(/<\/w:p>/gi, '\n')
+    .replace(/<\/w:tr>/gi, '\n')
+    .replace(/<w:tab\b[^>]*\/>/gi, '\t')
+    .replace(/<w:br\b[^>]*\/>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export function chunkText(text: string, maxChars = 750, overlap = 100): string[] {
   const clean = text.replace(/\r\n/g, '\n').trim();
   if (!clean) return [];
@@ -118,12 +193,13 @@ export async function ingestDocumentToRag(params: {
   dataBase64: string;
   tags?: string[];
 }): Promise<{ filename: string; chunksCreated: number; memoryIds: string[]; preview: string }> {
-  if (!fs.existsSync(RAG_DOCS_DIR)) {
-    fs.mkdirSync(RAG_DOCS_DIR, { recursive: true });
+  const ragDocsDir = getRagDocsDir();
+  if (!fs.existsSync(ragDocsDir)) {
+    fs.mkdirSync(ragDocsDir, { recursive: true });
   }
   const safeName = path.basename(params.filename).replace(/[^a-zA-Z0-9._-]/g, '_') || `doc-${Date.now()}.txt`;
   const buf = Buffer.from(params.dataBase64, 'base64');
-  fs.writeFileSync(path.join(RAG_DOCS_DIR, safeName), buf);
+  fs.writeFileSync(path.join(ragDocsDir, safeName), buf);
 
   const lower = safeName.toLowerCase();
   const isCodeFile = /\.(ts|tsx|js|jsx|mjs|cjs|py|sh|yaml|yml|go|rs|sql)$/i.test(lower);
@@ -131,6 +207,11 @@ export async function ingestDocumentToRag(params: {
   let extractedText = '';
   if (lower.endsWith('.pdf') || params.mimeType === 'application/pdf') {
     extractedText = extractTextFromPdfBuffer(buf);
+  } else if (
+    lower.endsWith('.docx') ||
+    params.mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    extractedText = extractTextFromDocxBuffer(buf);
   } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
     extractedText = cleanHtmlToMarkdown(buf.toString('utf8')).text;
   } else if (isCsvFile) {
@@ -151,6 +232,7 @@ export async function ingestDocumentToRag(params: {
       links: ['Helyi RAG Tudástár', safeName],
       importanceScore: 0.85,
       tier: 'hot',
+      vaultBaseDir: process.env.NOVASWARM_DATA_DIR ? getVaultBaseDir() : undefined,
     });
     memoryIds.push(entry.id);
   }
@@ -172,11 +254,12 @@ export async function ingestDocumentToRag(params: {
 }
 
 export function listRagDocuments(): Array<{ name: string; sizeBytes: number; updatedAt: string }> {
-  if (!fs.existsSync(RAG_DOCS_DIR)) return [];
+  const ragDocsDir = getRagDocsDir();
+  if (!fs.existsSync(ragDocsDir)) return [];
   return fs
-    .readdirSync(RAG_DOCS_DIR)
+    .readdirSync(ragDocsDir)
     .map((name) => {
-      const st = fs.statSync(path.join(RAG_DOCS_DIR, name));
+      const st = fs.statSync(path.join(ragDocsDir, name));
       return { name, sizeBytes: st.size, updatedAt: st.mtime.toISOString() };
     })
     .filter((x) => x.sizeBytes >= 0);
@@ -229,8 +312,8 @@ export function searchOfflineKnowledgePack(query: string): {
       if (localDocHits.length >= 8) break;
     }
   };
-  scanDir(RAG_DOCS_DIR);
-  scanDir(path.join(process.cwd(), 'memory-vault'));
+  scanDir(getRagDocsDir());
+  scanDir(getVaultBaseDir());
 
   let manPageExcerpt: string | null = null;
   if (tokens.length > 0 && /^[a-z0-9._-]+$/i.test(tokens[0])) {
@@ -256,7 +339,7 @@ export function getOfflinePackStats(): {
   memoryCount: number;
   vaultFilesCount: number;
 } {
-  const vaultDir = path.join(process.cwd(), 'memory-vault');
+  const vaultDir = getVaultBaseDir();
   let vaultFilesCount = 0;
   if (fs.existsSync(vaultDir)) {
     const walk = (d: string) => {
