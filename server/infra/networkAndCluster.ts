@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "networkAndCluster" });
+
 import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
@@ -239,11 +243,11 @@ export async function runNetworkSpeedtest(): Promise<{
   const endpoint = 'https://speed.cloudflare.com/__down?bytes=500000';
   try {
     const pingT0 = Date.now();
-    await fetch('https://1.1.1.1/cdn-cgi/trace', { signal: AbortSignal.timeout(4000) });
+    await __sf('https://1.1.1.1/cdn-cgi/trace', { signal: AbortSignal.timeout(4000) });
     const pingMs = Date.now() - pingT0;
 
     const dlT0 = Date.now();
-    const res = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
+    const res = await __sf(endpoint, { signal: AbortSignal.timeout(8000) });
     const buf = await res.arrayBuffer();
     const elapsedSec = Math.max(0.01, (Date.now() - dlT0) / 1000);
     const downloadMbps = Number((((buf.byteLength * 8) / elapsedSec) / 1_000_000).toFixed(2));
@@ -302,7 +306,7 @@ export async function inspectDomainOsint(domainInput: string): Promise<{
 
   const httpHeaders: Record<string, string> = {};
   try {
-    const res = await fetch(`https://${domain}`, { method: 'HEAD', signal: AbortSignal.timeout(4000) });
+    const res = await __sf(`https://${domain}`, { method: 'HEAD', signal: AbortSignal.timeout(4000) });
     for (const k of ['server', 'strict-transport-security', 'x-frame-options', 'content-security-policy']) {
       const val = res.headers.get(k);
       if (val) httpHeaders[k] = val;
@@ -343,7 +347,7 @@ export async function pingClusterNodes(): Promise<ClusterNode[]> {
         const maxModel = Math.max(0, ...probe.models.map((m) => m.size || 0));
         if (maxModel > 0) gpuVramMb = Math.round(maxModel / (1024 * 1024));
       } else {
-        const res = await fetch(`${n.url}/healthz`, { signal: AbortSignal.timeout(3500) });
+        const res = await __sf(`${n.url}/healthz`, { signal: AbortSignal.timeout(3500) });
         ok = res.ok;
       }
       const latencyMs = Date.now() - t0;

@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "bridge" });
+
 import crypto from 'node:crypto';
 import type { FederationPeer } from '../../shared/types';
 import { handleUserTurn } from '../agents/engine';
@@ -97,7 +101,7 @@ export async function pingFederationPeer(id: string): Promise<FederationPeer | n
   }
   const token = getFederationPeerToken(peer.id);
   try {
-    const res = await fetch(`${peer.baseUrl}/api/federation/manifest`, {
+    const res = await __sf(`${peer.baseUrl}/api/federation/manifest`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       signal: AbortSignal.timeout(5000),
     });
@@ -155,7 +159,7 @@ export async function sendFederationMessage(params: {
   }
   const token = getFederationPeerToken(peer.id);
   try {
-    const res = await fetch(`${peer.baseUrl}/api/federation/inbound`, {
+    const res = await __sf(`${peer.baseUrl}/api/federation/inbound`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -251,7 +255,7 @@ export async function handoffKanbanToPeer(cardId: string, peerId: string): Promi
     return { ok: false, message: urlGuard.reason || 'Tiltott föderációs célpont URL.' };
   }
   const token = getFederationPeerToken(peer.id);
-  const res = await fetch(`${peer.baseUrl}/api/federation/handoff-inbound`, {
+  const res = await __sf(`${peer.baseUrl}/api/federation/handoff-inbound`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -348,7 +352,7 @@ export async function syncSharedMemoriesWithPeers(): Promise<{
     if (!urlGuard.safe) continue;
     const token = getFederationPeerToken(peer.id);
     try {
-      const res = await fetch(`${peer.baseUrl}/api/federation/memory-sync-inbound`, {
+      const res = await __sf(`${peer.baseUrl}/api/federation/memory-sync-inbound`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

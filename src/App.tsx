@@ -37,6 +37,8 @@ import type {
   SandboxCapabilities,
   SudoCheckStatus,
 } from '../shared/types';
+import { AppDrawer } from './components/AppDrawer';
+import { BottomNavBar } from './components/BottomNavBar';
 import { CommandPalette } from './components/CommandPalette';
 import { InfoHint } from './components/InfoHint';
 import { ModulesPage } from './components/ModulesPage';
@@ -133,6 +135,14 @@ export default function App() {
   const [uiComplexityMode, setUiComplexityState] = useState<UiComplexityMode>(() => getUiComplexityMode());
   const [hiddenModules, setHiddenModulesState] = useState<string[]>(() => getHiddenModules());
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerPinned, setDrawerPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('novaswarm.drawer.pinned') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -770,6 +780,45 @@ export default function App() {
   return (
     <LocaleProvider lang={lang} setLang={(next) => void handleLanguageChange(next)}>
     <div dir={getLanguageDir(lang)} className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex overflow-x-clip">
+      <AppDrawer
+        open={drawerOpen || mobileNavOpen}
+        pinned={drawerPinned}
+        onClose={() => {
+          setDrawerOpen(false);
+          setMobileNavOpen(false);
+        }}
+        onTogglePin={() => {
+          setDrawerPinned((prev) => {
+            const next = !prev;
+            try {
+              localStorage.setItem('novaswarm.drawer.pinned', next ? '1' : '0');
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+        }}
+        activeMainMenu={activeMainMenu}
+        activeView={activeTab}
+        activeSubTab={requestedSubTab?.id}
+        favoriteIds={[]}
+        recentIds={[]}
+        pendingApprovalsCount={state?.approvals?.filter((a) => a.status === 'pending').length || 0}
+        passwordConfigured={Boolean(state?.settings?.webAuthHasPassword)}
+        lockdownActive={Boolean(state?.settings?.lockdownActive)}
+        onNavigateEntry={(entry) => {
+          navigateTo(entry.targetView, entry.targetSubTab, entry.targetInnerTab);
+        }}
+        onOpenModules={() => navigateTo('modules')}
+        onOpenSettings={() => navigateTo('settings')}
+        onEmergencyStop={() => {
+          void fetch('/api/total-autonomy/lockdown', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: 'Kézi vészleállítás a menüből' }),
+          }).then(() => void fetchState());
+        }}
+      />
       {/* Desktop Sidebar & Tablet/Mobile Slide-over */}
       <aside
         className={`fixed inset-y-0 ltr:left-0 rtl:right-0 z-40 w-64 bg-white dark:bg-slate-900 ltr:border-r rtl:border-l border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform lg:static lg:translate-x-0 ${
@@ -1817,6 +1866,10 @@ export default function App() {
           </div>
         </div>
       )}
+      <BottomNavBar
+        activeMainMenu={activeMainMenu}
+        onSelectMenu={(menuId) => openMenu(menuId)}
+      />
     </div>
     </LocaleProvider>
   );

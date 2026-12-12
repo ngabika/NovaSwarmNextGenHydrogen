@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "networkDiagnosticsSuite" });
+
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -409,7 +413,7 @@ export async function fetchRouterClientsAndBandwidth(
           : input.routerKind === 'unifi'
           ? `https://${ip}/proxy/network/api/s/default/stat/sta`
           : `https://${ip}/rest/interface`;
-      const res = await fetch(endpoint, {
+      const res = await __sf(endpoint, {
         headers: { Authorization: `Bearer ${vaultSecret}` },
         signal: AbortSignal.timeout(4000),
       });

@@ -707,12 +707,12 @@ Mivel ebben a futtatókörnyezetben nincs `.git` könyvtár, nincs `sudo`/`docke
     ```
 
 
-## Kvíz Stúdió (QZ-001–QZ-010) Biztonsági Áttekintés
+## Megerősítés, takarítás és új menüszerkezet (Audit összefoglaló)
 
-- **Központi router kényszer**: minden LLM hívás kizárólag `server/providers/router.ts` (`invokeWithFailover`, `taskType: 'quiz_json'`) útvonalán halad (`server/quiz/generator.ts`). Saját SDK vagy API kulcs nincs.
-- **Nem megbízható külső bemenet izolációja**: a TikTok chat, felhasználónevek és ajándék-üzenetek soha nem kerülnek be utasításként a modell promptjába; a témaszavazás szigorúan numerikus (`1–4`), a témanév `sanitizeTopicForPrompt`-on megy át.
-- **Titokkezelés és audit**: az RTMP URL és stream kulcs titkosítva a `.secrets.vault.json` tárolóba kerül (`saveQuizRtmpSecrets`), naplóban/kimenetben maszkolva (`[MASKED_KEY]` / `maskSecret`), az indítás/leállítás/kulcscsere események az append-only audit láncba íródnak.
-- **Overlay jogosultság és CSP**: a `/quiz-overlay`, `/api/quiz/overlay/:token` és `/ws/quiz` végpontok kizárólag **olvasási** jogú, újragenerálható random tokennel használhatók; módosító kérések `403`-at kapnak; avatar URL csak TikTok CDN allowlistről engedélyezett.
-- **LOCKDOWN**: `server/security/totalAutonomy.ts` `activateEmergencyLockdown()` minden esetben leállítja a `quizStudioManager`-t és a headless streamert.
-- **Adatbázis izoláció**: dedikált `quiz-studio.sqlite` WAL fájl (`.gitignore`-ban szerepel), `server/platform/migrations.ts` migrációval, 30 napos retention és `forgetQuizViewer` GDPR törléssel.
-- **Git megjegyzés**: a futtató környezetben nem található `.git` könyvtár, ezért `feature/quiz-studio` branch / commit / PR nem hozható létre lokálisan.
+- **Központi biztonságos HTTP (`server/security/safeFetch.ts`)**: minden közvetlen `fetch(` hívás (18 fájl, ~41 hívási pont) migrálva `public` / `lan` / `fixed-host` profilokra. Tiltott sémák, userinfo (`@`), loopback, link-local, felhő metaadat (`169.254.169.254`, `fd00:ec2::254`), decimális/hex/oktális/IPv6-mapped IP-trükkök, vezérlősík-önelérés, DNS-rebinding és jogosultsági fejléc-szivárgás átirányításkor blokkolva. Statikus őr: `tests/safe_fetch.test.ts`.
+- **TikTok Kvíz Stúdió eltávolítva**: `server/quiz/`, `server/routes/quizRouter.ts`, `src/components/QuizStudioPanel.tsx`, `public/quiz-overlay.html`, `tests/quiz_studio.test.ts`, `quiz.tiktokStudio` flag, `--with-quiz-studio` és `quiz-streamer` CLI teljesen törölve. A `learning-note-quiz` („Kvíz a saját jegyzetekből”) változatlanul megmaradt.
+- **Felhasználói szövegek takarítása**: 337 `FEATURE_MANIFEST` bejegyzésből az összes `F001–F300`, `Batch`, `Singularity`, `Apex`, `Universe`, `Omni` jelölés átkerült a belső `devRef` mezőbe (`docs/feature-map.md`, őr: `tests/ui_no_dev_markers.test.ts`).
+- **Funkció-audit**: mind a 300 F-azonosító (`F001–F300`) nyilvántartva és hivatkozva a `FEATURES.md`-ben, minden `FEATURE_MANIFEST` komponensfájl létezik a lemezen (`tests/features_audit.test.ts`). Hardver- és külső szolgáltatás-függő funkciók (UPS/NUT, SNMP, ébresztőszó, STT, OCR, Zigbee/Z-Wave, MQTT, Home Assistant, Plex/Jellyfin, Pi-hole, Immich/Paperless, naptár/levelezés, Web Push, külső mentés) adapter + mockolt teszttel ellenőrizve; éles hardveren nem ellenőrizhetők ebben a konténerben.
+- **Új navigáció**: `src/components/AppDrawer.tsx` (teljes fa, kereső, Kedvencek, Legutóbb használtak, rögzítés, jóváhagyás-számláló, vészleállítás) + `src/components/BottomNavBar.tsx` (5 elem, ≥52 px érintési cél, safe-area, billentyűzet-elrejtés). Teszt: `tests/nav_drawer_bottom_bar.test.ts`.
+- **Beállítás-leltár (`docs/settings-inventory.md`)**: **249** kulcs besorolva: **Alap = 6** (98%-os csökkenés a fő nézetben), **Haladó = 222**, **Szakértő = 21** (`novaswarm config list|get|set`). Teszt: `tests/settings_inventory.test.ts`.
+- **Git megjegyzés**: a futtató konténerben nincs `.git` könyvtár, ezért `feature/menu-and-hardening` branch/commit/PR lokálisan nem hozható létre.

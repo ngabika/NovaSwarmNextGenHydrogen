@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "fileShareSuite" });
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -303,7 +307,7 @@ export async function syncSyncthingFolders(opts?: {
     try {
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/rest/system/config`, {
+      const res = await __sf(`${baseUrl.replace(/\/+$/, '')}/rest/system/config`, {
         headers: apiKey ? { 'X-API-Key': apiKey } : undefined,
         signal: controller.signal,
       });
@@ -322,7 +326,7 @@ export async function syncSyncthingFolders(opts?: {
           lastSyncedAt: now,
         }));
         if (opts?.rescanFolderId) {
-          await fetch(
+          await __sf(
             `${baseUrl.replace(/\/+$/, '')}/rest/db/scan?folder=${encodeURIComponent(opts.rescanFolderId)}`,
             {
               method: 'POST',
@@ -464,7 +468,7 @@ export async function downloadUrlToWorkspace(input: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(rawUrl, { signal: controller.signal });
+    const res = await __sf(rawUrl, { signal: controller.signal });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }

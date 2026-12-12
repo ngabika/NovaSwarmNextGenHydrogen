@@ -44,6 +44,7 @@ export interface ModuleDefinition {
 
 export interface FeatureManifestEntry {
   id: string;
+  devRef?: string;
   name: string;
   keywords: string[];
   description: string;
@@ -221,6 +222,8 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
 ];
 
 export const INTERNAL_SHELL_COMPONENTS = [
+  'AppDrawer.tsx',
+  'BottomNavBar.tsx',
   'CommandPalette.tsx',
   'InfoHint.tsx',
   'OnboardingWizard.tsx',
@@ -451,7 +454,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['persona', 'személyiség', 'ténybank', 'fact vault', 'célfa', 'döntési mátrix', 'rice', 'pert', 'handoff', 'kognitív'],
     description: 'Stílusujjlenyomat, személyes ténybank, hierarchikus célfák, döntési mátrixok, vörös csapat teszt és ügynök-átadási csővezeték.',
     component: 'src/components/Batch8SingularityPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Tudás & Tervező Stúdió (Batch 8)',
+    oldLocation: 'Rendszer & Üzemeltetés > Tudás & Tervező Stúdió ()',
     newLocation: 'Ágensek > Személyiségek és Tervezőstúdió',
     mainMenu: 'agents',
     targetView: 'system',
@@ -569,7 +572,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['devops', 'cve', 'röntgen', 'regex', 'cron', 'terhelésteszt', 'dockerfile', 'seo', 'batch3'],
     description: 'Kódbázis függőségi gráf, csomag sebezhetőség (CVE), regex/cron generátor, web terhelésteszt, DB/Docker lint és SEO elemző.',
     component: 'src/components/Batch3DevOpsPanel.tsx',
-    oldLocation: 'Munkapad & Küldetések > Fejlesztői Ellenőrző (Batch 3)',
+    oldLocation: 'Munkapad & Küldetések > Fejlesztői Ellenőrző ()',
     newLocation: 'Eszközök és otthon > Munkapad > Fejlesztői Ellenőrző',
     mainMenu: 'tools_home',
     targetView: 'workbench',
@@ -583,7 +586,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['adat', 'qr', 'grafikon', 'svg', 'json', 'sql', 'jwt', 'base64', 'kontraszt', 'exif', 'batch3'],
     description: 'Táblázat-elemző és SVG grafikon, offline QR kód és EXIF tisztító, JSON/SQL/JWT átalakító, WCAG kontraszt és digitális aláírás.',
     component: 'src/components/Batch3DataCreativePanel.tsx',
-    oldLocation: 'Munkapad & Küldetések > Adat, QR & Képek (Batch 3)',
+    oldLocation: 'Munkapad & Küldetések > Adat, QR & Képek ()',
     newLocation: 'Eszközök és otthon > Munkapad > Adat, QR és Képek',
     mainMenu: 'tools_home',
     targetView: 'workbench',
@@ -597,7 +600,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['mini-app', 'mock api', 'vita', 'matematika', 'logó', 'svg', 'bank csv', 'titkos üzenet', 'burn note', 'dia', 'batch4'],
     description: 'Önkiszolgáló Mini-App készítő, Live API Mock szerver, Több-ágens Vitaszínház, függvényrajzoló, banki CSV, egyszeri üzenet és diasor.',
     component: 'src/components/Batch4OmniWorkbenchPanel.tsx',
-    oldLocation: 'Munkapad & Küldetések > Kreatív & Okos Eszközök (Batch 4)',
+    oldLocation: 'Munkapad & Küldetések > Kreatív & Okos Eszközök ()',
     newLocation: 'Eszközök és otthon > Munkapad > Kreatív és Okos Eszközök',
     mainMenu: 'tools_home',
     targetView: 'workbench',
@@ -696,7 +699,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['névjegy', 'ismerős', 'csomag', 'étrend', 'deviza', 'árfolyam', 'áfa', 'batch3'],
     description: 'Személyes névjegyzék, csomagkövető és megosztó linkek, heti menüszinkron és pénzügyi kalkulátorok.',
     component: 'src/components/Batch3LifePortalPanel.tsx',
-    oldLocation: 'Automatizálás & Hub > Ismerősök, Csomagok & Valuta (Batch 3)',
+    oldLocation: 'Automatizálás & Hub > Ismerősök, Csomagok & Valuta ()',
     newLocation: 'Eszközök és otthon > Mindennapi élet > Névjegyek és Csomagok',
     mainMenu: 'tools_home',
     targetView: 'ecosystem',
@@ -710,7 +713,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['okmányszéf', 'garancia', 'árfigyelő', 'recept', 'kamra', 'okr', 'életiránytű', 'xp', 'batch4'],
     description: 'Titkosított irat- és garanciaszéf, webáruház árfigyelő, receptajánló a kamra alapján és OKR célkövető.',
     component: 'src/components/Batch4LifeAndAutopilotPanel.tsx',
-    oldLocation: 'Automatizálás & Hub > Okmányszéf, Árfigyelő & Receptek (Batch 4)',
+    oldLocation: 'Automatizálás & Hub > Okmányszéf, Árfigyelő & Receptek ()',
     newLocation: 'Eszközök és otthon > Mindennapi élet > Okmányszéf és Receptek',
     mainMenu: 'tools_home',
     targetView: 'ecosystem',
@@ -841,7 +844,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['fókusz', 'utazás', 'pihenő', 'makró', 'időzítő', 'top 3', 'árfolyam', 'hivatalos levél', 'batch7', 'universe'],
     description: 'Üzemmódok (Normál/Fókusz/Utazás/Vész/Pihenő), természetes nyelvű rutinok, QR, portszkenner, pénzügy és hivatalos levélíró.',
     component: 'src/components/Batch7UniverseLabPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Életvitel & Automaták (Batch 7)',
+    oldLocation: 'Rendszer & Üzemeltetés > Életvitel & Automaták ()',
     newLocation: 'Automatizmusok > Életmód és Gyors Automaták',
     mainMenu: 'automations',
     targetView: 'system',
@@ -956,7 +959,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     id: 'sec-autonomy-lan-12adapters',
     name: '12-Adapteres LAN Felderítés, Eszközvezérlés & Szabálymotor',
     keywords: ['lan', 'felderítés', 'ssh', 'mqtt', 'proxmox', 'synology', 'openwrt', 'shelly', 'hue', 'wol', 'ha akkor', 'energia'],
-    description: 'Helyi hálózati eszközök felderítése 12 protokollal, visszavonható eszközvezérlés, „ha ... akkor” szabálymotor és energia/költség monitor.',
+    description: 'Helyi hálózati eszközök felderítése 12 protokollal, visszavonható eszközvezérlés, „ha... akkor” szabálymotor és energia/költség monitor.',
     component: 'src/components/AutonomyCenterView.tsx',
     oldLocation: 'Autonómia Központ > LAN Eszközvezérlés & Szabályok',
     newLocation: 'Rendszer és biztonság > Autonómia és Védelem',
@@ -1044,7 +1047,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['docker', 'systemd', 'ssh', 'tűzfal', 'vpn', 'wireguard', 'wol', 'fürt', 'cluster', 'proxy', 'compose', 'batch3'],
     description: 'Docker és Systemd felügyelet, SSH flotta parancsfuttatás, Linux tűzfal, Reverse Proxy, WireGuard/WOL és többgépes AI fürt.',
     component: 'src/components/Batch3InfraClusterPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Szerver & Konténerek (SystemOps + Batch 3)',
+    oldLocation: 'Rendszer & Üzemeltetés > Szerver & Konténerek (SystemOps + )',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Szerver és Konténerek',
     mainMenu: 'system_security',
     targetView: 'system',
@@ -1055,9 +1058,9 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-ops-diagnostics-env',
-    name: 'Diagnosztika, Biztonsági Pontszám, Auto-Doctor, .env & Ütemező',
+    name: 'Diagnosztika, Biztonsági Pontszám, Auto-Doctor,.env & Ütemező',
     keywords: ['diagnosztika', 'hardening', 'pontszám', 'doctor', 'hibp', 'jelszó', '.env', 'cron', 'audit export'],
-    description: 'Rendszer-diagnosztika, biztonsági erősítési pontszám, Auto-Doctor, maszkolt .env kezelő és ütemezett feladatok.',
+    description: 'Rendszer-diagnosztika, biztonsági erősítési pontszám, Auto-Doctor, maszkolt.env kezelő és ütemezett feladatok.',
     component: 'src/components/SystemOpsView.tsx',
     oldLocation: 'Rendszer & Üzemeltetés > Diagnosztika & Naplók',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Diagnosztika',
@@ -1074,7 +1077,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['raspberry pi', 'hardver', 'szenzor', 'hőmérséklet', 'mac szűrő', 'okosmérő', 'lan drop', 'fájlkezelő', 'bash copilot', 'batch4'],
     description: 'Pi/Linux mélységi hardveradatok, MAC behatolásjelző, energiafogyasztás, helyi fájlküldés (LAN Drop) és kétpaneles webes fájlkezelő.',
     component: 'src/components/Batch4HardwareNetPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Hardver & Fájlok (Batch 4)',
+    oldLocation: 'Rendszer & Üzemeltetés > Hardver & Fájlok ()',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Hardver és Fájlok',
     mainMenu: 'system_security',
     targetView: 'system',
@@ -1089,7 +1092,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['költöztetés', 'ssh migrator', 'önhangoló', 'sd kímélő', 'második én', 'inbox triage', 'vizuális figyelő', 'batch5'],
     description: 'Egykattintásos szerverköltöztetés SSH-n, hardver-adaptív RAM/CPU optimalizáló és vizuális webfigyelő.',
     component: 'src/components/Batch5MigrationAndAutoPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Költöztető & Önhangolás (Batch 5)',
+    oldLocation: 'Rendszer & Üzemeltetés > Költöztető & Önhangolás ()',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Költöztető és Önhangolás',
     mainMenu: 'system_security',
     targetView: 'system',
@@ -1104,7 +1107,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['mesh', 'őrszem', 'speedtest', 'watchtower', 'körkép', 'makró', 'emlékeztető', 'szabály', 'batch6'],
     description: 'Fürt feladat-elosztás, hálózati őrszem, sebességmérő, Docker Watchtower és gyökérok-elemző Körkép.',
     component: 'src/components/Batch6ApexLabPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Hálózat & Tartalék (Batch 6)',
+    oldLocation: 'Rendszer & Üzemeltetés > Hálózat & Tartalék ()',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Hálózat és Tartalék',
     mainMenu: 'system_security',
     targetView: 'system',
@@ -1119,7 +1122,7 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     keywords: ['stúdió', 'kognitív', 'megbeszélés', 'tanulási terv', 'kérdés', 'sql audit', 'pii', 'kamat', 'világóra', 'képességkatalógus', 'batch8'],
     description: 'Megbeszélés-feldolgozó, tanulási terv, SQL/Infra ellenőr, PII szűrő, pénzügyi mérnöki számoló és kereshető képességkatalógus.',
     component: 'src/components/Batch8SingularityPanel.tsx',
-    oldLocation: 'Rendszer & Üzemeltetés > Tudás & Tervező Stúdió (Batch 8)',
+    oldLocation: 'Rendszer & Üzemeltetés > Tudás & Tervező Stúdió ()',
     newLocation: 'Rendszer és biztonság > Üzemeltetés és Infra > Tudás és Tervező Stúdió',
     mainMenu: 'system_security',
     targetView: 'system',
@@ -1213,7 +1216,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'sec-defense-login-history',
-    name: 'Belépési Előzmények & Új Eszköz Riasztás (F081)',
+    devRef: 'F081',
+    name: 'Belépési Előzmények & Új Eszköz Riasztás',
     keywords: ['belépés', 'login history', 'új eszköz', 'device trust', 'biztonság'],
     description: 'Webes bejelentkezések naplózása, eszköz-ujjlenyomat megbízhatóság és új eszköz riasztás.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1228,7 +1232,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-secret-rotation',
-    name: 'Kulcs- és Titok-Csere Emlékeztető (F082)',
+    devRef: 'F082',
+    name: 'Kulcs- és Titok-Csere Emlékeztető',
     keywords: ['kulcs rotáció', 'secret rotation', 'api kulcs', 'lejárat'],
     description: 'API kulcsok és külső tokenek életkorának figyelése és csere-emlékeztető.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1243,7 +1248,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-attack-sim',
-    name: 'Automatizált Támadásszimulációs Tesztsor (F083)',
+    devRef: 'F083',
+    name: 'Automatizált Támadásszimulációs Tesztsor',
     keywords: ['támadásszimuláció', 'prompt injection', 'ssrf', 'path traversal', 'red team'],
     description: 'Helyi védelmi ellenőrzés prompt injection, SSRF, kártékony HTML, titokszivárgás és path traversal próbákkal.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1258,7 +1264,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-score-risk',
-    name: 'Részletes Biztonsági Pontszám & Kockázatértékelés (F084)',
+    devRef: 'F084',
+    name: 'Részletes Biztonsági Pontszám & Kockázatértékelés',
     keywords: ['biztonsági pontszám', 'security score', 'kockázat', 'osztályzat'],
     description: 'Súlyozott biztonsági keményítési pontszám (A–D) részletes javítási ugrópontokkal.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1273,7 +1280,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-action-risk',
-    name: 'Ágens Művelet-Kockázat Besorolás (F085)',
+    devRef: 'F085',
+    name: 'Ágens Művelet-Kockázat Besorolás',
     keywords: ['kockázatos művelet', 'magas kockázat', 'action risk', 'ágens jogosultság'],
     description: 'Jóváhagyások, eszközök, szabályok és ágensek kockázati osztályozása és magas kockázat gyorsnézet.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1288,7 +1296,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-secret-masker',
-    name: 'Titok-maszkoló Naplókban & Kimenetekben (F086)',
+    devRef: 'F086',
+    name: 'Titok-maszkoló Naplókban & Kimenetekben',
     keywords: ['maszkolás', 'secret masker', 'redaction', 'api kulcs szűrés'],
     description: 'API kulcsok, Bearer tokenek, privát kulcsok és jelszavak automatikus maszkolása naplókban.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1303,7 +1312,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-outbound-allowlist',
-    name: 'Kimenő Eszközforgalmi Engedélylista (F087)',
+    devRef: 'F087',
+    name: 'Kimenő Eszközforgalmi Engedélylista',
     keywords: ['allowlist', 'kimenő forgalom', 'egress', 'domain szűrés'],
     description: 'Opcionális domain engedélylista az ágensek webes és HTTP eszközeihez.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1318,7 +1328,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-audit-export',
-    name: 'Audit Kereső, JSON/CSV Export & Kettős Lánc Hitelesítés (F088)',
+    devRef: 'F088',
+    name: 'Audit Kereső, JSON/CSV Export & Kettős Lánc Hitelesítés',
     keywords: ['audit export', 'hash lánc', 'jsonl', 'csv export', 'audit kereső'],
     description: 'Kereshető és maszkolt audit export JSON/CSV formátumban, memória + JSONL hash-lánc ellenőrzéssel.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1333,7 +1344,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-vuln-packages',
-    name: 'Sebezhető Csomagok Ellenőrzése (F089)',
+    devRef: 'F089',
+    name: 'Sebezhető Csomagok Ellenőrzése',
     keywords: ['cve', 'npm sebezhetőség', 'package lock', 'advisory'],
     description: 'A package-lock.json és a helyi tanácsadói adatbázis összevetése ismert sebezhetőségekre.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1348,7 +1360,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'sec-defense-backup-test',
-    name: 'Automatikus Ideiglenes Mentés-Visszaállítási Próba (F090)',
+    devRef: 'F090',
+    name: 'Automatikus Ideiglenes Mentés-Visszaállítási Próba',
     keywords: ['mentés teszt', 'backup restore test', 'visszaállítási próba', 'aes-256'],
     description: 'Titkosított biztonsági mentés készítése és visszafejtés-ellenőrzése elkülönített ideiglenes mappában.',
     component: 'src/components/SecurityDefensePanel.tsx',
@@ -1363,7 +1376,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-storage-wear',
-    name: 'SD/SSD Elhasználódás & Írási Mennyiség Figyelő (F071)',
+    devRef: 'F071',
+    name: 'SD/SSD Elhasználódás & Írási Mennyiség Figyelő',
     keywords: ['sd kártya', 'ssd', 'smartctl', 'tárhely', 'írási volumen'],
     description: 'Tárhelykihasználtság, SMART elérhetőség és írási adatmennyiség követése Raspberry Pi-n és Linuxon.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1378,7 +1392,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-thermal-voltage',
-    name: 'Hőmérséklet- & Feszültségesés Előrejelzés (F072)',
+    devRef: 'F072',
+    name: 'Hőmérséklet- & Feszültségesés Előrejelzés',
     keywords: ['hőmérséklet', 'vcgencmd', 'undervoltage', 'túlmelegedés', 'előrejelzés'],
     description: 'Lineáris hőmérsékleti trend számítás, 80°C küszöb előrejelzés és Pi feszültség flag dekódolás.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1393,7 +1408,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-security-updates',
-    name: 'Karbantartási Ablakos Biztonsági Frissítés & Rollback (F073)',
+    devRef: 'F073',
+    name: 'Karbantartási Ablakos Biztonsági Frissítés & Rollback',
     keywords: ['biztonsági frissítés', 'karbantartási ablak', 'apt upgrade', 'rollback'],
     description: 'Pre-update checkpoint alapú biztonsági csomagfrissítés és automata visszagörgetés hiba esetén.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1408,7 +1424,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-service-selfheal',
-    name: 'Szolgáltatás Öngyógyítás Függőségi Sorrendben (F074)',
+    devRef: 'F074',
+    name: 'Szolgáltatás Öngyógyítás Függőségi Sorrendben',
     keywords: ['öngyógyítás', 'self-heal', 'dag', 'szolgáltatás helyreállítás'],
     description: 'Topológiai sorrendben vizsgálja és állítja helyre a leállt vagy degradált rendszer-komponenseket.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1423,7 +1440,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-disk-cleaner',
-    name: 'Lemezterület-tisztító Előnézettel (F075)',
+    devRef: 'F075',
+    name: 'Lemezterület-tisztító Előnézettel',
     keywords: ['lemez tisztító', 'disk cleaner', 'cache törlés', 'régi mentések'],
     description: 'Biztonságos száraz előnézet és szelektív tisztítás rotált naplókhoz, cache-hez és régi mentésekhez.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1438,7 +1456,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-boot-reboot',
-    name: 'Indítás Utáni Önteszt & Ütemezett Újraindítás (F076)',
+    devRef: 'F076',
+    name: 'Indítás Utáni Önteszt & Ütemezett Újraindítás',
     keywords: ['boot önteszt', 'újraindítás', 'scheduled reboot'],
     description: 'Automatikus rendszer-önteszt indulás után és jóváhagyással védett ütemezett újraindítás.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1453,7 +1472,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-nut-ups',
-    name: 'NUT Szünetmentes Táp (UPS) Integráció & Védelem (F077)',
+    devRef: 'F077',
+    name: 'NUT Szünetmentes Táp (UPS) Integráció & Védelem',
     keywords: ['nut', 'ups', 'upsc', 'áramkimaradás', 'akkumulátor', 'leállítás'],
     description: 'NUT démon figyelése és szabályozott leállítási kérelem alacsony akkutöltöttségnél.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1468,7 +1488,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-perf-profile',
-    name: 'Hardverhez Igazított Teljesítményprofil & ZRAM (F078)',
+    devRef: 'F078',
+    name: 'Hardverhez Igazított Teljesítményprofil & ZRAM',
     keywords: ['cpu governor', 'zram', 'ondemand', 'teljesítményprofil', 'pi 2gb'],
     description: 'RAM-érzékeny CPU governor és ZRAM javaslat vagy alkalmazás Raspberry Pi és Linux gépeken.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1483,7 +1504,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-health-history-30d',
-    name: '30 Napos Rendszer-egészségi Történet & Grafikon (F079)',
+    devRef: 'F079',
+    name: '30 Napos Rendszer-egészségi Történet & Grafikon',
     keywords: ['30 napos történet', 'health history', 'grafikon', 'cpu ram hőfok'],
     description: 'Idősoros rendszer-egészségi minták rögzítése, összesítő statisztika és SVG trendgrafikon.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1498,7 +1520,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'pi-diagnostic-bundle',
-    name: 'Egykattintásos Anonimizált Diagnosztikai Csomag (F080)',
+    devRef: 'F080',
+    name: 'Egykattintásos Anonimizált Diagnosztikai Csomag',
     keywords: ['diagnosztikai csomag', 'anonimizált log', 'diagnostic bundle', 'hibajelentés'],
     description: 'Titkoktól, IP-ktől, útvonalaktól és e-mailektől megtisztított rendszer-diagnosztikai JSON csomag.',
     component: 'src/components/PiOpsPanel.tsx',
@@ -1513,7 +1536,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-doc-loader',
-    name: 'Többformátumú Dokumentum Betöltő (PDF, DOCX, MD, TXT — F011)',
+    devRef: 'F011',
+    name: 'Többformátumú Dokumentum Betöltő (PDF, DOCX, MD, TXT — )',
     keywords: ['docx', 'pdf', 'rag', 'dokumentum betöltő', 'indexelés'],
     description: 'Natív Node.js PDF és DOCX feldolgozó lokális vektoros indexeléssel.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1528,7 +1552,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-web-saver',
-    name: 'Weboldal Mentő Kereshető Szövegként (F012)',
+    devRef: 'F012',
+    name: 'Weboldal Mentő Kereshető Szövegként',
     keywords: ['weboldal mentés', 'cikk mentés', 'ssrf', 'allowlist', 'kereshető szöveg'],
     description: 'Külső webcikkek letöltése és megtisztított indexelése SSRF és allowlist védelemmel.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1543,7 +1568,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-fact-vault',
-    name: 'Személyes Ténybank — „Tények rólam” (F013)',
+    devRef: 'F013',
+    name: 'Személyes Ténybank — „Tények rólam”',
     keywords: ['személyes tények', 'fact vault', 'tények rólam', 'forrás'],
     description: 'Teljes CRUD személyes tényekre forrásmegjelöléssel és opcionális lejárattal.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1558,7 +1584,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-memory-expiration',
-    name: 'Memória Lejárat & Ellenőrzési Munkafolyamat (F014)',
+    devRef: 'F014',
+    name: 'Memória Lejárat & Ellenőrzési Munkafolyamat',
     keywords: ['memória lejárat', 'elévült tény', 'megerősítés', 'stale memory'],
     description: 'Lejárt vagy régen ellenőrzött tények és emlékek jelölése, egykattintásos megújítása.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1573,7 +1600,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-doc-qa',
-    name: 'Kérdezz-Felelek Saját Dokumentumokból Forrásjelöléssel (F015)',
+    devRef: 'F015',
+    name: 'Kérdezz-Felelek Saját Dokumentumokból Forrásjelöléssel',
     keywords: ['dokumentum q&a', 'forrásjelölés', 'idézet', 'keresés'],
     description: 'Helyi dokumentumok, weboldalak és tények alapú Q&A [1]/[2] hivatkozásokkal és offline móddal.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1588,7 +1616,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-note-summaries',
-    name: 'Automatikus Napi / Heti Jegyzet-összefoglaló (F016)',
+    devRef: 'F016',
+    name: 'Automatikus Napi / Heti Jegyzet-összefoglaló',
     keywords: ['napi összefoglaló', 'heti összefoglaló', 'jegyzet', 'markdown vault'],
     description: 'Napi és heti tudáskivonat generálása a Markdown Vaultba mentve.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1603,7 +1632,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-glossary',
-    name: 'Saját Fogalomtár & Rövidítések (F017)',
+    devRef: 'F017',
+    name: 'Saját Fogalomtár & Rövidítések',
     keywords: ['fogalomtár', 'szótár', 'rövidítések', 'glossary'],
     description: 'Személyes szakkifejezések és rövidítések kezelése kereséssel.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1618,7 +1648,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-rich-graph',
-    name: 'Gazdag Tudásgráf: Személyek, Eszközök, Projektek (F018)',
+    devRef: 'F018',
+    name: 'Gazdag Tudásgráf: Személyek, Eszközök, Projektek',
     keywords: ['tudásgráf', 'entitások', 'kapcsolati háló', 'személyek', 'eszközök'],
     description: 'Személyek, LAN eszközök, projektek, memóriák és fogalmak keresztkapcsolati gráfja.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1633,7 +1664,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-conflict-detector',
-    name: 'Duplikáció & Ellentmondás Detektor Memóriában (F019)',
+    devRef: 'F019',
+    name: 'Duplikáció & Ellentmondás Detektor Memóriában',
     keywords: ['duplikátum', 'ellentmondás', 'egyesítés', 'ütközéskezelő'],
     description: 'Hasonló vagy ellentmondó emlékek felismerése, egyesítése vagy felülírása.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1648,7 +1680,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'knowledge-export-import',
-    name: 'Tudásbázis Export / Import Titkosítással (F020)',
+    devRef: 'F020',
+    name: 'Tudásbázis Export / Import Titkosítással',
     keywords: ['tudás export', 'tudás import', 'titkosított json', 'markdown export', 'aes-256'],
     description: 'Memóriák, tények és fogalmak exportálása/importálása JSON, Markdown vagy AES-256-GCM csomagban.',
     component: 'src/components/KnowledgeHubPanel.tsx',
@@ -1667,7 +1700,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'models-ab-comparator',
-    name: 'Modell A/B Összehasonlító (F021)',
+    devRef: 'F021',
+    name: 'Modell A/B Összehasonlító',
     keywords: ['a/b', 'modell összehasonlító', 'párhuzamos teszt', 'késleltetés', 'költség'],
     description: 'Ugyanazon prompt párhuzamos futtatása két modellen késleltetés-, token- és költségösszehasonlítással.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1682,7 +1716,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-key-forecast',
-    name: 'Kulcs-egészség és Kvóta-kimerülés Előrejelzés (F022)',
+    devRef: 'F022',
+    name: 'Kulcs-egészség és Kvóta-kimerülés Előrejelzés',
     keywords: ['kvóta előrejelzés', 'kulcs kimerülés', 'eta', 'api kulcs'],
     description: 'Minden API kulcs jelenlegi használati sebessége alapján becsült kimerülési időpont számítása.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1697,7 +1732,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-prompt-cache-ttl',
-    name: 'Prompt-gyorsítótár (TTL) és Megtakarítás (F023)',
+    devRef: 'F023',
+    name: 'Prompt-gyorsítótár (TTL) és Megtakarítás',
     keywords: ['prompt cache', 'ttl', 'gyorsítótár', 'megtakarítás'],
     description: 'Válasz-gyorsítótár statisztika, TTL másodperc állítás és kézi gyorsítótár-ürítés.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1712,7 +1748,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-quality-scorer',
-    name: 'Válasz-minőség Pontozó Modellenként (F024)',
+    devRef: 'F024',
+    name: 'Válasz-minőség Pontozó Modellenként',
     keywords: ['minőség pontozó', 'értékelés', 'feladattípus', 'átlagpont'],
     description: 'Feladattípusonkénti és modellenkénti minőségi visszajelzés rögzítése és átlagolt rangsor.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1727,7 +1764,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-resume-interrupted',
-    name: 'Megszakadt Válasz Folytatása Másik Modellel (F025)',
+    devRef: 'F025',
+    name: 'Megszakadt Válasz Folytatása Másik Modellel',
     keywords: ['folytatás', 'megszakadt válasz', 'failover', 'handoff'],
     description: 'Félbeszakadt generálás zökkenőmentes átadása egy tartalék vagy helyi modellnek.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1742,7 +1780,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-budget-estimator',
-    name: 'Hívás előtti Token- és Költségkeret-becslő (F026)',
+    devRef: 'F026',
+    name: 'Hívás előtti Token- és Költségkeret-becslő',
     keywords: ['költségbecslő', 'token', 'usd', 'költségőr'],
     description: 'Előzetes token- és dollárköltség számítás a hívásindítás előtti keretellenőrzéssel.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1757,7 +1796,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-profile-cards',
-    name: 'Modell-profil Kártyák (F027)',
+    devRef: 'F027',
+    name: 'Modell-profil Kártyák',
     keywords: ['profilkártya', 'kontextus', 'árak', 'modell kártya'],
     description: 'Áttekintő kártyák az elérhető modellek áráról, kontextusablakáról és minőségi átlagáról.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1772,7 +1812,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-ollama-inventory',
-    name: 'Helyi Ollama Modellkezelő és Kvantálási Tanácsadó (F028)',
+    devRef: 'F028',
+    name: 'Helyi Ollama Modellkezelő és Kvantálási Tanácsadó',
     keywords: ['ollama', 'kvantálás', 'pull', 'tárhely', 'ram'],
     description: 'Telepített Ollama modellek listája, RAM-alapú kvantálási javaslat, letöltés és törlés.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1787,7 +1828,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-routing-presets',
-    name: 'Takarékos / Kiegyensúlyozott / Max Minőség Előbeállítások (F029)',
+    devRef: 'F029',
+    name: 'Takarékos / Kiegyensúlyozott / Max Minőség Előbeállítások',
     keywords: ['takarékos', 'eco', 'balanced', 'max_quality', 'útválasztás'],
     description: 'Egykattintásos útválasztási profil váltás a költség és minőség egyensúlyához.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1802,7 +1844,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'models-outage-monitor',
-    name: 'Szolgáltatói Kimaradás-figyelő és Kikerülés (F030)',
+    devRef: 'F030',
+    name: 'Szolgáltatói Kimaradás-figyelő és Kikerülés',
     keywords: ['kimaradás', 'outage', 'circuit breaker', 'kikerülés'],
     description: 'Szolgáltatói hibák valós idejű detektálása, aktív kikerülés jelzése és visszaállítás.',
     component: 'src/components/ModelIntelligencePanel.tsx',
@@ -1821,7 +1864,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'agents-goal-tree',
-    name: 'Hierarchikus Célfa Függőségekkel (F001)',
+    devRef: 'F001',
+    name: 'Hierarchikus Célfa Függőségekkel',
     keywords: ['célfa', 'függőség', 'hierarchia', 'progress', 'részcél'],
     description: 'Többszintű célok és függőségek ciklus-ellenőrzéssel és automatikus állapot-propagációval.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1836,7 +1880,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-self-reflection',
-    name: 'Feladat Utáni Önreflexió Memóriába Mentve (F002)',
+    devRef: 'F002',
+    name: 'Feladat Utáni Önreflexió Memóriába Mentve',
     keywords: ['önreflexió', 'tanulság', 'memória', 'reflection'],
     description: 'Mi ment jól, mi akadt el és mi a következő tanulság — tartós memóriába rögzítve.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1851,7 +1896,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-uncertainty-flagging',
-    name: 'Bizonytalanság-jelzés és Előellenőrzés (F003)',
+    devRef: 'F003',
+    name: 'Bizonytalanság-jelzés és Előellenőrzés',
     keywords: ['bizonytalanság', 'ellenőrzés', 'küszöb', 'magabiztosság'],
     description: 'Magabiztossági pontszám számítása és kötelező előellenőrző lépések küszöb alatt.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1866,7 +1912,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-duration-estimator',
-    name: 'Tanuló Feladat-időbecslő Becsült vs Valós (F004)',
+    devRef: 'F004',
+    name: 'Tanuló Feladat-időbecslő Becsült vs Valós',
     keywords: ['időbecslő', 'ema', 'becsült', 'valós idő'],
     description: 'Exponenciálisan súlyozott szorzóval tanuló feladat-időtartam becslő kategóriánként.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1881,7 +1928,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-post-mortem',
-    name: 'Automatikus Post-Mortem Jelentés (F005)',
+    devRef: 'F005',
+    name: 'Automatikus Post-Mortem Jelentés',
     keywords: ['post-mortem', 'hiba elemzés', 'ok', 'megelőzés'],
     description: 'Strukturált utólagos elemzés sikertelen feladatokról okokkal és megelőző lépésekkel.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1896,7 +1944,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-eisenhower-matrix',
-    name: 'Eisenhower Prioritás-mátrix és Kanban Szinkron (F006)',
+    devRef: 'F006',
+    name: 'Eisenhower Prioritás-mátrix és Kanban Szinkron',
     keywords: ['eisenhower', 'prioritás', 'q1', 'sürgős', 'fontos'],
     description: 'Q1–Q4 sürgősségi és fontossági besorolás egykattintásos Kanban kártya importtal.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1911,7 +1960,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-context-packer',
-    name: 'Tokenkeretes Kontextus-csomagoló (F007)',
+    devRef: 'F007',
+    name: 'Tokenkeretes Kontextus-csomagoló',
     keywords: ['kontextus', 'tokenkeret', 'relevancia', 'csomagolás'],
     description: 'Relevancia-rangsorolt memóriák és tények szigorú tokenkereten belüli összeválogatása.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1926,7 +1976,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-ab-plan',
-    name: 'Alternatív Megoldások A/B Terv Verifikációval (F008)',
+    devRef: 'F008',
+    name: 'Alternatív Megoldások A/B Terv Verifikációval',
     keywords: ['a/b terv', 'alternatíva', 'verifikáció', 'kockázat'],
     description: 'Két ütköztetett megoldási terv összehasonlítása előnyökkel, kockázattal és verifikációval.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1941,7 +1992,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-clarify-questions',
-    name: '„Kérdezz, ha kell” Hiányzó Információ Elemző (F009)',
+    devRef: 'F009',
+    name: '„Kérdezz, ha kell” Hiányzó Információ Elemző',
     keywords: ['kérdezz', 'pontosítás', 'hiányzó adat', 'tisztázás'],
     description: 'Automatikus visszakérdezés, ha kritikus végrehajtási paraméterek hiányoznak a kérésből.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1956,7 +2008,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agents-handoff-log',
-    name: 'Ágensek Közti Átadások Naplója (F010)',
+    devRef: 'F010',
+    name: 'Ágensek Közti Átadások Naplója',
     keywords: ['átadás', 'handoff', 'delegálás', 'napló'],
     description: 'Strukturált átadási napló forrás- és célágenssel, összefoglalóval és időbélyeggel.',
     component: 'src/components/AgentIntelligencePanel.tsx',
@@ -1975,7 +2028,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'automations-50-templates',
-    name: '50 Magyar Szabály-Sablon Katalógus (F051)',
+    devRef: 'F051',
+    name: '50 Magyar Szabály-Sablon Katalógus',
     keywords: ['sablon', '50 sablon', 'automatizmus', 'sz-01'],
     description: '50 azonnal telepíthető magyar szabály-sablon infrastruktúrához, otthonhoz és AI költéshez.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -1990,7 +2044,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-visual-editor',
-    name: 'Vizuális Összetett Szabályszerkesztő (F052)',
+    devRef: 'F052',
+    name: 'Vizuális Összetett Szabályszerkesztő',
     keywords: ['vizuális szerkesztő', 'szabály', 'trigger', 'időablak'],
     description: 'Vizuális szabályépítő metrika-, időablak-, napállás- és ünnepnap-feltételekkel.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2005,7 +2060,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-conflict-detector',
-    name: 'Szabály-ütközés Észlelő (F053)',
+    devRef: 'F053',
+    name: 'Szabály-ütközés Észlelő',
     keywords: ['ütközés', 'konfliktus', 'ellentmondás', 'diagnosztika'],
     description: 'Duplikált, önellentmondó és versengő automatizálási szabályok automatikus felderítése.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2020,7 +2076,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-execution-trace',
-    name: 'Szabály-futási Előzmények és Lépésenkénti Hibakereső (F054)',
+    devRef: 'F054',
+    name: 'Szabály-futási Előzmények és Lépésenkénti Hibakereső',
     keywords: ['trace', 'hibakereső', 'lépésenkénti', 'száraz teszt'],
     description: 'Száraz teszt és élő végrehajtások lépésenkénti feltétel-kiértékelési naplója.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2035,7 +2092,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-solar-holidays',
-    name: 'Napkelte/Napnyugta és Magyar Ünnepnap Időzítő (F055)',
+    devRef: 'F055',
+    name: 'Napkelte/Napnyugta és Magyar Ünnepnap Időzítő',
     keywords: ['napkelte', 'napnyugta', 'ünnepnap', 'noaa', 'húsvét', 'pünkösd'],
     description: 'Offline NOAA napállás számítás és magyar állami / mozgó ünnepnap naptár.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2050,7 +2108,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-signed-webhooks',
-    name: 'Aláírt HMAC-SHA256 Webhookok Replay Védelemmel (F056)',
+    devRef: 'F056',
+    name: 'Aláírt HMAC-SHA256 Webhookok Replay Védelemmel',
     keywords: ['hmac', 'sha256', 'webhook', 'replay', 'aláírás'],
     description: 'HMAC-SHA256 aláírt /hooks/signed/:slug végpontok időbélyeg- és nonce-ellenőrzéssel.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2065,7 +2124,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-compound-conditions',
-    name: 'Összetett AND / OR / NOT Feltétel-fa Kiértékelő (F057)',
+    devRef: 'F057',
+    name: 'Összetett AND / OR / NOT Feltétel-fa Kiértékelő',
     keywords: ['and', 'or', 'not', 'feltételfa', 'rekurzív'],
     description: 'Rekurzív logikai AND/OR/NOT feltételek metrika-, időablak-, napállás- és ünnepnap-csomópontokkal.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2080,7 +2140,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-bundle-export-import',
-    name: 'Szabálycsomagok Export / Import Titkok Nélkül (F058)',
+    devRef: 'F058',
+    name: 'Szabálycsomagok Export / Import Titkok Nélkül',
     keywords: ['szabálycsomag', 'export', 'import', 'titkok nélkül'],
     description: 'Titkoktól megtisztított hordozható JSON szabálycsomagok exportálása és duplikációmentes importja.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2095,7 +2156,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-7day-simulation',
-    name: 'Szimulációs Mód: „Mi történt volna a múlt héten?” (F059)',
+    devRef: 'F059',
+    name: 'Szimulációs Mód: „Mi történt volna a múlt héten?”',
     keywords: ['szimuláció', '7 napos', 'visszajátszás', 'dry-run'],
     description: 'Szabályok 7 napos történeti visszajátszása a várható aktiválódások előrejelzésére.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2110,7 +2172,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'automations-rule-health',
-    name: 'Szabály-egészség Diagnosztika (F060)',
+    devRef: 'F060',
+    name: 'Szabály-egészség Diagnosztika',
     keywords: ['szabály egészség', 'never_fired', 'over_firing', 'diagnosztika'],
     description: 'Soha nem futott, túl gyakran induló és régóta kikapcsolt szabályok automatikus jelentése.',
     component: 'src/components/AutomationStudioPanel.tsx',
@@ -2129,7 +2192,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'smarthome-scenes-undo',
-    name: 'Okosotthon Jelenetek (Reggel/Este/Távozás) Dry-Run & Visszavonással (F041)',
+    devRef: 'F041',
+    name: 'Okosotthon Jelenetek (Reggel/Este/Távozás) Dry-Run & Visszavonással',
     keywords: ['jelenet', 'reggel', 'este', 'távozás', 'dry-run', 'visszavonás', 'okosotthon'],
     description: 'Előre beállított és egyedi okosotthon jelenetek futtatása száraz próbával és 1-kattintásos visszavonással.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2144,7 +2208,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-plug-energy-cost',
-    name: 'Okoskonnektor Energiafogyasztás & HUF/kWh Költségszámoló (F042)',
+    devRef: 'F042',
+    name: 'Okoskonnektor Energiafogyasztás & HUF/kWh Költségszámoló',
     keywords: ['konnektor', 'energia', 'watt', 'kwh', 'huf', 'áramdíj'],
     description: 'Okoskonnektorok napi/havi kWh és forint alapú fogyasztás-követése és költségbecslése.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2159,7 +2224,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-presence-wifi-lan',
-    name: 'Jelenlét-alapú Automatika Telefon Wifi/LAN Alapján (F043)',
+    devRef: 'F043',
+    name: 'Jelenlét-alapú Automatika Telefon Wifi/LAN Alapján',
     keywords: ['jelenlét', 'itthon', 'távol', 'wifi', 'lan', 'telefon'],
     description: 'Telefon LAN IP/MAC jelenlét-észlelés és automatikus hazaérkezési/távozási jelenetek.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2174,7 +2240,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-climate-preheat-learn',
-    name: 'Tanuló Előmelegítésű Klíma-időprogram (F044)',
+    devRef: 'F044',
+    name: 'Tanuló Előmelegítésű Klíma-időprogram',
     keywords: ['klíma', 'fűtés', 'előmelegítés', 'meredekség', 'termosztát'],
     description: 'A helyiség °C/óra felfűtési meredekségének tanulása és optimális előmelegítési indulás számítása.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2189,7 +2256,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-open-window-alert',
-    name: 'Ablak / Ajtó Nyitva Figyelmeztetés Aktív Fűtésnél (F045)',
+    devRef: 'F045',
+    name: 'Ablak / Ajtó Nyitva Figyelmeztetés Aktív Fűtésnél',
     keywords: ['ablak', 'ajtó', 'nyílászáró', 'fűtés', 'riasztás'],
     description: 'Kritiukus figyelmeztetés, ha nyílászáró nyitva marad aktív fűtés vagy hűtés közben.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2204,7 +2272,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-weather-irrigation',
-    name: 'Időjárás-alapú Öntözésvezérlő Fagy- & Esővédelemmel (F046)',
+    devRef: 'F046',
+    name: 'Időjárás-alapú Öntözésvezérlő Fagy- & Esővédelemmel',
     keywords: ['öntözés', 'eső', 'fagy', 'kert', 'szelep'],
     description: 'Zónánkénti öntözés-tervezés fagyhatárral és esővalószínűség-alapú automatikus kihagyással.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2219,7 +2288,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-utility-meter-anomaly',
-    name: 'Víz / Gáz / Villanyóra Anomália-észlelő (F047)',
+    devRef: 'F047',
+    name: 'Víz / Gáz / Villanyóra Anomália-észlelő',
     keywords: ['vízóra', 'gázóra', 'villanyóra', 'csőtörés', 'szivárgás', 'anomália'],
     description: 'Folyamatos éjszakai vízfolyás és kiugró közműfogyasztás korai riasztása.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2234,7 +2304,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-vacation-lighting',
-    name: 'Nyaralás Véletlenszerű Világítási Sablon (F048)',
+    devRef: 'F048',
+    name: 'Nyaralás Véletlenszerű Világítási Sablon',
     keywords: ['nyaralás', 'jelenlét szimuláció', 'világítás', 'véletlenszerű'],
     description: 'Véletlenszerűsített esti lámpakapcsolási menetrend generálása távollét idejére.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2249,7 +2320,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-speaker-tts',
-    name: 'Hangos Bejelentés Okoshangszórón — TTS + Dry-Run (F049)',
+    devRef: 'F049',
+    name: 'Hangos Bejelentés Okoshangszórón — TTS + Dry-Run',
     keywords: ['tts', 'hangszóró', 'bejelentés', 'hangos', 'piper'],
     description: 'Célzott vagy csoportos szövegfelolvasó bejelentések okoshangszórókon száraz próbával.',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2264,7 +2336,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'smarthome-local-camera-summary',
-    name: 'Helyi Kamera-esemény Összefoglaló Privacy Védelemmel (F050)',
+    devRef: 'F050',
+    name: 'Helyi Kamera-esemény Összefoglaló Privacy Védelemmel',
     keywords: ['kamera', 'mozgás', 'helyi feldolgozás', 'privacy', 'esemény'],
     description: 'Kamera események szigorúan helyi összegzése (felhőbe küldés alapértelmezetten tiltva).',
     component: 'src/components/SmartHomeStudioPanel.tsx',
@@ -2283,7 +2356,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'net-device-lifecycle',
-    name: 'LAN Eszköz-élettörténet Figyelő (F031)',
+    devRef: 'F031',
+    name: 'LAN Eszköz-élettörténet Figyelő',
     keywords: ['élettörténet', 'eszköz napló', 'online', 'offline', 'lan'],
     description: 'Eszközök felbukkanásának, online/offline váltásainak és visszatéréseinek időrendi naplója.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2298,7 +2372,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-watch-router-block',
-    name: 'Új Eszköz Megfigyelés & Jóváhagyott Router-tiltás (F032)',
+    devRef: 'F032',
+    name: 'Új Eszköz Megfigyelés & Jóváhagyott Router-tiltás',
     keywords: ['új eszköz', 'megfigyelés', 'router tiltás', 'jóváhagyás', 'mac'],
     description: 'Ismeretlen LAN eszközök megjelölése és kizárólag jóváhagyással engedélyezett router tiltása.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2313,7 +2388,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-speedtest-trend',
-    name: 'Ütemezett Sebességmérés & Letöltési/Feltöltési Trend (F033)',
+    devRef: 'F033',
+    name: 'Ütemezett Sebességmérés & Letöltési/Feltöltési Trend',
     keywords: ['sebességmérés', 'speedtest', 'letöltés', 'feltöltés', 'ping', 'trend'],
     description: 'Idősoros hálózati sebesség- és ping mérés trendirány elemzéssel.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2328,7 +2404,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-internal-dns-tcp-ping',
-    name: 'Belső DNS / TCP-ping Szolgáltatásfigyelő (F034)',
+    devRef: 'F034',
+    name: 'Belső DNS / TCP-ping Szolgáltatásfigyelő',
     keywords: ['dns', 'tcp ping', 'belső szolgáltatás', 'elérhetőség', 'latency'],
     description: 'Helyi DNS és TCP port elérhetőség periodikus ellenőrzése hibaszámlálóval.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2343,7 +2420,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-router-adapters',
-    name: 'OpenWrt / UniFi / MikroTik Router Adapter (F035)',
+    devRef: 'F035',
+    name: 'OpenWrt / UniFi / MikroTik Router Adapter',
     keywords: ['openwrt', 'unifi', 'mikrotik', 'router', 'kliensek', 'széf'],
     description: 'Titkosított széf hitelesítéssel működő többgyártós router állapot- és klienslekérdező.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2358,7 +2436,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-wol-schedules',
-    name: 'Wake-on-LAN Ütemezés & Alvó Gép Státusz (F036)',
+    devRef: 'F036',
+    name: 'Wake-on-LAN Ütemezés & Alvó Gép Státusz',
     keywords: ['wake-on-lan', 'wol', 'ébresztés', 'ütemezés', 'magic packet'],
     description: 'LAN gépek időzített és kézi Wake-on-LAN ébresztése alvó állapot követéssel.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2373,7 +2452,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-rfc1918-port-audit',
-    name: 'Passzív LAN Port-audit — Szigorúan RFC1918 (F037)',
+    devRef: 'F037',
+    name: 'Passzív LAN Port-audit — Szigorúan RFC1918',
     keywords: ['port audit', 'rfc1918', 'nyitott port', 'passzív', 'biztonság'],
     description: 'Kizárólag privát LAN IP-címekre engedélyezett passzív TCP portvizsgálat nyitott port riasztással.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2388,7 +2468,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-device-groups-tags',
-    name: 'LAN Eszköz-csoportok és Címkék (F038)',
+    devRef: 'F038',
+    name: 'LAN Eszköz-csoportok és Címkék',
     keywords: ['eszközcsoport', 'címke', 'tag', 'szerver', 'iot'],
     description: 'Eszközök rendszerezése színkódolt csoportokba és címkékbe.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2403,7 +2484,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-snmp-readonly',
-    name: 'Csak-olvasás SNMP Metrikák & Sávszélesség Gráf (F039)',
+    devRef: 'F039',
+    name: 'Csak-olvasás SNMP Metrikák & Sávszélesség Gráf',
     keywords: ['snmp', 'csak olvasás', 'read-only', 'sávszélesség', 'cpu'],
     description: 'SNMP v1/v2c kizárólag csak-olvasási adatgyűjtés és forgalmi grafikon (írás szigorúan tiltva).',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2418,7 +2500,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'net-printer-nas-smart',
-    name: 'Nyomtató Toner & NAS SMART / Kötetfigyelő (F040)',
+    devRef: 'F040',
+    name: 'Nyomtató Toner & NAS SMART / Kötetfigyelő',
     keywords: ['nyomtató', 'toner', 'nas', 'smart', 'lemez', 'raid'],
     description: 'Alacsony nyomtató toner, NAS SMART hibák és kötet telítettségi figyelmeztetések.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',
@@ -2437,7 +2520,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'comms-telegram-topics',
-    name: 'Telegram Topic Útválasztás (thread ID — F091)',
+    devRef: 'F091',
+    name: 'Telegram Topic Útválasztás (thread ID — )',
     keywords: ['telegram', 'topic', 'thread', 'üzenet', 'csoport'],
     description: 'Értesítési kategóriák irányítása dedikált Telegram fórum topikokba (message_thread_id).',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2452,7 +2536,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-telegram-inline-buttons',
-    name: 'Szerkeszthető Telegram Inline Gyorsgombok (F092)',
+    devRef: 'F092',
+    name: 'Szerkeszthető Telegram Inline Gyorsgombok',
     keywords: ['inline gomb', 'telegram gomb', 'gyorsgomb', 'callback'],
     description: 'Testreszabható Telegram gyorsgombok státusz lekérdezéshez és gyakori műveletekhez.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2467,7 +2552,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-smtp-daily-digest',
-    name: 'Napi E-mail (SMTP) Jelentés Read-Only Kapuval (F093)',
+    devRef: 'F093',
+    name: 'Napi E-mail (SMTP) Jelentés Read-Only Kapuval',
     keywords: ['smtp', 'email', 'napi jelentés', 'összefoglaló', 'levél'],
     description: 'Ütemezett napi e-mail jelentés a költségekről, egészségről és jóváhagyásokról SMTP írási kapuval.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2482,7 +2568,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-matrix-discord-slack',
-    name: 'Matrix / Discord / Slack Többcsatornás Csatlakozók (F094)',
+    devRef: 'F094',
+    name: 'Matrix / Discord / Slack Többcsatornás Csatlakozók',
     keywords: ['matrix', 'discord', 'slack', 'webhook', 'csatorna'],
     description: 'Matrix homeserver, Discord és Slack csatlakozók kezelése és üzenettovábbítás.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2497,7 +2584,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-quiet-hours-emergency',
-    name: 'Csendes Órák Sürgősségi (Emergency) Áttöréssel (F095)',
+    devRef: 'F095',
+    name: 'Csendes Órák Sürgősségi (Emergency) Áttöréssel',
     keywords: ['csendes órák', 'éjszaka', 'emergency', 'vészhelyzet', 'áttörés'],
     description: 'Éjszakai csendesítés normál riasztásokra, miközben a vészhelyzeti jelzések azonnal áttörnek.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2512,7 +2600,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-notification-digest',
-    name: 'Értesítés-csoportosítás (Digest Queue & Flush — F096)',
+    devRef: 'F096',
+    name: 'Értesítés-csoportosítás (Digest Queue & Flush — )',
     keywords: ['digest', 'csoportosítás', 'batching', 'flush', 'zajcsökkentés'],
     description: 'Alacsony prioritású értesítések kötegelése egyetlen áttekinthető kivonatba.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2527,7 +2616,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-voice-to-kanban',
-    name: 'Hangüzenet → Szöveg → Kanban Ügy Folyamat (F097)',
+    devRef: 'F097',
+    name: 'Hangüzenet → Szöveg → Kanban Ügy Folyamat',
     keywords: ['hangüzenet', 'kanban', 'átirat', 'feladat', 'üzenetből ügy'],
     description: 'Bejövő hangüzenet átírása és automatikus Kanban teendőkártya létrehozása határidővel.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2542,7 +2632,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-multilingual-autoreply',
-    name: 'Többnyelvű Válasz-automatika — HU / EN / DE (F098)',
+    devRef: 'F098',
+    name: 'Többnyelvű Válasz-automatika — HU / EN / DE',
     keywords: ['többnyelvű', 'nyelvfelismerés', 'válasz', 'hu', 'en', 'de'],
     description: 'Bejövő üzenet nyelvének felismerése (HU/EN/DE) és kontextuális választervezet generálása.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2557,9 +2648,10 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-ics-calendar-invites',
-    name: 'Naptári Meghívó (.ics) Dedikált Opt-In Kapcsolóval (F099)',
+    devRef: 'F099',
+    name: 'Naptári Meghívó (.ics) Dedikált Opt-In Kapcsolóval',
     keywords: ['ics', 'naptár', 'meghívó', 'vevent', 'opt-in'],
-    description: 'VEVENT .ics meghívók létrehozása és beolvasása alapból kikapcsolt biztonsági kapcsolóval.',
+    description: 'VEVENT.ics meghívók létrehozása és beolvasása alapból kikapcsolt biztonsági kapcsolóval.',
     component: 'src/components/CommunicationHubPanel.tsx',
     oldLocation: 'Automatizmusok',
     newLocation: 'Automatizmusok > Kommunikáció & Értesítők > Hang→Ügy, Többnyelvű & Naptár (.ics)',
@@ -2572,7 +2664,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'comms-severity-routing-rules',
-    name: 'Csatornánkénti & Súlyossági Értesítési Szabályok (F100)',
+    devRef: 'F100',
+    name: 'Csatornánkénti & Súlyossági Értesítési Szabályok',
     keywords: ['súlyosság', 'értesítési szabály', 'routing', 'csatorna'],
     description: 'Finomhangolható értesítési szabályok minimális súlyosság (info..emergency) és célcsatorna szerint.',
     component: 'src/components/CommunicationHubPanel.tsx',
@@ -2591,7 +2684,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'devtools-git-integration',
-    name: 'Git Integráció: Repó Figyelés & Commit/PR Összefoglaló (F061)',
+    devRef: 'F061',
+    name: 'Git Integráció: Repó Figyelés & Commit/PR Összefoglaló',
     keywords: ['git', 'repó', 'commit', 'pr összefoglaló', 'branch'],
     description: 'Helyi és távoli Git repók figyelése, módosítások és commit-előzmények összefoglalása.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2606,7 +2700,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-sandbox-code-review',
-    name: 'Szigorú Sandbox Kódáttekintő — Diff Review (F062)',
+    devRef: 'F062',
+    name: 'Szigorú Sandbox Kódáttekintő — Diff Review',
     keywords: ['kódáttekintő', 'diff review', 'sandbox', 'biztonság', 'statikus elemzés'],
     description: 'Nem megbízható diffek elemzése szigorú JS sandboxban biztonsági minták és kockázatok keresésével.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2621,7 +2716,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-allowlisted-test-runner',
-    name: 'Engedélylistás Tesztfuttató & Hiba-magyarázó (F063)',
+    devRef: 'F063',
+    name: 'Engedélylistás Tesztfuttató & Hiba-magyarázó',
     keywords: ['tesztfuttató', 'lint', 'hiba-magyarázó', 'gyökérok', 'allowlist'],
     description: 'Allowlist-védett tesztek futtatása és bukott teszt/build naplók magyar gyökérok-magyarázata.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2636,7 +2732,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-deps-pr-advisor',
-    name: 'Függőség-frissítési Javaslat & PR Vázlat (F064)',
+    devRef: 'F064',
+    name: 'Függőség-frissítési Javaslat & PR Vázlat',
     keywords: ['npm audit', 'pip', 'függőség', 'pr vázlat', 'frissítés'],
     description: 'package.json és requirements.txt elemzése sebezhetőségekre és automatikus Markdown PR vázlat generálása.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2651,7 +2748,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-docker-compose-manager',
-    name: 'Docker & Compose Kezelő (Állapot, Logok, Újraindítás — F065)',
+    devRef: 'F065',
+    name: 'Docker & Compose Kezelő (Állapot, Logok, Újraindítás — )',
     keywords: ['docker', 'compose', 'konténer', 'logok', 'újraindítás'],
     description: 'Docker konténerek és docker-compose szolgáltatások kezelése jóváhagyásos leállítással.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2666,7 +2764,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-log-anomaly-analyzer',
-    name: 'Rendszer & Nginx Naplóelemző Anomáliajelzéssel (F066)',
+    devRef: 'F066',
+    name: 'Rendszer & Nginx Naplóelemző Anomáliajelzéssel',
     keywords: ['journalctl', 'nginx', 'naplóelemző', 'oom', '5xx', 'anomália'],
     description: 'OOM, 5xx kiugrások, brute-force és szolgáltatás-összeomlás minták felismerése titokmaszkolással.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2681,7 +2780,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-config-drift-detector',
-    name: 'Konfig-eltérés Észlelő Titokmaszkolással (F067)',
+    devRef: 'F067',
+    name: 'Konfig-eltérés Észlelő Titokmaszkolással',
     keywords: ['konfig eltérés', 'drift', 'env', 'beállítás összevetés', 'maszkolás'],
     description: 'Elvárt és aktuális környezeti konfigurációk eltéréseinek kimutatása érzékeny értékek elfedésével.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2696,7 +2796,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-repo-secret-scanner',
-    name: 'Repó Titokkereső Maszkolt Előnézettel (F068)',
+    devRef: 'F068',
+    name: 'Repó Titokkereső Maszkolt Előnézettel',
     keywords: ['titokkereső', 'secret scan', 'api kulcs', 'privát kulcs', 'maszkolt'],
     description: 'Kiszivárgott API és privát kulcsok keresése saját repókban kizárólag maszkolt találati előnézettel.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2711,7 +2812,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-local-pi-ci',
-    name: 'Egyszerű Helyi CI a Raspberry Pi-n (Push + HMAC — F069)',
+    devRef: 'F069',
+    name: 'Egyszerű Helyi CI a Raspberry Pi-n (Push + HMAC — )',
     keywords: ['helyi ci', 'raspberry pi', 'hmac', 'push', 'tesztfuttatás'],
     description: 'Könnyűsúlyú helyi CI folyamatok engedélylistás parancsokkal és HMAC-SHA256 webhook hitelesítéssel.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2726,7 +2828,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'devtools-docs-generator',
-    name: 'README & Dokumentáció-vázlat Generátor Kódból (F070)',
+    devRef: 'F070',
+    name: 'README & Dokumentáció-vázlat Generátor Kódból',
     keywords: ['readme', 'dokumentáció', 'docs generátor', 'api lista'],
     description: 'Exportált szimbólumok és Express HTTP végpontok kinyerése strukturált Markdown dokumentációhoz.',
     component: 'src/components/DevToolsStudioPanel.tsx',
@@ -2745,7 +2848,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'agenda-morning-starter-pack',
-    name: 'Reggeli Kezdőcsomag: Időjárás, Naptár, Teendők & Hírek (F101)',
+    devRef: 'F101',
+    name: 'Reggeli Kezdőcsomag: Időjárás, Naptár, Teendők & Hírek',
     keywords: ['reggeli csomag', 'időjárás', 'mai események', 'hírek', 'összefoglaló'],
     description: 'Napi indító áttekintés az aktuális időjárással, naptárral, GTD teendőkkel és esedékes számlákkal.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2760,7 +2864,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-gtd-tasks-recurrence',
-    name: 'GTD Teendőlista Ismétlődésekkel & Projektekkel (F102)',
+    devRef: 'F102',
+    name: 'GTD Teendőlista Ismétlődésekkel & Projektekkel',
     keywords: ['gtd', 'teendőlista', 'ismétlődő', 'projekt', 'határidő'],
     description: 'Inbox/Következő/Projekt kosarak automatikus újrahúzással napi, heti és havi ismétlődő feladatoknál.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2775,7 +2880,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-focus-time-guard',
-    name: 'Fókusz-idő Védelem — Csendes Ágens Mód (F103)',
+    devRef: 'F103',
+    name: 'Fókusz-idő Védelem — Csendes Ágens Mód',
     keywords: ['fókuszvédelem', 'csendes ágens', 'némítás', 'vészhelyzet'],
     description: 'Nem sürgős ágens-üzenetek és értesítések elcsendesítése fókuszblokk idejére.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2790,7 +2896,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-pomodoro-tracker',
-    name: 'Pomodoro Időzítő és Munkaidő-követés (F104)',
+    devRef: 'F104',
+    name: 'Pomodoro Időzítő és Munkaidő-követés',
     keywords: ['pomodoro', 'időzítő', 'fókuszblokk', 'munkaidő'],
     description: 'Konfigurálható Pomodoro munkamenetek indítása, lezárása és összegzése projektenként.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2805,7 +2912,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-habit-streak-stats',
-    name: 'Szokáskövető Széria (Streak) Statisztikák (F105)',
+    devRef: 'F105',
+    name: 'Szokáskövető Széria (Streak) Statisztikák',
     keywords: ['szokás', 'streak', 'széria', 'heti cél'],
     description: 'Napi szokások sorozatának, heti teljesítésének és folytonosságának automatikus kiértékelése.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2820,7 +2928,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-weekly-review-planner',
-    name: 'Heti Áttekintés és Top-3 Prioritás Tervező (F106)',
+    devRef: 'F106',
+    name: 'Heti Áttekintés és Top-3 Prioritás Tervező',
     keywords: ['heti áttekintés', 'weekly review', 'top 3', 'tervezés'],
     description: 'Elvégzett feladatok, fókuszpercek és következő heti Top-3 prioritások strukturált összegzése.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2835,7 +2944,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-deadline-forecast',
-    name: 'Határidő-figyelő és Kockázati Előrejelzés (F107)',
+    devRef: 'F107',
+    name: 'Határidő-figyelő és Kockázati Előrejelzés',
     keywords: ['határidő', 'előrejelzés', 'késés', '24 óra', '72 óra'],
     description: 'GTD feladatok, naptár, számlák és előfizetések határidejének sürgősségi rangsorolása.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2850,7 +2960,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-meeting-dossier-prep',
-    name: 'Megbeszélés-előkészítő Dosszié & Akciópont Kinyerő (F108)',
+    devRef: 'F108',
+    name: 'Megbeszélés-előkészítő Dosszié & Akciópont Kinyerő',
     keywords: ['megbeszélés', 'dosszié', 'jegyzet', 'akciópont', 'crm'],
     description: 'CRM és memória-kontextus gyűjtése, összefoglaló készítése és teendők átemelése GTD-be.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2865,7 +2976,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-quick-capture-telegram-ui',
-    name: 'Gyorsrögzítés Telegramból (/rogzit, /todo, /otlet) és Felületről (F109)',
+    devRef: 'F109',
+    name: 'Gyorsrögzítés Telegramból (/rogzit, /todo, /otlet) és Felületről',
     keywords: ['gyorsrögzítés', 'rogzit', 'todo', 'otlet', 'capture', 'telegram'],
     description: 'Azonnali GTD vagy ötlet mentés #projekt, #sürgős és ismétlődő címkék felismerésével.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2880,7 +2992,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agenda-idea-box-resurfacing',
-    name: 'Ötlet-doboz és Későbbi Felidézés (Resurfacing — F110)',
+    devRef: 'F110',
+    name: 'Ötlet-doboz és Későbbi Felidézés (Resurfacing — )',
     keywords: ['ötletdoboz', 'resurfacing', 'felidézés', 'szundi', 'előléptetés'],
     description: 'Elmentett ötletek későbbi elővétele, GTD-be léptetése vagy 7 napos szundizása.',
     component: 'src/components/AgendaProductivityPanel.tsx',
@@ -2899,7 +3012,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // =========================================================================
   {
     id: 'finance-local-ledger-csv',
-    name: 'Helyi Költség- & Bevételkövető + CSV Import (F111)',
+    devRef: 'F111',
+    name: 'Helyi Költség- & Bevételkövető + CSV Import',
     keywords: ['költségkövető', 'csv import', 'kiadás', 'bevétel', 'helyi'],
     description: 'Kizárólag helyben tárolt kézi és banki CSV bevétel/kiadás könyvelés automatikus kategorizálással.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2914,7 +3028,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-utility-bill-reminders',
-    name: 'Számla-határidő és Rezsi-emlékeztetők (F112)',
+    devRef: 'F112',
+    name: 'Számla-határidő és Rezsi-emlékeztetők',
     keywords: ['rezsi', 'számlák', 'határidő', 'áram', 'gáz', 'víz'],
     description: 'Ismétlődő rezsiszámlák figyelése, egykattintásos befizetés és automatikus következő hónap generálása.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2929,7 +3044,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-monthly-category-budgets',
-    name: 'Havi Költségvetés és Kategória Keret-figyelő (F113)',
+    devRef: 'F113',
+    name: 'Havi Költségvetés és Kategória Keret-figyelő',
     keywords: ['költségvetés', 'havi keret', 'limit', 'figyelmeztetés', 'büdzsé'],
     description: 'Kategóriánkénti havi forint keretek követése figyelmeztető és túllépési küszöbökkel.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2944,7 +3060,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-subscription-detector',
-    name: 'Előfizetés-figyelő Ismétlődő Terhelésekből (F114)',
+    devRef: 'F114',
+    name: 'Előfizetés-figyelő Ismétlődő Terhelésekből',
     keywords: ['előfizetés', 'ismétlődő díj', 'éves költség', 'spotify', 'netflix'],
     description: 'A kiadási naplóból és regisztrált előfizetésekből visszatérő havi/éves díjak felismerése.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2959,7 +3076,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-huf-fx-alerts',
-    name: 'Nyilvános Devizaárfolyamok & Küszöbfigyelő (F115)',
+    devRef: 'F115',
+    name: 'Nyilvános Devizaárfolyamok & Küszöbfigyelő',
     keywords: ['árfolyam', 'eur', 'usd', 'huf', 'mnb', 'devizariasztás'],
     description: 'EUR/USD/CHF/GBP HUF árfolyamok frissítése offline gyorsítótárral és célárfolyam riasztásokkal.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2974,7 +3092,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-savings-goals',
-    name: 'Megtakarítási Cél Követő Befizetésekkel (F116)',
+    devRef: 'F116',
+    name: 'Megtakarítási Cél Követő Befizetésekkel',
     keywords: ['megtakarítás', 'cél', 'vésztartalék', 'gyűjtés'],
     description: 'Forint alapú megtakarítási célok nyilvántartása előrehaladási sávval és gyors befizetéssel.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -2989,7 +3108,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-income-expense-charts',
-    name: 'Bevétel-kiadás SVG Grafikonok & Kategória Statisztika (F117)',
+    devRef: 'F117',
+    name: 'Bevétel-kiadás SVG Grafikonok & Kategória Statisztika',
     keywords: ['grafikon', 'svg', 'bevétel', 'kiadás', 'megtakarítási ráta'],
     description: '6 havi bevétel-kiadás oszlopdiagram, nettó egyenleg és kategória megoszlás helyi adatokból.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -3004,7 +3124,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-tax-year-helper',
-    name: 'Adóév-segéd Bizonylat-gyűjtéshez — Nem Tanácsadás (F118)',
+    devRef: 'F118',
+    name: 'Adóév-segéd Bizonylat-gyűjtéshez — Nem Tanácsadás',
     keywords: ['adóév', 'bizonylat', 'export', 'checklist', 'nem tanácsadás'],
     description: 'Éves bizonylat-lista és Markdown/CSV gyűjtőcsomag exportja egyértelmű nem-tanácsadási nyilatkozattal.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -3019,7 +3140,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-local-receipt-ocr',
-    name: 'Helyi Számla-OCR Blokk-feldolgozó — Kizárólag Helyben (F119)',
+    devRef: 'F119',
+    name: 'Helyi Számla-OCR Blokk-feldolgozó — Kizárólag Helyben',
     keywords: ['blokk ocr', 'tesseract', 'nyugta', 'áfa', 'localOnly'],
     description: 'Nyugták és blokkok összegének, dátumának és ÁFA tartalmának kizárólag helyi kinyerése.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -3034,7 +3156,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'finance-price-hike-detector',
-    name: 'Áremelkedés-figyelő Visszatérő Kiadásokon (F120)',
+    devRef: 'F120',
+    name: 'Áremelkedés-figyelő Visszatérő Kiadásokon',
     keywords: ['áremelkedés', 'infláció', 'előfizetés drágulás', 'riasztás'],
     description: 'Ismétlődő partnerek egymást követő tételeinek összehasonlítása hirtelen díjemelés jelzéséhez.',
     component: 'src/components/PersonalFinancePanel.tsx',
@@ -3050,7 +3173,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Batch 06 — M: Egészség és életmód (F121–F130)
   {
     id: 'health-meds-reminders',
-    name: 'Vitamin- és gyógyszer-emlékeztető (F121)',
+    devRef: 'F121',
+    name: 'Vitamin- és gyógyszer-emlékeztető',
     keywords: ['vitamin', 'gyógyszer', 'emlékeztető', 'bevettem', 'nem orvosi'],
     description: 'Szigorúan helyi napi/heti vitamin- és gyógyszer-emlékeztetők bevétel- és kihagyás-naplózással.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3065,7 +3189,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-sleep-steps-import',
-    name: 'Alvás- és lépésszám-adat import (F122)',
+    devRef: 'F122',
+    name: 'Alvás- és lépésszám-adat import',
     keywords: ['alvás', 'lépés', 'apple health', 'google fit', 'csv import'],
     description: 'Apple Health CSV, Google Fit JSON vagy kézi alvás/lépés adatok kizárólag helyi importja.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3080,7 +3205,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-water-meals-log',
-    name: 'Vízfogyasztás és étkezési napló (F123)',
+    devRef: 'F123',
+    name: 'Vízfogyasztás és étkezési napló',
     keywords: ['víz', 'hidratáció', 'étkezés', 'kalória', 'napló'],
     description: 'Gyors +250 ml / +500 ml víznapló és egyszerű étkezési bejegyzések napi összegzéssel.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3095,7 +3221,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-workout-log',
-    name: 'Edzésnapló és fejlődési trend (F124)',
+    devRef: 'F124',
+    name: 'Edzésnapló és fejlődési trend',
     keywords: ['edzés', 'futás', 'séta', 'kerékpár', 'erősítés', 'jóga'],
     description: 'Mozgásformák időtartammal és intenzitással rögzítve heti bontásban.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3110,7 +3237,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-weekly-summary',
-    name: 'Heti jóléti összefoglaló — Nem Diagnózis (F125)',
+    devRef: 'F125',
+    name: 'Heti jóléti összefoglaló — Nem Diagnózis',
     keywords: ['heti riport', 'alvásátlag', 'jólét', 'leíró statisztika', 'nem orvosi'],
     description: 'Leíró heti összefoglaló az alvás-, lépés-, víz- és edzésadatokról orvosi tanácsadás nélkül.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3125,7 +3253,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-recipes-shopping',
-    name: 'Receptgyűjtő és hiányzó-alapanyag átemelő (F126)',
+    devRef: 'F126',
+    name: 'Receptgyűjtő és hiányzó-alapanyag átemelő',
     keywords: ['recept', 'hozzávalók', 'bevásárlólista', 'főzés'],
     description: 'Receptek mentése és a kamrából hiányzó hozzávalók egygombos áttétele a bevásárlólistára.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3140,7 +3269,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-fridge-expiry',
-    name: 'Hűtő / kamra lejáratfigyelő (F127)',
+    devRef: 'F127',
+    name: 'Hűtő / kamra lejáratfigyelő',
     keywords: ['hűtő', 'kamra', 'lejárat', 'készlet', 'pantry'],
     description: 'Élelmiszerek lejárati dátumának nyilvántartása közelgő és lejárt riasztással.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3155,7 +3285,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-vault-diet-planner',
-    name: 'Titkosított Allergia-profil & Étrendtervező (F128)',
+    devRef: 'F128',
+    name: 'Titkosított Allergia-profil & Étrendtervező',
     keywords: ['allergia', 'étrend', 'vault', 'menüterv', 'aes-256-gcm'],
     description: 'Allergia- és étrend-preferenciák AES-256-GCM vault tárolása, allergén-kizáró 3 napos helyi menüvel.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3170,7 +3301,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-air-pollen-monitor',
-    name: 'Levegőminőség és pollenfigyelő (F129)',
+    devRef: 'F129',
+    name: 'Levegőminőség és pollenfigyelő',
     keywords: ['pollen', 'levegőminőség', 'pm2.5', 'parlagfű', 'open-meteo'],
     description: 'Európai levegőminőség (AQI/PM2.5) és pollenadatok lekérése offline gyorsítótárral.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3185,7 +3317,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'health-local-mood-journal',
-    name: 'Lokális hangulat- és energianapló (F130)',
+    devRef: 'F130',
+    name: 'Lokális hangulat- és energianapló',
     keywords: ['hangulat', 'energia', 'lokális napló', 'jólét', 'non-diagnostic'],
     description: 'Szigorúan helyi hangulat- és energianapló címkékkel és jegyzetekkel, felhős megosztás nélkül.',
     component: 'src/components/HealthLifestylePanel.tsx',
@@ -3201,7 +3334,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Batch 06 — N: Tanulás és tartalom (F131–F140)
   {
     id: 'learning-sm2-flashcards',
-    name: 'Spaced Repetition SM-2 Tanulókártyák (F131)',
+    devRef: 'F131',
+    name: 'Spaced Repetition SM-2 Tanulókártyák',
     keywords: ['sm-2', 'tanulókártya', 'flashcard', 'ismétlés', 'tanulás'],
     description: 'SM-2 algoritmussal ütemezett tanulókártyák létrehozása, keresése és napi ismétlése.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3216,7 +3350,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-language-tutor',
-    name: 'Nyelvgyakorló Beszélgetőtárs CEFR Szinttel (F132)',
+    devRef: 'F132',
+    name: 'Nyelvgyakorló Beszélgetőtárs CEFR Szinttel',
     keywords: ['nyelvtanulás', 'cefr', 'beszélgetőtárs', 'nyelvgyakorló', 'tutor'],
     description: 'Célnyelvi szituációs párbeszéd CEFR szinthez igazított javítással és offline fallbackkel.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3231,7 +3366,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-url-video-summarizer',
-    name: 'Cikk és Videó Összefoglaló — SSRF-védett (F133)',
+    devRef: 'F133',
+    name: 'Cikk és Videó Összefoglaló — SSRF-védett',
     keywords: ['összefoglaló', 'cikk', 'videó', 'ssrf', 'átirat', 'untrusted'],
     description: 'SSRF-védett URL vagy beillesztett cikk/átirat tömör összefoglalása és kulcspont-listája.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3246,7 +3382,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-reading-list',
-    name: 'Olvasási Lista & Haladás Követő (F134)',
+    devRef: 'F134',
+    name: 'Olvasási Lista & Haladás Követő',
     keywords: ['olvasólista', 'könyv', 'cikk', 'befejezett', 'olvasás'],
     description: 'Könyvek, tanulmányok és cikkek státusz- (olvasandó, folyamatban, kész) és jegyzetkezelése.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3261,7 +3398,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-rss-topic-digest',
-    name: 'RSS / Podcast Témakör-szűrő Kivonat (F135)',
+    devRef: 'F135',
+    name: 'RSS / Podcast Témakör-szűrő Kivonat',
     keywords: ['rss', 'podcast', 'témakör', 'kivonat', 'hír-szűrés'],
     description: 'Kulcsszó alapú válogatás az RSS hírekből és podcast feedekből rövid napi kivonattal.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3276,7 +3414,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-note-quiz',
-    name: 'Kvíz-generáló Jegyzetekből Kiértékeléssel (F136)',
+    devRef: 'F136',
+    name: 'Kvíz-generáló Jegyzetekből Kiértékeléssel',
     keywords: ['kvíz', 'teszt', 'jegyzet', 'kiértékelés', 'gyakorlás'],
     description: 'Saját jegyzetekből feleletválasztós és ellenőrző kérdések generálása azonnali értékeléssel.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3291,7 +3430,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-dual-explainer',
-    name: 'Kettős Fogalom-magyarázó: Egyszerű vs. Szakmai (F137)',
+    devRef: 'F137',
+    name: 'Kettős Fogalom-magyarázó: Egyszerű vs. Szakmai',
     keywords: ['magyarázó', 'egyszerűen', 'szakmaiasan', 'fogalom', 'hasonlat'],
     description: 'Bármilyen fogalom két párhuzamos magyarázata: közérthető hasonlattal és mély szakmai szinten.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3306,7 +3446,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-research-dossier',
-    name: 'Többforrásos Kutatási Dosszié Hivatkozással (F138)',
+    devRef: 'F138',
+    name: 'Többforrásos Kutatási Dosszié Hivatkozással',
     keywords: ['kutatási dosszié', 'források', 'hivatkozás', 'szintézis'],
     description: 'Több ellenőrzött forráskivonat összeállítása rendezett, hivatkozott kutatási dossziéba.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3321,7 +3462,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-glossary-translator',
-    name: 'Szójegyzék-követő Helyi Fordító (F139)',
+    devRef: 'F139',
+    name: 'Szójegyzék-követő Helyi Fordító',
     keywords: ['fordító', 'szójegyzék', 'fogalomtár', 'nyelvpár'],
     description: 'Szövegek fordítása a felhasználó saját fogalomtárának kulcsszavait tiszteletben tartva.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3336,7 +3478,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'learning-plan-milestones',
-    name: 'Heti Tanulási Terv Készítő Mérföldkövekkel (F140)',
+    devRef: 'F140',
+    name: 'Heti Tanulási Terv Készítő Mérföldkövekkel',
     keywords: ['tanulási terv', 'mérföldkő', 'ütemterv', 'hetek'],
     description: 'Többhetes, követhető mérföldkövekre bontott tanulási terv állapotjelzéssel.',
     component: 'src/components/LearningContentPanel.tsx',
@@ -3352,7 +3495,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Batch 06 — O: Média és kreatív (F141–F150)
   {
     id: 'media-voice-chapters',
-    name: 'Hangjegyzet-átírás és Fejezetelő Összegző (F141)',
+    devRef: 'F141',
+    name: 'Hangjegyzet-átírás és Fejezetelő Összegző',
     keywords: ['hangjegyzet', 'átírás', 'whisper', 'fejezetek', 'audio'],
     description: 'Helyi hangátirat és szöveg alapú automatikus fejezetelés kulcspontokkal.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3367,7 +3511,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-vision-alt-caption',
-    name: 'Kép Alt-szöveg & Leíró Generátor — Pi RAM-védett (F142)',
+    devRef: 'F142',
+    name: 'Kép Alt-szöveg & Leíró Generátor — Pi RAM-védett',
     keywords: ['alt-szöveg', 'vision', 'képleírás', 'pi ram', 'accessibility'],
     description: 'Képekhez hozzáférhető alt-szöveg és rövid leírás generálása a központi routeren (Pi RAM védelemmel).',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3382,7 +3527,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-photo-dedupe',
-    name: 'Helyi Fotógyűjtemény Duplikátum-ellenőrző (F143)',
+    devRef: 'F143',
+    name: 'Helyi Fotógyűjtemény Duplikátum-ellenőrző',
     keywords: ['fotó', 'duplikátum', 'sha256', 'dry-run', 'munkaterület'],
     description: 'Munkaterületre korlátozott fotómappa dátum szerinti és SHA-256 duplikátum vizsgálata dry-run módban.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3397,7 +3543,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-safe-resizer',
-    name: 'Biztonságos Kép-méretező & Konvertáló (F144)',
+    devRef: 'F144',
+    name: 'Biztonságos Kép-méretező & Konvertáló',
     keywords: ['méretezés', 'konvertálás', 'svg', 'png', 'webp', 'shell-safe'],
     description: 'Képformátumok átalakítása és méretezése parancssori shell injekció nélkül.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3412,9 +3559,10 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-mood-playlist',
-    name: 'Hangulat-alapú .m3u Lejátszási Lista (F145)',
+    devRef: 'F145',
+    name: 'Hangulat-alapú.m3u Lejátszási Lista',
     keywords: ['lejátszási lista', 'm3u', 'hangulat', 'fókusz', 'zene'],
-    description: 'Hangulat és tevékenység szerinti helyi .m3u lejátszási listák összeállítása.',
+    description: 'Hangulat és tevékenység szerinti helyi.m3u lejátszási listák összeállítása.',
     component: 'src/components/MediaCreativePanel.tsx',
     oldLocation: 'Munkapad',
     newLocation: 'Eszközök és otthon > Munkapad > Média & Kreatív Stúdió > Lejátszási lista & Diavázlat',
@@ -3427,7 +3575,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-local-tts',
-    name: 'Helyi Szövegfelolvasó — Piper / Böngésző TTS (F146)',
+    devRef: 'F146',
+    name: 'Helyi Szövegfelolvasó — Piper / Böngésző TTS',
     keywords: ['tts', 'felolvasás', 'piper', 'espeak', 'beszéd'],
     description: 'Szövegek felolvasása helyi Piper / espeak-ng bináris vagy böngésző beszédmotorral.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3442,7 +3591,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-marp-slides',
-    name: 'Prezentáció-vázlat Generátor — Marp Markdown (F147)',
+    devRef: 'F147',
+    name: 'Prezentáció-vázlat Generátor — Marp Markdown',
     keywords: ['prezentáció', 'dia', 'marp', 'markdown', 'előadás'],
     description: 'Téma és célközönség alapján szerkeszthető Marp Markdown diavázlat készítése.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3457,7 +3607,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-metadata-normalizer',
-    name: 'Média Fájlnév- és Címke-normalizáló (F148)',
+    devRef: 'F148',
+    name: 'Média Fájlnév- és Címke-normalizáló',
     keywords: ['metaadat', 'fájlnév', 'normalizálás', 'címke', 'ékezet'],
     description: 'Médiafájlnevek és címkék egységesítése szabványos slug és kulcsszó formátumba.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3472,7 +3623,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-svg-greeting-card',
-    name: 'Biztonságos SVG Képeslap-készítő (F149)',
+    devRef: 'F149',
+    name: 'Biztonságos SVG Képeslap-készítő',
     keywords: ['képeslap', 'svg', 'üdvözlőlap', 'ünnepi', 'xml escape'],
     description: 'XML-escape-elt ünnepi és üdvözlő SVG képeslapok generálása és letöltése.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3487,7 +3639,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'media-copywriting-assistant',
-    name: 'Sablonos Szövegírás-asszisztens (F150)',
+    devRef: 'F150',
+    name: 'Sablonos Szövegírás-asszisztens',
     keywords: ['szövegírás', 'blog', 'hírlevél', 'termékleírás', 'történet', 'levél'],
     description: 'Blogcikk, hírlevél, termékleírás, történet és hivatalos levél sablon alapú szövegírás.',
     component: 'src/components/MediaCreativePanel.tsx',
@@ -3503,7 +3656,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // ==================== P) UTAZÁS ÉS HELYI — MAGYARORSZÁG (F151–F160) ====================
   {
     id: 'travel-hu-weather-alerts',
-    name: 'Magyarországi Időjárás-előrejelzés & Riasztások (F151)',
+    devRef: 'F151',
+    name: 'Magyarországi Időjárás-előrejelzés & Riasztások',
     keywords: ['időjárás', 'előrejelzés', 'riasztás', 'open-meteo', 'budapest', 'utazás'],
     description: '7 napos magyarországi időjárás-előrejelzés és szél/csapadék/hőség/fagy riasztások offline gyorsítótárral.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3518,7 +3672,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-transit-watch',
-    name: 'MÁV / BKK / Volán Menetrend & Késés-figyelő (F152)',
+    devRef: 'F152',
+    name: 'MÁV / BKK / Volán Menetrend & Késés-figyelő',
     keywords: ['máv', 'bkk', 'volán', 'menetrend', 'késés', 'vonat', 'busz'],
     description: 'MÁV, BKK és Volán járatok késés-figyelése SSRF-védett nyilvános forrással vagy kézi állapottal.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3533,7 +3688,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-route-planner',
-    name: 'Útvonaltervező & Indulási Idő Javaslat (F153)',
+    devRef: 'F153',
+    name: 'Útvonaltervező & Indulási Idő Javaslat',
     keywords: ['útvonal', 'indulás', 'utazás', 'autó', 'vonat', 'késés'],
     description: 'Útvonal-idő becslés és javasolt indulási idő időjárási és közlekedési tartalékkal.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3548,7 +3704,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-holidays-longweekends',
-    name: 'Magyar Ünnepnap- & Hosszú Hétvége Tervező (F154)',
+    devRef: 'F154',
+    name: 'Magyar Ünnepnap- & Hosszú Hétvége Tervező',
     keywords: ['ünnepnap', 'munkaszüneti', 'hosszú hétvége', 'magyarország', 'naptár'],
     description: 'Magyar állami ünnepnapok, mozgó húsvét/pünkösd és 3+ napos hosszú hétvégék automatikus felismerése.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3563,7 +3720,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-fuel-watch',
-    name: 'Üzemanyagár-figyelő (F155)',
+    devRef: 'F155',
+    name: 'Üzemanyagár-figyelő',
     keywords: ['üzemanyag', 'benzin', 'gázolaj', '95', 'dízel', 'árfigyelő'],
     description: 'Magyarországi 95-ös benzin és gázolaj árelőzmények és trendváltozás nyomon követése.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3578,7 +3736,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-packing-checklist',
-    name: 'Utazási Csomaglista & Check-in Emlékeztető (F156)',
+    devRef: 'F156',
+    name: 'Utazási Csomaglista & Check-in Emlékeztető',
     keywords: ['csomaglista', 'utazás', 'check-in', 'bőrönd', 'sablon'],
     description: 'Sablonos utazási csomaglisták (városnézés, üzleti, túra) egyéni tételekkel és check-in jelzővel.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3593,7 +3752,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-vehicle-maintenance',
-    name: 'Autós Karbantartás & Műszaki Vizsga Figyelő (F157)',
+    devRef: 'F157',
+    name: 'Autós Karbantartás & Műszaki Vizsga Figyelő',
     keywords: ['autó', 'műszaki vizsga', 'olajcsere', 'biztosítás', 'karbantartás'],
     description: 'Gépjármű műszaki vizsga, biztosítási évforduló és kilométer-alapú szerviz emlékeztetők.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3608,7 +3768,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-local-events',
-    name: 'Helyi Események (Nyilvános RSS / Naptár) (F158)',
+    devRef: 'F158',
+    name: 'Helyi Események (Nyilvános RSS / Naptár)',
     keywords: ['esemény', 'program', 'rss', 'helyi', 'naptár'],
     description: 'Helyi közösségi események felvétele vagy RSS feed importálása egykattintásos naptárba adással.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3623,7 +3784,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-solar-astronomy',
-    name: 'Napkelte/Napnyugta, Holdfázis & Csillagászat (F159)',
+    devRef: 'F159',
+    name: 'Napkelte/Napnyugta, Holdfázis & Csillagászat',
     keywords: ['napkelte', 'napnyugta', 'holdfázis', 'csillagászat', 'meteorraj'],
     description: 'Pontos NOAA napidő adatok, szinodikus holdfázis számítás és közelgő meteorraj/napforduló naptár.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3638,7 +3800,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'travel-hu-trip-cost-splitter',
-    name: 'Úti Költség-osztó & Elszámolási Kalkulátor (F160)',
+    devRef: 'F160',
+    name: 'Úti Költség-osztó & Elszámolási Kalkulátor',
     keywords: ['költségosztó', 'utazás', 'elszámolás', 'split', 'csoport'],
     description: 'Csoportos utazási kiadások felosztása és optimális egyenleg-kiegyenlítési utalások számítása.',
     component: 'src/components/TravelLocalPanel.tsx',
@@ -3654,7 +3817,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // ==================== Q) CSALÁD ÉS OTTHONI SZERVEZÉS (F161–F170) ====================
   {
     id: 'family-org-calendar-chores',
-    name: 'Családi Naptár & Rotációs Feladat-megosztás (F161)',
+    devRef: 'F161',
+    name: 'Családi Naptár & Rotációs Feladat-megosztás',
     keywords: ['család', 'naptár', 'házimunka', 'rotáció', 'felelős'],
     description: 'Közös családi események és automatikusan rotálódó házimunkák láthatósági szintekkel.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3669,7 +3833,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-homework-schedule',
-    name: 'Házi Feladat & Tanulási Időbeosztás (F162)',
+    devRef: 'F162',
+    name: 'Házi Feladat & Tanulási Időbeosztás',
     keywords: ['házi feladat', 'iskola', 'tanulás', 'emlékeztető', 'gyermek'],
     description: 'Iskolai tantárgyak és házi feladatok nyomon követése napi emlékeztető időponttal.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3684,7 +3849,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-shared-shopping',
-    name: 'Megosztott Családi Bevásárlólista (F163)',
+    devRef: 'F163',
+    name: 'Megosztott Családi Bevásárlólista',
     keywords: ['bevásárlólista', 'család', 'közös lista', 'bolt'],
     description: 'Valós idejű, helyben tárolt megosztott családi bevásárlólista gyors pipálással.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3699,7 +3865,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-appliance-maintenance',
-    name: 'Háztartási Gép Karbantartás-napló (F164)',
+    devRef: 'F164',
+    name: 'Háztartási Gép Karbantartás-napló',
     keywords: ['háztartási gép', 'karbantartás', 'kazán', 'mosógép', 'szűrő'],
     description: 'Háztartási berendezések szervizelési ciklusai és egykattintásos szerviznaplózása.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3714,7 +3881,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-pet-care-log',
-    name: 'Háziállat-napló — Oltás, Etetés, Súly (F165)',
+    devRef: 'F165',
+    name: 'Háziállat-napló — Oltás, Etetés, Súly',
     keywords: ['háziállat', 'kutya', 'macska', 'oltás', 'etetés', 'súly'],
     description: 'Kisállatok etetési, gyógyszerezési, oltási és súlymérési naplója.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3729,7 +3897,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-gift-birthday-tracker',
-    name: 'Ajándék- & Születésnap-emlékeztető (F166)',
+    devRef: 'F166',
+    name: 'Ajándék- & Születésnap-emlékeztető',
     keywords: ['ajándék', 'születésnap', 'névnap', 'ötlet', 'emlékeztető'],
     description: 'Éves születésnapi és ünnepi dátumok kezelése kipipálható ajándékötletekkel.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3744,7 +3913,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-room-qr-inventory',
-    name: 'Szoba / Otthoni Leltár Biztonságos SVG QR-címkével (F167)',
+    devRef: 'F167',
+    name: 'Szoba / Otthoni Leltár Biztonságos SVG QR-címkével',
     keywords: ['leltár', 'qr kód', 'svg', 'szoba', 'doboz', 'otthon'],
     description: 'Helyiséghez rendelt leltártételek XML-safe determinisztikus SVG QR-címke generálással.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3759,7 +3929,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-warranty-watch',
-    name: 'Garancia-lejárat Figyelő (F168)',
+    devRef: 'F168',
+    name: 'Garancia-lejárat Figyelő',
     keywords: ['garancia', 'jótállás', 'blokk', 'lejárat', 'termék'],
     description: 'Vásárolt műszaki cikkek és háztartási eszközök jótállási határidejének figyelése.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3774,7 +3945,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-household-checklists',
-    name: 'Költözés, Közmű-átírás & Vészhelyzeti Checklistek (F169)',
+    devRef: 'F169',
+    name: 'Költözés, Közmű-átírás & Vészhelyzeti Checklistek',
     keywords: ['költözés', 'közmű', 'takarítás', 'vészhelyzet', 'checklist'],
     description: 'Előre kitöltött otthoni és költözési ellenőrzőlisták nyomon követése.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3789,7 +3961,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'family-org-role-rbac-views',
-    name: 'Családtagi Szerepkörök Korlátozott Nézet-szűréssel (F170)',
+    devRef: 'F170',
+    name: 'Családtagi Szerepkörök Korlátozott Nézet-szűréssel',
     keywords: ['szerepkör', 'rbac', 'gyermek', 'vendég', 'adatvédelem', 'helyi'],
     description: 'Tulajdonos, felnőtt, gyermek és vendég profilok; gyermek/vendég módban rejtett érzékeny modulokkal.',
     component: 'src/components/FamilyHomePanel.tsx',
@@ -3805,7 +3978,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // ==================== R) VÁLLALKOZÁS / NOVARENT (F171–F180) ====================
   {
     id: 'business-novarent-crm-light',
-    name: 'Üzleti Ügyfél-nyilvántartás — CRM Light (F171)',
+    devRef: 'F171',
+    name: 'Üzleti Ügyfél-nyilvántartás — CRM Light',
     keywords: ['crm', 'ügyfél', 'cég', 'adószám', 'vállalkozás', 'novarent'],
     description: 'Vállalkozási ügyfelek adószámmal, cégnévvel és gyors kereséssel tárolva.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3820,7 +3994,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-quote-invoice-pdf',
-    name: 'Ajánlat- és Számlasablonok (HUF/ÁFA + PDF Export) (F172)',
+    devRef: 'F172',
+    name: 'Ajánlat- és Számlasablonok (HUF/ÁFA + PDF Export)',
     keywords: ['számla', 'ajánlat', 'áfa', 'pdf', 'html', 'bizonylat'],
     description: '27% ÁFA számítású ajánlatok és számlák kiállítása valódi PDF (%PDF-1.4) és HTML letöltéssel.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3835,7 +4010,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-contract-deadlines',
-    name: 'Szerződés-határidő & Felmondási Figyelő (F173)',
+    devRef: 'F173',
+    name: 'Szerződés-határidő & Felmondási Figyelő',
     keywords: ['szerződés', 'határidő', 'felmondás', 'lejárat', 'partner'],
     description: 'Üzleti és bérleti szerződések lejárati és felmondási határidejének figyelése.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3850,7 +4026,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-rental-assets',
-    name: 'NovaRent Eszközbérlés — Kiadás, Kaució, Visszavétel (F174)',
+    devRef: 'F174',
+    name: 'NovaRent Eszközbérlés — Kiadás, Kaució, Visszavétel',
     keywords: ['novarent', 'bérlés', 'kaució', 'kiadás', 'visszavétel', 'gép'],
     description: 'Bérelhető géppark állapotkövetése, bérlői kiadás kaucióval és auditnaplózott visszavétellel.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3865,7 +4042,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-inventory-alerts',
-    name: 'Raktárkészlet-nyilvántartás & Minimum Küszöb Riasztás (F175)',
+    devRef: 'F175',
+    name: 'Raktárkészlet-nyilvántartás & Minimum Küszöb Riasztás',
     keywords: ['készlet', 'raktár', 'sku', 'minimum', 'riasztás'],
     description: 'Alkatrészek és fogyóeszközök készletszintjének követése küszöbalatti riasztással.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3880,7 +4058,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-support-drafts',
-    name: 'Ügyfélszolgálati Válasz-vázlatok (F176)',
+    devRef: 'F176',
+    name: 'Ügyfélszolgálati Válasz-vázlatok',
     keywords: ['ügyfélszolgálat', 'válasz', 'vázlat', 'sablon', 'untrusted'],
     description: 'Sablon alapú vagy központi routeren generált ügyfélszolgálati választervezetek.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3895,7 +4074,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-weekly-report',
-    name: 'Heti Vállalkozási Értékesítési Jelentés (F177)',
+    devRef: 'F177',
+    name: 'Heti Vállalkozási Értékesítési Jelentés',
     keywords: ['jelentés', 'bevétel', 'értékesítés', 'heti', 'statisztika'],
     description: 'Kifizetett bevétel, aktív bérlések, alacsony készlet és 7 napos bontás automatikus riportban.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3910,7 +4090,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-price-monitor',
-    name: 'Nyilvános Árfigyelő — robots.txt & SSRF Védelemmel (F178)',
+    devRef: 'F178',
+    name: 'Nyilvános Árfigyelő — robots.txt & SSRF Védelemmel',
     keywords: ['árfigyelő', 'robots.txt', 'ssrf', 'konkurencia', 'nyilvános'],
     description: 'Nyilvános webshop árak figyelése előzetes robots.txt engedély- és SSRF-ellenőrzéssel.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3925,7 +4106,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-marketing-scheduler',
-    name: 'Marketing Szöveg- & Poszt-ütemező Vázlat (F179)',
+    devRef: 'F179',
+    name: 'Marketing Szöveg- & Poszt-ütemező Vázlat',
     keywords: ['marketing', 'poszt', 'kampány', 'facebook', 'ütemező'],
     description: 'Platformra szabott marketing poszt-vázlatok és ütemezett kampánytervek.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3940,7 +4122,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'business-novarent-kanban-swimlane',
-    name: 'Vállalkozási Kanban Sáv (F180)',
+    devRef: 'F180',
+    name: 'Vállalkozási Kanban Sáv',
     keywords: ['kanban', 'vállalkozás', 'feladat', 'novarent', 'swimlane'],
     description: 'Dedikált üzleti Kanban nézet státuszváltással és prioritásjelzéssel.',
     component: 'src/components/BusinessSuitePanel.tsx',
@@ -3956,7 +4139,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // S) Data & Analytics (F181–F190)
   {
     id: 'data-csv-xml-profiler-qa',
-    name: 'CSV/Excel (XML) Elemző & Kérdés-Válasz (F181)',
+    devRef: 'F181',
+    name: 'CSV/Excel (XML) Elemző & Kérdés-Válasz',
     keywords: ['csv', 'tsv', 'excel', 'spreadsheetml', 'elemző', 'adat', 'statisztika'],
     description: 'CSV, TSV, JSON és SpreadsheetML XML állományok profilozása és „kérdezz az adataidtól” elemzés.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -3971,7 +4155,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-safe-svg-charts',
-    name: 'Biztonságos SVG Grafikon-készítő (F182)',
+    devRef: 'F182',
+    name: 'Biztonságos SVG Grafikon-készítő',
     keywords: ['grafikon', 'chart', 'svg', 'oszlop', 'vonal', 'terület', 'scatter'],
     description: 'XML-escape-elt, script-mentes oszlop-, vonal-, terület- és pontdiagramok.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -3986,7 +4171,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-readonly-sqlite-explorer',
-    name: 'Csak Olvasható SQLite Adatbázis-lekérdező (F183)',
+    devRef: 'F183',
+    name: 'Csak Olvasható SQLite Adatbázis-lekérdező',
     keywords: ['sql', 'sqlite', 'select', 'readonly', 'adatbázis', 'lekérdezés'],
     description: 'Alapértelmezett read-only védelem (DROP/INSERT/UPDATE/ATTACH blokkolva) élő SQLite lekérdezéshez.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4001,7 +4187,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-dataset-cleaner',
-    name: 'Adattisztító & Normalizáló (F184)',
+    devRef: 'F184',
+    name: 'Adattisztító & Normalizáló',
     keywords: ['adattisztító', 'dedup', 'trim', 'normalizálás', 'diff', 'csv'],
     description: 'Szóköz-tisztítás, üres sorok és duplikátumok eltávolítása, dátum- és számnormalizálás előnézettel.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4016,7 +4203,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-scheduled-reports',
-    name: 'Ütemezett Adatriport Generátor (F185)',
+    devRef: 'F185',
+    name: 'Ütemezett Adatriport Generátor',
     keywords: ['riport', 'ütemezett', 'markdown', 'csv', 'html', 'jelentés'],
     description: 'Napi/heti adatriportok előállítása Markdown, CSV vagy HTML táblás formátumban.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4031,7 +4219,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-timeseries-anomaly-detector',
-    name: 'Idősor Anomália-észlelés (F186)',
+    devRef: 'F186',
+    name: 'Idősor Anomália-észlelés',
     keywords: ['anomália', 'idősor', 'z-score', 'gördülő átlag', 'kiugrás'],
     description: 'Statisztikai Z-score és gördülő mozgóátlag alapú kiugrás- és esésjelző idősorokra.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4046,7 +4235,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-today-kpi-cards',
-    name: 'KPI Kártyák a „Ma” Oldalra (F187)',
+    devRef: 'F187',
+    name: 'KPI Kártyák a „Ma” Oldalra',
     keywords: ['kpi', 'ma', 'dashboard', 'mutató', 'áttekintő'],
     description: 'Egyedi KPI mutatók kezelése és valós idejű megjelenítése a Ma kezdőképernyőn.',
     component: 'src/components/OverviewDashboard.tsx',
@@ -4061,7 +4251,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-multi-format-export',
-    name: 'Injekcióvédett Adat-Export Többféle Formátumba (F188)',
+    devRef: 'F188',
+    name: 'Injekcióvédett Adat-Export Többféle Formátumba',
     keywords: ['export', 'csv', 'json', 'markdown', 'excel', 'injekcióvédelem'],
     description: 'CSV formula-injekció (= + - @) elleni semlegesítéssel ellátott CSV, JSON, MD, HTML és XML export.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4076,7 +4267,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-trend-forecasting',
-    name: 'Egyszerű Trend-előrejelzés (F189)',
+    devRef: 'F189',
+    name: 'Egyszerű Trend-előrejelzés',
     keywords: ['előrejelzés', 'trend', 'regresszió', 'ema', 'r2'],
     description: 'Lineáris regresszió és exponenciális mozgóátlag (EMA) alapú idősor-előrejelzés.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4091,7 +4283,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'data-vault-protected-connectors',
-    name: 'Vault-védett REST/CSV Adatforrás-csatlakozók (F190)',
+    devRef: 'F190',
+    name: 'Vault-védett REST/CSV Adatforrás-csatlakozók',
     keywords: ['csatlakozó', 'rest', 'csv', 'vault', 'ssrf', 'api'],
     description: 'Titkosított Vault API kulccsal és SSRF-ellenőrzéssel védett távoli REST JSON és CSV csatlakozók.',
     component: 'src/components/DataAnalyticsPanel.tsx',
@@ -4107,7 +4300,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // T) Documents & Office (F191–F200)
   {
     id: 'office-pdf-merge-split-sign',
-    name: 'PDF Összefűzés, Szétvágás & Aláírás-előkészítés (F191)',
+    devRef: 'F191',
+    name: 'PDF Összefűzés, Szétvágás & Aláírás-előkészítés',
     keywords: ['pdf', 'összefűzés', 'szétvágás', 'aláírás', 'dokumentum'],
     description: 'Külső bináris nélküli %PDF-1.4 többoldalas létrehozás, összefűzés, oldalvágás és aláírási blokk.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4122,7 +4316,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-document-templates',
-    name: 'Dokumentum-sablonok Kitöltése (F192)',
+    devRef: 'F192',
+    name: 'Dokumentum-sablonok Kitöltése',
     keywords: ['sablon', 'behelyettesítés', 'crm', 'szerződés', 'pdf'],
     description: 'Helyőrző ({{változó}}) sablonmotor CRM-adatkitöltéssel, Markdown/HTML/PDF kimenettel.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4137,7 +4332,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-letter-style-rewriter',
-    name: 'Levél-szerkesztő & Stílus-javító (F193)',
+    devRef: 'F193',
+    name: 'Levél-szerkesztő & Stílus-javító',
     keywords: ['levél', 'stílus', 'hivatalos', 'tömör', 'átfogalmazás'],
     description: 'Magyar hivatalos, barátságos, tömör vagy határozott levél-stílus átfogalmazó router.ts AI támogatással.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4152,7 +4348,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-long-doc-summarizer',
-    name: 'Hosszú Dokumentumok Összefoglalója (F194)',
+    devRef: 'F194',
+    name: 'Hosszú Dokumentumok Összefoglalója',
     keywords: ['összefoglaló', 'dokumentum', 'kivonat', 'szöveg'],
     description: 'Több szakaszból álló dokumentumok kulcspontos összegzése helyben vagy központi routeren.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4167,7 +4364,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-document-diff-lcs',
-    name: 'Dokumentum-összehasonlítás (LCS Diff) (F195)',
+    devRef: 'F195',
+    name: 'Dokumentum-összehasonlítás (LCS Diff)',
     keywords: ['diff', 'összehasonlítás', 'verzió', 'különbség'],
     description: 'Soronkénti LCS eltérés-vizsgálat hozzáadott/törölt sorok számlálásával.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4182,7 +4380,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-hu-pii-redactor',
-    name: 'Személyes Adatok Anonimizálása / Maszkolása (F196)',
+    devRef: 'F196',
+    name: 'Személyes Adatok Anonimizálása / Maszkolása',
     keywords: ['pii', 'taj', 'adóazonosító', 'iban', 'gdpr', 'maszkolás'],
     description: 'Magyar TAJ, adóazonosító jel, IBAN, e-mail, telefonszám, IPv4 és API kulcsok maszkolása exporthoz.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4197,7 +4396,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-confined-folder-organizer',
-    name: 'Szabályalapú Mappa-rendező (Workspace Védelemmel) (F197)',
+    devRef: 'F197',
+    name: 'Szabályalapú Mappa-rendező (Workspace Védelemmel)',
     keywords: ['mappa', 'rendező', 'fájl', 'dryrun', 'szabály'],
     description: 'Munkakönyvtárhoz kötött, symlink- és path-traversal ellen védett fájlszortírozó dry-run alapértelmezéssel.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4212,7 +4412,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-local-archive-search',
-    name: 'Archiválás & Helyi Teljes Szöveges Keresés (F198)',
+    devRef: 'F198',
+    name: 'Archiválás & Helyi Teljes Szöveges Keresés',
     keywords: ['archívum', 'keresés', 'sha256', 'címke', 'irodai'],
     description: 'Helyi dokumentum-archívum SHA-256 lenyomattal, maszkolt előnézettel és gyors kereséssel.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4227,7 +4428,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-qr-barcode-svg',
-    name: 'QR / Vonalkód (EAN-13, Code128) Generátor & Olvasó (F199)',
+    devRef: 'F199',
+    name: 'QR / Vonalkód (EAN-13, Code128) Generátor & Olvasó',
     keywords: ['qr', 'vonalkód', 'ean13', 'code128', 'svg', 'wifi', 'vcard'],
     description: 'XML-escape-elt, script-mentes QR/EAN-13/Code128 SVG generálás és WIFI/VCARD/URL/checksum olvasás.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4242,7 +4444,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'office-note-templates',
-    name: 'Jegyzet-sablonok (Megbeszélés, Projekt, Napló) (F200)',
+    devRef: 'F200',
+    name: 'Jegyzet-sablonok (Megbeszélés, Projekt, Napló)',
     keywords: ['jegyzet', 'sablon', 'megbeszélés', 'projekt', 'napló'],
     description: 'Strukturált megbeszélés-, projekt- és napi napló sablonok közvetlen mentéssel.',
     component: 'src/components/DocumentOfficePanel.tsx',
@@ -4258,7 +4461,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // W) External Integrations (F221–F230)
   {
     id: 'integ-home-assistant-deep',
-    name: 'Home Assistant Mélyebb Integráció (F221)',
+    devRef: 'F221',
+    name: 'Home Assistant Mélyebb Integráció',
     keywords: ['home assistant', 'ha', 'entitás', 'szerviz', 'okosotthon'],
     description: 'Entitás-szűrés domain alapján, Vault token és dry-run / jóváhagyáshoz kötött szervizhívások.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4273,7 +4477,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-mqtt-topic-trigger',
-    name: 'MQTT Téma-böngésző (+/#) & Szabály-trigger (F222)',
+    devRef: 'F222',
+    name: 'MQTT Téma-böngésző (+/#) & Szabály-trigger',
     keywords: ['mqtt', 'broker', 'topic', 'wildcard', 'trigger'],
     description: 'Wildcard (+ és #) MQTT témafigyelés és automatizmus-trigger kötés nem megbízható jelöléssel.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4288,7 +4493,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-zigbee2mqtt-zwave',
-    name: 'Zigbee2MQTT / Z-Wave Átjáró Integráció (F223)',
+    devRef: 'F223',
+    name: 'Zigbee2MQTT / Z-Wave Átjáró Integráció',
     keywords: ['zigbee', 'zigbee2mqtt', 'zwave', 'lqi', 'permit_join'],
     description: 'Eszköz LQI/akkumulátor lista és legfeljebb 254 mp időkorlátos párosítási (permit_join) védelem.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4303,7 +4509,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-caldav-ics-calendar',
-    name: 'Naptár ICS / CalDAV (OAuth nélkül) (F224)',
+    devRef: 'F224',
+    name: 'Naptár ICS / CalDAV (OAuth nélkül)',
     keywords: ['caldav', 'ics', 'naptár', 'vevent', 'szinkron'],
     description: 'OAuth nélküli CalDAV/ICS esemény-feldolgozás Vault alapú hitelesítéssel és olvasási alapmóddal.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4318,7 +4525,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-nextcloud-webdav',
-    name: 'Nextcloud / WebDAV Fájlcsatlakozó (F225)',
+    devRef: 'F225',
+    name: 'Nextcloud / WebDAV Fájlcsatlakozó',
     keywords: ['nextcloud', 'webdav', 'propfind', 'fájlok'],
     description: 'WebDAV PROPFIND XML böngésző path traversal védelemmel és Vault jelszókezeléssel.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4333,7 +4541,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-immich-photoprism',
-    name: 'Immich / Photoprism Fotókereső (F226)',
+    devRef: 'F226',
+    name: 'Immich / Photoprism Fotókereső',
     keywords: ['immich', 'photoprism', 'fotó', 'album', 'kereső'],
     description: 'Helyi fotóalbum és címke alapú keresés SSRF-ellenőrzéssel és offline cache tartalékkal.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4348,7 +4557,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-paperless-ngx',
-    name: 'Paperless-ngx OCR & PII-védett Kereső (F227)',
+    devRef: 'F227',
+    name: 'Paperless-ngx OCR & PII-védett Kereső',
     keywords: ['paperless', 'ocr', 'dokumentum', 'pii', 'maszkolás'],
     description: 'Paperless-ngx dokumentumkereső automatikus személyes adat maszkolással OCR kivonatokon.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4363,7 +4573,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-plex-jellyfin-media',
-    name: 'Plex / Jellyfin Médiaszerver Vezérlés (F228)',
+    devRef: 'F228',
+    name: 'Plex / Jellyfin Médiaszerver Vezérlés',
     keywords: ['plex', 'jellyfin', 'média', 'lejátszás', 'könyvtár'],
     description: 'Aktív médiaszerver-munkamenetek figyelése és dry-run könyvtárszkennelés.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4378,7 +4589,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-pihole-adguard-dns',
-    name: 'Pi-hole / AdGuard Home Statisztika & Szűrés (F229)',
+    devRef: 'F229',
+    name: 'Pi-hole / AdGuard Home Statisztika & Szűrés',
     keywords: ['pihole', 'adguard', 'dns', 'blokkolás', 'szűrés'],
     description: '24 órás DNS lekérdezési statisztika és auditált, időkorlátos szűrés-szüneteltetés.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4393,7 +4605,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'integ-prometheus-uptime-grafana',
-    name: 'Uptime Kuma / Grafana / Prometheus Csatlakozó (F230)',
+    devRef: 'F230',
+    name: 'Uptime Kuma / Grafana / Prometheus Csatlakozó',
     keywords: ['prometheus', 'uptime kuma', 'grafana', 'metrika', 'riasztás'],
     description: 'Prometheus text exposition metrika-feldolgozó és riasztás-kiértékelő SSRF-védelemmel.',
     component: 'src/components/IntegrationsHubPanel.tsx',
@@ -4409,7 +4622,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // X) Ágens-szerepkörök és együttműködés (F231–F240)
   {
     id: 'agent-role-template-library',
-    name: 'Szerepkör-sablon könyvtár (F231)',
+    devRef: 'F231',
+    name: 'Szerepkör-sablon könyvtár',
     keywords: ['ágens', 'szerepkör', 'sablon', 'titkár', 'devops', 'kutató', 'tanár'],
     description: 'Beépített és egyéni ágens szerepkör-sablonok azonnali példányosítással.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4424,7 +4638,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-team-one-click-templates',
-    name: 'Csapat-sablonok 1 kattintásra (F232)',
+    devRef: 'F232',
+    name: 'Csapat-sablonok 1 kattintásra',
     keywords: ['csapat', 'sablon', 'planner', 'executor', 'reviewer', 'okosotthon'],
     description: 'Előre összeállított többágenses csapatok (Tervező + Végrehajtó + Ellenőrző, Otthoni Concierge) 1 kattintásos telepítése.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4439,7 +4654,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-debate-mode-pro-contra-judge',
-    name: 'Ágens-vitázó mód (Pro / Kontra + Döntőbíró) (F233)',
+    devRef: 'F233',
+    name: 'Ágens-vitázó mód (Pro / Kontra + Döntőbíró)',
     keywords: ['vita', 'debate', 'pro', 'kontra', 'döntőbíró', 'érvelés'],
     description: 'Két ágens Pro és Kontra álláspontot érvel, egy harmadik döntőbíró ágens pedig strukturált verdiktet hoz.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4454,7 +4670,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-tone-style-profiles',
-    name: 'Hangnem és stílus profilok ágensenként (F234)',
+    devRef: 'F234',
+    name: 'Hangnem és stílus profilok ágensenként',
     keywords: ['hangnem', 'stílus', 'profil', 'tegező', 'hivatalos', 'szakmai'],
     description: 'Egyedi megszólítás, tömörség és magyar/szakmai kommunikációs stílus hozzárendelése ágensekhez.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4469,7 +4686,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-performance-cards',
-    name: 'Ágens teljesítmény-kártya (F235)',
+    devRef: 'F235',
+    name: 'Ágens teljesítmény-kártya',
     keywords: ['teljesítmény', 'kártya', 'sikerarány', 'latencia', 'költség', 'benchmark'],
     description: 'Ágensenkénti sikerarány, válaszidő, hiba- és napi költségstatisztikák újraszámolható kártyákon.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4484,7 +4702,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-responsibility-matrix',
-    name: 'Ágens felelősségi mátrix (F236)',
+    devRef: 'F236',
+    name: 'Ágens felelősségi mátrix',
     keywords: ['felelősség', 'mátrix', 'jogosultság', 'host', 'web', 'okosotthon'],
     description: 'Melyik ágens nyúlhat fájlokhoz, webes kereséshez, pénzügyekhez vagy okosotthon eszközökhöz.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4499,7 +4718,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-structured-handoff-protocol',
-    name: 'Strukturált ágens-átadás (Handoff protokoll) (F237)',
+    devRef: 'F237',
+    name: 'Strukturált ágens-átadás (Handoff protokoll)',
     keywords: ['handoff', 'átadás', 'protokoll', 'kontextus', 'titokszűrés'],
     description: 'Automatikus titok-maszkolással védett, auditált feladat- és kontextus-átadás két ágens között.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4514,7 +4734,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-sandbox-dry-run-tester',
-    name: 'Ágens sandbox száraz-futás teszt (F238)',
+    devRef: 'F238',
+    name: 'Ágens sandbox száraz-futás teszt',
     keywords: ['sandbox', 'szárazfutás', 'dry-run', 'teszt', 'policy'],
     description: 'Éles fájl- vagy hálózati hatás nélküli szimulációs futás felelősségi szabályok és kockázatok ellenőrzésére.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4529,7 +4750,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-bundle-export-import-clean',
-    name: 'Ágens export/import JSON (titkok nélkül) (F239)',
+    devRef: 'F239',
+    name: 'Ágens export/import JSON (titkok nélkül)',
     keywords: ['export', 'import', 'json', 'bundle', 'titokmentes'],
     description: 'NOVASWARM-AGENT-BUNDLE-V1 csomag export és import Telegram-tokenek és Vault-titkok automatikus eltávolításával.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4544,7 +4766,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'agent-community-template-import-whitelist',
-    name: 'Közösségi ágens-sablon import (Whitelist + SSRF védelem) (F240)',
+    devRef: 'F240',
+    name: 'Közösségi ágens-sablon import (Whitelist + SSRF védelem)',
     keywords: ['közösségi', 'sablon', 'import', 'whitelist', 'ssrf'],
     description: 'Csak engedélyezett forrásból és SSRF-szűrésen átengedett közösségi ágens-sablonok biztonságos importálása.',
     component: 'src/components/AgentRolesCollabPanel.tsx',
@@ -4560,7 +4783,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Y) Adatvédelem és megfelelés (F241–F250)
   {
     id: 'privacy-personal-data-inventory',
-    name: 'Személyes adat-leltár (Data Inventory) (F241)',
+    devRef: 'F241',
+    name: 'Személyes adat-leltár (Data Inventory)',
     keywords: ['adatleltár', 'inventory', 'pii', 'gdpr', 'bájt'],
     description: 'Átlátható tárhely- és rekordszám-leltár minden tárolt személyes, pénzügyi, CRM és dokumentum adatról.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4575,7 +4799,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-right-to-be-forgotten-wizard',
-    name: 'Elfelejtés joga varázsló (Dry-Run + Audit-lánc védelemmel) (F242)',
+    devRef: 'F242',
+    name: 'Elfelejtés joga varázsló (Dry-Run + Audit-lánc védelemmel)',
     keywords: ['elfelejtés', 'gdpr', 'törlés', 'audit lánc', 'dry-run'],
     description: 'Keresett alany nyomainak szelektív törlése memóriából/CRM-ből/dokumentumokból a sérthetetlen audit hash-lánc érintése nélkül.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4590,7 +4815,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-inbound-pii-detector-masker',
-    name: 'Bejövő PII-felismerő és magyar maszkoló (F243)',
+    devRef: 'F243',
+    name: 'Bejövő PII-felismerő és magyar maszkoló',
     keywords: ['pii', 'maszkolás', 'taj', 'adóazonosító', 'iban', 'telefon'],
     description: 'Magyar TAJ, adóazonosító, IBAN, bankkártya és email/telefon azonosítók detektálása és maszkolása.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4605,7 +4831,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-data-retention-rules',
-    name: 'Adatmegőrzési szabályok (Retention) (F244)',
+    devRef: 'F244',
+    name: 'Adatmegőrzési szabályok (Retention)',
     keywords: ['megőrzés', 'retention', 'lejárat', 'törlés', 'archívum'],
     description: 'Kategóriánkénti megőrzési napkorlátok automatikus érvényesítése száraz vagy végrehajtott futással.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4620,7 +4847,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-personal-access-logs',
-    name: 'Személyes adat-hozzáférési napló (F245)',
+    devRef: 'F245',
+    name: 'Személyes adat-hozzáférési napló',
     keywords: ['hozzáférés', 'napló', 'access log', 'adatvédelem', 'audit'],
     description: 'Napló minden érzékeny olvasási, maszkolási, kimenő szűrési és export műveletről.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4635,7 +4863,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-outbound-data-inspector',
-    name: 'Kimenő adat-ellenőrző (Outbound Inspector) (F246)',
+    devRef: 'F246',
+    name: 'Kimenő adat-ellenőrző (Outbound Inspector)',
     keywords: ['kimenő', 'outbound', 'felhő', 'maszkolt', 'blokkolás'],
     description: 'Felhős LLM vagy külső végpont előtti kimenő payload átvizsgálás PII és kulcsszivárgás ellen.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4650,7 +4879,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-local-only-sensitive-mode',
-    name: 'Helyi adatvédelmi mód érzékeny PII-hez (F247)',
+    devRef: 'F247',
+    name: 'Helyi adatvédelmi mód érzékeny PII-hez',
     keywords: ['helyi', 'ollama', 'local-only', 'érzékeny', 'felhő blokkolás'],
     description: 'Érzékeny személyes adat észlelésekor a felhős kérések automatikus tiltása és kényszerített helyi Ollama futtatás.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4665,7 +4895,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-aes-vault-encrypted-folders',
-    name: 'Titkosított Vault mappák (AES-256-GCM + scrypt) (F248)',
+    devRef: 'F248',
+    name: 'Titkosított Vault mappák (AES-256-GCM + scrypt)',
     keywords: ['vault', 'titkosított mappa', 'aes-256-gcm', 'scrypt', 'jelszó'],
     description: 'Jelszóval zárolt és kriptográfiailag ellenőrzött titkosított adattároló mappák.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4680,7 +4911,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-password-protected-exports',
-    name: 'Jelszóvédett adat-export és visszafejtés (F249)',
+    devRef: 'F249',
+    name: 'Jelszóvédett adat-export és visszafejtés',
     keywords: ['export', 'visszafejtés', 'jelszóvédett', 'aes-256-gcm', 'scrypt'],
     description: 'NOVASWARM-ENC-EXPORT-V1 formátumú AES-256-GCM titkosított csomag létrehozása és hitelesített feloldása.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4695,7 +4927,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'privacy-impact-notes-transparency',
-    name: 'Adatvédelmi hatásjegyzetek és adatáramlás áttekintő (F250)',
+    devRef: 'F250',
+    name: 'Adatvédelmi hatásjegyzetek és adatáramlás áttekintő',
     keywords: ['hatásjegyzet', 'dpia', 'átláthatóság', 'helyi vs felhő'],
     description: 'Területenkénti adatvédelmi áttekintés a helyben maradó adatokról és a felhős kockázatokról.',
     component: 'src/components/PrivacyCompliancePanel.tsx',
@@ -4711,7 +4944,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Z) Haladó autonómia és tanulás (F251–F260)
   {
     id: 'autonomy-habit-to-rule-suggestions',
-    name: 'Szokásból automatikus szabály javaslatok (F251)',
+    devRef: 'F251',
+    name: 'Szokásból automatikus szabály javaslatok',
     keywords: ['szokás', 'szabály', 'javaslat', 'automatizmus', 'tanulás'],
     description: 'Ismétlődő műveletekből és üzenetekből generált, 1 kattintással AutonomyRule-lá alakítható javaslatok.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4726,7 +4960,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-self-healing-rule-repairs',
-    name: 'Öngyógyító szabály-javítások (F252)',
+    devRef: 'F252',
+    name: 'Öngyógyító szabály-javítások',
     keywords: ['öngyógyító', 'self-healing', 'szabály', 'javítás', 'hiba'],
     description: 'Hibázó vagy túl sok megszakítóval leállt szabályok automatikus diagnosztikája és javítási javaslata.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4741,7 +4976,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-experiment-ab-mode',
-    name: 'A/B kísérleti mód (Experiment Mode) (F253)',
+    devRef: 'F253',
+    name: 'A/B kísérleti mód (Experiment Mode)',
     keywords: ['a/b', 'kísérlet', 'experiment', 'prompt', 'modell'],
     description: 'Két prompt vagy stratégia egymás melletti értékelése pontszám és költség alapján győztes kijelöléssel.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4756,7 +4992,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-action-plan-preview',
-    name: 'Cselekvési terv előnézet nagy műveletek előtt (F254)',
+    devRef: 'F254',
+    name: 'Cselekvési terv előnézet nagy műveletek előtt',
     keywords: ['terv', 'előnézet', 'action plan', 'lépések', 'jóváhagyás'],
     description: 'Lépésekre bontott előnézet, kockázati becslés és emberi jóváhagyás tömeges vagy rendszerszintű műveletekhez.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4771,7 +5008,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-risk-based-post-alert-mode',
-    name: 'Kockázatalapú végrehajtás és utólagos riasztás (F255)',
+    devRef: 'F255',
+    name: 'Kockázatalapú végrehajtás és utólagos riasztás',
     keywords: ['kockázat', 'riasztás', 'teljes autonómia', 'biztonságos mód', 'approval'],
     description: 'Teljes módban azonnali végrehajtás + utólagos riasztás, biztonságos módban jóváhagyási sor a 3 garancia megtartásával.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4786,7 +5024,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-daily-lessons-digest',
-    name: 'Napi "Mit tanultál?" összefoglaló (F256)',
+    devRef: 'F256',
+    name: 'Napi "Mit tanultál?" összefoglaló',
     keywords: ['tanulság', 'napi', 'összefoglaló', 'digest', 'tanulás'],
     description: 'Döntésekből, hibákból és kísérletekből összeállított napi tudás-kivonat és következő lépés javaslatok.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4801,7 +5040,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-long-task-checkpoints-resume',
-    name: 'Hosszú feladat ellenőrzőpontok és folytatás (F257)',
+    devRef: 'F257',
+    name: 'Hosszú feladat ellenőrzőpontok és folytatás',
     keywords: ['checkpoint', 'ellenőrzőpont', 'folytatás', 'resume', 'hosszú feladat'],
     description: 'Többlépéses hosszú feladatok állapotának perzisztens mentése és zökkenőmentes újraindítása újraindulás után.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4816,7 +5056,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-resource-aware-scheduling',
-    name: 'Erőforrás-tudatos ütemezési kapu (CPU/RAM/Hő) (F258)',
+    devRef: 'F258',
+    name: 'Erőforrás-tudatos ütemezési kapu (CPU/RAM/Hő)',
     keywords: ['erőforrás', 'cpu', 'ram', 'hőmérséklet', 'pi', 'ütemezés'],
     description: 'Nehéz háttérfeladatok elhalasztása vagy helyi optimalizálása valós CPU, memória és Pi hőmérsékleti küszöbök alapján.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4831,7 +5072,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-cost-efficiency-autopilot',
-    name: 'Költséghatékonysági robotpilóta (F259)',
+    devRef: 'F259',
+    name: 'Költséghatékonysági robotpilóta',
     keywords: ['költség', 'robotpilóta', 'eco', 'megtakarítás', 'modell'],
     description: 'Napi költési tendencia elemzése és 1 kattintásos Eco energia/költség üzemmódra váltási javaslatok.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4846,7 +5088,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'autonomy-weekly-self-eval-benchmark-trend',
-    name: 'Heti önértékelő benchmark trend (F260)',
+    devRef: 'F260',
+    name: 'Heti önértékelő benchmark trend',
     keywords: ['heti', 'önértékelés', 'benchmark', 'trend', 'pontszám'],
     description: 'Heti önértékelési pontszámok futtatása, történeti trendkövetése és gyors mini-diagnosztika.',
     component: 'src/components/AdvancedAutonomyPanel.tsx',
@@ -4862,7 +5105,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Batch 10 — AA) Hang és beszéd (F261–F270)
   {
     id: 'voice-local-wake-word',
-    name: 'Helyi ébresztőszó-észlelés (F261)',
+    devRef: 'F261',
+    name: 'Helyi ébresztőszó-észlelés',
     keywords: ['ébresztőszó', 'wake word', 'nova', 'hang'],
     description: 'Könnyű helyi ébresztőszó-illesztés magyar ékezet-normalizálással a felületen.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4877,7 +5121,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-offline-stt-model',
-    name: 'Offline beszédfelismerés kis modellel (F262)',
+    devRef: 'F262',
+    name: 'Offline beszédfelismerés kis modellel',
     keywords: ['stt', 'beszédfelismerés', 'offline', 'whisper'],
     description: 'Helyi Whisper vagy offline átiratkészítés külső felhő küldés nélkül.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4892,7 +5137,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-hungarian-local-tts',
-    name: 'Magyar felolvasás helyi motorral (F263)',
+    devRef: 'F263',
+    name: 'Magyar felolvasás helyi motorral',
     keywords: ['tts', 'felolvasás', 'piper', 'espeak-ng', 'magyar'],
     description: 'Magyar nyelvű szövegfelolvasás helyi Piper/espeak-ng motorral és böngésző tartalékkal.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4907,7 +5153,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-smarthome-commands',
-    name: 'Hangparancsok az okosotthonhoz (F264)',
+    devRef: 'F264',
+    name: 'Hangparancsok az okosotthonhoz',
     keywords: ['hangparancs', 'okosotthon', 'lámpa', 'száraz próba'],
     description: 'Magyar hangparancsok értelmezése okosotthon eszközökhöz alapból száraz próba védelemmel.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4922,7 +5169,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-spoken-daily-summary',
-    name: 'Hangos napi összefoglaló (F265)',
+    devRef: 'F265',
+    name: 'Hangos napi összefoglaló',
     keywords: ['napi összefoglaló', 'hangos', 'brief', 'felolvasás'],
     description: 'Feladatokat, memóriát és riasztásokat összegző reggeli hangos tájékoztató.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4937,7 +5185,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-browser-conversation-mode',
-    name: 'Beszélgetés-mód és LAN/HTTP mikrofon-útmutató (F266)',
+    devRef: 'F266',
+    name: 'Beszélgetés-mód és LAN/HTTP mikrofon-útmutató',
     keywords: ['beszélgetés', 'mikrofon', 'lan', 'http', 'útmutató'],
     description: 'Folyamatos beszélgetés-mód böngészőben LAN/HTTP mikrofon korlát-útmutatóval és szöveges/fájlos tartalékkal.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4952,7 +5201,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-telegram-ogg-reply',
-    name: 'Telegram hangüzenet-válasz (F267)',
+    devRef: 'F267',
+    name: 'Telegram hangüzenet-válasz',
     keywords: ['telegram', 'ogg', 'opus', 'hangüzenet'],
     description: 'Telegram OGG/Opus hangválasz előkészítése és küldése száraz teszt vagy élő módban.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4967,7 +5217,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-profile-speed-pitch',
-    name: 'Hang-profil (sebesség, hangmagasság, hang) (F268)',
+    devRef: 'F268',
+    name: 'Hang-profil (sebesség, hangmagasság, hang)',
     keywords: ['hangprofil', 'sebesség', 'hangmagasság', 'piper'],
     description: 'Beszédsebesség, hangmagasság és magyar hangkarakter testreszabása.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4982,7 +5233,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-night-quiet-mode',
-    name: 'Éjszakai csendes hangmód (F269)',
+    devRef: 'F269',
+    name: 'Éjszakai csendes hangmód',
     keywords: ['éjszakai', 'csendes mód', 'vészjelzés', 'némítás'],
     description: 'Éjszakai sávban elfojtja a nem vészhelyzeti beszédet, miközben az emergency áttör.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -4997,7 +5249,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'voice-action-feedback-cues',
-    name: 'Hang-visszajelzés a műveletekre (F270)',
+    devRef: 'F270',
+    name: 'Hang-visszajelzés a műveletekre',
     keywords: ['hang-visszajelzés', 'cue', 'megerősítés', 'művelet'],
     description: 'Rövid megerősítő, befejező és vészhelyzeti hangjelzések naplózása és lejátszása.',
     component: 'src/components/VoiceSpeechPanel.tsx',
@@ -5013,7 +5266,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   // Batch 10 — AB) Fájl- és adatmegosztás (F271–F280)
   {
     id: 'fileshare-lan-qr-share',
-    name: 'Gyors LAN-fájlmegosztás QR kóddal (F271)',
+    devRef: 'F271',
+    name: 'Gyors LAN-fájlmegosztás QR kóddal',
     keywords: ['lan', 'fájlmegosztás', 'qr', 'link'],
     description: 'Ideiglenes LAN megosztási linkek létrehozása <script>-mentes QR SVG kóddal.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5028,7 +5282,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-cross-device-clipboard',
-    name: 'Vágólap-szinkron eszközök közt (F272)',
+    devRef: 'F272',
+    name: 'Vágólap-szinkron eszközök közt',
     keywords: ['vágólap', 'clipboard', 'szinkron', 'eszközök'],
     description: 'Böngészők és eszközök közti megosztott szöveges vágólap-történet.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5043,7 +5298,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-syncthing-integration',
-    name: 'Syncthing integráció (F273)',
+    devRef: 'F273',
+    name: 'Syncthing integráció',
     keywords: ['syncthing', 'jegyzet', 'mappa', 'szinkron'],
     description: 'Helyi Syncthing API lekérdezés SSRF-védelemmel és offline tartalékkal.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5058,7 +5314,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-download-manager',
-    name: 'Letöltés-kezelő URL-ből mappába (F274)',
+    devRef: 'F274',
+    name: 'Letöltés-kezelő URL-ből mappába',
     keywords: ['letöltés', 'download', 'url', 'mappa', 'ssrf'],
     description: 'SSRF- és munkaterület-védett URL letöltés-kezelő száraz előnézettel.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5073,7 +5330,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-workspace-search',
-    name: 'Fájlkereső név és tartalom alapján (F275)',
+    devRef: 'F275',
+    name: 'Fájlkereső név és tartalom alapján',
     keywords: ['fájlkereső', 'keresés', 'tartalom', 'workspace'],
     description: 'Titkoktól védett munkaterületi fájlnév- és szövegtartalom-kereső.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5088,7 +5346,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-duplicate-finder',
-    name: 'Duplikált fájl kereső SHA-256 alapon (F276)',
+    devRef: 'F276',
+    name: 'Duplikált fájl kereső SHA-256 alapon',
     keywords: ['duplikált', 'sha-256', 'tárhely', 'fájlok'],
     description: 'Azonos tartalmú fájlok azonosítása SHA-256 ujjlenyomattal a megtakarítható hellyel.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5103,7 +5362,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-folder-watcher-rules',
-    name: 'Mappa-megfigyelő szabálymotor (F277)',
+    devRef: 'F277',
+    name: 'Mappa-megfigyelő szabálymotor',
     keywords: ['mappa-megfigyelő', 'watcher', 'glob', 'szabály'],
     description: 'Új fájlokra illeszkedő glob szabályok automatikus címkézéshez vagy feladat-indításhoz.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5118,7 +5378,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-expiring-temp-links',
-    name: 'Biztonságos, lejáró ideiglenes linkek (F278)',
+    devRef: 'F278',
+    name: 'Biztonságos, lejáró ideiglenes linkek',
     keywords: ['ideiglenes link', 'lejárat', 'jelszó', 'visszavonás'],
     description: 'Lejárati idővel, letöltési limittel és opcionális jelszóval védett megosztási linkek.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5133,7 +5394,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-image-upload-processor',
-    name: 'Helyi kép-feltöltés és metaadat-tisztítás (F279)',
+    devRef: 'F279',
+    name: 'Helyi kép-feltöltés és metaadat-tisztítás',
     keywords: ['képfeldolgozás', 'exif', 'svg', 'feltöltés'],
     description: 'Kép feltöltése, dimenzió-kiolvasás, EXIF/GPS törlés és SVG script-tisztítás.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5148,7 +5410,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'fileshare-downloadable-report-bundles',
-    name: 'Letölthető jelentés-csomagok (F280)',
+    devRef: 'F280',
+    name: 'Letölthető jelentés-csomagok',
     keywords: ['jelentés-csomag', 'riport', 'markdown', 'html', 'json'],
     description: 'Letölthető Markdown, JSON és XSS-védett HTML jelentés-csomagok összeállítása.',
     component: 'src/components/FileShareHubPanel.tsx',
@@ -5161,25 +5424,11 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     clickDepth: 2,
     legacyAliases: ['f280'],
   },
-  {
-    id: 'quiz-studio-tiktok-live',
-    name: 'Kvíz Stúdió (TikTok Live)',
-    keywords: ['kvíz', 'tiktok', 'live', 'stream', 'overlay', 'ajándék', 'power-up', 'rtmp', 'qz-001'],
-    description: 'Opcionális TikTok Live interaktív kvíz és stream motor (központi LLM router, 9:16 Overlay, Power-upok, izolált streamer, alapból kikapcsolva).',
-    component: 'src/components/QuizStudioPanel.tsx',
-    oldLocation: 'Új modul',
-    newLocation: 'Automatizmusok > Kvíz Stúdió (TikTok Live)',
-    mainMenu: 'automations',
-    targetView: 'ecosystem',
-    targetSubTab: 'quiz_studio',
-    moduleId: 'mod-automations',
-    clickDepth: 2,
-    legacyAliases: ['qz-001', 'quiz', 'quiz-studio'],
-  },
   // Batch 10 — AD) Tesztelés és minőség (F291–F300)
   {
     id: 'qa-feature-self-test-registry',
-    name: '300/300 Funkció-önteszt jegyzék (F291)',
+    devRef: 'F291',
+    name: '300/300 Funkció-önteszt jegyzék',
     keywords: ['önteszt', 'jegyzék', 'f001-f300', 'teszt-id', 'lefedettség'],
     description: 'A teljes 300 funkciós leltár teszt-azonosítóval, állapottal és kereshető kategóriákkal.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5194,7 +5443,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-chaos-test-suite',
-    name: 'Kaosz-teszt szimuláció (F292)',
+    devRef: 'F292',
+    name: 'Kaosz-teszt szimuláció',
     keywords: ['kaosz-teszt', 'kimaradás', 'failover', 'hálózat', '429'],
     description: 'Szimulált hálózati, kulcs-kimerülési és modell-kimaradási helyreállítási próbák.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5209,7 +5459,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-pi-load-benchmark',
-    name: 'Pi és Host terhelés-benchmark (F293)',
+    devRef: 'F293',
+    name: 'Pi és Host terhelés-benchmark',
     keywords: ['benchmark', 'pi', 'sha-256', 'késleltetés', 'terhelés'],
     description: 'CPU, SHA-256 átvitel, állapot-lekérés és Event Bus késleltetés mérése.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5224,7 +5475,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-ui-regression-snapshot',
-    name: 'UI-regressziós pillanatkép-ellenőrzés (F294)',
+    devRef: 'F294',
+    name: 'UI-regressziós pillanatkép-ellenőrzés',
     keywords: ['ui regresszió', 'pillanatkép', 'manifest', 'xss'],
     description: 'Ellenőrzi az összes komponens manifest-regisztrációját, kattintási mélységét és XSS-mentességét.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5239,7 +5491,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-security-ci-suite',
-    name: 'CI biztonsági tesztcsomag (F295)',
+    devRef: 'F295',
+    name: 'CI biztonsági tesztcsomag',
     keywords: ['biztonsági ci', 'ssrf', 'traversal', 'injection', 'auditlánc'],
     description: 'SSRF, traversal, injection, magyar PII, tamper guard és audit hash-lánc futtatása egyben.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5254,7 +5507,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-offline-mock-provider-pack',
-    name: 'Offline mock-szolgáltató tesztcsomag (F296)',
+    devRef: 'F296',
+    name: 'Offline mock-szolgáltató tesztcsomag',
     keywords: ['mock', 'offline', 'tesztelés', 'szolgáltató'],
     description: 'Determinisztikus offline mock válaszok LLM, Telegram, HA és Syncthing teszteléshez.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5269,7 +5523,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-upgrade-simulation',
-    name: 'Nem-romboló frissítés-szimuláció (F297)',
+    devRef: 'F297',
+    name: 'Nem-romboló frissítés-szimuláció',
     keywords: ['frissítés', 'migráció', 'szimuláció', 'v1'],
     description: 'Régi v1 séma átemelésének memóriabeli ellenőrzése az éles állapot érintése nélkül.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5284,7 +5539,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-installer-test-matrix',
-    name: 'Telepítő-tesztmátrix (jelszó/Pi/x64) (F298)',
+    devRef: 'F298',
+    name: 'Telepítő-tesztmátrix (jelszó/Pi/x64)',
     keywords: ['telepítő', 'mátrix', 'jelszó', 'lan', 'pi', 'x64'],
     description: 'Jelszavas és jelszó nélküli LAN módok ellenőrzése Raspberry Pi 2GB és x64 profilokon.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5299,7 +5555,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-documentation-command-verifier',
-    name: 'Dokumentáció és CLI parancs-ellenőrző (F299)',
+    devRef: 'F299',
+    name: 'Dokumentáció és CLI parancs-ellenőrző',
     keywords: ['dokumentáció', 'readme', 'cli', 'ellenőrzés'],
     description: 'A README.md-ben szereplő npm szkriptek és novaswarm CLI parancsok létezésének vizsgálata.',
     component: 'src/components/TestingQualityPanel.tsx',
@@ -5314,7 +5571,8 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
   },
   {
     id: 'qa-change-impact-analyzer',
-    name: 'Változás-hatás elemző (F300)',
+    devRef: 'F300',
+    name: 'Változás-hatás elemző',
     keywords: ['változás-hatás', 'impact', 'tesztek', 'fájlok'],
     description: 'Módosított forrásfájlok alapján megjelöli az érintett tesztfájlokat, modulokat és funkciókat.',
     component: 'src/components/TestingQualityPanel.tsx',

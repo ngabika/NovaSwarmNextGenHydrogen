@@ -1016,32 +1016,52 @@ async function main() {
     return;
   }
 
-  if (cmd === 'quiz-streamer') {
-    const sub = rest[0] || 'doctor';
-    const { runQuizStreamerDoctor } = await import('../server/quiz/streamer');
-    const { quizStudioManager } = await import('../server/quiz/manager');
-    if (sub === 'doctor') {
-      const rep = runQuizStreamerDoctor();
-      console.log(`Kvíz Streamer Doctor: ${rep.ok ? 'OK' : 'HIÁNYZÓ FÜGGŐSÉG'}`);
-      console.log(`  RAM: ${rep.hostRamTotalMb} MB ${rep.lowRamPiWarning ? '(FIGYELEM: <=2GB Pi)' : ''}`);
-      console.log(`  Ajánlott enkóder: ${rep.recommendedEncoder}`);
-      console.log(`  Binárisok: Xvfb=${rep.binaries.xvfb} Chromium=${rep.binaries.chromium} FFmpeg=${rep.binaries.ffmpeg} Audio=${rep.binaries.pulseAudio} Docker=${rep.binaries.docker} espeak-ng=${rep.binaries.espeakNg}`);
-      for (const r of rep.recommendations) console.log(`  - ${r}`);
+  if (cmd === 'config') {
+    const sub = rest[0] || 'list';
+    const key = rest[1];
+    const rawVal = rest.slice(2).join(' ');
+    const s = getState();
+    const settings = s.settings as unknown as Record<string, unknown>;
+    if (sub === 'get') {
+      if (!key) throw new Error('Használat: novaswarm config get <kulcs>');
+      if (!(key in settings)) throw new Error(`Ismeretlen beállítási kulcs: ${key}`);
+      console.log(JSON.stringify(settings[key], null, 2));
       return;
     }
-    if (sub === 'stop') {
-      await quizStudioManager.stop('cli_stop');
-      console.log('Kvíz Stúdió és streamer leállítva.');
+    if (sub === 'set') {
+      if (!key) throw new Error('Használat: novaswarm config set <kulcs> <érték>');
+      if (key === 'lockdownActive' || key === 'totalAutonomyEnabled' || key === 'operatorPasswordHash') {
+        throw new Error(`A(z) ${key} beállítás csak a dedikált biztonsági parancsokkal módosítható.`);
+      }
+      let parsed: unknown = rawVal;
+      if (rawVal === 'true') parsed = true;
+      else if (rawVal === 'false') parsed = false;
+      else if (rawVal === 'null') parsed = null;
+      else if (rawVal !== '' && !Number.isNaN(Number(rawVal))) parsed = Number(rawVal);
+      else {
+        try {
+          parsed = JSON.parse(rawVal);
+        } catch {
+          parsed = rawVal;
+        }
+      }
+      const { updateState } = await import('../server/state/store');
+      updateState((draft) => {
+        (draft.settings as unknown as Record<string, unknown>)[key] = parsed;
+      });
+      console.log(`OK: ${key} = ${JSON.stringify(parsed)}`);
       return;
     }
-    const st = quizStudioManager.streamer.getTelemetry();
-    console.log(`Streamer állapot: running=${st.running} backend=${st.backend} encoder=${st.encoder} fps=${st.fps}`);
+    console.log(`Elérhető beállítási kulcsok (${Object.keys(settings).length} db):`);
+    for (const k of Object.keys(settings).sort()) {
+      console.log(`  ${k}`);
+    }
     return;
   }
 
   console.log(`NovaSwarm CLI (Cél: ${BASE_URL})`);
   console.log(
-    'Parancsok: status | set-password [--generate] | remove-password [--yes] | reset-login-lock | autonomy-status | ollama-reselect | lockdown [ok] | unlock <jelszó> | restore-security [lépés] | ask "<szöveg>" | mission "<cél>" | kanban | weather [város] | doctor | flags [id off|beta|on] | plugins | migrate [--dry-run] | openapi | config-export | backup | restore-backup --file <fájl> | security-score | attack-sim | backup-test | pi-ops | diag-bundle | memory-check | memory-export [--markdown] | model-preset <eco|balanced|max_quality> | key-forecast | goal-tree | rule-health | rule-sim | smart-scene [id] [--live] | lan-audit <rfc1918-ip> | speedtest-trend | digest-flush | comms-status | dev-audit | gtd [add <cím>] | finance-summary | health-summary | study-due | media-dedupe [mappa] | travel-brief | family-overview [role] | business-summary | data-query [sql] | office-tools [szöveg] | integrations-status | agent-roles | privacy-audit [szöveg] | autonomy-insights | voice-brief [--speak] | share-file <útvonal> | qa-registry | qa-impact <fájl...> | qa-matrix | quiz-streamer <doctor|status|stop>'
+    'Parancsok: status | config <list|get|set> | set-password [--generate] | remove-password [--yes] | reset-login-lock | autonomy-status | ollama-reselect | lockdown [ok] | unlock <jelszó> | restore-security [lépés] | ask "<szöveg>" | mission "<cél>" | kanban | weather [város] | doctor | flags [id off|beta|on] | plugins | migrate [--dry-run] | openapi | config-export | backup | restore-backup --file <fájl> | security-score | attack-sim | backup-test | pi-ops | diag-bundle | memory-check | memory-export [--markdown] | model-preset <eco|balanced|max_quality> | key-forecast | goal-tree | rule-health | rule-sim | smart-scene [id] [--live] | lan-audit <rfc1918-ip> | speedtest-trend | digest-flush | comms-status | dev-audit | gtd [add <cím>] | finance-summary | health-summary | study-due | media-dedupe [mappa] | travel-brief | family-overview [role] | business-summary | data-query [sql] | office-tools [szöveg] | integrations-status | agent-roles | privacy-audit [szöveg] | autonomy-insights | voice-brief [--speak] | share-file <útvonal> | qa-registry | qa-impact <fájl...> | qa-matrix'
   );
 }
 

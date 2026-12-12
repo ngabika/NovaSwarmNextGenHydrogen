@@ -320,21 +320,3 @@ Ez a fájl követi a 300 tervezett funkció (`F001–F300`) állapotát batch-en
 | F298 | AD) Tesztelés és minőség | Telepítő-tesztmátrix (jelszóval/nélkül, Pi/x64). | kész | `server/qa/testingQualitySuite.ts`, `scripts/novaswarm-cli.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | 4 cellás (`with_password`/`passwordless_lan` × `Pi 2GB`/`x64`) telepítő-ellenőrző + `qa-matrix` CLI. |
 | F299 | AD) Tesztelés és minőség | Dokumentáció-ellenőrzés (a README parancsainak tesztelése). | kész | `server/qa/testingQualitySuite.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | Automatikusan összeveti a `README.md` npm és `novaswarm` CLI parancsait a valós kóddal. |
 | F300 | AD) Tesztelés és minőség | Változás-hatás elemző (melyik tesztek érintettek). | kész | `server/qa/testingQualitySuite.ts`, `scripts/novaswarm-cli.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | Módosított fájlok alapján visszaadja az érintett tesztfájlokat, modulokat és funkció-azonosítókat (`qa-impact`). |
-
-
----
-
-## Kvíz Stúdió — TikTok Live kvíz és interaktív stream motor (QZ-001–QZ-010)
-
-> Minden függőség **automatikusan települ** (`install.sh`), futásidőben alapértelmezetten **kikapcsolva** (`quiz.tiktokStudio` feature flag = `off`).
-
-- **QZ-001**: [x] Külön SQLite WAL adatbázis (`quiz-studio.sqlite`) a `server/platform/migrations.ts` migrációs keretrendszerrel, 30 napos megőrzéssel és egyfelhasználós „Elfelejtés” (GDPR) funkcióval (`server/quiz/db.ts`).
-- **QZ-002**: [x] Determinisztikus, fake-clock tesztelhető kvíz állapotgép (`IDLE → CONNECTING/DEMO → ROUND_INTRO → QUESTION → EVALUATE → LEADERBOARD → TOPIC_VOTE → GENERATING`), magyar ékezet-érzéketlen + Levenshtein ≥80% kiértékelés, első válasz szabály, gyorsasági bónusz × Power-up szorzó (`server/quiz/engine.ts`).
-- **QZ-003**: [x] Központi LLM Router integráció (`quiz_json` task típus, opcionális strukturált JSON mód Gemini/Ollama felé), séma/opció/trágárság/duplikáció validáció, előtöltés és 3-szintű fallback (router → Ollama JSON → helyi SQLite kérdésbank) (`server/providers/router.ts`, `server/quiz/generator.ts`).
-- **QZ-004**: [x] Cserélhető TikTok Live adapter (`tiktok-live-connector` dinamikus, opcionális import + Demo szimulátor), exponenciális backoff jitterrel, ajándék streak duplikáció-szűrés (`server/quiz/tiktokAdapter.ts`).
-- **QZ-005**: [x] Ajándék → Power-up szabályok (2×, 3×, 50:50, skip/bomba), presetek (`balanced`/`turbo`/`chill`), „legnagyobb szorzó nyer” stacking, napi/összesített Top 3 adományozó koronával és Top 5 élő ranglista (`server/quiz/defaultBank.ts`, `server/quiz/engine.ts`).
-- **QZ-006**: [x] Helyi magyar TTS alapértelmezés (`espeak-ng`), opcionális nem hivatalos `edge-tts` visszalépéssel, fázis-gyorsítótár és WebAudio SFX jegyzék (`server/quiz/ttsAndAudio.ts`, `ASSETS_LICENSES.md`).
-- **QZ-007**: [x] Pehelysúlyú standalone 1080×1920 (9:16) Overlay (`public/quiz-overlay.html`), `Lite`/`Normal`/`Premium` minőség (Pi alapértelmezett: `Lite`), opcionális `720×1280`, kizárólag olvasási jogosultságú, újragenerálható tokenes `/quiz-overlay` és `/ws/quiz` végpont.
-- **QZ-008**: [x] Headless Streamer menedzser (`Xvfb + Chromium + FFmpeg`), RAM ellenőrzés (≤2 GB Pi figyelmeztetés), Ollama modellek felszabadítása (`keep_alive: 0`), hővédelem, Vault-titkosított maszkolt RTMP kulcs, LOCKDOWN azonnali leállítás és `novaswarm quiz-streamer doctor` CLI (`server/quiz/streamer.ts`, `scripts/novaswarm-cli.ts`).
-- **QZ-009**: [x] Admin fül az `Automatizmusok > Kvíz Stúdió (TikTok Live)` útvonalon (`src/components/QuizStudioPanel.tsx`), `Egyszerű` / `Haladó` mód, erőforrás-becslés, valódi vs Demo statisztika szétválasztás, moderáció és `src/featureManifest.ts` regisztráció.
-- **QZ-010**: [x] Automatizált tesztkészlet (`tests/quiz_studio.test.ts`): ékezet/Levenshtein, pontozás, fake-clock állapotgép, streak dedup, Power-up stacking, JSON validáció, prompt-injekció védelem, fallback, token/avatar/GDPR védelem, backoff, opt-in alapértelmezés.

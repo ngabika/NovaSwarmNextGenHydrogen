@@ -1,3 +1,5 @@
+import { safeFetch } from "../security/safeFetch";
+const __tgFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "fixed-host", allowedHosts: ["api.telegram.org"], caller: "telegramBot" });
 import crypto from 'node:crypto';
 import type { ApprovalRequest } from '../../shared/types';
 import {
@@ -125,7 +127,7 @@ export function escapeTelegramHtml(raw: string): string {
 /** M309: Send transient emoji reaction to acknowledge incoming Telegram messages */
 async function setTelegramReaction(token: string, chatId: string | number, messageId: number, emoji = '👀'): Promise<void> {
   try {
-    await fetch(`https://api.telegram.org/bot${token}/setMessageReaction`, {
+    await __tgFetch(`https://api.telegram.org/bot${token}/setMessageReaction`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -168,7 +170,7 @@ export async function syncTelegramBotCommands(token: string): Promise<void> {
   if (!token || commandsSyncedToken === token) return;
   commandsSyncedToken = token;
   try {
-    await fetch(`https://api.telegram.org/bot${token}/setMyCommands`, {
+    await __tgFetch(`https://api.telegram.org/bot${token}/setMyCommands`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -292,7 +294,7 @@ export async function sendTelegramMessage(
 
   try {
     for (let i = 0; i < chunks.length; i++) {
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -344,7 +346,7 @@ export async function sendTelegramPhoto(
     form.append('chat_id', chatId);
     if (caption) form.append('caption', caption.slice(0, 1000));
     form.append('photo', new Blob([new Uint8Array(imageBuffer)], { type: 'image/png' }), 'capture.png');
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+    const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(15000),
@@ -370,7 +372,7 @@ export async function sendTelegramDocument(
     form.append('chat_id', chatId);
     if (caption) form.append('caption', caption.slice(0, 1000));
     form.append('document', new Blob([new Uint8Array(fileBuffer)], { type: 'application/octet-stream' }), path.basename(fileName) || 'file.bin');
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+    const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendDocument`, {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(20000),
@@ -395,7 +397,7 @@ export async function sendTelegramVoice(
     form.append('chat_id', chatId);
     if (caption) form.append('caption', caption.slice(0, 1000));
     form.append('voice', new Blob([new Uint8Array(oggBuffer)], { type: 'audio/ogg' }), 'voice.ogg');
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendVoice`, {
+    const res = await __tgFetch(`https://api.telegram.org/bot${token}/sendVoice`, {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(15000),
@@ -1217,7 +1219,7 @@ async function downloadTelegramFileBase64(
   fallbackMime: string
 ): Promise<{ dataBase64: string; mimeType: string } | null> {
   try {
-    const infoRes = await fetch(
+    const infoRes = await __tgFetch(
       `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,
       { signal: AbortSignal.timeout(6000) }
     );
@@ -1226,7 +1228,7 @@ async function downloadTelegramFileBase64(
     const filePath = infoJson.result?.file_path;
     if (!filePath) return null;
 
-    const fileRes = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`, {
+    const fileRes = await __tgFetch(`https://api.telegram.org/file/bot${token}/${filePath}`, {
       signal: AbortSignal.timeout(10000),
     });
     if (!fileRes.ok) return null;
@@ -1286,7 +1288,7 @@ export async function notifyApprovalToTelegram(req: ApprovalRequest): Promise<{ 
 
 async function answerTelegramCallbackQuery(token: string, callbackQueryId: string, text?: string): Promise<void> {
   try {
-    await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    await __tgFetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ callback_query_id: callbackQueryId, text: text?.slice(0, 180) }),
@@ -1300,7 +1302,7 @@ async function answerTelegramCallbackQuery(token: string, callbackQueryId: strin
 async function pollSingleBot(botKey: string, token: string, forcedAgentId?: string): Promise<void> {
   const offset = botOffsets.get(botKey) ?? 0;
   try {
-    const res = await fetch(
+    const res = await __tgFetch(
       `https://api.telegram.org/bot${token}/getUpdates?offset=${offset + 1}&timeout=8`,
       { signal: AbortSignal.timeout(10000) }
     );

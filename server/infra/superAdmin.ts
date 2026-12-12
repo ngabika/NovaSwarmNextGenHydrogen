@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "superAdmin" });
+
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -406,7 +410,7 @@ export async function runNetworkDiagnostics(targetHost: string): Promise<{
 
   let publicIp: string | undefined;
   try {
-    const r = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(3000) });
+    const r = await __sf('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(3000) });
     if (r.ok) {
       const d = (await r.json()) as { ip?: string };
       publicIp = d.ip;

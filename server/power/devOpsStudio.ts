@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "devOpsStudio" });
+
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,7 +147,7 @@ export async function runCveVulnerabilityScan(): Promise<{
       }));
     if (queries.length > 0) {
       try {
-        const osvRes = await fetch('https://api.osv.dev/v1/querybatch', {
+        const osvRes = await __sf('https://api.osv.dev/v1/querybatch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ queries }),
@@ -395,7 +399,7 @@ export async function runHttpLoadTest(params: {
       if (idx >= total) return;
       const reqStart = Date.now();
       try {
-        const res = await fetch(params.url, { method, signal: AbortSignal.timeout(8000) });
+        const res = await __sf(params.url, { method, signal: AbortSignal.timeout(8000) });
         const ms = Date.now() - reqStart;
         latencies.push(ms);
         const codeKey = String(res.status);
@@ -540,7 +544,7 @@ export async function runUiSeoAudit(url: string): Promise<{
   let html = '';
   let title = '';
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    const res = await __sf(url, { signal: AbortSignal.timeout(7000) });
     html = await res.text();
   } catch (err) {
     return {

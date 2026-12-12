@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "deviceDiscoveryAndAdapters" });
+
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
@@ -193,7 +197,7 @@ async function probeHttpBannerDefault(ip: string, port: number): Promise<string 
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 900);
-    const res = await fetch(`${proto}://${ip}:${port}/`, {
+    const res = await __sf(`${proto}://${ip}:${port}/`, {
       method: 'GET',
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
@@ -644,7 +648,7 @@ async function defaultHttpCall(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(url, {
+    const res = await __sf(url, {
       method: init.method || 'GET',
       headers: init.headers,
       body: init.body,

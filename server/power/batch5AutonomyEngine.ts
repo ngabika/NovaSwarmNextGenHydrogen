@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "batch5AutonomyEngine" });
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -214,7 +218,7 @@ export async function captureWebScreenshotOrDom(rawUrl: string): Promise<{
 
   // Fallback to DOM fetch preview when Chromium binary isn't installed
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await __sf(url, { signal: AbortSignal.timeout(6000) });
     const html = await res.text();
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const plain = html

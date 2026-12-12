@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "connectors" });
+
 import crypto from 'node:crypto';
 import type {
   ChannelConnector,
@@ -241,7 +245,7 @@ export async function sendToChannelConnector(
       : conn.webhookUrl;
 
   try {
-    const res = await fetch(targetUrl, {
+    const res = await __sf(targetUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),

@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "agentRolesCollabSuite" });
+
 import crypto from 'node:crypto';
 import type {
   Agent,
@@ -761,7 +765,7 @@ export async function importCommunityAgentTemplate(sourceUrl: string): Promise<{
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const resp = await fetch(cleanUrl, { signal: controller.signal });
+    const resp = await __sf(cleanUrl, { signal: controller.signal });
     clearTimeout(timer);
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status}`);

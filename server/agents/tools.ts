@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "tools" });
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -396,7 +400,7 @@ export async function executeAgentTool(params: {
       if (!allowlistCheck.allowed) throw new Error(allowlistCheck.reason || 'Kimenő forgalom tiltva az engedélyezőlista alapján.');
       const cpCheck = isForbiddenAgentControlPlaneUrl(url);
       if (cpCheck.forbidden) throw new Error(cpCheck.reason);
-      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const res = await __sf(url, { signal: AbortSignal.timeout(8000) });
       const html = await res.text();
       const parsed = cleanHtmlToMarkdown(html, url);
       const linkSummary = parsed.links.slice(0, 6).map((l) => `- [${l.text}](${l.url})`).join('\n');

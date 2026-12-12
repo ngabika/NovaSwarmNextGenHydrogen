@@ -620,23 +620,14 @@ npm run cli -- qa-matrix
 ```
 
 
+## A felület felépítése
 
-
-## Kvíz Stúdió (TikTok Live — Opcionális modul)
-
-A **Kvíz Stúdió** egy opcionális, alapértelmezetten **kikapcsolt** (`quiz.tiktokStudio = off`) modul az **Automatizmusok → Kvíz Stúdió (TikTok Live)** fülön.
-
-- **Telepítés (automatikus)**: az `install.sh` **automatikusan telepít minden modult és kiegészítő függőséget** kapcsoló nélkül (`xvfb`, `chromium`, `ffmpeg`, `espeak-ng`, `pulseaudio-utils`, `tiktok-live-connector`). A Kvíz Stúdió futásidőben alapértelmezetten **KI** van kapcsolva, a Web UI-ban egy kattintással bekapcsolható.
+- **Oldalsó hamburger menü (Drawer)**: minden funkció elérhető főmenük → almenük → funkciók fa-szerkezetben, keresővel, Kedvencek és Legutóbb használtak szekcióval, asztali rögzítéssel (`pin`), a legalján jelszó-állapottal és vészleállítás gombbal.
+- **Alsó menüsor**: alapértelmezett 5 gyors elérés (`Ma`, `Beszélgetés`, `Ágensek`, `Eszközök és otthon`, `Automatizmusok`), ≥52 px érintési célponttal, safe-area támogatással és szoftveres billentyűzet megnyitásakor automatikus elrejtéssel.
+- **Beállítási szintek**: a 249 beállításból alapból csak a **6 legfontosabb (Alap)** látszik; a többi **Haladó** lenyílókban, a **21 Szakértő** beállítás pedig a CLI-ból is elérhető:
   ```bash
-  ./install.sh
+  npx tsx scripts/novaswarm-cli.ts config list
+  npx tsx scripts/novaswarm-cli.ts config get <kulcs>
+  npx tsx scripts/novaswarm-cli.ts config set <kulcs> <érték>
   ```
-- **Rendszerellenőrzés**:
-  ```bash
-  npx tsx scripts/novaswarm-cli.ts quiz-streamer doctor
-  ```
-- **Hardverajánlás**: Demo és Admin felület fut 2 GB RAM-on is; a headless `Xvfb + Chromium + FFmpeg` RTMP streameléshez **≥4 GB RAM** ajánlott (`Lite` overlay és `720×1280` profillal).
-- **Jogi és megfelelőségi megjegyzés**: a TikTok Live csatlakozó (`tiktok-live-connector`) és az opcionális `edge-tts` nem hivatalos külső könyvtárak/szolgáltatások. A modul kizárólag játékbeli hatásokat (szorzó, 50:50, ugrás) kínál, valódi nyereményt vagy szerencsejátékot nem tartalmaz. A nézői avatarok kizárólag TikTok CDN domainekről töltődhetnek be, a nézői adatok alapértelmezetten 30 napig maradnak meg, és egyetlen felhasználó adatai bármikor törölhetők („Elfelejtés”).
-- **Hibaelhárítás**:
-  - *Nem jelenik meg az Overlay*: ellenőrizd a token érvényességét, szükség esetén generálj új tokent az Admin fülön.
-  - *Nincs AI válasz*: a motor automatikusan visszalép az Ollama JSON módra, majd a beépített helyi magyar kérdésbankra (`quiz-studio.sqlite`).
-  - *LOCKDOWN*: a `/stop`, `lockdown` vagy `LOCKDOWN` fájl azonnal leállítja a streamert és a kvíz csatlakozót is.
+- **Részletes térképek**: `docs/feature-map.md` (felhasználói név ↔ belső azonosító) és `docs/settings-inventory.md` (beállítás-leltár).

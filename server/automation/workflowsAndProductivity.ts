@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "workflowsAndProductivity" });
+
 import crypto from 'node:crypto';
 import type {
   FocusSession,
@@ -53,7 +57,7 @@ export async function executeWorkflow(
           prev = sRes.results.map((r) => `${r.title} (${r.url}): ${r.snippet}`).join('\n') || 'Nincs találat';
           stepLogs.push(`${idx + 1}. [web_search] ${sRes.results.length} találat`);
         } else if (st.type === 'http_call') {
-          const r = await fetch(st.target || rendered, { signal: AbortSignal.timeout(6000) });
+          const r = await __sf(st.target || rendered, { signal: AbortSignal.timeout(6000) });
           prev = (await r.text()).slice(0, 2000);
           stepLogs.push(`${idx + 1}. [http_call] HTTP ${r.status}`);
         } else if (st.type === 'kanban_create') {

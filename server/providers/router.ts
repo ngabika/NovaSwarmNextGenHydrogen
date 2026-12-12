@@ -1,3 +1,12 @@
+import { safeFetch } from "../security/safeFetch";
+const PROVIDER_ALLOWED_HOSTS = [
+  "generativelanguage.googleapis.com",
+  "api.openai.com",
+  "api.anthropic.com",
+  "openrouter.ai",
+];
+const __routerCloudFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "fixed-host", allowedHosts: PROVIDER_ALLOWED_HOSTS, caller: "routerCloud" });
+const __routerOllamaFetch = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "routerOllama" });
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -1156,30 +1165,6 @@ export async function pullOllamaModelViaRouter(
   }
 }
 
-export async function unloadOllamaModelsViaRouter(
-  ollamaUrl?: string,
-  fetchImpl: typeof fetch = fetch
-): Promise<boolean> {
-  const baseUrl = (ollamaUrl || resolveEffectiveOllamaUrl()).replace(/\/+$/, '');
-  try {
-    const res = await fetchImpl(`${baseUrl}/api/ps`, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { models?: Array<{ name?: string }> };
-    for (const m of data.models || []) {
-      if (!m.name) continue;
-      await fetchImpl(`${baseUrl}/api/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: m.name, keep_alive: 0, prompt: '' }),
-        signal: AbortSignal.timeout(2000),
-      }).catch(() => {});
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function invokeOllamaBenchmarkDirect(
   model: string,
   ollamaUrl?: string,
@@ -1494,7 +1479,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       userMsg.images = params.images.map((i) => i.dataBase64);
     }
     const useStream = Boolean(params.onChunk && (!params.tools || params.tools.length === 0));
-    const res = await fetch(`${params.ollamaUrl}/api/chat`, {
+    const res = await __routerOllamaFetch(`${params.ollamaUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1615,7 +1600,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       }
     }
 
-    const res = await fetch(url, {
+    const res = await __routerCloudFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1714,7 +1699,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
     }));
   }
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const res = await __routerCloudFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -2110,7 +2095,7 @@ export async function describeImageWithVisionRouter(params: {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
-      const r = await fetch(`${ollamaEndpoint}/api/generate`, {
+      const r = await __routerOllamaFetch(`${ollamaEndpoint}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

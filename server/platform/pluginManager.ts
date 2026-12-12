@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "pluginManager" });
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -71,7 +75,6 @@ const DEFAULT_FEATURE_FLAGS: Record<string, FeatureFlagConfig> = {
   'voice.localSpeechSuite': { id: 'voice.localSpeechSuite', stage: 'on', rolloutPct: 100, description: 'F261–F270 Helyi hang és beszéd (ébresztőszó, offline STT, magyar TTS, okosotthon hangparancs, napi összefoglaló, éjszakai csendes mód, Telegram hangválasz)' },
   'fileshare.workspaceHub': { id: 'fileshare.workspaceHub', stage: 'on', rolloutPct: 100, description: 'F271–F280 Fájl- és adatmegosztás (LAN QR, vágólap-szinkron, Syncthing, letöltő, kereső, SHA-256 duplikátum, mappamegfigyelő, lejáró link, képkezelő, jelentés)' },
   'qa.testingQualitySuite': { id: 'qa.testingQualitySuite', stage: 'on', rolloutPct: 100, description: 'F291–F300 Tesztelés és minőség (300/300 funkció-önteszt jegyzék, kaosz-teszt, Pi terhelés, UI regresszió, CI biztonság, mock pack, frissítés-szimuláció, telepítő mátrix, docs, hatáselemző)' },
-  'quiz.tiktokStudio': { id: 'quiz.tiktokStudio', stage: 'off', rolloutPct: 0, description: 'QZ-001+ Kvíz Stúdió (TikTok Live kvíz és interaktív stream motor — alapértelmezetten kikapcsolva, becslés: ~64 MB RAM alap / ~420 MB extra streamelésnél)' },
 };
 
 // Track lazily initialized runtime modules (F218)
@@ -207,7 +210,7 @@ export async function fetchTrustedRemoteModuleCatalog(catalogUrl: string): Promi
   if (!safe.safe) {
     throw new Error(`SSRF védelem blokkolta a távoli katalógus URL-t: ${safe.reason || 'tiltott cím'}`);
   }
-  const res = await fetch(cleanUrl, { signal: AbortSignal.timeout(5000) });
+  const res = await __sf(cleanUrl, { signal: AbortSignal.timeout(5000) });
   if (!res.ok) throw new Error(`Katalógus lekérés sikertelen (HTTP ${res.status}).`);
   const data = (await res.json()) as unknown;
   if (!Array.isArray(data)) return [];

@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "manager" });
+
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -1248,7 +1252,7 @@ export async function testMcpConnection(mcpId: string): Promise<McpServer> {
       if (!urlCheck.ok) {
         throw new Error(urlCheck.reason || 'Tiltott MCP célpont URL.');
       }
-      const res = await fetch(srv.endpointUrl, {
+      const res = await __sf(srv.endpointUrl, {
         method: 'GET',
         headers,
         signal: controller.signal,

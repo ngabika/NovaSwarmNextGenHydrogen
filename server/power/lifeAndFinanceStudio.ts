@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "public", caller: "lifeAndFinanceStudio" });
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -595,7 +599,7 @@ export async function searchAcademicPapers(query: string): Promise<{
   error?: string;
 }> {
   try {
-    const res = await fetch(
+    const res = await __sf(
       `https://api.crossref.org/works?query=${encodeURIComponent(query)}&rows=6`,
       { signal: AbortSignal.timeout(7000) }
     );
@@ -636,7 +640,7 @@ export async function archiveBookmarkUrl(url: string, tags: string[] = []): Prom
   let title = url;
   let archivedExcerpt = '';
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await __sf(url, { signal: AbortSignal.timeout(6000) });
     const html = await res.text();
     title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || url;
     archivedExcerpt = html
@@ -848,7 +852,7 @@ export async function convertCurrencyLive(amount: number, from: string, to: stri
     };
   }
   try {
-    const res = await fetch(
+    const res = await __sf(
       `https://api.frankfurter.app/latest?amount=${encodeURIComponent(amount)}&from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`,
       { signal: AbortSignal.timeout(5000) }
     );

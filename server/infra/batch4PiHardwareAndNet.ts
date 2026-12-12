@@ -1,3 +1,7 @@
+import { safeFetch } from "../security/safeFetch";
+
+const __sf = (u: string | URL, init?: RequestInit) => safeFetch(u, { ...(init as any), profile: "lan", caller: "batch4PiHardwareAndNet" });
+
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -682,7 +686,7 @@ export async function evaluateCustomWidgets(): Promise<CustomDashboardWidget[]> 
         if (!urlGuard.safe) {
           throw new Error(urlGuard.reason || 'Tiltott widget URL.');
         }
-        const res = await fetch(w.source, { signal: AbortSignal.timeout(3000) });
+        const res = await __sf(w.source, { signal: AbortSignal.timeout(3000) });
         const txt = await res.text();
         val = txt.slice(0, 140);
       } else {

@@ -25,7 +25,6 @@ import {
   Sliders,
   Timer,
   Trash2,
-  Tv,
   Upload,
   Users,
   Wallet,
@@ -79,9 +78,6 @@ const VoiceSpeechPanel = lazy(() =>
 const FileShareHubPanel = lazy(() =>
   import('./FileShareHubPanel').then((m) => ({ default: m.FileShareHubPanel }))
 );
-const QuizStudioPanel = lazy(() =>
-  import('./QuizStudioPanel').then((m) => ({ default: m.QuizStudioPanel }))
-);
 
 interface Props {
   state: NovaSwarmState;
@@ -115,7 +111,6 @@ type EcoTab =
   | 'integrations_hub'
   | 'voice_speech'
   | 'file_sharing'
-  | 'quiz_studio'
   | 'bundle';
 
 export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefreshState }) => {
@@ -153,7 +148,6 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       'integrations_hub',
       'voice_speech',
       'file_sharing',
-      'quiz_studio',
       'bundle',
     ];
     if (valid.includes(id as EcoTab)) {
@@ -319,7 +313,6 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
     { id: 'integrations_hub', label: tx('Integrációk Hub'), icon: <Sliders className="h-3.5 w-3.5" />, hint: tx('Home Assistant, MQTT (+/#), Zigbee2MQTT, CalDAV/ICS, Nextcloud/WebDAV, Immich, Paperless-ngx, Plex/Jellyfin, Pi-hole/AdGuard és Prometheus.') },
     { id: 'voice_speech', label: tx('Hang & Beszéd'), icon: <Mic className="h-3.5 w-3.5" />, hint: tx('Helyi ébresztőszó, offline STT, magyar TTS, okosotthon hangparancsok, éjszakai csendes mód és Telegram hangválasz.') },
     { id: 'file_sharing', label: tx('Fájl- & Adatmegosztás'), icon: <Share2 className="h-3.5 w-3.5" />, hint: tx('LAN QR fájlmegosztás, vágólap-szinkron, Syncthing, letöltő, kereső, duplikáció, mappamegfigyelő, képfeldolgozó és riportcsomagok.') },
-    { id: 'quiz_studio', label: 'Kvíz Stúdió (TikTok Live)', icon: <Tv className="h-3.5 w-3.5" />, hint: 'Opcionális TikTok Live interaktív kvíz, AI kérdésgenerálás, Power-up ajándékok és 9:16 Overlay (alapból kikapcsolva).' },
     { id: 'bundle', label: tx('Adatmentés Export/Import'), icon: <Download className="h-3.5 w-3.5" />, hint: tx('Beállítások és adatok biztonságos (jelszavak és kulcsok nélküli) mentése vagy áttöltése fájlba.') },
   ];
 
@@ -1939,12 +1932,6 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       {tab === 'file_sharing' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">{tx('Fájl- és adatmegosztási modul betöltése...')}</div>}>
           <FileShareHubPanel onRefreshState={onRefreshState} />
-        </Suspense>
-      )}
-
-      {tab === 'quiz_studio' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Kvíz Stúdió betöltése…</div>}>
-          <QuizStudioPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
     </div>
