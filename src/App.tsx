@@ -269,20 +269,27 @@ export default function App() {
 
   const tryFetchState = useCallback(async (): Promise<boolean> => {
     try {
+      const stRes = await fetch('/api/auth/status');
+      if (stRes.ok) {
+        const st = (await stRes.json()) as {
+          authenticated?: boolean;
+          webAuthEnabled?: boolean;
+          webAuthHasPassword?: boolean;
+          missingPasswordState?: boolean;
+        };
+        if (st.authenticated === false) {
+          setAuthSetupRequired(Boolean(st.webAuthEnabled && !st.webAuthHasPassword));
+          setAuthMissingPassword(Boolean(st.missingPasswordState));
+          setAuthLocked(true);
+          setLoadError(null);
+          return true;
+        }
+      }
       const res = await fetch('/api/state');
       if (res.status === 401) {
         const errBody = (await res.json().catch(() => ({}))) as { code?: string };
         setAuthSetupRequired(errBody.code === 'AUTH_SETUP_REQUIRED');
         setAuthMissingPassword(errBody.code === 'NO_PASSWORD_CONFIGURED');
-        try {
-          const stRes = await fetch('/api/auth/status');
-          if (stRes.ok) {
-            const st = (await stRes.json()) as { missingPasswordState?: boolean };
-            if (st.missingPasswordState) setAuthMissingPassword(true);
-          }
-        } catch {
-          // ignore status probe failure
-        }
         setAuthLocked(true);
         setLoadError(null);
         return true;
@@ -609,12 +616,12 @@ export default function App() {
         >
           <form
             onSubmit={handleOperatorLogin}
-            className="w-full max-w-sm bg-white border border-slate-200 rounded-xl p-6 space-y-4 shadow-sm"
+            className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4 shadow-sm"
           >
-            <div className="flex items-center justify-between gap-2 text-slate-900">
+            <div className="flex items-center justify-between gap-3 text-slate-900">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Lock className="h-5 w-5 shrink-0" />
-                <h1 className="text-base font-bold truncate">{tr(lang, 'lockTitle')}</h1>
+                <h1 className="text-base font-bold leading-tight">{tr(lang, 'lockTitle')}</h1>
               </div>
               <select
                 aria-label={tr(lang, 'languageSwitchLabel')}

@@ -197,23 +197,27 @@ async function bootstrap() {
   });
 
   server.on('upgrade', (request, socket, head) => {
-    const decision = getWsUpgradeDecision(request);
-    if (!decision.authorized) {
-      const statusText = decision.statusCode === 403 ? 'Forbidden' : 'Unauthorized';
-      socket.write(`HTTP/1.1 ${decision.statusCode} ${statusText}\r\n\r\n`);
-      socket.destroy();
+    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname;
+    if (pathname === '/ws/events' || pathname === '/ws/terminal') {
+      const decision = getWsUpgradeDecision(request);
+      if (!decision.authorized) {
+        const statusText = decision.statusCode === 403 ? 'Forbidden' : 'Unauthorized';
+        socket.write(`HTTP/1.1 ${decision.statusCode} ${statusText}\r\n\r\n`);
+        socket.destroy();
+        return;
+      }
+      if (pathname === '/ws/events') {
+        wssEvents.handleUpgrade(request, socket, head, (ws) => {
+          wssEvents.emit('connection', ws, request);
+        });
+      } else {
+        wssTerminal.handleUpgrade(request, socket, head, (ws) => {
+          wssTerminal.emit('connection', ws, request);
+        });
+      }
       return;
     }
-    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname;
-    if (pathname === '/ws/events') {
-      wssEvents.handleUpgrade(request, socket, head, (ws) => {
-        wssEvents.emit('connection', ws, request);
-      });
-    } else if (pathname === '/ws/terminal') {
-      wssTerminal.handleUpgrade(request, socket, head, (ws) => {
-        wssTerminal.emit('connection', ws, request);
-      });
-    } else if (isProduction || process.env.DISABLE_HMR === 'true') {
+    if (isProduction || process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE)) {
       socket.destroy();
     }
   });
@@ -329,10 +333,11 @@ async function bootstrap() {
   // Mount Vite middleware in development, static dist/ in production
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server },
+        hmr: disableHmr ? false : { server },
       },
       appType: 'spa',
     });

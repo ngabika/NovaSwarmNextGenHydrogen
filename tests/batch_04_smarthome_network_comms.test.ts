@@ -499,7 +499,7 @@ test('F091, F092 & F094: Telegram topic routing, inline quick buttons, and Matri
       type: 'matrix',
       name: 'Matrix Home Room',
       enabled: true,
-      webhookUrl: 'https://matrix.local',
+      webhookUrl: 'https://93.184.216.34',
       channelId: '!room123:matrix.local',
       botTokenConfigured: true,
       hasSecret: false,
