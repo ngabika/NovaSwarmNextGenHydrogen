@@ -24,3 +24,10 @@ A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit k�
 ### Javítva
 - `tests/batch_04_smarthome_network_comms.test.ts`: a Matrix csatlakozó teszt `https://93.184.216.34` publikus IP-címre állítva a `safeFetch` DNS/SSRF védelme mellett.
 - `server.ts` és `vite.config.ts`: `K_SERVICE` (Cloud Run / AI Studio) jelenléte esetén a Vite HMR automatikusan kikapcsol, megszüntetve a proxy WebSocket hibát.
+
+### Javítva és refaktorálva (karbantartási kör)
+- `server/sandbox/supervisorSandbox.ts`: a `docker_no_network` shell ág `--user ${uid}:${gid}`, `--tmpfs /tmp:rw,noexec,nosuid,size=16m` és `node:22-alpine` használatával fut (`--cap-drop=ALL` és `--read-only` mellett), megszüntetve a `tests/sandbox.test.ts:59` konténerjogosultsági / kép-letöltési hibát a CI-ban.
+- `tests/sandbox.test.ts`: részletesebb diagnosztikai üzenet (`mode`, `exit`, `sentinel`, `stderr`) a destruktív sandbox-bizonyításnál.
+- `.github/workflows/ci.yml`: `actions/checkout@v6` és `actions/setup-node@v6` (Node.js 24 futtatókörnyezet, a Node 20 deprecation figyelmeztetés megszüntetése); a tesztelt projekt-Node verzió változatlanul `22`.
+- `server/routes/api.ts`: az autonómia/éjszakai műszak/backup/költség-energia útvonalak kiszervezve a `server/routes/autonomyOpsRouter.ts`-be, a LAN/okosotthon/Web Push útvonalak a `server/routes/networkPushRouter.ts`-be, a közös hibakezelő a `server/routes/routeError.ts`-be (változatlan útvonalakkal, auth és LOCKDOWN védelemmel).
+- `FEATURES.md`: kiinduló tesztlefedettség-értékek (`Lines 70.49%`, `Branches 49.13%`, `Functions 22.80%`) és mockolt/külső integrációk jelölése.

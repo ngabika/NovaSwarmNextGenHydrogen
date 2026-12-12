@@ -320,3 +320,20 @@ Ez a fájl követi a 300 tervezett funkció (`F001–F300`) állapotát batch-en
 | F298 | AD) Tesztelés és minőség | Telepítő-tesztmátrix (jelszóval/nélkül, Pi/x64). | kész | `server/qa/testingQualitySuite.ts`, `scripts/novaswarm-cli.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | 4 cellás (`with_password`/`passwordless_lan` × `Pi 2GB`/`x64`) telepítő-ellenőrző + `qa-matrix` CLI. |
 | F299 | AD) Tesztelés és minőség | Dokumentáció-ellenőrzés (a README parancsainak tesztelése). | kész | `server/qa/testingQualitySuite.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | Automatikusan összeveti a `README.md` npm és `novaswarm` CLI parancsait a valós kóddal. |
 | F300 | AD) Tesztelés és minőség | Változás-hatás elemző (melyik tesztek érintettek). | kész | `server/qa/testingQualitySuite.ts`, `scripts/novaswarm-cli.ts`, `src/components/TestingQualityPanel.tsx` | `tests/batch_10_voice_fileshare_qa.test.ts` | Módosított fájlok alapján visszaadja az érintett tesztfájlokat, modulokat és funkció-azonosítókat (`qa-impact`). |
+
+---
+
+## Tesztelési lefedettség és mockolt / kísérleti területek (kiinduló mérés)
+
+A kiinduló lefedettség-mérés a mag tesztfájlokra (`node --import tsx --experimental-test-coverage`):
+- **Lines:** `70.49%`
+- **Branches:** `49.13%`
+- **Functions:** `22.80%`
+
+Külső szolgáltatások és hardverek, amelyek CI-ben / helyi fejlesztői környezetben **csak mockolva vagy szimulálva** vannak lefedve (éles hálózati/hardver környezetben külön ellenőrzést igényelnek):
+- Felhős AI-szolgáltatók (`Gemini`, `OpenRouter`, stb.) és `Ollama` élő modellletöltés / benchmark
+- `Telegram` bot éles long-polling / webhook és kimenő értesítések
+- `SMTP` / `IMAP`, `Matrix`, `Home Assistant`, `MQTT`, `Zigbee`, `WebDAV`, `Immich`, `Paperless`, `Prometheus`, `NUT UPS`
+- `SSH` migráció és távoli parancsfuttatás, `OpenWrt` / `UniFi` / `MikroTik` router-adapterek
+- Éles `MÁV` / `BKK` / `Open-Meteo` / `RSS` külső hálózati lekérdezések (SSRF-védelemmel és offline fallbackkel)
+- `Docker` / `Bubblewrap (bwrap)` konténeres `sandbox_js` és destruktív sandbox-bizonyítás olyan környezetben, ahol nincs telepítve konténer-backend (CI `ubuntu-latest` alatt fut)
