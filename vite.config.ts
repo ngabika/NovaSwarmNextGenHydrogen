@@ -89,11 +89,25 @@ export default defineConfig(() => {
       host: '0.0.0.0',
       port: 3000,
       allowedHosts: true as const,
-      // HMR is disabled in AI Studio via DISABLE_HMR env var (or K_SERVICE on Cloud Run).
+      // HMR is disabled in AI Studio via DISABLE_HMR env var (or K_SERVICE / CLOUD_RUN_TIMEOUT_SECONDS on Cloud Run).
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true' && !process.env.K_SERVICE,
+      hmr:
+        process.env.DISABLE_HMR !== 'true' &&
+        !process.env.K_SERVICE &&
+        !process.env.CLOUD_RUN_TIMEOUT_SECONDS,
+      ws:
+        process.env.DISABLE_HMR === 'true' ||
+        Boolean(process.env.K_SERVICE) ||
+        Boolean(process.env.CLOUD_RUN_TIMEOUT_SECONDS)
+          ? false
+          : undefined,
       // Disable file watching when HMR is disabled to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE) ? null : {},
+      watch:
+        process.env.DISABLE_HMR === 'true' ||
+        Boolean(process.env.K_SERVICE) ||
+        Boolean(process.env.CLOUD_RUN_TIMEOUT_SECONDS)
+          ? null
+          : {},
     },
   };
 });

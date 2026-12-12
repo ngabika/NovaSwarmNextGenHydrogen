@@ -357,14 +357,63 @@ async function bootstrap() {
   // Mount Vite middleware in development, static dist/ in production
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
-    const disableHmr = process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
+    const disableHmr =
+      process.env.DISABLE_HMR === 'true' ||
+      Boolean(process.env.K_SERVICE) ||
+      Boolean(process.env.CLOUD_RUN_TIMEOUT_SECONDS);
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
         hmr: disableHmr ? false : { server },
+        ws: disableHmr ? false : undefined,
       },
       appType: 'spa',
     });
+    if (disableHmr) {
+      // Vite 8.3 still emits an HMR WebSocket connection in /@vite/client even when
+      // hmr/ws are false in middlewareMode. Serve a lightweight stub that keeps CSS
+      // injection working without attempting any doomed proxy WebSocket connection.
+      app.get('/@vite/client', (_req, res) => {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(`
+const sheets = new Map();
+export function updateStyle(id, content) {
+  let style = sheets.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(style);
+    sheets.set(id, style);
+  }
+  style.textContent = content;
+}
+export function removeStyle(id) {
+  const style = sheets.get(id);
+  if (style) {
+    style.remove();
+    sheets.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url) { return url; }
+export class ErrorOverlay extends HTMLElement {}
+`);
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
