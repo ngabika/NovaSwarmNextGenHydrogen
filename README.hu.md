@@ -23,6 +23,7 @@
 - [Fejlesztés és tesztelés](#fejlesztés-és-tesztelés)
 - [Hibaelhárítás](#hibaelhárítás)
 - [Adatvédelem és adatok](#adatvédelem-és-adatok)
+- [Mobilalkalmazás és távoli elérés](#mobilalkalmazás-és-távoli-elérés)
 - [Projekt állapota és dokumentumok](#projekt-állapota-és-dokumentumok)
 - [Licenc](#licenc)
 
@@ -93,6 +94,7 @@ Ha végzett, nyisd meg: `http://<az-eszközöd-ip-címe>:3000`.
 | `--port <n>` | A webes felület portja (alap: `3000`) |
 | `--telegram-token <token>` | Telegram bot token (opcionális) |
 | `--telegram-chat <id>` | A saját Telegram chat ID-d az allowlisthez (opcionális) |
+| `--with-remote-access` | Opcionális (opt-in) előkészítés mobil távoli eléréshez (alap: ki) |
 | `-h`, `--help` | Súgó |
 
 Példa (kérdések és jelszó nélkül, megadott porttal):
@@ -236,11 +238,23 @@ A tesztek mockolják a hálózatot, a Dockert és a `sudo`-t; a telepítőt egy 
 
 Minden helyben tárolódik (SQLite, titkosított titokvault és csak hozzáfűzhető audit-napló). Adat csak akkor hagyja el a gépet, ha beállítod: kérések felhős modellszolgáltatókhoz, Telegram-üzenetek és az általad engedélyezett integrációk. A „csak helyi" mód érzékeny feladatoknál letilthatja a felhős modelleket. Az egészségügyi, pénzügyi és hasonló modulok az adatot helyben tartják, és szervezési eszközök, nem orvosi vagy pénzügyi tanácsadás.
 
+## Mobilalkalmazás és távoli elérés
+
+A távoli elérés **alapból ki van kapcsolva (opt-in)**, és sosem nyit sima HTTP-portot az internet felé. A LAN-os jelszó nélküli mód soha nem terjed ki a `/api/v1` mobil végpontokra: minden távoli kérés Ed25519 eszköz-aláírást, időbélyeg-ellenőrzést és egyszer használatos nonce-t igényel.
+
+- **Elérhetőségi lépcső:** LAN (`_novaswarm._tcp` mDNS + QR-párosítás) → Tailscale VPN (nyilvános Funnel nélkül) → WireGuard split-tunnel (`/32`) → opcionális önálló E2E titkosított relé.
+- **CLI-diagnosztika:** `novaswarm pair`, `novaswarm remote doctor` és `novaswarm remote status`.
+- **Mobil előkészítés:** a szerver készen áll egy későbbi telefonos alkalmazás biztonságos bekötésére (párosítás, eszközhitelesítés, jogosultságok, step-up, vészleállító csatorna). Maga az Android-alkalmazás külön lépésként készül el, még nincs a repóban.
+
 ## Projekt állapota és dokumentumok
 
 - [FEATURES.md](FEATURES.md): funkciónkénti állapot
 - [AUDIT.md](AUDIT.md): biztonsági audit-napló és javítások
-- [docs/](docs/): funkciótérkép és beállítás-leltár
+- [docs/remote-access.md](docs/remote-access.md): fenyegetésmodell, 4 szakaszos lépcső és élő ellenőrzőlista
+- [docs/android.md](docs/android.md): Android build, adatvédelmi összefoglaló és eszközteszt-lista
+- [docs/modules.md](docs/modules.md): modul-áttekintés
+- [docs/cli.md](docs/cli.md): CLI parancsreferencia
+- [docs/privacy-impact.md](docs/privacy-impact.md): adatvédelmi hatásjegyzet
 
 A NovaSwarm aktív fejlesztés alatt áll. Megbízható hálózaton futtasd, készíts mentéseket, és válaszd meg az igényeidhez illő autonómia szintet.
 

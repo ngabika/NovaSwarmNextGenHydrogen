@@ -40,6 +40,7 @@ OPERATOR_PASSWORD="${NOVASWARM_INSTALL_PW:-${NOVASWARM_OPERATOR_PASSWORD:-}}"
 NO_PASSWORD="${NOVASWARM_NO_PASSWORD:-0}"
 GENERATE_PASSWORD="${NOVASWARM_GENERATE_PASSWORD:-0}"
 NON_INTERACTIVE=0
+WITH_REMOTE_ACCESS="${NOVASWARM_WITH_REMOTE_ACCESS:-0}"
 TELEGRAM_TOKEN="${NOVASWARM_TELEGRAM_TOKEN:-}"
 TELEGRAM_CHAT_ID="${NOVASWARM_TELEGRAM_CHAT_ID:-}"
 GENERATED_PW_SHOWN=0
@@ -87,8 +88,12 @@ while [ $# -gt 0 ]; do
       NON_INTERACTIVE=1
       shift
       ;;
+    --with-remote-access)
+      WITH_REMOTE_ACCESS=1
+      shift
+      ;;
     -h|--help)
-      echo "Használat: ./install.sh [--no-password | --password <min12> | --generate-password] [--port 3000] [--non-interactive]"
+      echo "Használat: ./install.sh [--no-password | --password <min12> | --generate-password] [--port 3000] [--with-remote-access] [--non-interactive]"
       exit 0
       ;;
     *)

@@ -20,6 +20,11 @@ import readline from 'node:readline';
 import { restoreEncryptedBackupArchive } from '../server/infra/externalBackup';
 import { consumeOneTimeSetupCode, resetAllLoginLocks } from '../server/security/auth';
 import {
+  getDiscoveryDocument,
+  openPairingWindow,
+  runRemoteDoctor,
+} from '../server/remote/remoteAccessEngine';
+import {
   activateEmergencyLockdown,
   getTotalAutonomySummary,
   restoreSecuritySnapshot,
@@ -380,6 +385,33 @@ async function main() {
       `Audit lánc: ${summary.guarantees.appendOnlyAudit.chainValid ? 'ÉP' : 'SÉRÜLT'} (${summary.guarantees.appendOnlyAudit.entriesCount} sor)`
     );
     console.log(`Biztonsági mentések: ${summary.guarantees.securityRestore.snapshotsCount} db`);
+    return;
+  }
+
+  if (cmd === 'pair') {
+    const qr = openPairingWindow({ requestedRole: 'operator' });
+    console.log('Párosítási ablak megnyitva (5 perc, egyszer használatos token):');
+    console.log(JSON.stringify(qr, null, 2));
+    return;
+  }
+
+  if (cmd === 'remote') {
+    const sub = rest[0] || 'doctor';
+    if (sub === 'doctor') {
+      const report = runRemoteDoctor();
+      console.log(`Remote Doctor: ${report.overall.toUpperCase()} — ${report.summary}`);
+      for (const chk of report.checks) {
+        const icon = chk.status === 'green' ? '✓' : chk.status === 'yellow' ? '!' : '✗';
+        console.log(`  [${icon}] ${chk.label}: ${chk.detail}`);
+        if (chk.fix) console.log(`      Javaslat: ${chk.fix}`);
+      }
+      return;
+    }
+    if (sub === 'status') {
+      console.log(JSON.stringify(getDiscoveryDocument(), null, 2));
+      return;
+    }
+    console.log('Használat: novaswarm remote [doctor | status]');
     return;
   }
 

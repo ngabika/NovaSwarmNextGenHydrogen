@@ -71,6 +71,9 @@ const EcosystemBlueprintsLabPanel = lazy(() =>
 const AutonomyCenterView = lazy(() =>
   import('./AutonomyCenterView').then((m) => ({ default: m.AutonomyCenterView }))
 );
+const RemoteAccessPanel = lazy(() =>
+  import('./RemoteAccessPanel').then((m) => ({ default: m.RemoteAccessPanel }))
+);
 const PlatformFoundationsPanel = lazy(() =>
   import('./PlatformFoundationsPanel').then((m) => ({ default: m.PlatformFoundationsPanel }))
 );
@@ -133,6 +136,7 @@ export const SystemOpsView: React.FC<Props> = ({
     | 'pi_ops'
     | 'platform'
     | 'autonomy_center'
+    | 'remote_access'
     | 'selfmod'
     | 'infra'
     | 'pi_hw_b4'
@@ -152,6 +156,7 @@ export const SystemOpsView: React.FC<Props> = ({
       id === 'pi_ops' ||
       id === 'platform' ||
       id === 'autonomy_center' ||
+      id === 'remote_access' ||
       id === 'selfmod' ||
       id === 'infra' ||
       id === 'pi_hw_b4' ||
@@ -604,6 +609,11 @@ export const SystemOpsView: React.FC<Props> = ({
                 hint: tx(
                   'Totális autonómia garanciák, LOCKDOWN vészleállító, biztonsági visszaállítási pontok, LAN felderítés és döntési napló.'
                 ),
+              },
+              {
+                id: 'remote_access',
+                label: 'Távoli elérés és telefonok',
+                hint: 'Android párosítás, eszközkulcsos hitelesítés, jogosultságok, útvonal-lépcső (LAN/Tailscale/WireGuard/relé) és diagnosztika.',
               },
               {
                 id: 'selfmod',
@@ -2710,6 +2720,17 @@ export const SystemOpsView: React.FC<Props> = ({
           }
         >
           <TestingQualityPanel onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+      {subTab === 'remote_access' && (
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              Távoli elérés és telefonok betöltése...
+            </div>
+          }
+        >
+          <RemoteAccessPanel />
         </Suspense>
       )}
     </div>

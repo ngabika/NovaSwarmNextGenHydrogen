@@ -23,6 +23,29 @@ import {
   type CustomConnectorSpec,
 } from '../muse/universalConnectors';
 import { handleApiError } from './routeError';
+import {
+  createWorkflow,
+  deleteKnowledgeDocument,
+  deleteWorkflow,
+  generateDailyBrief,
+  getDailyBriefState,
+  getHeadlessBrowserStatus,
+  ingestKnowledgeDocument,
+  ingestKnowledgeFromUrl,
+  interpretVoiceCommand,
+  listConsensusHistory,
+  listKnowledgeDocuments,
+  listWorkflows,
+  runMultiModelConsensus,
+  runWorkflow,
+  searchKnowledge,
+  toggleWorkflow,
+  updateDailyBriefConfig,
+  updateHeadlessBrowserConfig,
+  type HeadlessBrowserConfig,
+  type WorkflowStep,
+  type WorkflowTriggerType,
+} from '../muse/agentStudioExtensions';
 
 const VALID_BROWSER_ACTIONS = new Set<BrowserActionKind>([
   'navigate',
@@ -236,6 +259,180 @@ export function createMuseSuiteRouter(
     const { text } = (req.body || {}) as { text?: string };
     if (!text?.trim()) return res.status(400).json({ error: 'A szöveg megadása kötelező.' });
     res.json({ draft: parseNaturalCalendarEvent(text) });
+  });
+
+  // ===== Headless Browser (Playwright) Adapter =====
+  router.get('/browser/headless', (_req, res) => {
+    res.json(getHeadlessBrowserStatus());
+  });
+
+  router.patch('/browser/headless', (req, res) => {
+    if (req.headers['x-novaswarm-tool']) {
+      return res
+        .status(403)
+        .json({ error: 'Ágens nem módosíthatja a böngésző motor beállítását.' });
+    }
+    const patch = (req.body || {}) as Partial<HeadlessBrowserConfig>;
+    res.json(updateHeadlessBrowserConfig(patch));
+  });
+
+  // ===== Connected Workflow / Recipe Engine =====
+  router.get('/workflows', (_req, res) => {
+    res.json(listWorkflows());
+  });
+
+  router.post('/workflows', (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        name?: string;
+        description?: string;
+        trigger?: WorkflowTriggerType;
+        scheduleCron?: string;
+        steps?: WorkflowStep[];
+      };
+      const workflow = createWorkflow({
+        name: String(body.name || ''),
+        description: body.description,
+        trigger: body.trigger || 'manual',
+        scheduleCron: body.scheduleCron,
+        steps: body.steps,
+      });
+      broadcastEvent('state:updated');
+      res.status(201).json({ ok: true, workflow });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  router.patch('/workflows/:id', (req, res) => {
+    try {
+      const { enabled } = (req.body || {}) as { enabled?: boolean };
+      const workflow = toggleWorkflow(req.params.id, Boolean(enabled));
+      res.json({ ok: true, workflow });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  router.delete('/workflows/:id', (req, res) => {
+    const deleted = deleteWorkflow(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'A munkafolyamat nem található.' });
+    res.json({ ok: true });
+  });
+
+  router.post('/workflows/:id/run', (req, res) => {
+    try {
+      const body = (req.body || {}) as { dryRun?: boolean; approveSensitive?: boolean };
+      if (body.approveSensitive && req.headers['x-novaswarm-tool']) {
+        return res
+          .status(403)
+          .json({ error: 'Ágens nem hagyhatja jóvá a saját érzékeny lépését.' });
+      }
+      const run = runWorkflow(req.params.id, body);
+      broadcastEvent('state:updated');
+      res.json({ ok: true, run });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  // ===== Multi-Model Consensus =====
+  router.get('/consensus', (_req, res) => {
+    res.json({ history: listConsensusHistory() });
+  });
+
+  router.post('/consensus', async (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        prompt?: string;
+        models?: string[];
+        allowLiveRouter?: boolean;
+      };
+      const result = await runMultiModelConsensus({
+        prompt: String(body.prompt || ''),
+        models: body.models,
+        allowLiveRouter: body.allowLiveRouter,
+      });
+      res.json({ ok: true, result });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  // ===== Personal Knowledge Base (RAG) =====
+  router.get('/knowledge', (_req, res) => {
+    res.json({ documents: listKnowledgeDocuments() });
+  });
+
+  router.post('/knowledge', (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        title?: string;
+        content?: string;
+        sourceType?: 'note' | 'file' | 'drive' | 'url';
+        sourceRef?: string;
+        tags?: string[];
+      };
+      const document = ingestKnowledgeDocument({
+        title: String(body.title || ''),
+        content: String(body.content || ''),
+        sourceType: body.sourceType,
+        sourceRef: body.sourceRef,
+        tags: body.tags,
+      });
+      res.status(201).json({ ok: true, document });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  router.post('/knowledge/url', async (req, res) => {
+    try {
+      const body = (req.body || {}) as { url?: string; title?: string; tags?: string[] };
+      const document = await ingestKnowledgeFromUrl({
+        url: String(body.url || ''),
+        title: body.title,
+        tags: body.tags,
+      });
+      res.status(201).json({ ok: true, document });
+    } catch (err) {
+      handleApiError(res, err);
+    }
+  });
+
+  router.delete('/knowledge/:id', (req, res) => {
+    const deleted = deleteKnowledgeDocument(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Dokumentum nem található.' });
+    res.json({ ok: true });
+  });
+
+  router.get('/knowledge/search', (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const hits = searchKnowledge(q);
+    res.json({ query: q, hits });
+  });
+
+  // ===== Proactive Daily Brief =====
+  router.get('/brief', (_req, res) => {
+    res.json(getDailyBriefState());
+  });
+
+  router.patch('/brief', (req, res) => {
+    const config = updateDailyBriefConfig((req.body || {}) as Record<string, unknown>);
+    res.json({ ok: true, config });
+  });
+
+  router.post('/brief/generate', (req, res) => {
+    const period =
+      req.body?.period === 'morning' || req.body?.period === 'evening' ? req.body.period : 'manual';
+    const report = generateDailyBrief(period);
+    res.json({ ok: true, report });
+  });
+
+  // ===== Voice Assistant Intent Parser =====
+  router.post('/voice/intent', (req, res) => {
+    const transcript = typeof req.body?.transcript === 'string' ? req.body.transcript : '';
+    res.json(interpretVoiceCommand(transcript));
   });
 
   return router;

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLocale } from '../locales/translations';
+import { AgentStudioProSection } from './AgentStudioProSection';
 
 interface BrowserInteractiveElement {
   id: string;
@@ -111,7 +112,7 @@ interface Props {
   onRefreshState: () => Promise<void>;
 }
 
-type StudioTab = 'browser' | 'google' | 'ai' | 'apps';
+type StudioTab = 'browser' | 'google' | 'ai' | 'apps' | 'pro';
 
 export const AgentStudioPanel: React.FC<Props> = ({ onRefreshState }) => {
   const { intlLocale } = useLocale();
@@ -495,6 +496,11 @@ export const AgentStudioPanel: React.FC<Props> = ({ onRefreshState }) => {
               id: 'apps',
               label: 'Alkalmazások & Egyedi API',
               icon: <Layers className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'pro',
+              label: 'Automaták, Konszenzus & Tudástár',
+              icon: <Sparkles className="h-3.5 w-3.5" />,
             },
           ].map((item) => (
             <button
@@ -916,6 +922,8 @@ export const AgentStudioPanel: React.FC<Props> = ({ onRefreshState }) => {
           )}
         </div>
       )}
+
+      {studioTab === 'pro' && <AgentStudioProSection />}
     </div>
   );
 };

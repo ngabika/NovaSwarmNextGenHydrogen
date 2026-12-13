@@ -31,6 +31,8 @@ import {
   pullOllamaModelViaRouter,
 } from './server/providers/router';
 import { createApiRouter } from './server/routes/api';
+import { createMobileApiV1Router } from './server/routes/mobileApiV1Router';
+import { getDiscoveryDocument } from './server/remote/remoteAccessEngine';
 import {
   ensureOneTimeSetupCode,
   getWsUpgradeDecision,
@@ -350,6 +352,15 @@ async function bootstrap() {
     }
     return res.download(out.filePath, out.fileName);
   });
+
+  // Unauthenticated minimal discovery endpoint for mobile LAN/remote pairing
+  app.get('/.well-known/novaswarm.json', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getDiscoveryDocument());
+  });
+
+  // Versioned Mobile API (`/api/v1`) — always requires Ed25519 device auth (independent of LAN password-less mode)
+  app.use('/api/v1', apiRateLimiter, createMobileApiV1Router(broadcastEvent));
 
   // Mount NovaSwarm Control Plane API routes
   app.use('/api', apiRateLimiter, createApiRouter(broadcastEvent));

@@ -343,3 +343,5 @@
 | Változás-hatás elemző | `qa-change-impact-analyzer` | `F300` | `system_security` | `mod-system-ops` | `src/components/TestingQualityPanel.tsx` | 2 |
 | Beépített Vezérelhető Böngésző | `builtin-browser-controller` | `CORE` | `tools_home` | `mod-personal-life` | `src/components/AgentStudioPanel.tsx` | 2 |
 | Google Workspace, Több-AI és Egyedi API Központ | `universal-connector-hub` | `CORE` | `tools_home` | `mod-personal-life` | `src/components/AgentStudioPanel.tsx` | 2 |
+| Távoli elérés és telefonok | `remote-access-mobile` | `CORE` | `system_security` | `mod-system-ops` | `src/components/RemoteAccessPanel.tsx` | 2 |
+| Automaták, Konszenzus, Tudástár & Napi Brief | `agent-studio-pro-suite` | `CORE` | `tools_home` | `mod-personal-life` | `src/components/AgentStudioProSection.tsx` | 2 |

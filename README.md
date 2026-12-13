@@ -23,6 +23,7 @@
 - [Development and testing](#development-and-testing)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and data](#privacy-and-data)
+- [Mobile app and remote access](#mobile-app-and-remote-access)
 - [Project status and documents](#project-status-and-documents)
 - [License](#license)
 
@@ -93,6 +94,7 @@ When it finishes, open `http://<your-device-ip>:3000`.
 | `--port <n>` | Web UI port (default `3000`) |
 | `--telegram-token <token>` | Telegram bot token (optional) |
 | `--telegram-chat <id>` | Your Telegram chat ID for the allowlist (optional) |
+| `--with-remote-access` | Opt-in preparation for mobile remote access (default off) |
 | `-h`, `--help` | Show help |
 
 Example (no questions, no password, custom port):
@@ -236,11 +238,23 @@ Tests mock the network, Docker and `sudo`; the installer is covered by an end-to
 
 Everything is stored locally (SQLite, an encrypted secrets vault and an append-only audit log). Data leaves the machine only when you configure it to: requests to cloud model providers, Telegram messages, and integrations you enable. A "local-only" mode can block cloud models for sensitive tasks. Health, finance and similar modules keep their data locally, and are tools for organisation, not medical or financial advice.
 
+## Mobile app and remote access
+
+Remote access is **off by default (opt-in)** and never exposes a plain HTTP port to the internet. LAN password-less mode never extends to `/api/v1` mobile endpoints: every remote request requires an Ed25519 device signature, timestamp window check, and single-use nonce.
+
+- **Connection ladder:** LAN (`_novaswarm._tcp` mDNS + QR pairing) → Tailscale VPN (no public Funnel) → WireGuard split-tunnel (`/32`) → optional self-hosted E2E encrypted relay.
+- **CLI diagnostics:** `novaswarm pair`, `novaswarm remote doctor`, and `novaswarm remote status`.
+- **Mobile readiness:** the server is ready to connect a future mobile app (pairing, device auth, RBAC, step-up, emergency stop channel). The Android app itself is planned separately and is not bundled yet.
+
 ## Project status and documents
 
 - [FEATURES.md](FEATURES.md): per-feature status
 - [AUDIT.md](AUDIT.md): security audit log and fixes
-- [docs/](docs/): feature map and settings inventory
+- [docs/remote-access.md](docs/remote-access.md): threat model, 4-stage ladder and live verification checklist
+- [docs/android.md](docs/android.md): Android build, privacy summary and device checklist
+- [docs/modules.md](docs/modules.md): module overview
+- [docs/cli.md](docs/cli.md): CLI command reference
+- [docs/privacy-impact.md](docs/privacy-impact.md): privacy impact notes
 
 NovaSwarm is under active development. Run it on a trusted network, keep backups, and review the autonomy level that suits you.
 
