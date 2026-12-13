@@ -5215,6 +5215,38 @@ export const FEATURE_MANIFEST: FeatureManifestEntry[] = [
     clickDepth: 2,
     legacyAliases: ['f230'],
   },
+  {
+    id: 'builtin-browser-controller',
+    name: 'Beépített Vezérelhető Böngésző',
+    keywords: ['böngésző', 'browser', 'tab', 'sentinel', 'automatizálás', 'átvétel'],
+    description:
+      'Többlapos, SSRF-védett virtuális böngésző DOM-elem kinyeréssel, emberi átvétellel és jóváhagyási kapuval.',
+    component: 'src/components/AgentStudioPanel.tsx',
+    oldLocation: 'Ökoszisztéma',
+    newLocation: 'Eszközök és otthon > Böngésző & Csatlakozók',
+    mainMenu: 'tools_home',
+    targetView: 'ecosystem',
+    targetSubTab: 'agent_studio',
+    moduleId: 'mod-personal-life',
+    clickDepth: 2,
+    legacyAliases: ['agent-browser'],
+  },
+  {
+    id: 'universal-connector-hub',
+    name: 'Google Workspace, Több-AI és Egyedi API Központ',
+    keywords: ['google', 'gmail', 'naptár', 'openai', 'claude', 'gemini', 'mcp', 'connector'],
+    description:
+      'Google szolgáltatások, külső AI-modellek, mindennapi alkalmazások és egyedi HTTPS API csatlakozó generátor Vault-védelemmel.',
+    component: 'src/components/AgentStudioPanel.tsx',
+    oldLocation: 'Ökoszisztéma',
+    newLocation: 'Eszközök és otthon > Böngésző & Csatlakozók',
+    mainMenu: 'tools_home',
+    targetView: 'ecosystem',
+    targetSubTab: 'agent_studio',
+    moduleId: 'mod-personal-life',
+    clickDepth: 2,
+    legacyAliases: ['connectors'],
+  },
   // X) Ágens-szerepkörök és együttműködés (F231–F240)
   {
     id: 'agent-role-template-library',

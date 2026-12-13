@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   GitBranch,
+  Globe,
   HeartPulse,
   Home,
   ListChecks,
@@ -78,6 +79,9 @@ const VoiceSpeechPanel = lazy(() =>
 const FileShareHubPanel = lazy(() =>
   import('./FileShareHubPanel').then((m) => ({ default: m.FileShareHubPanel }))
 );
+const AgentStudioPanel = lazy(() =>
+  import('./AgentStudioPanel').then((m) => ({ default: m.AgentStudioPanel }))
+);
 
 interface Props {
   state: NovaSwarmState;
@@ -109,6 +113,7 @@ type EcoTab =
   | 'family_home'
   | 'business_suite'
   | 'integrations_hub'
+  | 'agent_studio'
   | 'voice_speech'
   | 'file_sharing'
   | 'bundle';
@@ -146,6 +151,7 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       'family_home',
       'business_suite',
       'integrations_hub',
+      'agent_studio',
       'voice_speech',
       'file_sharing',
       'bundle',
@@ -487,6 +493,12 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
       hint: tx(
         'Home Assistant, MQTT (+/#), Zigbee2MQTT, CalDAV/ICS, Nextcloud/WebDAV, Immich, Paperless-ngx, Plex/Jellyfin, Pi-hole/AdGuard és Prometheus.'
       ),
+    },
+    {
+      id: 'agent_studio',
+      label: 'Böngésző & Csatlakozók',
+      icon: <Globe className="h-3.5 w-3.5" />,
+      hint: 'Beépített vezérelhető böngésző (Sentinel jóváhagyással), Google Workspace, több-AI híd és egyedi API-generátor.',
     },
     {
       id: 'voice_speech',
@@ -2765,6 +2777,18 @@ export const EcosystemView: React.FC<Props> = ({ state, requestedSubTab, onRefre
           }
         >
           <IntegrationsHubPanel state={state} onRefreshState={onRefreshState} />
+        </Suspense>
+      )}
+
+      {tab === 'agent_studio' && (
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-slate-500">
+              Böngésző & Csatlakozók modul betöltése...
+            </div>
+          }
+        >
+          <AgentStudioPanel onRefreshState={onRefreshState} />
         </Suspense>
       )}
 

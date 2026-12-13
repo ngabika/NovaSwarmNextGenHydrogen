@@ -388,6 +388,7 @@ import { createUniversalV7Router } from './knowledgeDecisionsLabRouter';
 import { createUniversalV8Router } from './agentEcosystemLabRouter';
 import { createAutonomyOpsRouter } from './autonomyOpsRouter';
 import { createNetworkPushRouter } from './networkPushRouter';
+import { createMuseSuiteRouter } from './museSuiteRouter';
 import { handleApiError } from './routeError';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -4985,6 +4986,7 @@ export function createApiRouter(
   router.use('/v6', createUniversalV6Router(broadcastEvent));
   router.use('/v7', createUniversalV7Router(broadcastEvent));
   router.use('/v8', createUniversalV8Router(broadcastEvent));
+  router.use('/agent-studio', createMuseSuiteRouter(broadcastEvent));
 
   return router;
 }
