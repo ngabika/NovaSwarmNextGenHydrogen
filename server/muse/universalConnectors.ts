@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { safeFetch } from '../security/safeFetch';
 import { isSystemLockedDown } from '../security/totalAutonomy';
 import {
@@ -56,12 +58,23 @@ export interface CustomConnectorSpec {
   }>;
 }
 
-const DEFAULT_CONNECTORS: Array<
-  Omit<
-    ConnectorDefinition,
-    'hasSecret' | 'secretPreview' | 'healthStatus' | 'lastCheckedAt' | 'lastError'
-  >
-> = [
+type ConnectorTemplate = Omit<
+  ConnectorDefinition,
+  'hasSecret' | 'secretPreview' | 'healthStatus' | 'lastCheckedAt' | 'lastError'
+>;
+
+function loadAiConnectorCatalog(): ConnectorTemplate[] {
+  try {
+    const catalogPath = path.resolve(process.cwd(), 'config', 'ai-connectors.json');
+    const raw = fs.readFileSync(catalogPath, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as ConnectorTemplate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const DEFAULT_CONNECTORS: ConnectorTemplate[] = [
   // Google Workspace suite (read-only by default!)
   {
     id: 'google-gmail',
@@ -158,134 +171,8 @@ const DEFAULT_CONNECTORS: Array<
     secretKeyName: 'connector_google_youtube_key',
   },
 
-  // Multi-AI Bridge (connect with other AIs)
-  {
-    id: 'ai-openai',
-    name: 'OpenAI / ChatGPT',
-    category: 'ai_model',
-    description: 'Összeköttetés OpenAI GPT és reasoning modellekkel (OpenAI-kompatibilis végpont).',
-    baseUrl: 'https://api.openai.com/v1',
-    authType: 'bearer',
-    defaultScopes: ['models:read', 'chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_openai_key',
-    modelHint: 'gpt-4.1',
-  },
-  {
-    id: 'ai-anthropic',
-    name: 'Anthropic / Claude',
-    category: 'ai_model',
-    description: 'Claude modellek összekapcsolása elemzéshez, kódoláshoz és másodvéleményhez.',
-    baseUrl: 'https://api.anthropic.com/v1',
-    authType: 'api_key',
-    defaultScopes: ['messages:create'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_anthropic_key',
-    modelHint: 'claude-sonnet-4',
-  },
-  {
-    id: 'ai-gemini',
-    name: 'Google Gemini',
-    category: 'ai_model',
-    description:
-      'Gemini modellek központi routeren keresztül (a kulcs a titkosított Vaultban marad).',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    authType: 'api_key',
-    defaultScopes: ['generateContent'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_gemini_key',
-    modelHint: 'gemini-2.5-flash',
-  },
-  {
-    id: 'ai-deepseek',
-    name: 'DeepSeek',
-    category: 'ai_model',
-    description: 'DeepSeek chat és reasoning modellek költséghatékony delegáláshoz.',
-    baseUrl: 'https://api.deepseek.com/v1',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_deepseek_key',
-    modelHint: 'deepseek-reasoner',
-  },
-  {
-    id: 'ai-mistral',
-    name: 'Mistral AI',
-    category: 'ai_model',
-    description: 'Európai Mistral modellek összekötése szöveg- és kódfeladatokhoz.',
-    baseUrl: 'https://api.mistral.ai/v1',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_mistral_key',
-    modelHint: 'mistral-large-latest',
-  },
-  {
-    id: 'ai-groq',
-    name: 'Groq',
-    category: 'ai_model',
-    description: 'Ultra-alacsony késleltetésű Groq inferencia gyors ágens-lépésekhez.',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_groq_key',
-    modelHint: 'llama-3.3-70b-versatile',
-  },
-  {
-    id: 'ai-perplexity',
-    name: 'Perplexity',
-    category: 'ai_model',
-    description: 'Valós idejű forrásjelölt webes kutatási válaszok delegálása.',
-    baseUrl: 'https://api.perplexity.ai',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_perplexity_key',
-    modelHint: 'sonar-pro',
-  },
-  {
-    id: 'ai-xai',
-    name: 'xAI / Grok',
-    category: 'ai_model',
-    description: 'Grok modellek összekötése alternatív érvelési és összefoglalási lánchoz.',
-    baseUrl: 'https://api.x.ai/v1',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_xai_key',
-    modelHint: 'grok-3',
-  },
-  {
-    id: 'ai-openrouter',
-    name: 'OpenRouter',
-    category: 'ai_model',
-    description: 'Egységes átjáró több száz felhős és ingyenes AI-modellhez.',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    authType: 'bearer',
-    defaultScopes: ['chat:completions'],
-    readOnlyDefault: true,
-    writeEnabled: false,
-    enabled: false,
-    secretKeyName: 'connector_ai_openrouter_key',
-    modelHint: 'auto',
-  },
+  // Multi-AI Bridge catalog loaded from config/ai-connectors.json
+  ...loadAiConnectorCatalog(),
 
   // Everyday App & Social Ecosystem
   {

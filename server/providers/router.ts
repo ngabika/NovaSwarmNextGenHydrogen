@@ -1,22 +1,14 @@
 import { safeFetch } from '../security/safeFetch';
+import { buildBedrockAllowedHosts, parseBedrockKeyAndRegion } from './bedrock';
+
+export { buildBedrockAllowedHosts, parseBedrockKeyAndRegion };
+
 export const PROVIDER_ALLOWED_HOSTS = [
   'generativelanguage.googleapis.com',
   'api.openai.com',
   'api.anthropic.com',
   'openrouter.ai',
 ];
-
-const BEDROCK_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d$/;
-
-export function buildBedrockAllowedHosts(region: string): string[] {
-  const cleanRegion = String(region || '')
-    .trim()
-    .toLowerCase();
-  if (!BEDROCK_REGION_PATTERN.test(cleanRegion)) {
-    throw new Error(`Érvénytelen AWS Bedrock régió: ${cleanRegion}`);
-  }
-  return [`bedrock.${cleanRegion}.amazonaws.com`, `bedrock-runtime.${cleanRegion}.amazonaws.com`];
-}
 
 const __routerCloudFetch = (
   u: string | URL,
@@ -525,34 +517,6 @@ const keyCursors: Record<ProviderId, number> = {
   bedrock: 0,
   ollama: 0,
 };
-
-const BEDROCK_REGION_RE = /^[a-z]{2}-[a-z]+-\d$/;
-
-/**
- * Parses an Amazon Bedrock API key stored either as:
- * - plain Bearer API key (`ABSK...`) using `AWS_BEDROCK_REGION` (default `us-east-1`)
- * - region-prefixed form (`eu-central-1::ABSK...`)
- */
-export function parseBedrockKeyAndRegion(rawSecret: string): {
-  region: string;
-  apiKey: string;
-} {
-  const trimmed = String(rawSecret || '').trim();
-  const sepIdx = trimmed.indexOf('::');
-  if (sepIdx > 0) {
-    const candidateRegion = trimmed.slice(0, sepIdx).trim().toLowerCase();
-    const apiKey = trimmed.slice(sepIdx + 2).trim();
-    if (!BEDROCK_REGION_RE.test(candidateRegion)) {
-      throw new Error(`Érvénytelen AWS Bedrock régió: ${candidateRegion}`);
-    }
-    return { region: candidateRegion, apiKey };
-  }
-  const envRegion = String(process.env.AWS_BEDROCK_REGION || 'us-east-1')
-    .trim()
-    .toLowerCase();
-  const region = BEDROCK_REGION_RE.test(envRegion) ? envRegion : 'us-east-1';
-  return { region, apiKey: trimmed };
-}
 
 export function resetKeyCursorsForTests(): void {
   keyCursors.gemini = 0;
