@@ -1,15 +1,35 @@
 import { safeFetch } from '../security/safeFetch';
-const PROVIDER_ALLOWED_HOSTS = [
+export const PROVIDER_ALLOWED_HOSTS = [
   'generativelanguage.googleapis.com',
   'api.openai.com',
   'api.anthropic.com',
   'openrouter.ai',
 ];
-const __routerCloudFetch = (u: string | URL, init?: RequestInit) =>
+
+const BEDROCK_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d$/;
+
+export function buildBedrockAllowedHosts(region: string): string[] {
+  const cleanRegion = String(region || '')
+    .trim()
+    .toLowerCase();
+  if (!BEDROCK_REGION_PATTERN.test(cleanRegion)) {
+    throw new Error(`Érvénytelen AWS Bedrock régió: ${cleanRegion}`);
+  }
+  return [`bedrock.${cleanRegion}.amazonaws.com`, `bedrock-runtime.${cleanRegion}.amazonaws.com`];
+}
+
+const __routerCloudFetch = (
+  u: string | URL,
+  init?: RequestInit,
+  extraAllowedHosts: string[] = []
+) =>
   safeFetch(u, {
     ...(init as any),
     profile: 'fixed-host',
-    allowedHosts: PROVIDER_ALLOWED_HOSTS,
+    allowedHosts:
+      extraAllowedHosts.length > 0
+        ? [...PROVIDER_ALLOWED_HOSTS, ...extraAllowedHosts]
+        : PROVIDER_ALLOWED_HOSTS,
     caller: 'routerCloud',
   });
 const __routerOllamaFetch = (u: string | URL, init?: RequestInit) =>
@@ -1118,14 +1138,15 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
     if (!secret) continue;
     try {
       const { region, apiKey } = parseBedrockKeyAndRegion(secret);
-      const res = await fetchImpl(
-        `https://bedrock.${region}.amazonaws.com/foundation-models?byOutputModality=TEXT`,
-        {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        }
-      );
+      const discoveryUrl = `https://bedrock.${region}.amazonaws.com/foundation-models?byOutputModality=TEXT`;
+      const discoveryInit: RequestInit = {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+      };
+      const res = deps.fetchFn
+        ? await deps.fetchFn(discoveryUrl, discoveryInit)
+        : await __routerCloudFetch(discoveryUrl, discoveryInit, buildBedrockAllowedHosts(region));
       const quota = extractQuotaFromHeaders('bedrock', res.headers);
       updateState((s) => {
         s.quotas.bedrock = quota;
@@ -1993,14 +2014,18 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       bedrockPayload.system = [{ text: params.systemInstruction }];
     }
 
-    const res = await __routerCloudFetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+    const res = await __routerCloudFetch(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(bedrockPayload),
       },
-      body: JSON.stringify(bedrockPayload),
-    });
+      buildBedrockAllowedHosts(region)
+    );
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     }
