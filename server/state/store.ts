@@ -604,6 +604,16 @@ export function createDefaultQuotas(): Record<ProviderId, QuotaStatus> {
       lastCheckedAt: null,
       sourceNote: 'Nincs még élő API válasz-fejléc (becsült érték)',
     },
+    bedrock: {
+      provider: 'bedrock',
+      remainingRequests: null,
+      limitRequests: null,
+      remainingTokens: null,
+      resetAt: null,
+      isEstimated: true,
+      lastCheckedAt: null,
+      sourceNote: 'Nincs még élő AWS Bedrock válasz-fejléc (becsült érték)',
+    },
     ollama: {
       provider: 'ollama',
       remainingRequests: null,
@@ -629,6 +639,7 @@ export function createDefaultGatewayAnalytics(): GatewayAnalytics {
       openai: 0,
       anthropic: 0,
       openrouter: 0,
+      bedrock: 0,
       ollama: 0,
     },
     spendByModel: {},
@@ -656,6 +667,13 @@ export function createDefaultGatewayAnalytics(): GatewayAnalytics {
       },
       openrouter: {
         provider: 'openrouter',
+        totalCalls: 0,
+        failedCalls: 0,
+        avgLatencyMs: 0,
+        lastLatencyMs: null,
+      },
+      bedrock: {
+        provider: 'bedrock',
         totalCalls: 0,
         failedCalls: 0,
         avgLatencyMs: 0,
@@ -735,6 +753,21 @@ export function createDefaultSettings(): Settings {
       openai: [],
       anthropic: [],
       openrouter: [],
+      bedrock:
+        process.env.BEDROCK_API_KEY || process.env.AWS_BEARER_TOKEN_BEDROCK
+          ? [
+              {
+                id: 'env-bedrock-default',
+                label: 'AWS Bedrock Environment Key',
+                maskedKey: maskSecret(
+                  (process.env.BEDROCK_API_KEY || process.env.AWS_BEARER_TOKEN_BEDROCK)!.trim()
+                ),
+                enabled: true,
+                failureCount: 0,
+                createdAt: new Date().toISOString(),
+              },
+            ]
+          : [],
       ollama: [],
     },
     manualModelPriority: {
@@ -742,6 +775,7 @@ export function createDefaultSettings(): Settings {
       openai: [],
       anthropic: [],
       openrouter: [],
+      bedrock: [],
       ollama: [],
     },
     lastModelDiscoveryAt: null,
@@ -892,7 +926,7 @@ export function createDefaultSettings(): Settings {
     lockdownActivatedAt: null,
     modelBlocklist: [],
     taskModelRankingOverrides: {},
-    providerOrder: ['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'],
+    providerOrder: ['gemini', 'openrouter', 'openai', 'anthropic', 'bedrock', 'ollama'],
     ollamaFastModel: '',
     ollamaCodeModel: '',
     ollamaVisionModel: '',

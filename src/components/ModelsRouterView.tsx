@@ -57,7 +57,14 @@ interface Props {
   onRefreshState: () => Promise<void>;
 }
 
-const PROVIDERS: ProviderId[] = ['gemini', 'openrouter', 'openai', 'anthropic', 'ollama'];
+const PROVIDERS: ProviderId[] = [
+  'gemini',
+  'openrouter',
+  'openai',
+  'anthropic',
+  'bedrock',
+  'ollama',
+];
 
 const TASK_TYPE_LABELS: Array<{ id: TaskType; huLabel: PhraseKey }> = [
   { id: 'simple_fast', huLabel: 'Egyszerű / Gyors (simple_fast)' },
@@ -1144,6 +1151,7 @@ export const ModelsRouterView: React.FC<Props> = ({
                     <option value="openrouter">OpenRouter</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
+                    <option value="bedrock">Amazon Bedrock (AWS)</option>
                   </select>
                   <input
                     type="text"

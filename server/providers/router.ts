@@ -502,14 +502,44 @@ const keyCursors: Record<ProviderId, number> = {
   openai: 0,
   anthropic: 0,
   openrouter: 0,
+  bedrock: 0,
   ollama: 0,
 };
+
+const BEDROCK_REGION_RE = /^[a-z]{2}-[a-z]+-\d$/;
+
+/**
+ * Parses an Amazon Bedrock API key stored either as:
+ * - plain Bearer API key (`ABSK...`) using `AWS_BEDROCK_REGION` (default `us-east-1`)
+ * - region-prefixed form (`eu-central-1::ABSK...`)
+ */
+export function parseBedrockKeyAndRegion(rawSecret: string): {
+  region: string;
+  apiKey: string;
+} {
+  const trimmed = String(rawSecret || '').trim();
+  const sepIdx = trimmed.indexOf('::');
+  if (sepIdx > 0) {
+    const candidateRegion = trimmed.slice(0, sepIdx).trim().toLowerCase();
+    const apiKey = trimmed.slice(sepIdx + 2).trim();
+    if (!BEDROCK_REGION_RE.test(candidateRegion)) {
+      throw new Error(`Érvénytelen AWS Bedrock régió: ${candidateRegion}`);
+    }
+    return { region: candidateRegion, apiKey };
+  }
+  const envRegion = String(process.env.AWS_BEDROCK_REGION || 'us-east-1')
+    .trim()
+    .toLowerCase();
+  const region = BEDROCK_REGION_RE.test(envRegion) ? envRegion : 'us-east-1';
+  return { region, apiKey: trimmed };
+}
 
 export function resetKeyCursorsForTests(): void {
   keyCursors.gemini = 0;
   keyCursors.openai = 0;
   keyCursors.anthropic = 0;
   keyCursors.openrouter = 0;
+  keyCursors.bedrock = 0;
   keyCursors.ollama = 0;
   activeKeyConcurrency.clear();
   keyRpmUsage.clear();
@@ -1081,6 +1111,71 @@ export async function discoverModels(deps: DiscoveryFetchers = {}): Promise<{
     }
   }
 
+  // 4b. Amazon Bedrock — per enabled key (Bearer API key, region::key supported)
+  for (const key of state.settings.providerKeys.bedrock || []) {
+    if (!key.enabled) continue;
+    const secret = resolveSecret(key.id);
+    if (!secret) continue;
+    try {
+      const { region, apiKey } = parseBedrockKeyAndRegion(secret);
+      const res = await fetchImpl(
+        `https://bedrock.${region}.amazonaws.com/foundation-models?byOutputModality=TEXT`,
+        {
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+          },
+        }
+      );
+      const quota = extractQuotaFromHeaders('bedrock', res.headers);
+      updateState((s) => {
+        s.quotas.bedrock = quota;
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          modelSummaries?: Array<{ modelId: string; modelName?: string; providerName?: string }>;
+        };
+        for (const m of data.modelSummaries || []) {
+          const pricing = classifyModelPricing(m.modelId, 'bedrock');
+          const caps = inferCapabilitiesFromModelMeta({ id: m.modelId, provider: 'bedrock' });
+          registerForKey(key, {
+            id: m.modelId,
+            name: m.modelName || m.modelId,
+            provider: 'bedrock',
+            ...pricing,
+            source: 'api',
+            capabilities: caps,
+          });
+        }
+      } else if (res.status === 403) {
+        // Scoped runtime-only Bedrock API keys may disallow ListFoundationModels while allowing Converse
+        for (const fallbackModel of [
+          { id: 'amazon.nova-pro-v1:0', name: 'Amazon Nova Pro' },
+          { id: 'amazon.nova-lite-v1:0', name: 'Amazon Nova Lite' },
+          { id: 'amazon.nova-micro-v1:0', name: 'Amazon Nova Micro' },
+        ]) {
+          const pricing = classifyModelPricing(fallbackModel.id, 'bedrock');
+          const caps = inferCapabilitiesFromModelMeta({
+            id: fallbackModel.id,
+            provider: 'bedrock',
+          });
+          registerForKey(key, {
+            id: fallbackModel.id,
+            name: fallbackModel.name,
+            provider: 'bedrock',
+            ...pricing,
+            source: 'api',
+            capabilities: caps,
+          });
+        }
+      } else {
+        handleDiscoveryAuthError('bedrock', key, res.status);
+        errors.push(`[bedrock/${key.label}]: HTTP ${res.status}`);
+      }
+    } catch (err) {
+      errors.push(`[bedrock/${key.label}]: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   // 5. Local Ollama
   const effectiveOllamaUrl = resolveEffectiveOllamaUrl(state).replace(/\/+$/, '');
   const localVirtualKey: ProviderKeyEntry = {
@@ -1538,6 +1633,12 @@ export function selectModelForProvider(
     if (provider === 'openai' && /^(gpt-|o1|o3|o4)/.test(explicitModel)) return explicitModel;
     if (provider === 'anthropic' && explicitModel.startsWith('claude-')) return explicitModel;
     if (provider === 'openrouter' && explicitModel.includes('/')) return explicitModel;
+    if (
+      provider === 'bedrock' &&
+      /^(us\.|eu\.|ap\.)?(amazon|anthropic|meta|mistral|cohere|deepseek)\./.test(explicitModel)
+    ) {
+      return explicitModel;
+    }
     if (provider === 'ollama') return explicitModel;
   }
   const manual = state.settings.manualModelPriority[provider];
@@ -1869,6 +1970,54 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
       outputTokens: data.usage?.completion_tokens ?? 100,
       headers: res.headers,
       toolCalls: msg?.tool_calls && msg.tool_calls.length > 0 ? msg.tool_calls : undefined,
+    };
+  }
+
+  if (params.provider === 'bedrock') {
+    const modelId = params.model || 'amazon.nova-lite-v1:0';
+    const { region, apiKey } = parseBedrockKeyAndRegion(params.apiKey);
+    const url = `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(modelId)}/converse`;
+    const bedrockPayload: Record<string, unknown> = {
+      messages: [
+        {
+          role: 'user',
+          content: [{ text: params.prompt }],
+        },
+      ],
+      inferenceConfig: {
+        maxTokens: 2048,
+        temperature,
+      },
+    };
+    if (params.systemInstruction) {
+      bedrockPayload.system = [{ text: params.systemInstruction }];
+    }
+
+    const res = await __routerCloudFetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(bedrockPayload),
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    const data = (await res.json()) as {
+      output?: { message?: { content?: Array<{ text?: string }> } };
+      usage?: { inputTokens?: number; outputTokens?: number };
+    };
+    const textOut = (data.output?.message?.content || [])
+      .filter((c) => typeof c.text === 'string')
+      .map((c) => c.text)
+      .join('\n');
+    if (params.onChunk && textOut) params.onChunk(textOut);
+    return {
+      text: textOut,
+      inputTokens: data.usage?.inputTokens ?? estimateTokens(params.prompt),
+      outputTokens: data.usage?.outputTokens ?? estimateTokens(textOut),
+      headers: res.headers,
     };
   }
 

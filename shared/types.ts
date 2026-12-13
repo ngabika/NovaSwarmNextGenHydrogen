@@ -1,7 +1,7 @@
 export type LanguageCode =
   'hu' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'ru' | 'zh' | 'ja' | 'ar';
 
-export type ProviderId = 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'ollama';
+export type ProviderId = 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'bedrock' | 'ollama';
 
 export type ExecutionPreset = 'fast' | 'deep' | 'precise';
 
