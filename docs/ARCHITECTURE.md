@@ -1,4 +1,6 @@
-# NovaSwarm — Új Architektúra Terve (0. fázis, jóváhagyásra)
+# NovaSwarm — Rétegzett Architektúra (átírás folyamatban, 2026-12-14)
+
+**Állapot:** a tulajdonos 2026-12-14-én jóváhagyta az átírást szabad kézzel, a régi verzióról való frissíthetőséggel. A main ág mindig futtatható marad; a Pi a kész verzióig a működő kiadáson marad. Elkészült: MIT licenc + 0.2.0, core réteg (config/permissions/trust) API-val, szolgáltatónkénti költségkeret bekötve a routerbe, 7 szekciós menü minden nyelven, migrációs és architektúra-őr tesztek, update.sh health-check visszaállítás.
 
 **Cél:** a meglévő 300+ funkció (lásd `docs/FEATURE_INVENTORY.md`) megőrzése **funkcióvesztés nélkül**, lényegesen egyszerűbb rétegezett kódstruktúrával (`< 1000` sor/fájl), szigorú biztonsági alapértékekkel, gyorsabb betöltéssel (`< 500 KB gzip` fő csomag) és egységes 7 szekciós felülettel.
 

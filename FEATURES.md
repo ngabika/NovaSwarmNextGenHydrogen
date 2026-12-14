@@ -2,6 +2,8 @@
 
 Ez a fájl követi a 300 tervezett funkció (`F001–F300`) állapotát batch-enként.
 
+> Őszinte jelölés: a „kész” azt jelenti, hogy a funkció kódja és regressziós tesztje megvan. Külső szolgáltatást vagy hardvert igénylő funkciók (Home Assistant, router-adapterek, élő Telegram/Ollama stb.) CI-ben mockkal teszteltek, és a megjegyzés oszlopban jelölve vannak; élesben a megfelelő kulccsal/eszközzel működnek. A mockolt területek listája a fájl végén található.
+
 ## Összesítés
 - **Batch 01 (Alapok — V, AC, U: `F201–F220`, `F281–F290`)**: kész (30/30 funkció)
 - **Batch 02 (Védelem, Pi Üzemeltetés & Tudás — I, H, B: `F081–F090`, `F071–F080`, `F011–F020`)**: kész (30/30 funkció)
