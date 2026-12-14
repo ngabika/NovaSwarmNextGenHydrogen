@@ -41,6 +41,8 @@ NO_PASSWORD="${NOVASWARM_NO_PASSWORD:-0}"
 GENERATE_PASSWORD="${NOVASWARM_GENERATE_PASSWORD:-0}"
 NON_INTERACTIVE=0
 WITH_REMOTE_ACCESS="${NOVASWARM_WITH_REMOTE_ACCESS:-0}"
+WITH_NOPASSWD_SUDO="${NOVASWARM_WITH_NOPASSWD_SUDO:-0}"
+APP_HOST="${NOVASWARM_HOST:-0.0.0.0}"
 TELEGRAM_TOKEN="${NOVASWARM_TELEGRAM_TOKEN:-}"
 TELEGRAM_CHAT_ID="${NOVASWARM_TELEGRAM_CHAT_ID:-}"
 GENERATED_PW_SHOWN=0
@@ -92,8 +94,17 @@ while [ $# -gt 0 ]; do
       WITH_REMOTE_ACCESS=1
       shift
       ;;
+    --with-nopasswd-sudo)
+      WITH_NOPASSWD_SUDO=1
+      shift
+      ;;
+    --host)
+      [ $# -ge 2 ] || fail_loud "A --host kapcsoló után meg kell adni a címet."
+      APP_HOST="$2"
+      shift 2
+      ;;
     -h|--help)
-      echo "Használat: ./install.sh [--no-password | --password <min12> | --generate-password] [--port 3000] [--with-remote-access] [--non-interactive]"
+      echo "Használat: ./install.sh [--password <min12> | --generate-password | --no-password] [--port 3000] [--host 0.0.0.0] [--with-remote-access] [--with-nopasswd-sudo] [--non-interactive]  (alapból generált jelszó, NOPASSWD sudo nélkül)"
       exit 0
       ;;
     *)
@@ -112,15 +123,15 @@ if [ -t 0 ] && [ "${NON_INTERACTIVE}" -eq 0 ]; then
 
   if [ "${NO_PASSWORD}" -eq 0 ] && [ "${GENERATE_PASSWORD}" -eq 0 ] && [ -z "${OPERATOR_PASSWORD}" ]; then
     while true; do
-      read -r -s -p "Webes jelszó (Enter = nincs jelszó, a LAN-on bárki elérheti a felületet; később bármikor beállítható): " INPUT_PW || true
+      read -r -s -p "Webes jelszó (Enter = biztonságos generált jelszó; jelszó nélküli mód csak --no-password kapcsolóval): " INPUT_PW || true
       echo ""
       if [ -z "${INPUT_PW}" ]; then
-        NO_PASSWORD=1
-        echo "  -> Jelszó nélküli helyi hálózati (LAN) mód kiválasztva."
+        GENERATE_PASSWORD=1
+        echo "  -> Generált operátori jelszó lesz beállítva (a telepítés végén egyszer megjelenik)."
         break
       fi
       if [ "${#INPUT_PW}" -lt 12 ]; then
-        echo "FIGYELEM: A jelszónak legalább 12 karakter hosszúnak kell lennie (vagy nyomj Entert a jelszó nélküli módhoz)!"
+        echo "FIGYELEM: A jelszónak legalább 12 karakter hosszúnak kell lennie (vagy nyomj Entert a generált jelszóhoz)!"
         continue
       fi
       read -r -s -p "Webes jelszó megerősítése: " INPUT_PW_CONFIRM || true
@@ -143,9 +154,10 @@ if [ -t 0 ] && [ "${NON_INTERACTIVE}" -eq 0 ]; then
     fi
   fi
 else
-  # Non-interactive run without explicit password/generate flags stays passwordless cleanly
-  if [ "${GENERATE_PASSWORD}" -eq 0 ] && [ -z "${OPERATOR_PASSWORD}" ]; then
-    NO_PASSWORD=1
+  # Secure default: non-interactive run without explicit password generates one.
+  # Passwordless LAN mode requires the explicit --no-password opt-in.
+  if [ "${NO_PASSWORD}" -eq 0 ] && [ "${GENERATE_PASSWORD}" -eq 0 ] && [ -z "${OPERATOR_PASSWORD}" ]; then
+    GENERATE_PASSWORD=1
   fi
 fi
 
@@ -355,9 +367,9 @@ if [ "${RESTART_OLLAMA_AFTER_BUILD:-0}" -eq 1 ]; then
 fi
 
 # Step 6: Validate and install /etc/sudoers.d/novaswarm via visudo -cf
-echo "[6/8] Sudoers NOPASSWD és vészleállási könyvtár beállítása..."
+echo "[6/8] Vészleállási könyvtár beállítása (NOPASSWD sudo csak --with-nopasswd-sudo kapcsolóval)..."
 SUDOERS_OK=0
-if [[ "${RUN_USER}" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
+if [ "${WITH_NOPASSWD_SUDO}" -eq 1 ] && [[ "${RUN_USER}" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
   TMP_SUDOERS=$(mktemp)
   printf '%s ALL=(ALL) NOPASSWD:ALL\n' "${RUN_USER}" > "${TMP_SUDOERS}"
   chmod 0440 "${TMP_SUDOERS}"
@@ -375,8 +387,10 @@ if [[ "${RUN_USER}" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
     SKIPPED_ITEMS+=("visudo nincs telepítve")
   fi
   rm -f "${TMP_SUDOERS}"
-else
+elif [ "${WITH_NOPASSWD_SUDO}" -eq 1 ]; then
   warn_loud "Érvénytelen futtató felhasználónév (${RUN_USER}), a sudoers fájl nem került telepítésre."
+else
+  echo "  -> NOPASSWD sudo nem kerül telepítésre (biztonságos alapérték)."
 fi
 
 if [ -d /etc ]; then
@@ -455,7 +469,7 @@ WorkingDirectory=${NOVASWARM_DIR}
 RequiresMountsFor=${NOVASWARM_DIR}
 Environment=PATH=${NODE_BIN_DIR}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
+Environment=HOST=${APP_HOST}
 Environment=PORT=${APP_PORT}
 Environment=NOVASWARM_DATA_DIR=${NOVASWARM_DIR}
 Environment=NOVASWARM_RECOMMENDED_MODEL=${RECOMMENDED_MODEL}
@@ -563,7 +577,11 @@ echo "  TELEPÍTÉS ÖSSZEFOGLALÓ (ZÖLD / PIROS)"
 echo "============================================================"
 echo "  [$([ "$CHK_HEALTH" = "ZÖLD" ] && echo "✅" || echo "❌")] /healthz helyi elérés (port ${APP_PORT}): ${CHK_HEALTH}"
 echo "  [✅] Élő Auth/API E2E próba: ${CHK_AUTH_E2E}"
-echo "  [$([ "$SUDOERS_OK" -eq 1 ] && echo "✅" || echo "❌")] /etc/sudoers.d/novaswarm (visudo -cf): $([ "$SUDOERS_OK" -eq 1 ] && echo "ZÖLD" || echo "PIROS")"
+if [ "${WITH_NOPASSWD_SUDO}" -eq 1 ]; then
+  echo "  [$([ "$SUDOERS_OK" -eq 1 ] && echo "✅" || echo "❌")] /etc/sudoers.d/novaswarm (visudo -cf): $([ "$SUDOERS_OK" -eq 1 ] && echo "ZÖLD" || echo "PIROS")"
+else
+  echo "  [✅] NOPASSWD sudo: nincs telepítve (biztonságos alapérték, --with-nopasswd-sudo kapcsolóval kérhető)"
+fi
 echo "  [$([ "$CHK_SUDO" = "ZÖLD" ] && echo "✅" || echo "❌")] sudo -n true ellenőrzés: ${CHK_SUDO}"
 echo "  [$([ "$CHK_BWRAP" = "ZÖLD" ] && echo "✅" || echo "❌")] bubblewrap (bwrap) sandbox izoláció: ${CHK_BWRAP}"
 echo "  [$([ "$CHK_PHOENIX" = "ZÖLD" ] && echo "✅" || echo "❌")] Első Phoenix pillanatkép: ${CHK_PHOENIX}"
