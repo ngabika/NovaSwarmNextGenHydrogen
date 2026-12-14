@@ -699,7 +699,7 @@ export async function executeAgentTool(params: {
           sandboxed: isSandboxed,
           outputPreview: card.id,
         },
-        observation: `Kanban kártya létrehozva: ${card.id} (${card.title})`,
+        observation: `Kanban kártya létrehozva — cardId: ${card.id} | cím: ${card.title} | státusz: ${card.status}`,
       };
     }
 
@@ -729,7 +729,7 @@ export async function executeAgentTool(params: {
     }
 
     if (toolName === 'kanban_move') {
-      const rawRef = String(args.cardId || args.title || '').trim();
+      const rawRef = String(args.cardId || args.id || args.title || '').trim();
       const status = (args.status as KanbanStatus) || 'in_progress';
       let matchedId = '';
       let matchedTitle = '';

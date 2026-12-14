@@ -8,6 +8,7 @@ import {
   buildDynamicAgentSystemPrompt,
   buildMorningBriefMessage,
   isSuspiciousOrTemplateResponse,
+  shouldSkipCoordinatorDelegation,
 } from '../server/agents/engine';
 import { runDreamingCycle } from '../server/dreaming/engine';
 import {
@@ -1005,5 +1006,73 @@ test('95e1219 round: drive.readonly scope + re-auth hint, Újpest weather + wttr
     assert.ok(prompt.includes('TILOS kitalált meccs'));
     assert.ok(prompt.includes('VÁLASZSTÍLUS-PROFIL'));
     assert.ok(prompt.includes('memory_search'));
+  });
+});
+
+test('a59dc90 round: skip coordinator delegation on direct tool queries, multi-step Kanban cardId flow, Tippmix timeout & CI no-fabrication rules', async () => {
+  await withTempEnv(async () => {
+    // 1. Direct deterministic queries MUST NOT be delegated to a sandboxed sub-agent
+    assert.equal(
+      shouldSkipCoordinatorDelegation('Mennyi a napi költségkeretem és a mai költés?'),
+      true
+    );
+    assert.equal(
+      shouldSkipCoordinatorDelegation('Állítsd be a 7:00 reggeli összefoglalót Telegramra!'),
+      true
+    );
+    assert.equal(shouldSkipCoordinatorDelegation('Hogyan kérem a Tippmixet?'), true);
+    assert.equal(shouldSkipCoordinatorDelegation('Milyen az időjárás Újpesten?'), true);
+    assert.equal(shouldSkipCoordinatorDelegation('Hozz létre emlékeztetőt holnap 9:00-ra'), true);
+    assert.equal(
+      shouldSkipCoordinatorDelegation('Nézd meg a CV fájlt a Drive-on és az olvasatlan emailt'),
+      true
+    );
+    assert.equal(shouldSkipCoordinatorDelegation('Zöld vagy piros a GitHub CI állapot?'), true);
+    assert.equal(
+      shouldSkipCoordinatorDelegation('Hozz létre egy Kanban kártyát és mozgasd át done státuszba'),
+      true
+    );
+
+    // Genuinely complex long architectural requests may still delegate
+    const complexPrompt =
+      'Tervezd meg a teljes több-ágenses architektúra refactor tervét a következő negyedévre, beleértve a moduláris határokat, a biztonsági audit rétegeket, a terheléselosztást és az összes integrációs felület rendszertervét.';
+    assert.equal(shouldSkipCoordinatorDelegation(complexPrompt), false);
+
+    // 4. Multi-step Kanban flow: create -> list with cardId -> move with created cardId
+    const agent = getState().agents[0];
+    const createRes = await executeAgentTool({
+      agent,
+      toolName: 'kanban_create',
+      args: { title: 'Pi frissítés ellenőrzés', priority: 'high' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(createRes.step.ok, true);
+    const createdCardId = createRes.step.outputPreview;
+    assert.ok(createdCardId.startsWith('card-'));
+    assert.ok(createRes.observation.includes(`cardId: ${createdCardId}`));
+
+    const listRes = await executeAgentTool({
+      agent,
+      toolName: 'kanban_list',
+      args: { status: 'todo' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(listRes.step.ok, true);
+    assert.ok(listRes.observation.includes(createdCardId));
+
+    const moveRes = await executeAgentTool({
+      agent,
+      toolName: 'kanban_move',
+      args: { cardId: createdCardId, status: 'done' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(moveRes.step.ok, true);
+    assert.equal(getState().kanban.find((c) => c.id === createdCardId)?.status, 'done');
+
+    // 3 & 5. Prompt explicitly guards against Tippmix timeout and fabricated GitHub CI commits/runs
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix és github ci');
+    assert.ok(prompt.includes('KERÜLD a timeoutot'));
+    assert.ok(prompt.includes('részleges szelvényt'));
+    assert.ok(prompt.includes('TILOS kitalált commit hash vagy futás'));
   });
 });

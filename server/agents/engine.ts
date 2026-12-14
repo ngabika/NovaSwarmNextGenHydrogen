@@ -192,6 +192,26 @@ export function isSuspiciousOrTemplateResponse(
   return false;
 }
 
+/**
+ * Determines whether the coordinator should handle a request directly with its own tools
+ * instead of delegating to a sandboxed sub-agent (which pollutes context and breaks direct
+ * deterministic tools like budget_status, morning_brief_status, memory_search, weather, CI).
+ */
+export function shouldSkipCoordinatorDelegation(content: string): boolean {
+  const q = String(content || '')
+    .trim()
+    .toLowerCase();
+  if (!q) return true;
+  const directToolRe =
+    /(?<![\p{L}\p{N}])(költségkeret|koltsegkeret|napi\s+költés|budget|reggeli|összefoglal|osszfoglalo|7:00|07:00|morning\s+brief|telegram|ütemez|utemez|tippmix|sporttipp|hogyan\s+kérem|hogyan\s+kerem|preferencia|formátum|formatum|memória|memoria|emlékszel|emlekszel|időjárás|idojaras|weather|hőmérséklet|homerseklet|újpest|ujpest|emlékeztető|emlekezteto|reminder|naptár|naptar|calendar|email|e-mail|gmail|levél|level|inbox|drive|github|workflow|actions|commit|kanban|kártya|kartya|cardid|mozgasd|wake[\s-]?on[\s-]?lan)|(?<![\p{L}\p{N}])(keret|spend|limit|cv|ci|wol|lan)(?![\p{L}\p{N}])/iu;
+  if (directToolRe.test(q)) return true;
+  // Also skip delegating short, simple non-architectural messages
+  const complexAnalysisRe =
+    /(?<![\p{L}\p{N}])(architektúra|architektura|tervezd\s+meg|mélyelemzés|refactor|több[\s-]?ágens|rendszerterv)/iu;
+  if (q.length <= 160 && !complexAnalysisRe.test(q)) return true;
+  return false;
+}
+
 export function buildDynamicAgentSystemPrompt(
   agent: Agent,
   isolationMode: SessionIsolationMode = 'main_host',
@@ -261,7 +281,7 @@ export function buildDynamicAgentSystemPrompt(
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
         : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
-    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás vagy nyeremény! Mindig élő web_search / sport API adatból dolgozz; ha nincs megbízható valós meccsadat, jelezd őszintén. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza, NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt.',
+    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás vagy nyeremény! Mindig élő web_search / sport API adatból dolgozz, de KERÜLD a timeoutot (max 1–2 gyors web_search hívás); ha nincs megbízható valós meccsadat időben, jelezd őszintén vagy adj csak igazolt részleges szelvényt. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza, NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt; TILOS kitalált commit hash vagy futás — ha a GitHub API nem érhető el, jelezd őszintén!',
     'Koordinációs szabály: egyszerű, közvetlenül elvégezhető feladatokat (egyes eszköz-hívás, fájlkeresés, naptár/emlékeztető, LAN/WoL, rövid válasz) végezz el saját magad — NE delegáld feleslegesen al-ágensre.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
@@ -938,7 +958,11 @@ export async function handleUserTurn(params: {
   );
 
   let delegatedContext = '';
-  if (subordinates.length > 0 && !params.targetAgentId) {
+  if (
+    subordinates.length > 0 &&
+    !params.targetAgentId &&
+    !shouldSkipCoordinatorDelegation(params.content)
+  ) {
     const delegate = subordinates[0];
     const delegationPrompt = `A koordinátor (${targetAgent.name}) delegálja neked ezt a részfeladatot: "${params.content}". Adj rövid, szakmai elemzést a saját szerepkörödből (${delegate.role}).`;
     appendAuditLog({
