@@ -1,4 +1,5 @@
 import { safeFetch } from '../security/safeFetch';
+import { recordProviderSpend } from './budget';
 import {
   buildBedrockAllowedHosts,
   normalizeBedrockModelId,
@@ -3151,6 +3152,7 @@ async function invokeWithFailoverInternal(
               ).toFixed(6)
             );
 
+            recordProviderSpend(provider, costUsd);
             updateState((s) => {
               s.settings.dailySpendUsd = Number((s.settings.dailySpendUsd + costUsd).toFixed(6));
               s.gatewayAnalytics.spendByProvider[provider] = Number(

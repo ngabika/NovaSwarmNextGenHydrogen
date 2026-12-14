@@ -394,6 +394,7 @@ import { createNetworkPushRouter } from './networkPushRouter';
 import { createMuseSuiteRouter } from './museSuiteRouter';
 import { createRemoteAdminRouter } from './mobileApiV1Router';
 import { handleApiError } from './routeError';
+import { createCoreRouter } from './coreRouter';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -5100,6 +5101,7 @@ export function createApiRouter(
     res.json(buildExtendedOpenApiSpec());
   });
 
+  router.use(createCoreRouter());
   router.use(createAutonomyOpsRouter(broadcastEvent));
   router.use(createNetworkPushRouter(broadcastEvent));
 

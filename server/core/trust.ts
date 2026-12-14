@@ -17,6 +17,13 @@ export interface TrustTimelineItem {
  * Builds a transparent owner-facing Trust Timeline directly from the append-only audit log.
  * Explains what the agent did, why, estimated cost (if recorded), and whether it can be rolled back.
  */
+const IDENTIFIER_RE = /\b(?:[A-Z]{2,}\d{6,}|\d{8,})\b/g;
+
+/** Masks long numeric / alphanumeric identifiers (policy, account, customer ids). */
+export function maskIdentifiers(text: string): string {
+  return text.replace(IDENTIFIER_RE, (m) => `•••${m.slice(-2)}`);
+}
+
 export function buildTrustTimelineFromAudit(
   entries: AuditLogEntry[] = getState().auditLogs,
   limit = 100
@@ -39,8 +46,8 @@ export function buildTrustTimelineFromAudit(
       timestamp: e.timestamp,
       actor: e.sourceAgentName || e.sourceAgentId || 'system',
       category: e.type,
-      what: e.message,
-      why,
+      what: maskIdentifiers(e.message),
+      why: maskIdentifiers(why),
       costUsd,
       reversible: isFileOrConfig,
       rollbackHint: isSecurityChange
