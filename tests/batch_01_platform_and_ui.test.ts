@@ -75,7 +75,8 @@ import { requireWebAuthMiddleware, resetAuthSecurityStateForTests } from '../ser
 import { closeWalDatabaseForTests, runSqliteMaintenance } from '../server/state/sqliteWal';
 import { getState, resetInMemoryStateForTests, updateState } from '../server/state/store';
 import { searchChangelog } from '../src/data/changelog';
-import { getTranslationCoverageReport, tx } from '../src/locales/translations';
+import { getTranslationCoverageReport, loadAllLocales, tx } from '../src/locales/translations';
+import { HU_PHRASE_LIST } from '../src/locales/phraseKeys';
 import {
   enqueueOfflineAction,
   flushOfflineQueue,
@@ -736,12 +737,13 @@ test('F208: offline queue enqueues, removes, and replays actions when network re
   assert.equal(flushed.remaining.length, 0);
 });
 
-test('F206 & F209: changelog search and 11-locale translation coverage report are valid', () => {
+test('F206 & F209: changelog search and 11-locale translation coverage report are valid', async () => {
   const hits = searchChangelog('Batch 01');
   assert.ok(hits.length >= 1);
   assert.equal(hits[0].version, 'v3.1.0');
 
-  const coverage = getTranslationCoverageReport();
+  await loadAllLocales();
+  const coverage = getTranslationCoverageReport(HU_PHRASE_LIST);
   assert.equal(coverage.length, 11);
   for (const item of coverage) {
     assert.equal(item.completionPct, 100, `Locale ${item.code} should be 100% covered`);

@@ -47,7 +47,7 @@ Tervezési elvek:
 - Ágens-csapatok, szerepkörök és együttműködés, hosszú távú célok és tervezés, önreflexió, Kanban tábla, ütemezett és éjszakai munka (Night Shift), reggeli „mi történt éjjel" jelentés.
 - Teljes autonómia profil és Totális autonómia mód, watchdoggal (automatikus visszagörgetés) és megszakítóval a hibaspirál ellen.
 
-**Modellek és kulcsok**
+**Szolgáltatók és költségek**
 - OpenAI-kompatibilis átjáró, Gemini, OpenAI, Anthropic, OpenRouter és helyi Ollama.
 - Szolgáltatónként több kulcs forgatással, kulcs- és modellszintű kvótakövetéssel, feladat szerinti modellválasztással, költségkerettel és degradált mód kezeléssel.
 
@@ -124,7 +124,7 @@ Példa (kérdések és jelszó nélkül, megadott porttal):
 A NovaSwarm parancsokat tud futtatni a gazdagépen. A magasabb autonómia szintek bekapcsolása előtt olvasd el ezt a részt.
 
 - **Alapértékek.** Kézi indításnál (`npm run dev`) az alapértékek óvatosak: a gazdagép-hozzáférés, a teljes autonómia és a felügyelet nélküli parancsfuttatás ki van kapcsolva.
-- **A telepítő más.** A telepítő bekapcsolja a Teljes autonómia profilt és a Totális autonómia módot, hogy az ágens kérdezés nélkül dolgozhasson (ez a „zéró kézi lépés" ára). Ezt bármikor csökkentheted a felületen (Rendszer és biztonság, Autonómia) vagy a CLI-ből.
+- **A telepítő más.** A telepítő bekapcsolja a Teljes autonómia profilt és a Totális autonómia módot, hogy az ágens kérdezés nélkül dolgozhasson (ez a „zéró kézi lépés" ára). Ezt bármikor csökkentheted a felületen (Rendszer, Autonómia & Biztonság) vagy a CLI-ből.
 - **Autonómia szintek.** A *Teljes autonómia profil* egy kapcsolóval engedélyezi a gazdagép-jogosultságot, a jóváhagyás nélküli műveleteket és a „veszélyes zónát" (felügyelet nélküli shell-futtatás), állítható futási időkorláttal és `sudo -n` támogatással. A *Totális autonómia mód* ezen felül azt is engedi, hogy az ágens bármilyen beállítást, a biztonsági beállításokat is, kérdezés nélkül módosítson.
 - **Három garancia, amit az ágens nem vehet el**, Totális autonómia módban sem:
   1. csak hozzáfűzhető audit-napló hash-lánccal (ahol lehet, `chattr +a` védelemmel is);
@@ -162,13 +162,13 @@ Hét főmenü:
 
 | Menü | Mi van benne |
 |---|---|
-| **Ma** | Rendszerállapot, figyelmet kérő dolgok, gyorsműveletek, éjszakai jelentés, napi keret |
-| **Beszélgetés** | Csapat-chat, hang, gyorsművelet-kártyák, Kanban és ötletek |
-| **Ágensek** | Ágens-csapat, memória és tudástár, küldetések, személyiségek |
-| **Eszközök és otthon** | Okosotthon és LAN-eszközök, munkapad, terminál, személyes stúdiók |
+| **Beszélgetés** | Csapat-chat, hang, mai áttekintés, gyorsművelet-kártyák, Kanban és ötletek |
+| **Ágensek** | Ágens-csapat, szerepkörök, küldetések, személyiségek |
+| **Feladatok** | Munkapad és küldetések, okosotthon és LAN-eszközök, személyes stúdiók |
+| **Memória** | Tudásgráf, álmodás, helyi dokumentumkereső (RAG), Obsidian Wiki |
 | **Automatizmusok** | Szabályok, ütemezések, csatornák és értesítések |
-| **Modellek és kulcsok** | Szolgáltatók, kulcsok, modellprofilok, útvonalválasztás és költségkeret |
-| **Rendszer és biztonság** | Autonómia, biztonsági központ, üzemeltetés, modulok és funkciók, beállítások |
+| **Szolgáltatók és költségek** | Szolgáltatók, kulcsok, modellprofilok, útvonalválasztás és költségkeret |
+| **Rendszer** | Beállítások, autonómia és biztonság, üzemeltetés, terminál, modulok és funkciók |
 
 A keresőgombbal (vagy a parancspalettával) bármelyik funkcióra ráugorhatsz. A nem használt modulokat elrejtheted a Funkciók oldalon; az elrejtett funkciók kereshetők maradnak, és nem törlődnek.
 

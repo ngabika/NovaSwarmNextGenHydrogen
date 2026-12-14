@@ -10,7 +10,7 @@ describe('New Navigation Shell (AppDrawer + BottomNavBar)', () => {
   it('renders BottomNavBar with 5 accessible touch-friendly items and safe-area class', () => {
     const html = renderToStaticMarkup(
       React.createElement(BottomNavBar, {
-        activeMainMenu: 'today',
+        activeMainMenu: 'chat',
         onSelectMenu: () => {},
       })
     );
@@ -30,7 +30,7 @@ describe('New Navigation Shell (AppDrawer + BottomNavBar)', () => {
         pinned: false,
         onClose: () => {},
         onTogglePin: () => {},
-        activeMainMenu: 'today',
+        activeMainMenu: 'chat',
         activeView: 'overview',
         favoriteIds: [FEATURE_MANIFEST[0].id],
         recentIds: [FEATURE_MANIFEST[1].id],
@@ -56,10 +56,10 @@ describe('New Navigation Shell (AppDrawer + BottomNavBar)', () => {
         `Missing drawer group ${menu.id}`
       );
     }
-    // Verify today group (open by default) renders its manifest items
-    const todayItems = FEATURE_MANIFEST.filter((e) => e.mainMenu === 'today');
-    assert.ok(todayItems.length > 0);
-    for (const item of todayItems) {
+    // Minden csoport alapból nyitva: minden menüpont 2 kattintásra elérhető
+    const allItems = FEATURE_MANIFEST;
+    assert.ok(allItems.length > 0);
+    for (const item of allItems) {
       assert.ok(
         html.includes(`data-testid="drawer-item-${item.id}"`),
         `Missing drawer item ${item.id}`

@@ -66,7 +66,8 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
     } catch {
       // ignore
     }
-    return { [activeMainMenu]: true };
+    // Minden csoport alapból nyitva: fiók megnyitása (1) + bejegyzés (2) kattintás.
+    return Object.fromEntries(MAIN_MENUS.map((m) => [m.id, true]));
   });
 
   useEffect(() => {

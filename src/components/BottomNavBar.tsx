@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Home, MessageSquare, Repeat, Wrench } from 'lucide-react';
+import { Bot, Brain, Cpu, ListTodo, MessageSquare, Repeat, Shield } from 'lucide-react';
 import { MAIN_MENUS, type MainMenuId } from '../featureManifest';
 
 export const DEFAULT_BOTTOM_BAR_MENUS: MainMenuId[] = [
-  'today',
   'chat',
   'agents',
-  'tools_home',
+  'tasks',
+  'memory',
   'automations',
 ];
 
@@ -18,13 +18,13 @@ export interface BottomNavBarProps {
 }
 
 const ICONS: Record<MainMenuId, React.ReactNode> = {
-  today: <Home className="h-5 w-5" />,
   chat: <MessageSquare className="h-5 w-5" />,
   agents: <Bot className="h-5 w-5" />,
-  tools_home: <Wrench className="h-5 w-5" />,
+  tasks: <ListTodo className="h-5 w-5" />,
+  memory: <Brain className="h-5 w-5" />,
   automations: <Repeat className="h-5 w-5" />,
-  models_keys: <Wrench className="h-5 w-5" />,
-  system_security: <Wrench className="h-5 w-5" />,
+  providers: <Cpu className="h-5 w-5" />,
+  system: <Shield className="h-5 w-5" />,
 };
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({

@@ -44,9 +44,19 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          // A nyelvi chunkok nem precache-elődnek: igény szerint töltődnek.
+          globIgnores: ['**/locale-*.js'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/v1\//, /^\/hooks\//, /^\/ws\//],
           runtimeCaching: [
+            {
+              urlPattern: ({ url }) => /\/assets\/locale-[^/]+\.js$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'novaswarm-locale-cache',
+                expiration: { maxEntries: 16 },
+              },
+            },
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/api/state'),
               handler: 'NetworkFirst',
@@ -110,9 +120,15 @@ export default defineConfig(() => {
                 test: /src[\\/]featureManifest\.ts$/,
                 priority: 20,
               },
+              // Nyelvek külön, lusta chunkokban: csak a választott nyelv töltődik.
+              ...['en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'zh', 'ja', 'ar'].map((code) => ({
+                name: `locale-${code}`,
+                test: new RegExp(`src[\\\\/]locales[\\\\/]${code}\\.ts$`),
+                priority: 20,
+              })),
               {
-                name: 'locales',
-                test: /src[\\/]locales[\\/]/,
+                name: 'locale-phrase-keys',
+                test: /src[\\/]locales[\\/]phraseKeys\.ts$/,
                 priority: 20,
               },
             ],

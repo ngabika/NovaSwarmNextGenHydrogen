@@ -1,42 +1,75 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { LanguageCode } from '../../shared/types';
-import ar from './ar';
-import de from './de';
-import en from './en';
-import es from './es';
-import fr from './fr';
 import hu from './hu';
-import it from './it';
-import ja from './ja';
-import { HU_PHRASE_LIST, type PhraseKey } from './phraseKeys';
-import pt from './pt';
-import ru from './ru';
+import type { PhraseKey } from './phraseKeys';
 import {
   SUPPORTED_LANGUAGES,
   type LanguageOption,
   type LocaleBundle,
   type TranslationKeys,
 } from './types';
-import zh from './zh';
 
-export { SUPPORTED_LANGUAGES, HU_PHRASE_LIST };
+export { SUPPORTED_LANGUAGES };
 export type { LanguageOption, LocaleBundle, PhraseKey, TranslationKeys };
 
 export const LANG_STORAGE_KEY = 'novaswarm_lang_v1';
 
-export const LOCALES: Record<LanguageCode, LocaleBundle<PhraseKey>> = {
-  hu,
-  en,
-  de,
-  es,
-  fr,
-  it,
-  pt,
-  ru,
-  zh,
-  ja,
-  ar,
+/**
+ * Csak a magyar csomag statikus (a kifejezések kulcsai magyarok, így a
+ * fallback is magyar). A többi nyelv külön chunkban, igény szerint töltődik,
+ * hogy a fő bundle 500 KB gzip alatt maradjon.
+ */
+export const LOCALES: Partial<Record<LanguageCode, LocaleBundle<PhraseKey>>> & {
+  hu: LocaleBundle<PhraseKey>;
+} = { hu };
+
+const LOCALE_LOADERS: Record<
+  Exclude<LanguageCode, 'hu'>,
+  () => Promise<{ default: LocaleBundle<PhraseKey> }>
+> = {
+  en: () => import('./en'),
+  de: () => import('./de'),
+  es: () => import('./es'),
+  fr: () => import('./fr'),
+  it: () => import('./it'),
+  pt: () => import('./pt'),
+  ru: () => import('./ru'),
+  zh: () => import('./zh'),
+  ja: () => import('./ja'),
+  ar: () => import('./ar'),
 };
+
+const localeListeners = new Set<() => void>();
+const localeLoading = new Map<LanguageCode, Promise<void>>();
+
+export function isLocaleLoaded(lang: LanguageCode): boolean {
+  return Boolean(LOCALES[lang]);
+}
+
+export function loadLocale(lang: LanguageCode): Promise<void> {
+  if (LOCALES[lang]) return Promise.resolve();
+  const pending = localeLoading.get(lang);
+  if (pending) return pending;
+  const loader = LOCALE_LOADERS[lang as Exclude<LanguageCode, 'hu'>];
+  if (!loader) return Promise.resolve();
+  const promise = loader()
+    .then((mod) => {
+      LOCALES[lang] = mod.default;
+      localeListeners.forEach((listener) => listener());
+    })
+    .catch(() => {
+      // Betöltési hiba esetén a magyar fallback marad érvényben.
+    })
+    .finally(() => {
+      localeLoading.delete(lang);
+    });
+  localeLoading.set(lang, promise);
+  return promise;
+}
+
+export async function loadAllLocales(): Promise<void> {
+  await Promise.all(SUPPORTED_LANGUAGES.map((l) => loadLocale(l.code)));
+}
 
 const VALID_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
 
@@ -84,8 +117,8 @@ export function tr(
   key: keyof TranslationKeys,
   ...args: Array<string | number>
 ): string {
-  const bundle = LOCALES[lang] ?? LOCALES.en;
-  let template = bundle.core[key] ?? LOCALES.en.core[key] ?? LOCALES.hu.core[key] ?? String(key);
+  const bundle = LOCALES[lang] ?? LOCALES.hu;
+  let template = bundle.core[key] ?? LOCALES.en?.core[key] ?? LOCALES.hu.core[key] ?? String(key);
   if (args.length > 0) {
     template = template.replace(/\{(\d+)\}/g, (_, idxStr: string) => {
       const idx = Number(idxStr);
@@ -115,9 +148,9 @@ export function tx(
   phrase: PhraseKey | string,
   ...args: Array<string | number>
 ): string {
-  const bundle = LOCALES[lang] ?? LOCALES.en;
+  const bundle = LOCALES[lang] ?? LOCALES.hu;
   const phrasesMap = bundle.phrases as Record<string, string>;
-  const enPhrases = LOCALES.en.phrases as Record<string, string>;
+  const enPhrases = (LOCALES.en?.phrases || {}) as Record<string, string>;
   const liveOverride = readLivePhraseOverride(lang, phrase);
   let template = liveOverride ?? phrasesMap[phrase] ?? enPhrases[phrase] ?? phrase;
   if (args.length > 0) {
@@ -138,13 +171,19 @@ export interface TranslationCoverageItem {
   completionPct: number;
 }
 
-export function getTranslationCoverageReport(): TranslationCoverageItem[] {
-  const total = HU_PHRASE_LIST.length;
+export function getTranslationCoverageReport(
+  phraseList: readonly string[]
+): TranslationCoverageItem[] {
+  const total = phraseList.length;
   return SUPPORTED_LANGUAGES.map((opt) => {
     const bundle = LOCALES[opt.code];
     let translated = 0;
-    for (const phrase of HU_PHRASE_LIST) {
-      const val = bundle?.phrases?.[phrase];
+    for (const phrase of phraseList) {
+      // A magyar kifejezések maguk a kulcsok, ezért teljes a lefedettség.
+      const val =
+        opt.code === 'hu'
+          ? phrase
+          : (bundle?.phrases as Record<string, string> | undefined)?.[phrase];
       if (typeof val === 'string' && val.trim().length > 0) {
         translated += 1;
       }
@@ -195,6 +234,15 @@ export interface LocaleProviderProps {
 
 export function LocaleProvider({ lang, setLang, children }: LocaleProviderProps) {
   const safeLang: LanguageCode = isSupportedLanguage(lang) ? lang : 'hu';
+  const [, setLocaleVersion] = useState(0);
+  useEffect(() => {
+    const listener = () => setLocaleVersion((v) => v + 1);
+    localeListeners.add(listener);
+    void loadLocale(safeLang);
+    return () => {
+      localeListeners.delete(listener);
+    };
+  }, [safeLang]);
   const dir = getLanguageDir(safeLang);
   const intlLocale = getIntlLocale(safeLang);
 

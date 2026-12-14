@@ -12,7 +12,7 @@ import {
   HelpCircle,
   KeyRound,
   Layers,
-  LayoutDashboard,
+  ListTodo,
   Lock,
   LogOut,
   Menu,
@@ -26,7 +26,6 @@ import {
   Sun,
   Terminal as TerminalIcon,
   Wifi,
-  Wrench,
   X,
 } from 'lucide-react';
 import type {
@@ -38,14 +37,8 @@ import type {
   SudoCheckStatus,
 } from '../shared/types';
 import { AppDrawer } from './components/AppDrawer';
-import { BottomNavBar } from './components/BottomNavBar';
-import { CommandPalette } from './components/CommandPalette';
 import { InfoHint } from './components/InfoHint';
-import { ModulesPage } from './components/ModulesPage';
-import { OnboardingWizard } from './components/OnboardingWizard';
-import { OverviewDashboard } from './components/OverviewDashboard';
 import { PWAControls } from './components/PWAControls';
-import { SwarmChatView } from './components/SwarmChatView';
 import type { TerminalSessionSummary } from './components/TerminalView';
 import {
   getMainMenuForView,
@@ -110,6 +103,21 @@ const WorkbenchView = lazy(() =>
 const AutonomyCenterView = lazy(() =>
   import('./components/AutonomyCenterView').then((m) => ({ default: m.AutonomyCenterView }))
 );
+const OverviewDashboard = lazy(() =>
+  import('./components/OverviewDashboard').then((m) => ({ default: m.OverviewDashboard }))
+);
+const SwarmChatView = lazy(() =>
+  import('./components/SwarmChatView').then((m) => ({ default: m.SwarmChatView }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const ModulesPage = lazy(() =>
+  import('./components/ModulesPage').then((m) => ({ default: m.ModulesPage }))
+);
+const OnboardingWizard = lazy(() =>
+  import('./components/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard }))
+);
 
 type TabId = ViewRouteId;
 
@@ -129,7 +137,7 @@ export default function App() {
   const [phoenixAutonomy, setPhoenixAutonomy] = useState<PhoenixAutonomyStatus | null>(null);
   const [creatingPhoenixSnap, setCreatingPhoenixSnap] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [activeMainMenu, setActiveMainMenu] = useState<MainMenuId>('today');
+  const [activeMainMenu, setActiveMainMenu] = useState<MainMenuId>('chat');
   const [requestedSubTab, setRequestedSubTab] = useState<SubTabRequest | null>(null);
   const [requestedInnerTab, setRequestedInnerTab] = useState<SubTabRequest | null>(null);
   const [uiComplexityMode, setUiComplexityState] = useState<UiComplexityMode>(() =>
@@ -709,11 +717,13 @@ export default function App() {
       (k) => k.id === 'env-gemini-default'
     );
     return (
-      <OnboardingWizard
-        initialLanguage={lang}
-        hasServerEnvGemini={hasEnvGemini}
-        onComplete={fetchState}
-      />
+      <Suspense fallback={null}>
+        <OnboardingWizard
+          initialLanguage={lang}
+          hasServerEnvGemini={hasEnvGemini}
+          onComplete={fetchState}
+        />
+      </Suspense>
     );
   }
 
@@ -723,13 +733,13 @@ export default function App() {
   const hiddenSet = new Set(hiddenModules);
 
   const menuIcons: Record<MainMenuId, React.ReactNode> = {
-    today: <LayoutDashboard className="h-4 w-4 shrink-0" />,
     chat: <MessageSquare className="h-4 w-4 shrink-0" />,
     agents: <Bot className="h-4 w-4 shrink-0" />,
-    tools_home: <Wrench className="h-4 w-4 shrink-0" />,
+    tasks: <ListTodo className="h-4 w-4 shrink-0" />,
+    memory: <Brain className="h-4 w-4 shrink-0" />,
     automations: <Layers className="h-4 w-4 shrink-0" />,
-    models_keys: <Cpu className="h-4 w-4 shrink-0" />,
-    system_security: <Shield className="h-4 w-4 shrink-0" />,
+    providers: <Cpu className="h-4 w-4 shrink-0" />,
+    system: <Shield className="h-4 w-4 shrink-0" />,
   };
 
   interface SubNavItem {
@@ -741,8 +751,22 @@ export default function App() {
   }
 
   const subNavByMenu: Record<MainMenuId, SubNavItem[]> = {
-    today: [],
-    chat: [],
+    chat: [
+      { id: 'swarm', label: tx(lang, 'Beszélgetés'), viewId: 'swarm', moduleId: 'mod-chat' },
+      {
+        id: 'overview',
+        label: tx(lang, 'Ma — áttekintés'),
+        viewId: 'overview',
+        moduleId: 'mod-today',
+      },
+      {
+        id: 'voice',
+        label: tx(lang, 'Hang'),
+        viewId: 'ecosystem',
+        subTab: 'voice_speech',
+        moduleId: 'mod-chat',
+      },
+    ],
     agents: [
       {
         id: 'agents',
@@ -750,6 +774,24 @@ export default function App() {
         viewId: 'agents',
         moduleId: 'mod-agents-roster',
       },
+    ],
+    tasks: [
+      {
+        id: 'workbench',
+        label: tx(lang, 'Feladatok & Munkapad'),
+        viewId: 'workbench',
+        subTab: 'missions',
+        moduleId: 'mod-workbench',
+      },
+      {
+        id: 'smarthome',
+        label: tx(lang, 'Személyes & Okosotthon'),
+        viewId: 'ecosystem',
+        subTab: 'smarthome',
+        moduleId: 'mod-personal-life',
+      },
+    ],
+    memory: [
       {
         id: 'memory',
         label: tx(lang, 'Memória & Tudástár'),
@@ -757,23 +799,6 @@ export default function App() {
         subTab: 'memory',
         moduleId: 'mod-memory',
       },
-    ],
-    tools_home: [
-      {
-        id: 'workbench',
-        label: tx(lang, 'Munkapad'),
-        viewId: 'workbench',
-        subTab: 'missions',
-        moduleId: 'mod-workbench',
-      },
-      {
-        id: 'smarthome',
-        label: tx(lang, 'Okosotthon & Személyes'),
-        viewId: 'ecosystem',
-        subTab: 'smarthome',
-        moduleId: 'mod-personal-life',
-      },
-      { id: 'terminal', label: tx(lang, 'Terminál'), viewId: 'terminal', moduleId: 'mod-terminal' },
     ],
     automations: [
       {
@@ -791,19 +816,25 @@ export default function App() {
         moduleId: 'mod-system-ops',
       },
     ],
-    models_keys: [
+    providers: [
       {
         id: 'models',
-        label: tx(lang, 'Modellek & Kulcsok'),
+        label: tx(lang, 'Szolgáltatók és költségek'),
         viewId: 'models',
         moduleId: 'mod-models',
       },
       { id: 'mcp', label: tx(lang, 'MCP & Skillek'), viewId: 'mcp', moduleId: 'mod-mcp' },
     ],
-    system_security: [
+    system: [
+      {
+        id: 'settings',
+        label: tx(lang, 'Beállítások'),
+        viewId: 'settings',
+        moduleId: 'mod-settings',
+      },
       {
         id: 'autonomy',
-        label: tx(lang, 'Autonómia'),
+        label: tx(lang, 'Autonómia & Biztonság'),
         viewId: 'autonomy',
         moduleId: 'mod-autonomy',
       },
@@ -814,21 +845,12 @@ export default function App() {
         subTab: 'ops',
         moduleId: 'mod-system-ops',
       },
-      {
-        id: 'settings',
-        label: tx(lang, 'Beállítások'),
-        viewId: 'settings',
-        moduleId: 'mod-settings',
-      },
+      { id: 'terminal', label: tx(lang, 'Terminál'), viewId: 'terminal', moduleId: 'mod-terminal' },
       { id: 'modules', label: tx(lang, 'Funkciók'), viewId: 'modules', moduleId: 'mod-settings' },
     ],
   };
 
-  const visibleMainMenus = MAIN_MENUS.filter((menu) => {
-    if (menu.id === 'today' || menu.id === 'system_security') return true;
-    const mods = MODULE_DEFINITIONS.filter((m) => m.mainMenu === menu.id);
-    return mods.some((m) => !hiddenSet.has(m.id) || m.locked);
-  });
+  const visibleMainMenus = MAIN_MENUS;
 
   const activeMenuDef = MAIN_MENUS.find((m) => m.id === activeMainMenu) || MAIN_MENUS[0];
   const activeSubNavItems = (subNavByMenu[activeMainMenu] || []).filter(
@@ -1604,18 +1626,14 @@ export default function App() {
         >
           {(
             [
-              { id: 'today', label: tx(lang, 'Ma'), icon: <LayoutDashboard className="h-4 w-4" /> },
               {
                 id: 'chat',
                 label: tx(lang, 'Beszélgetés'),
                 icon: <MessageSquare className="h-4 w-4" />,
               },
               { id: 'agents', label: tx(lang, 'Ágensek'), icon: <Bot className="h-4 w-4" /> },
-              {
-                id: 'tools_home',
-                label: tx(lang, 'Eszközök'),
-                icon: <Wrench className="h-4 w-4" />,
-              },
+              { id: 'tasks', label: tx(lang, 'Feladatok'), icon: <ListTodo className="h-4 w-4" /> },
+              { id: 'memory', label: tx(lang, 'Memória'), icon: <Brain className="h-4 w-4" /> },
             ] as const
           ).map((item) => (
             <button
@@ -1639,8 +1657,7 @@ export default function App() {
             aria-expanded={moreSheetOpen}
             onClick={() => setMoreSheetOpen((v) => !v)}
             className={`min-h-[44px] min-w-[56px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-[11px] font-medium rounded-lg whitespace-nowrap shrink-0 ${
-              moreSheetOpen ||
-              ['automations', 'models_keys', 'system_security'].includes(activeMainMenu)
+              moreSheetOpen || ['automations', 'providers', 'system'].includes(activeMainMenu)
                 ? 'text-slate-900 dark:text-slate-100 font-semibold bg-slate-100 dark:bg-slate-800'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
@@ -1705,7 +1722,7 @@ export default function App() {
 
               <div className="grid grid-cols-1 gap-1.5">
                 {visibleMainMenus
-                  .filter((m) => ['automations', 'models_keys', 'system_security'].includes(m.id))
+                  .filter((m) => ['automations', 'providers', 'system'].includes(m.id))
                   .map((m) => (
                     <button
                       key={m.id}
@@ -1747,18 +1764,20 @@ export default function App() {
           </div>
         )}
 
-        <CommandPalette
-          open={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          agents={state.agents}
-          templates={state.promptTemplates || []}
-          memories={state.memories}
-          kanban={state.kanban}
-          hiddenModules={hiddenModules}
-          onNavigate={(tab, sub, inner) => navigateTo(tab, sub, inner)}
-          onApplyTemplate={(body) => setExternalDraft({ text: body, nonce: Date.now() })}
-          onQuickAction={(actionId) => void handleQuickAction(actionId)}
-        />
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            agents={state.agents}
+            templates={state.promptTemplates || []}
+            memories={state.memories}
+            kanban={state.kanban}
+            hiddenModules={hiddenModules}
+            onNavigate={(tab, sub, inner) => navigateTo(tab, sub, inner)}
+            onApplyTemplate={(body) => setExternalDraft({ text: body, nonce: Date.now() })}
+            onQuickAction={(actionId) => void handleQuickAction(actionId)}
+          />
+        </Suspense>
 
         {scratchpadOpen && (
           <aside
@@ -2055,7 +2074,6 @@ export default function App() {
             </div>
           </div>
         )}
-        <BottomNavBar activeMainMenu={activeMainMenu} onSelectMenu={(menuId) => openMenu(menuId)} />
       </div>
     </LocaleProvider>
   );

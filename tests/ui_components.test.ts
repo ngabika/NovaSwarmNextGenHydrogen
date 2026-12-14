@@ -113,7 +113,7 @@ test('uiPrefs persists complexity, module visibility locks, favorites, recents, 
   // Legacy migration
   const mig = migrateLegacyUiPreferences(storage);
   assert.equal(mig.migrated, true);
-  assert.equal(mig.initialRoute?.mainMenu, 'system_security');
+  assert.equal(mig.initialRoute?.mainMenu, 'system');
   assert.equal(mig.initialRoute?.targetView, 'system');
   assert.equal(mig.initialRoute?.targetSubTab, 'b5_migrate');
   assert.deepEqual(getFavoriteFeatureIds(storage), ['models', 'ecosystem:smarthome']);
@@ -157,30 +157,30 @@ test('uiPrefs persists complexity, module visibility locks, favorites, recents, 
 
 test('resolveLegacyRoute and getMainMenuForView preserve deep links across old tabs and hashes', () => {
   assert.deepEqual(resolveLegacyRoute('#settings'), {
-    mainMenu: 'system_security',
+    mainMenu: 'system',
     targetView: 'settings',
     targetSubTab: undefined,
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('?tab=models'), {
-    mainMenu: 'models_keys',
+    mainMenu: 'providers',
     targetView: 'models',
     targetSubTab: undefined,
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('system:b5_migrate'), {
-    mainMenu: 'system_security',
+    mainMenu: 'system',
     targetView: 'system',
     targetSubTab: 'b5_migrate',
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('Batch5'), {
-    mainMenu: 'system_security',
+    mainMenu: 'system',
     targetView: 'system',
     targetSubTab: 'b5_migrate',
   });
   assert.deepEqual(resolveLegacyRoute('ecosystem:smarthome'), {
-    mainMenu: 'tools_home',
+    mainMenu: 'tasks',
     targetView: 'ecosystem',
     targetSubTab: 'smarthome',
     targetInnerTab: undefined,
@@ -192,7 +192,7 @@ test('resolveLegacyRoute and getMainMenuForView preserve deep links across old t
     targetInnerTab: undefined,
   });
 
-  assert.equal(getMainMenuForView('ecosystem', 'smarthome'), 'tools_home');
+  assert.equal(getMainMenuForView('ecosystem', 'smarthome'), 'tasks');
   assert.equal(getMainMenuForView('ecosystem', 'workflows'), 'automations');
   assert.equal(getMainMenuForView('swarm'), 'chat');
   assert.equal(getMainMenuForView('agents'), 'agents');
@@ -334,10 +334,13 @@ test('SettingsView renders Basic fields, Search bar, descriptive thematic sectio
   );
   assert.ok(html.includes('Alap beállítások'));
   assert.ok(html.includes('Keresés a beállításokban'));
-  assert.ok(html.includes('Hang, Telegram, AI hangolás és integrációk'));
-  assert.ok(html.includes('Biztonság, autonómia és Sandbox izoláció'));
-  assert.ok(html.includes('Hardver, hálózat, Raspberry Pi és válaszstílus'));
-  assert.ok(html.includes('Okos funkciók, MCP szabályok és külső mentés'));
+  assert.ok(html.includes('Hang, Telegram és integrációk'));
+  assert.ok(html.includes('Biztonság és autonómia'));
+  assert.ok(html.includes('Rendszer, hardver és válaszstílus'));
+  assert.ok(html.includes('Mentés, okos funkciók és MCP'));
+  assert.ok(html.includes('data-testid="settings-save-bar"'));
+  assert.ok(html.includes('Mentve'));
+  assert.equal(html.includes('Haladó A'), false);
   assert.ok(html.includes('id="set-theme-mode"'));
   assert.ok(html.includes('id="set-tg-chat"'));
   assert.ok(html.includes('id="operator-password-input"'));

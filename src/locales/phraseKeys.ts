@@ -4734,6 +4734,23 @@ export const HU_PHRASE_LIST = [
   'Befejezés Cue',
   'Vészjelzés (Áttöri a csendes módot)',
   'némítva',
+  'Ma — áttekintés',
+  'Hang',
+  'Feladatok & Munkapad',
+  'Személyes & Okosotthon',
+  'Szolgáltatók és költségek',
+  'Autonómia & Biztonság',
+  'Feladatok',
+  'Memória',
+  'Mentve',
+  'Biztonság',
+  'Költségkeret',
+  'Megjelenés',
+  'Beállítási csoportok',
+  'Mentés folyamatban...',
+  'Nem mentett módosítások',
+  'Szolgáltatók és költségek megnyitása',
+  'Okos funkciók, biztonsági mentés és szenzorok',
 ] as const;
 
 export type PhraseKey = (typeof HU_PHRASE_LIST)[number];

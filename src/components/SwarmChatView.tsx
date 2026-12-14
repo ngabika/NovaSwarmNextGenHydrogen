@@ -46,6 +46,7 @@ import type {
   UnifiedMessage,
 } from '../../shared/types';
 import { speakBrowserTts, SUPPORTED_LANGUAGES, useLocale } from '../locales/translations';
+import { getImageGenerationAvailability } from './settings/mediaAvailability';
 
 interface Props {
   language?: LanguageCode;
@@ -1482,7 +1483,7 @@ export const SwarmChatView: React.FC<Props> = ({
                         onClick={() => onNavigate('models')}
                         className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
-                        {tx('Modellek és kulcsok megnyitása')}
+                        {tx('Szolgáltatók és költségek megnyitása')}
                       </button>
                     )}
                   </div>
@@ -1768,9 +1769,17 @@ export const SwarmChatView: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              disabled={!input.trim() || imgBusy}
+              disabled={
+                !input.trim() ||
+                imgBusy ||
+                getImageGenerationAvailability(settings) === 'missing_key'
+              }
               onClick={() => void handleGenerateImage()}
-              title={tx('AI Képgenerálás a beírt leírásból (Artifaktba menti)')}
+              title={
+                getImageGenerationAvailability(settings) === 'missing_key'
+                  ? 'Képgenerálás nem elérhető: nincs Gemini kulcs beállítva a Szolgáltatók és költségek képernyőn.'
+                  : tx('AI Képgenerálás a beírt leírásból (Artifaktba menti)')
+              }
               aria-label={tx('AI Képgenerálás')}
               className="p-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 disabled:opacity-40"
             >

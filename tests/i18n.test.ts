@@ -3,15 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
-  HU_PHRASE_LIST,
   LOCALES,
   SUPPORTED_LANGUAGES,
   getIntlLocale,
   getLanguageDir,
   isSupportedLanguage,
+  loadAllLocales,
   tr,
   tx,
 } from '../src/locales/translations';
+import { HU_PHRASE_LIST } from '../src/locales/phraseKeys';
+
+// A nyelvek lusta chunkokban töltődnek; a teszt mindet betölti ellenőrzéshez.
+await loadAllLocales();
 
 const ROOT = process.cwd();
 
@@ -45,7 +49,8 @@ test('i18n: all 11 supported languages have complete, non-empty core keys and ph
     }
 
     for (const phrase of HU_PHRASE_LIST) {
-      const val = bundle.phrases[phrase];
+      // A magyar csomag kifejezései maguk a kulcsok (tx fallback), nem tároljuk őket.
+      const val = code === 'hu' ? phrase : bundle.phrases[phrase];
       assert.equal(typeof val, 'string', `Missing phrase ${JSON.stringify(phrase)} in ${code}`);
       assert.ok(val.trim().length > 0, `Empty phrase ${JSON.stringify(phrase)} in ${code}`);
     }
@@ -82,7 +87,7 @@ test('i18n: positional {N} and {{var}} placeholders match Hungarian source acros
     }
 
     for (const phrase of HU_PHRASE_LIST) {
-      const targetVal = bundle.phrases[phrase];
+      const targetVal = code === 'hu' ? phrase : bundle.phrases[phrase];
       assert.equal(
         getPos(targetVal),
         getPos(phrase),

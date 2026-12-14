@@ -268,7 +268,14 @@ export const MediaCreativePanel: React.FC<{ onRefreshState: () => Promise<void> 
                       text?: string;
                     }>('/api/batch06/media/tts', { text: ttsText }, tx('TTS előkészítve.'));
                     if (out) {
-                      setTtsInfo(`${out.engine}: ${out.note}`);
+                      const browserTtsMissing =
+                        out.browserSpeechFallback &&
+                        (typeof window === 'undefined' || !('speechSynthesis' in window));
+                      setTtsInfo(
+                        browserTtsMissing
+                          ? `${out.engine}: A szerveren nincs Piper/espeak-ng, és ebben a böngészőben sincs szövegfelolvasás, ezért a TTS nem elérhető.`
+                          : `${out.engine}: ${out.note}`
+                      );
                       if (
                         out.browserSpeechFallback &&
                         typeof window !== 'undefined' &&

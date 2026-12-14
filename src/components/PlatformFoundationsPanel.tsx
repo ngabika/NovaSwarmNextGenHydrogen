@@ -59,10 +59,12 @@ import { searchChangelog } from '../data/changelog';
 import { searchFeatureManifest } from '../featureManifest';
 import {
   getTranslationCoverageReport,
-  HU_PHRASE_LIST,
+  loadAllLocales,
   SUPPORTED_LANGUAGES,
   useLocale,
+  type TranslationCoverageItem,
 } from '../locales/translations';
+import { HU_PHRASE_LIST } from '../locales/phraseKeys';
 import {
   getCustomPhraseOverrides,
   getHiddenModules,
@@ -382,7 +384,16 @@ export const PlatformFoundationsPanel: React.FC<Props> = ({
     [budget]
   );
 
-  const translationCoverage = useMemo(() => getTranslationCoverageReport(), []);
+  const [translationCoverage, setTranslationCoverage] = useState<TranslationCoverageItem[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void loadAllLocales().then(() => {
+      if (!cancelled) setTranslationCoverage(getTranslationCoverageReport(HU_PHRASE_LIST));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredPhraseOptions = useMemo(() => {
     const q = overrideSearch.trim().toLowerCase();

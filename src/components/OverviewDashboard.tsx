@@ -338,7 +338,7 @@ export const OverviewDashboard: React.FC<Props> = ({
       },
     },
     open_models: {
-      label: tx('Modellek és kulcsok'),
+      label: tx('Szolgáltatók és költségek'),
       icon: <Cpu className="h-4 w-4" />,
       run: () => onNavigate('models'),
     },

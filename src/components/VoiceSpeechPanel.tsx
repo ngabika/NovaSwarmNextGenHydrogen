@@ -21,6 +21,7 @@ import type {
   VoiceSpeechProfile,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
+import { getBrowserMediaAvailability } from './settings/mediaAvailability';
 
 interface MicGuide {
   origin: string;
@@ -37,6 +38,7 @@ interface Props {
 
 export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
   const { tx, intlLocale } = useLocale();
+  const media = getBrowserMediaAvailability();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -515,9 +517,13 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
               <input
                 type="checkbox"
                 checked={profile.wakeWordEnabled}
+                disabled={!media.speechRecognition}
                 onChange={(e) => setProfile((p) => ({ ...p, wakeWordEnabled: e.target.checked }))}
               />
-              <span>{tx('Helyi ébresztőszó figyelés')}</span>
+              <span>
+                {tx('Helyi ébresztőszó figyelés')}
+                {!media.speechRecognition ? ' — ebben a böngészőben nem elérhető' : ''}
+              </span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -527,7 +533,10 @@ export const VoiceSpeechPanel: React.FC<Props> = ({ onRefreshState }) => {
                   setProfile((p) => ({ ...p, ttsHostSpeakerEnabled: e.target.checked }))
                 }
               />
-              <span>{tx('Gazdagép hangszóró TTS (Piper/espeak)')}</span>
+              <span>
+                {tx('Gazdagép hangszóró TTS (Piper/espeak)')} — csak telepített Piper/espeak-ng
+                esetén működik a szerveren
+              </span>
             </label>
             <label className="flex items-center gap-2">
               <input

@@ -5724,6 +5724,23 @@ const phrases: Record<PhraseKey, string> = {
   'Befejezés Cue': '完了キュー',
   'Vészjelzés (Áttöri a csendes módot)': '緊急アラート（サイレント解除）',
   némítva: 'ミュート',
+  'Ma — áttekintés': '今日の概要',
+  Hang: '音声',
+  'Feladatok & Munkapad': 'タスクとワークベンチ',
+  'Személyes & Okosotthon': '個人とスマートホーム',
+  'Szolgáltatók és költségek': 'プロバイダーと費用',
+  'Autonómia & Biztonság': '自律とセキュリティ',
+  Feladatok: 'タスク',
+  Memória: 'メモリ',
+  Mentve: '保存済み',
+  Biztonság: 'セキュリティ',
+  Költségkeret: '予算',
+  Megjelenés: '外観',
+  'Beállítási csoportok': '設定グループ',
+  'Mentés folyamatban...': '保存中...',
+  'Nem mentett módosítások': '未保存の変更',
+  'Szolgáltatók és költségek megnyitása': 'プロバイダーと費用を開く',
+  'Okos funkciók, biztonsági mentés és szenzorok': 'スマート機能、バックアップ、センサー',
 };
 const bundle: LocaleBundle<PhraseKey> = { core, phrases };
 export default bundle;

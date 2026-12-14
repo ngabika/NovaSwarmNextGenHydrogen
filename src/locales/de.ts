@@ -5813,6 +5813,23 @@ const phrases: Record<PhraseKey, string> = {
   'Befejezés Cue': 'Abschlusston',
   'Vészjelzés (Áttöri a csendes módot)': 'Notfallalarm (Umgeht Ruhemodus)',
   némítva: 'stumm',
+  'Ma — áttekintés': 'Heute — Übersicht',
+  Hang: 'Stimme',
+  'Feladatok & Munkapad': 'Aufgaben & Werkbank',
+  'Személyes & Okosotthon': 'Persönlich & Smart Home',
+  'Szolgáltatók és költségek': 'Anbieter und Kosten',
+  'Autonómia & Biztonság': 'Autonomie & Sicherheit',
+  Feladatok: 'Aufgaben',
+  Memória: 'Speicher',
+  Mentve: 'Gespeichert',
+  Biztonság: 'Sicherheit',
+  Költségkeret: 'Budget',
+  Megjelenés: 'Erscheinungsbild',
+  'Beállítási csoportok': 'Einstellungsgruppen',
+  'Mentés folyamatban...': 'Speichern...',
+  'Nem mentett módosítások': 'Nicht gespeicherte Änderungen',
+  'Szolgáltatók és költségek megnyitása': 'Anbieter und Kosten öffnen',
+  'Okos funkciók, biztonsági mentés és szenzorok': 'Smarte Funktionen, Sicherung und Sensoren',
 };
 const bundle: LocaleBundle<PhraseKey> = { core, phrases };
 export default bundle;

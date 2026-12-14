@@ -16,8 +16,8 @@ import {
 const ROOT = process.cwd();
 const COMPONENTS_DIR = path.join(ROOT, 'src', 'components');
 
-test('UI Feature Manifest: unique IDs, valid menus, and max clickDepth <= 3 from Home', () => {
-  assert.ok(MAIN_MENUS.length >= 6 && MAIN_MENUS.length <= 7, 'Must have 6–7 main menus');
+test('UI Feature Manifest: unique IDs, valid menus, and max clickDepth <= 2 from Home', () => {
+  assert.equal(MAIN_MENUS.length, 7, 'Pontosan 7 fő szekció');
   assert.equal(
     MOBILE_PRIMARY_MENU_IDS.length,
     4,
@@ -41,8 +41,8 @@ test('UI Feature Manifest: unique IDs, valid menus, and max clickDepth <= 3 from
     assert.ok(mainMenuIds.has(item.mainMenu), `Invalid mainMenu ${item.mainMenu} for ${item.id}`);
     assert.ok(moduleIds.has(item.moduleId), `Invalid moduleId ${item.moduleId} for ${item.id}`);
     assert.ok(
-      item.clickDepth >= 0 && item.clickDepth <= 3,
-      `Click depth > 3 for ${item.id}: ${item.clickDepth}`
+      item.clickDepth >= 0 && item.clickDepth <= 2,
+      `Click depth > 2 for ${item.id}: ${item.clickDepth}`
     );
   }
 });
@@ -109,29 +109,29 @@ test('UI Feature Manifest: all legacy views, Batch3-8 labs, and Settings section
 
   // Verify legacy route resolution
   assert.deepEqual(resolveLegacyRoute('#overview'), {
-    mainMenu: 'today',
+    mainMenu: 'chat',
     targetView: 'overview',
     targetSubTab: undefined,
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('?tab=autonomy'), {
-    mainMenu: 'system_security',
+    mainMenu: 'system',
     targetView: 'autonomy',
     targetSubTab: undefined,
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('#settings'), {
-    mainMenu: 'system_security',
+    mainMenu: 'system',
     targetView: 'settings',
     targetSubTab: undefined,
     targetInnerTab: undefined,
   });
   assert.deepEqual(resolveLegacyRoute('#smarthome'), {
-    mainMenu: 'tools_home',
+    mainMenu: 'tasks',
     targetView: 'ecosystem',
     targetSubTab: 'smarthome',
     targetInnerTab: undefined,
   });
-  assert.equal(getMainMenuForView('ecosystem', 'habits'), 'tools_home');
+  assert.equal(getMainMenuForView('ecosystem', 'habits'), 'tasks');
   assert.equal(getMainMenuForView('ecosystem', 'workflows'), 'automations');
 });

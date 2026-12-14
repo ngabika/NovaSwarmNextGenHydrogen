@@ -1,5 +1,5 @@
 import type { LocaleBundle, TranslationKeys } from './types';
-import { HU_PHRASE_LIST, type PhraseKey } from './phraseKeys';
+import type { PhraseKey } from './phraseKeys';
 
 const core: TranslationKeys = {
   appName: 'NovaSwarm',
@@ -385,7 +385,9 @@ const core: TranslationKeys = {
   modelsVirtualKeysTitle: 'Virtuális Kliens Kulcsok (/v1 OpenAI API Gateway)',
 };
 
-const phrases = Object.fromEntries(HU_PHRASE_LIST.map((k) => [k, k])) as Record<PhraseKey, string>;
+// A magyar kifejezések maguk a kulcsok: a tx() kulcsra esik vissza, így a
+// teljes kifejezéslista nem kerül a fő bundle-be.
+const phrases = {} as Record<PhraseKey, string>;
 
 const hu: LocaleBundle<PhraseKey> = { core, phrases };
 export default hu;
