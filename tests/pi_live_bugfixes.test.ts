@@ -6,7 +6,15 @@ import test from 'node:test';
 import {
   buildCurrentDateTimeContext,
   buildDynamicAgentSystemPrompt,
+  buildMorningBriefMessage,
+  isSuspiciousOrTemplateResponse,
 } from '../server/agents/engine';
+import { runDreamingCycle } from '../server/dreaming/engine';
+import {
+  getMemoryGraphData,
+  runSalienceDecayAndTiering,
+  searchMemories,
+} from '../server/memory/vectorStore';
 import {
   AGENT_TOOLS_INSTRUCTION,
   parseAllToolCallsFromResponse,
@@ -692,5 +700,160 @@ test('Google Workspace Authorization header: preserved via safeFetch (Headers/ar
       !errRes.output.includes(leakedToken),
       'Raw access token must never leak in error output'
     );
+  });
+});
+
+test('vectorStore null-safety & fault-tolerant dreaming cycle handle malformed memory entries without crashing', async () => {
+  await withTempEnv(async () => {
+    const validMem = {
+      id: 'mem-valid-1',
+      entity: 'Pi szerver',
+      content: 'Az élő Raspberry Pi 5 szerver rendben fut.',
+      tags: ['pi', 'ops'],
+      links: ['mem-missing-fields'],
+      embedding: [0.1, 0.2, 0.3],
+      createdAt: new Date().toISOString(),
+      lastAccessedAt: new Date().toISOString(),
+      salienceScore: 0.8,
+      tier: 'warm' as const,
+      accessCount: 2,
+    };
+    const malformed1 = {
+      id: 'mem-missing-fields',
+      content: 'Hiányzó tags, links, entity és embedding mezők.',
+    } as never;
+    const malformed2 = {
+      id: 'mem-empty-obj',
+    } as never;
+    const malformed3 = null as never;
+
+    updateState((s) => {
+      s.memories = [validMem, malformed1, malformed2, malformed3];
+      s.dreamSignals = [null as never, { id: 'sig-bad' } as never];
+    });
+
+    // Must never throw on chat turn memory retrieval
+    const hits = searchMemories('Raspberry Pi szerver', 5);
+    assert.ok(hits.length >= 1);
+    assert.ok(hits.some((m) => m.id === 'mem-valid-1'));
+
+    // Must never throw on salience decay & tiering
+    const decay = runSalienceDecayAndTiering();
+    assert.equal(typeof decay.decayed, 'number');
+
+    // Must never throw on graph generation
+    const graph = getMemoryGraphData();
+    assert.ok(graph.nodes.length >= 1);
+
+    // Dreaming cycle must survive malformed entries and return cleanly
+    const dreamRun = await runDreamingCycle();
+    assert.ok(dreamRun);
+  });
+});
+
+test('Drive fallback matches description, empty message names query, response quality guard, and Morning Brief helper', async () => {
+  await withTempEnv(async () => {
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: 'valid-token',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    let callCount = 0;
+    let seenFallbackPageSize = '';
+    const mockFetch = (async (input: string | URL | Request) => {
+      const u = new URL(input.toString());
+      callCount += 1;
+      if (callCount === 1) {
+        return new Response(JSON.stringify({ files: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      seenFallbackPageSize = u.searchParams.get('pageSize') || '';
+      return new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'f-desc',
+              name: 'Doc_2026.pdf',
+              description: 'Fontos költségvetés összefoglaló',
+              mimeType: 'application/pdf',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const descRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'költségvetés' },
+      mockFetch
+    );
+    assert.equal(seenFallbackPageSize, '100');
+    assert.equal(descRes.ok, true);
+    assert.ok(descRes.output.includes('Doc_2026.pdf'));
+
+    callCount = 0;
+    const emptyRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'nemletezofajlxyz' },
+      mockFetch
+    );
+    assert.equal(emptyRes.ok, true);
+    assert.ok(emptyRes.output.includes('nemletezofajlxyz'));
+    assert.ok(emptyRes.output.includes('100 fájl'));
+
+    // Suspicious / template response detector
+    assert.equal(isSuspiciousOrTemplateResponse(''), true);
+    assert.equal(isSuspiciousOrTemplateResponse('...'), true);
+    assert.equal(isSuspiciousOrTemplateResponse('As an AI language model I cannot do that.'), true);
+    assert.equal(
+      isSuspiciousOrTemplateResponse(
+        'Ez egy ismételt hosszú válasz ugyanazzal a szöveggel.',
+        'Ez egy ismételt hosszú válasz ugyanazzal a szöveggel.'
+      ),
+      true
+    );
+    assert.equal(isSuspiciousOrTemplateResponse('OK'), false);
+    assert.equal(isSuspiciousOrTemplateResponse('Rendben, elindítottam a mentést.'), false);
+
+    // Prompt rules: Tippmix web search + anti-delegation
+    const agent = getState().agents[0];
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix');
+    assert.ok(prompt.includes('Tippmix'));
+    assert.ok(prompt.includes('élő webkeresést'));
+    assert.ok(prompt.includes('NE delegáld feleslegesen'));
+
+    // Morning Brief single-message helper
+    const fixedNow = new Date('2026-12-14T06:00:00.000Z');
+    updateState((s) => {
+      s.calendarEvents = [
+        {
+          id: 'ev-morning',
+          title: 'Reggeli standup',
+          startAt: '2026-12-14T09:00:00.000Z',
+          endAt: '2026-12-14T09:30:00.000Z',
+          source: 'local',
+        },
+      ];
+      s.kanban = [
+        {
+          id: 'k-morning',
+          title: 'Pi mentés ellenőrzés',
+          description: 'Ellenőrizni az éjszakai mentést',
+          status: 'todo',
+          priority: 'urgent',
+          assignedAgentId: agent.id,
+          createdAt: fixedNow.toISOString(),
+          updatedAt: fixedNow.toISOString(),
+        },
+      ];
+    });
+    const brief = buildMorningBriefMessage(fixedNow);
+    assert.ok(brief.includes('Reggeli összefoglaló'));
+    assert.ok(brief.includes('Reggeli standup'));
+    assert.ok(brief.includes('Pi mentés ellenőrzés'));
   });
 });

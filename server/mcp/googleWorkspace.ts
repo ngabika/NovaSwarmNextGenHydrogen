@@ -487,7 +487,7 @@ export async function executeGoogleWorkspaceTool(
       u.searchParams.set('pageSize', String(pageSize));
       u.searchParams.set('supportsAllDrives', 'true');
       u.searchParams.set('includeItemsFromAllDrives', 'true');
-      u.searchParams.set('fields', 'files(id,name,mimeType,modifiedTime,webViewLink)');
+      u.searchParams.set('fields', 'files(id,name,description,mimeType,modifiedTime,webViewLink)');
       u.searchParams.set('orderBy', 'modifiedTime desc');
       u.searchParams.set('q', qExpr);
       return u;
@@ -515,6 +515,7 @@ export async function executeGoogleWorkspaceTool(
       files?: Array<{
         id?: string;
         name?: string;
+        description?: string;
         mimeType?: string;
         modifiedTime?: string;
         webViewLink?: string;
@@ -525,7 +526,7 @@ export async function executeGoogleWorkspaceTool(
     // Fallback: case-insensitive partial match across recent files when Drive's query returns empty
     if (rawQuery && files.length === 0) {
       const fallbackRes = await googleApiFetch(
-        buildUrl('trashed = false', 50).toString(),
+        buildUrl('trashed = false', 100).toString(),
         { method: 'GET' },
         mcpId,
         doFetch
@@ -534,7 +535,11 @@ export async function executeGoogleWorkspaceTool(
         const fbData = (await fallbackRes.json()) as typeof data;
         const needle = rawQuery.toLowerCase();
         files = (fbData.files || [])
-          .filter((f) => (f.name || '').toLowerCase().includes(needle))
+          .filter(
+            (f) =>
+              (f.name || '').toLowerCase().includes(needle) ||
+              (f.description || '').toLowerCase().includes(needle)
+          )
           .slice(0, maxResults);
       }
     }
@@ -543,7 +548,7 @@ export async function executeGoogleWorkspaceTool(
       return {
         ok: true,
         output: rawQuery
-          ? `Nincs Google Drive találat a(z) "${rawQuery}" keresésre.`
+          ? `Nincs Google Drive találat a(z) "${rawQuery}" keresésre (elsődleges keresés és az utolsó 100 fájl név/leírás szűrése sem adott találatot).`
           : 'Nincs elérhető Google Drive fájl.',
       };
     }

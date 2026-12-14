@@ -39,17 +39,24 @@ export function runLightDreamPhase(
     createdAt: string;
   }> = [];
 
-  for (const sig of signals) {
+  for (const sig of signals || []) {
+    if (!sig || typeof sig !== 'object' || typeof sig.content !== 'string') continue;
     combined.push({
       content: sig.content,
-      source: sig.source,
-      tags: sig.tags,
-      queryCount: sig.queryCount,
-      createdAt: sig.createdAt,
+      source: typeof sig.source === 'string' && sig.source ? sig.source : 'signal',
+      tags: Array.isArray(sig.tags)
+        ? sig.tags.filter((t): t is string => typeof t === 'string')
+        : [],
+      queryCount: typeof sig.queryCount === 'number' ? sig.queryCount : 1,
+      createdAt:
+        typeof sig.createdAt === 'string' && sig.createdAt
+          ? sig.createdAt
+          : new Date().toISOString(),
     });
   }
 
-  for (const excerpt of recentChatExcerpts) {
+  for (const excerpt of recentChatExcerpts || []) {
+    if (typeof excerpt !== 'string') continue;
     combined.push({
       content: excerpt,
       source: 'conversation_excerpt',
@@ -122,23 +129,41 @@ export function runDeepDreamPhase(
 ): MemoryEntry[] {
   const promoted: MemoryEntry[] = [];
   const state = getState();
-  const existingContents = new Set(state.memories.map((m) => m.content.toLowerCase().trim()));
+  const existingContents = new Set(
+    (state.memories || [])
+      .filter((m) => m && typeof m.content === 'string')
+      .map((m) => m.content.toLowerCase().trim())
+  );
 
-  for (const c of candidates) {
+  for (const c of candidates || []) {
+    if (!c || typeof c !== 'object' || typeof c.content !== 'string') continue;
     if (c.score < threshold) continue;
     if (existingContents.has(c.content.toLowerCase().trim())) continue;
 
-    const entry = addPersistentMemory({
-      content: c.content,
-      entity: c.source === 'conversation_excerpt' ? 'Beszélgetés Konszolidáció' : c.source,
-      tags: Array.from(new Set([...c.tags, 'dream'])),
-      links: ['Álmodási Ciklus', 'Rendszer Tudásbázis'],
-      importanceScore: c.score,
-      tier: c.score >= 0.72 ? 'hot' : 'warm',
-      vaultBaseDir,
-    });
-    promoted.push(entry);
-    existingContents.add(c.content.toLowerCase().trim());
+    try {
+      const safeTags = Array.isArray(c.tags)
+        ? c.tags.filter((t): t is string => typeof t === 'string')
+        : [];
+      const entry = addPersistentMemory({
+        content: c.content,
+        entity:
+          c.source === 'conversation_excerpt' ? 'Beszélgetés Konszolidáció' : c.source || 'dream',
+        tags: Array.from(new Set([...safeTags, 'dream'])),
+        links: ['Álmodási Ciklus', 'Rendszer Tudásbázis'],
+        importanceScore: c.score,
+        tier: c.score >= 0.72 ? 'hot' : 'warm',
+        vaultBaseDir,
+      });
+      promoted.push(entry);
+      existingContents.add(c.content.toLowerCase().trim());
+    } catch (err) {
+      appendAuditLog({
+        type: 'memory',
+        sourceAgentId: 'dreaming-engine',
+        sourceAgentName: 'Álmodó Motor',
+        message: `Hibás memória jelölt kihagyva a deep dream fázisban: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
   }
 
   return promoted;
@@ -263,20 +288,32 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     };
   }
 
-  // 1. Light Phase
-  const recentExcerpts = state.messages
-    .slice(-16)
-    .filter((m) => m.content.trim().length > 12)
-    .map((m) => `${m.senderName}: ${m.content.slice(0, 280)}`);
+  // 1. Light Phase (fault-tolerant)
+  let lightCandidates: DreamCandidate[] = [];
+  let promoted: MemoryEntry[] = [];
+  let decayStats = { decayed: 0, cooledToCold: 0, warmedToWarm: 0 };
+  try {
+    const recentExcerpts = (state.messages || [])
+      .slice(-16)
+      .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 12)
+      .map((m) => `${m.senderName || 'user'}: ${m.content.slice(0, 280)}`);
 
-  const lightCandidates = runLightDreamPhase(state.shortTermSignals, recentExcerpts);
+    lightCandidates = runLightDreamPhase(state.shortTermSignals || [], recentExcerpts);
 
-  // 2. Deep Phase
-  const promoted = runDeepDreamPhase(lightCandidates, 0.45, opts.vaultBaseDir);
+    // 2. Deep Phase
+    promoted = runDeepDreamPhase(lightCandidates, 0.45, opts.vaultBaseDir);
+
+    // Decay & Tiering
+    decayStats = runSalienceDecayAndTiering();
+  } catch (dreamErr) {
+    appendAuditLog({
+      type: 'memory',
+      sourceAgentId: 'dreaming-engine',
+      sourceAgentName: 'Álmodó Motor',
+      message: `Álmodási ciklus részleges hiba (a szerver fut tovább): ${dreamErr instanceof Error ? dreamErr.message : String(dreamErr)}`,
+    });
+  }
   const contradictionsResolved = promoted.filter((m) => Boolean(m.supersedesId)).length;
-
-  // Decay & Tiering
-  const decayStats = runSalienceDecayAndTiering();
 
   updateState((s) => {
     s.shortTermSignals = [];

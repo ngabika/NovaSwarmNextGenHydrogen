@@ -132,6 +132,30 @@ export function buildCurrentDateTimeContext(now: Date = new Date(), timeZone?: s
   return `Aktuális helyi dátum és idő: ${formatted} (időzóna: ${tz}, ISO: ${now.toISOString()}, év: ${year}). Emlékeztetőknél, naptáreseményeknél és "ma/holnap/jövő hét" kifejezéseknél MINDIG ebből a pontos időpontból számolj!`;
 }
 
+export function isSuspiciousOrTemplateResponse(text: string, previousText?: string): boolean {
+  const clean = String(text || '').trim();
+  if (!clean) return true;
+  if (clean.length < 4 && !/^(ok|igen|nem|kész|rendben|szia|helló|hello|hi)\b/i.test(clean)) {
+    return true;
+  }
+  const templatePatterns = [
+    /^lorem ipsum/i,
+    /^\[placeholder\]/i,
+    /^n\/a$/i,
+    /^error:\s*$/i,
+    /^sajnálom,\s*de nem tudok válaszolni\.?$/i,
+    /^as an ai language model/i,
+  ];
+  if (templatePatterns.some((re) => re.test(clean))) return true;
+  if (previousText) {
+    const prevClean = String(previousText).trim();
+    if (prevClean.length >= 24 && prevClean.toLowerCase() === clean.toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function buildDynamicAgentSystemPrompt(
   agent: Agent,
   isolationMode: SessionIsolationMode = 'main_host',
@@ -201,7 +225,8 @@ export function buildDynamicAgentSystemPrompt(
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
         : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
-    'Speciális kérésformátumok: (1) Sporttippek esetén adj pontos eredményeket elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel és alacsony kockázattal. (2) Reggeli összefoglaló esetén egyetlen rövid üzenetben add vissza: naptár, fontos emailek, időjárás, határidők.',
+    'Speciális kérésformátumok: (1) Sporttippek / Tippmix esetén használj élő webkeresést a valós aktuális meccsekhez, ne kérdezz vissza, és adj pontos eredményeket elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel és alacsony kockázattal. (2) Reggeli összefoglaló esetén egyetlen rövid üzenetben add vissza: naptár, fontos emailek, időjárás, határidők.',
+    'Koordinációs szabály: egyszerű, közvetlenül elvégezhető feladatokat (egyes eszköz-hívás, fájlkeresés, naptár/emlékeztető, LAN/WoL, rövid válasz) végezz el saját magad — NE delegáld feleslegesen al-ágensre.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
       : '',
@@ -607,9 +632,15 @@ export async function runAgentWithTools(params: {
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let retryCount = 0;
+  let qualityRetryUsed = false;
   let lastModel = params.agent.modelId;
   let lastProvider = params.agent.providerId;
   let hasUntrustedContext = runningPrompt.includes('[NEM MEGBÍZHATÓ KÜLSŐ TARTALOM]');
+
+  const stateMessages = getState().messages;
+  const previousAgentReply = [...stateMessages]
+    .reverse()
+    .find((m) => m.senderId === params.agent.id && m.content)?.content;
 
   for (let step = 0; step < maxSteps; step++) {
     const invokeReq = {
@@ -621,7 +652,7 @@ export async function runAgentWithTools(params: {
       preferredModel: params.agent.modelId,
       agentId: params.agent.id,
       images: step === 0 ? params.images : undefined,
-      bypassCache: toolTrace.length > 0 || Boolean(params.images?.length),
+      bypassCache: toolTrace.length > 0 || Boolean(params.images?.length) || qualityRetryUsed,
     };
 
     const res = params.onStreamDelta
@@ -640,6 +671,16 @@ export async function runAgentWithTools(params: {
       if (!finalText && /<tool_call>/i.test(res.text)) {
         finalText =
           'Hibás formátumú eszközhívást kaptam a modelltől, ezért elutasítottam. Kérlek, ismételd meg a kérést.';
+      }
+      if (
+        !res.queued &&
+        !qualityRetryUsed &&
+        step + 1 < maxSteps &&
+        isSuspiciousOrTemplateResponse(finalText, previousAgentReply)
+      ) {
+        qualityRetryUsed = true;
+        runningPrompt = `${runningPrompt}\n\n[Minőségi ellenőrzés]: Az előző válaszod üres, gyanúsan rövid, sablonos vagy ismételte a korábbi válaszodat. Adj új, érdemi, konkrét és rövid választ!`;
+        continue;
       }
       if (!res.queued) {
         const hasToolProof = toolTrace.some((t) => t.ok);
@@ -1760,6 +1801,58 @@ export function buildNightShiftMorningReport(runId?: string): NightShiftMorningR
     needsReview: run.needsReview || [],
     snapshotIdBefore: run.snapshotIdBefore,
   };
+}
+
+/** Concise single-message Morning Brief (07:00 Telegram summary: calendar + Kanban deadlines) */
+export function buildMorningBriefMessage(now: Date = new Date()): string {
+  const s = getState();
+  const tz = s.settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+  const dateLabel = new Intl.DateTimeFormat('hu-HU', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'long',
+  }).format(now);
+
+  const todayEvents = (s.calendarEvents || [])
+    .filter((ev) => {
+      if (!ev?.startAt) return false;
+      const ms = Date.parse(ev.startAt);
+      if (Number.isNaN(ms)) return false;
+      const evDay = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(ms));
+      return evDay === dayKey;
+    })
+    .slice(0, 5);
+
+  const openTasks = (s.kanban || [])
+    .filter((c) => c && c.status !== 'done')
+    .sort((a, b) => {
+      const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+      return (rank[a.priority || ''] ?? 4) - (rank[b.priority || ''] ?? 4);
+    })
+    .slice(0, 5);
+
+  const eventLines =
+    todayEvents.length > 0
+      ? todayEvents.map((ev) => `• ${ev.title} (${ev.startAt.slice(11, 16) || 'egész nap'})`)
+      : ['• Nincs mai naptáresemény'];
+
+  const taskLines =
+    openTasks.length > 0
+      ? openTasks.map((c) => `• [${c.priority}] ${c.title} (${c.status})`)
+      : ['• Nincs nyitott határidős feladat'];
+
+  return [
+    `🌅 Reggeli összefoglaló — ${dateLabel}`,
+    '',
+    'Naptár (ma):',
+    ...eventLines,
+    '',
+    'Kanban prioritások / határidők:',
+    ...taskLines,
+  ].join('\n');
 }
 
 /** B5: 1-Click Rollback for a specific Night Shift change */

@@ -107,27 +107,49 @@ export function writeObsidianNote(entry: MemoryEntry, vaultBaseDir = VAULT_DIR):
     fs.mkdirSync(folder, { recursive: true });
   }
 
-  const fileName = `${entry.createdAt.slice(0, 10)}-${sanitizeSlug(entry.id.slice(0, 8))}.md`;
+  const safeCreatedAt =
+    typeof entry.createdAt === 'string' && entry.createdAt
+      ? entry.createdAt
+      : new Date().toISOString();
+  const safeId = typeof entry.id === 'string' && entry.id ? entry.id : crypto.randomUUID();
+  const safeEntity = typeof entry.entity === 'string' && entry.entity ? entry.entity : 'general';
+  const safeContent = typeof entry.content === 'string' ? entry.content : '';
+  const safeTags = Array.isArray(entry.tags)
+    ? entry.tags.filter((t): t is string => typeof t === 'string')
+    : [];
+  const safeLinks = Array.isArray(entry.links)
+    ? entry.links.filter((l): l is string => typeof l === 'string')
+    : [];
+  const safeImportance =
+    typeof entry.importanceScore === 'number' && Number.isFinite(entry.importanceScore)
+      ? entry.importanceScore
+      : 0.6;
+  const safeSalience =
+    typeof entry.salience === 'number' && Number.isFinite(entry.salience)
+      ? entry.salience
+      : safeImportance;
+
+  const fileName = `${safeCreatedAt.slice(0, 10)}-${sanitizeSlug(safeId.slice(0, 8))}.md`;
   const fullPath = path.join(folder, fileName);
-  const tagLine = entry.tags.map((t) => (t.startsWith('#') ? t : `#${t}`)).join(' ');
-  const linkLines = entry.links.map((l) => `- [[${l}]]`).join('\n');
+  const tagLine = safeTags.map((t) => (t.startsWith('#') ? t : `#${t}`)).join(' ');
+  const linkLines = safeLinks.map((l) => `- [[${l}]]`).join('\n');
 
   const md = `---
-id: ${entry.id}
-entity: ${entry.entity}
+id: ${safeId}
+entity: ${safeEntity}
 tier: ${entry.tier ?? 'warm'}
-salience: ${(entry.salience ?? entry.importanceScore).toFixed(2)}
-created: ${entry.createdAt}
-importance: ${entry.importanceScore.toFixed(2)}
+salience: ${safeSalience.toFixed(2)}
+created: ${safeCreatedAt}
+importance: ${safeImportance.toFixed(2)}
 ---
 
-# ${entry.entity}
+# ${safeEntity}
 
 ${tagLine}
 
-${entry.content}
+${safeContent}
 
-${entry.links.length > 0 ? `## Kapcsolódó hivatkozások\n${linkLines}\n` : ''}`;
+${safeLinks.length > 0 ? `## Kapcsolódó hivatkozások\n${linkLines}\n` : ''}`;
 
   fs.writeFileSync(fullPath, md, 'utf8');
   return path.relative(process.cwd(), fullPath);
@@ -158,8 +180,12 @@ export function addPersistentMemory(params: {
   let supersedesId: string | undefined;
   const current = getState();
   const hasMarker = CONTRADICTION_MARKERS.test(params.content);
-  const candidates = current.memories.filter(
-    (m) => !m.supersededBy && m.entity.toLowerCase() === params.entity.toLowerCase()
+  const candidates = (current.memories || []).filter(
+    (m) =>
+      m &&
+      typeof m === 'object' &&
+      !m.supersededBy &&
+      String(m.entity || '').toLowerCase() === String(params.entity || '').toLowerCase()
   );
   for (const prev of candidates) {
     const sim = cosineSimilarity(embedding, prev.embedding || []);
@@ -248,7 +274,11 @@ export function searchMemories(
     .split(/\s+/)
     .filter((t) => t.length >= 2);
 
-  let pool = state.memories;
+  let pool = (state.memories || []).filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    if (typeof m.content !== 'string' && typeof m.entity !== 'string') return false;
+    return true;
+  });
   if (opts?.tier && opts.tier !== 'all') {
     pool = pool.filter((m) => (m.tier ?? 'warm') === opts.tier);
   }
@@ -259,8 +289,14 @@ export function searchMemories(
   if (pool.length === 0) return [];
 
   const scored = pool.map((m) => {
-    const vecSim = cosineSimilarity(qVec, m.embedding || []);
-    const hay = stripAccents(`${m.entity} ${m.content} ${m.tags.join(' ')}`.toLowerCase());
+    const safeEmbedding = Array.isArray(m.embedding) ? m.embedding : [];
+    const safeTags = Array.isArray(m.tags)
+      ? m.tags.filter((t): t is string => typeof t === 'string')
+      : [];
+    const safeEntity = typeof m.entity === 'string' ? m.entity : '';
+    const safeContent = typeof m.content === 'string' ? m.content : '';
+    const vecSim = cosineSimilarity(qVec, safeEmbedding);
+    const hay = stripAccents(`${safeEntity} ${safeContent} ${safeTags.join(' ')}`.toLowerCase());
     let lexHits = 0;
     for (const tok of qTokens) {
       if (hay.includes(tok)) lexHits += 1;
@@ -268,7 +304,11 @@ export function searchMemories(
     const exactPhraseBonus = qLower.length >= 3 && hay.includes(qLower) ? 1.5 : 0;
     const lexScore =
       qTokens.length > 0 ? lexHits / qTokens.length + exactPhraseBonus : exactPhraseBonus;
-    return { entry: m, vecSim, lexScore };
+    return {
+      entry: { ...m, entity: safeEntity, content: safeContent, tags: safeTags },
+      vecSim,
+      lexScore,
+    };
   });
 
   const byVec = [...scored].sort((a, b) => b.vecSim - a.vecSim);
@@ -392,9 +432,10 @@ export function runSalienceDecayAndTiering(): {
   let warmedToWarm = 0;
 
   updateState((s) => {
-    for (const m of s.memories) {
-      if (m.tier === 'shared') continue;
-      const lastMs = Date.parse(m.lastAccessedAt || m.createdAt);
+    for (const m of s.memories || []) {
+      if (!m || typeof m !== 'object' || m.tier === 'shared') continue;
+      const lastMs = Date.parse(m.lastAccessedAt || m.createdAt || '');
+      if (Number.isNaN(lastMs)) continue;
       const ageDays = Math.max(0, (nowMs - lastMs) / (1000 * 60 * 60 * 24));
       const currentSalience = m.salience ?? m.importanceScore ?? 0.7;
 
@@ -498,18 +539,26 @@ export function getMemoryGraphData(): {
     label?: string;
   }> = [];
 
-  for (const m of state.memories.slice(0, 40)) {
-    const entityId = `entity:${m.entity}`;
+  for (const m of (state.memories || []).slice(0, 40)) {
+    if (!m || typeof m !== 'object') continue;
+    const safeEntity = typeof m.entity === 'string' && m.entity ? m.entity : 'general';
+    const safeTags = Array.isArray(m.tags)
+      ? m.tags.filter((t): t is string => typeof t === 'string')
+      : [];
+    const safeLinks = Array.isArray(m.links)
+      ? m.links.filter((l): l is string => typeof l === 'string')
+      : [];
+    const entityId = `entity:${safeEntity}`;
     const prev = nodeMap.get(entityId);
     nodeMap.set(entityId, {
       id: entityId,
-      label: m.entity,
+      label: safeEntity,
       kind: 'entity',
       tier: m.tier ?? 'warm',
       weight: (prev?.weight ?? 0) + 1,
     });
 
-    for (const rawTag of m.tags.slice(0, 4)) {
+    for (const rawTag of safeTags.slice(0, 4)) {
       const tag = rawTag.replace(/^#/, '');
       if (tag === 'novaswarm') continue;
       const tagId = `tag:${tag}`;
@@ -527,7 +576,7 @@ export function getMemoryGraphData(): {
       }
     }
 
-    for (const link of m.links.slice(0, 4)) {
+    for (const link of safeLinks.slice(0, 4)) {
       const linkId = `link:${link}`;
       const prevLink = nodeMap.get(linkId);
       nodeMap.set(linkId, {
@@ -791,9 +840,12 @@ export function mmrFilterMemories<T extends MemoryEntry & { score: number }>(
       let maxSim = 0;
       for (const sel of selected) {
         const sim =
-          cand.embedding?.length && sel.embedding?.length
+          Array.isArray(cand.embedding) &&
+          cand.embedding.length &&
+          Array.isArray(sel.embedding) &&
+          sel.embedding.length
             ? cosineSimilarity(cand.embedding, sel.embedding)
-            : cand.content.toLowerCase() === sel.content.toLowerCase()
+            : String(cand.content || '').toLowerCase() === String(sel.content || '').toLowerCase()
               ? 1
               : 0;
         if (sim > maxSim) maxSim = sim;

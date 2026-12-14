@@ -558,6 +558,9 @@ test('F091, F092 & F094: Telegram topic routing, inline quick buttons, and Matri
 });
 
 test('F093, F095, F096 & F100: SMTP daily digest read-only gate, quiet hours vs emergency breakthrough, and digest flush', async () => {
+  updateState((s) => {
+    s.settings.emailCalendarWriteEnabled = false;
+  });
   updateDailyEmailDigestConfig({
     enabled: true,
     recipientEmail: 'op@local.lan',
