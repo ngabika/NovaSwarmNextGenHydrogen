@@ -34,6 +34,14 @@ import {
   normalizeRepoSlug,
   resolveConfiguredCiRepo,
 } from './budgetCiStatus';
+import {
+  fetchNewsHeadlines,
+  fetchUpcomingMatches,
+  formatForecastDays,
+  formatNewsHeadlines,
+  formatTippmixTicket,
+  normalizeNewsCategory,
+} from '../integrations/liveDataSuite';
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import {
   executeApiStudioRequest,
@@ -129,7 +137,7 @@ Elérhető eszközök:
 8. memory_search: {"query": "..."} — hibrid RRF keresés a tartós memóriában.
 9. memory_save: {"entity": "...", "content": "...", "tags": ["..."]} — új tartós memória mentése.
 10. offline_knowledge: {"query": "..."} — internet nélküli keresés a helyi RAG dokumentumokban, Vaultban és Linux man oldalakban.
-11. kanban_create: {"title": "...", "description": "...", "priority": "medium|high"} — új Kanban feladat felvétele.
+11. kanban_create: {"title": "...", "description": "...", "priority": "medium|high", "status": "opcionális: todo|in_progress|done"} — új Kanban feladat felvétele; ha a kérés mozgatást is tartalmaz, add meg a cél státuszt itt vagy hívd utána a kanban_move eszközt a kapott cardId-val, majd kanban_listtel igazold vissza!
 12. kanban_move: {"cardId": "...", "status": "todo|in_progress|done"} — Kanban kártya mozgatása. Ha nem tudod a cardId-t, előbb hívd a kanban_list eszközt!
 41. kanban_list: {"status": "opcionális: todo|in_progress|done"} — Kanban kártyák listázása használható cardId azonosítókkal.
 13. spawn_subagent: {"name": "...", "role": "...", "systemPrompt": "..."} — új al-ágens létrehozása a csapatban.
@@ -146,7 +154,7 @@ Elérhető eszközök:
 24. deep_research: {"query": "..."} — többforrásos mélykutatás és hivatkozott jelentés készítése.
 25. http_request: {"method": "GET|POST|PUT", "url": "https://...", "body": "..."} — élő REST/API kérés végrehajtása.
 26. db_query: {"engine": "sqlite|postgres", "target": "...", "sql": "SELECT ..."} — írásvédett SQL adatbázis lekérdezés.
-27. weather: {"location": "Budapest"} — valós idejű Open-Meteo időjárás és napi előrejelzés.
+27. weather: {"location": "Budapest"} — valós idejű Open-Meteo időjárás és ma/holnap/holnapután előrejelzés (min/max, állapot, dátummal). Újpest = Budapest IV. kerület. Mai adatot SOHA ne adj vissza jövőbeli dátummal; hiányzó napot jelezd őszintén!
 28. wake_on_lan: {"mac": "AA:BB:CC:DD:EE:FF", "broadcastIp": "255.255.255.255"} — hálózati gép távoli ébresztése UDP Magic Packettel.
 29. regex_cron_tool: {"pattern": "...", "sampleText": "...", "naturalCronText": "..."} — Regex kiértékelő és Cron generátor.
 30. qr_generate: {"text": "https://..."} — offline SVG QR-kód generálása az erőforrástárba.
@@ -167,6 +175,8 @@ Elérhető eszközök:
 46. audit_log_recent: {"limit": 10} — az audit log valós utolsó bejegyzései, titkok redaktálva. Audit-kérdésnél MINDIG ezt hívd!
 47. automations_list: {} — a NovaSwarm saját automatizmusai/ütemezései (nem systemd timerek).
 48. plugins_status: {} — plugin/modul állapot őszinte magyarázattal.
+49. news_headlines: {"category": "altalanos|technologia|gazdasag|sport"} — friss hírek RSS-forrásból dátummal és forrásmegjelöléssel. Hírkérésnél MINDIG ezt hívd, ne állítsd forrás nélkül, hogy nincs valós adat!
+50. tippmix_ticket: {"stakeFt": 500, "minEvents": 10} — Tippmix-szelvény jövőbeli valós meccsekre pontos eredmény tippekkel, elemzés nélkül, sportág/bajnokság szerint. Tippmix/sporttipp kérésnél MINDIG ezt hívd; múltbeli eredmény nem tipp, kitalált párosítás tilos, kevés meccsnél részleges szelvényt ad őszinte jelzéssel.
 Ha már minden adat megvan a válaszadáshoz, válaszolj normál szöveggel (<tool_call> nélkül).`;
 
 export function buildDynamicToolsInstruction(): string {
@@ -309,6 +319,35 @@ export function parseAllToolCallsFromResponse(text: string): ParsedToolCall[] {
 function isMcpAllowedForAgent(agent: Agent, mcpId: string): boolean {
   if (!agent.allowedMcpIds || agent.allowedMcpIds.length === 0) return true;
   return agent.allowedMcpIds.includes(mcpId);
+}
+
+/** Kanban státusz normalizálás: angol és magyar alakok elfogadása. */
+export function normalizeKanbanStatus(raw: unknown): KanbanStatus | null {
+  const q = String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, '_');
+  if (['todo', 'teendo', 'varakozik', 'backlog'].includes(q)) return 'todo';
+  if (['in_progress', 'inprogress', 'folyamatban', 'folyamat', 'doing', 'munka_alatt'].includes(q))
+    return 'in_progress';
+  if (['done', 'kesz', 'befejezett', 'befejezve', 'completed', 'complete'].includes(q))
+    return 'done';
+  return null;
+}
+
+function renderKanbanBoard(cards: KanbanCard[]): string {
+  const columns: KanbanStatus[] = ['todo', 'in_progress', 'done'];
+  return columns
+    .map((status) => {
+      const inColumn = cards.filter((c) => c.status === status);
+      const rows = inColumn
+        .map((c) => `  - cardId: ${c.id} | prioritás: ${c.priority} | cím: ${c.title}`)
+        .join('\n');
+      return `${status} (${inColumn.length}):${rows ? `\n${rows}` : ' — üres'}`;
+    })
+    .join('\n');
 }
 
 export async function executeAgentTool(params: {
@@ -719,11 +758,18 @@ export async function executeAgentTool(params: {
       const title = String(args.title || '').trim();
       if (!title) throw new Error('Kanban cím hiányzik.');
       const now = new Date().toISOString();
+      const requestedStatus =
+        args.status !== undefined ? normalizeKanbanStatus(args.status) : 'todo';
+      if (!requestedStatus) {
+        throw new Error(
+          `Érvénytelen Kanban státusz: "${String(args.status)}". Használható: todo|in_progress|done.`
+        );
+      }
       const card: KanbanCard = {
         id: `card-${crypto.randomUUID().slice(0, 8)}`,
         title,
         description: String(args.description || ''),
-        status: 'todo',
+        status: requestedStatus,
         assignedAgentId: agent.id,
         priority: (args.priority as KanbanCard['priority']) || 'medium',
         subtasks: [],
@@ -743,28 +789,35 @@ export async function executeAgentTool(params: {
       return {
         step: {
           tool: 'kanban_create',
-          args: { title },
+          args: { title, cardId: card.id, status: card.status },
           ok: true,
           sandboxed: isSandboxed,
           outputPreview: card.id,
         },
-        observation: `Kanban kártya létrehozva — cardId: ${card.id} | cím: ${card.title} | státusz: ${card.status}`,
+        observation: `Kanban kártya létrehozva — cardId: ${card.id} | cím: ${card.title} | státusz: ${card.status} (visszaigazolva: ${
+          getState().kanban.find((c) => c.id === card.id)?.status || 'ismeretlen'
+        })`,
       };
     }
 
     if (toolName === 'kanban_list') {
+      // Mindig friss állapotból, oszloponként: mozgatás után azonnal az
+      // aktuális oszlopban kell szerepelnie a kártyának.
       const statusFilter =
-        typeof args.status === 'string' && args.status.trim() ? args.status.trim() : '';
-      const cards = getState().kanban.filter((c) => !statusFilter || c.status === statusFilter);
+        typeof args.status === 'string' && args.status.trim()
+          ? normalizeKanbanStatus(args.status)
+          : null;
+      if (typeof args.status === 'string' && args.status.trim() && !statusFilter) {
+        throw new Error(
+          `Érvénytelen Kanban státusz szűrő: "${args.status}". Használható: todo|in_progress|done.`
+        );
+      }
+      const allCards = getState().kanban;
+      const cards = allCards.filter((c) => !statusFilter || c.status === statusFilter);
       const rendered =
-        cards.length > 0
-          ? cards
-              .map(
-                (c) =>
-                  `- cardId: ${c.id} | státusz: ${c.status} | prioritás: ${c.priority} | cím: ${c.title}`
-              )
-              .join('\n')
-          : 'Nincs Kanban kártya a megadott szűrővel.';
+        allCards.length > 0
+          ? renderKanbanBoard(statusFilter ? cards : allCards)
+          : 'Nincs Kanban kártya.';
       return {
         step: {
           tool: 'kanban_list',
@@ -779,7 +832,12 @@ export async function executeAgentTool(params: {
 
     if (toolName === 'kanban_move') {
       const rawRef = String(args.cardId || args.id || args.title || '').trim();
-      const status = (args.status as KanbanStatus) || 'in_progress';
+      const status = normalizeKanbanStatus(args.status) || 'in_progress';
+      if (args.status !== undefined && !normalizeKanbanStatus(args.status)) {
+        throw new Error(
+          `Érvénytelen Kanban státusz: "${String(args.status)}". Használható: todo|in_progress|done.`
+        );
+      }
       let matchedId = '';
       let matchedTitle = '';
       updateState((s) => {
@@ -819,7 +877,9 @@ export async function executeAgentTool(params: {
           sandboxed: isSandboxed,
           outputPreview: `${matchedId} -> ${status}`,
         },
-        observation: `Kanban kártya mozgatva: ${matchedId} (${matchedTitle}) -> ${status}`,
+        observation: `Kanban kártya mozgatva: ${matchedId} (${matchedTitle}) -> ${status} (lista visszaigazolás: ${
+          getState().kanban.find((c) => c.id === matchedId)?.status || 'ismeretlen'
+        })`,
       };
     }
 
@@ -1250,8 +1310,14 @@ export async function executeAgentTool(params: {
           outputPreview: w.ok ? `${w.temperatureC}°C ${w.condition}` : w.error || 'hiba',
         },
         observation: w.ok
-          ? `${w.location}: ${w.temperatureC}°C, ${w.condition}, szél ${w.windKmh} km/h (napi min/max: ${w.dailyMinC}°C / ${w.dailyMaxC}°C)`
-          : `Időjárás hiba: ${w.error}`,
+          ? [
+              `${w.location}: ${w.temperatureC}°C, ${w.condition}, szél ${w.windKmh} km/h (forrás: ${w.source || 'ismeretlen'})`,
+              w.forecast ? `Előrejelzés:\n${formatForecastDays(w.forecast)}` : '',
+              w.forecastNote || '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : `Időjárás hiba: ${w.error} — előrejelzés nem érhető el, adatot nem találok ki.`,
       };
     }
 
@@ -1878,6 +1944,90 @@ export async function executeAgentTool(params: {
           outputPreview: summary.split(':')[1]?.trim().slice(0, 80) || 'plugin állapot',
         },
         observation: summary,
+      };
+    }
+
+    if (toolName === 'news_headlines') {
+      if (!agent.webSearchEnabled)
+        throw new Error('Az ágens számára az internetes keresés le van tiltva.');
+      const category = normalizeNewsCategory(args.category || args.query);
+      const result = await fetchNewsHeadlines(category);
+      if (result.ok) {
+        return {
+          step: {
+            tool: 'news_headlines',
+            args: { category },
+            ok: true,
+            sandboxed: isSandboxed,
+            outputPreview: `${result.headlines.length} hír (${category})`,
+          },
+          observation: tagUntrustedContent(
+            `news:${category}`,
+            `Friss hírek (${category}, RSS-forrásból):\n${formatNewsHeadlines(result)}`
+          ),
+        };
+      }
+      // RSS hiba/timeout: web_search tartalék, részleges eredménnyel is.
+      const queryByCategory: Record<string, string> = {
+        altalanos: 'friss hírek Magyarország ma',
+        technologia: 'friss technológia hírek ma',
+        gazdasag: 'friss gazdaság hírek Magyarország ma',
+        sport: 'friss sport hírek ma',
+      };
+      const searchRes = await performWebSearch(queryByCategory[category], 6);
+      const obs =
+        searchRes.results.length > 0
+          ? `Hír RSS nem érhető el (${result.error}); web_search részleges eredmény (${searchRes.provider}):\n${searchRes.results
+              .map((r, i) => `${i + 1}. ${r.title}\n   URL: ${r.url}\n   ${r.snippet}`)
+              .join('\n')}`
+          : `Hírek nem érhetők el: ${result.error}; web_search sem adott találatot (${searchRes.error || 'nincs találat'}). Hírt nem találok ki.`;
+      return {
+        step: {
+          tool: 'news_headlines',
+          args: { category },
+          ok: searchRes.results.length > 0,
+          sandboxed: isSandboxed,
+          outputPreview: `${searchRes.results.length} webes találat (RSS hiba után)`,
+        },
+        observation: tagUntrustedContent(`news:${category}`, obs),
+      };
+    }
+
+    if (toolName === 'tippmix_ticket') {
+      if (!agent.webSearchEnabled)
+        throw new Error('Az ágens számára az internetes keresés le van tiltva.');
+      const stakeFt = typeof args.stakeFt === 'number' && args.stakeFt > 0 ? args.stakeFt : 500;
+      const minEvents =
+        typeof args.minEvents === 'number' && args.minEvents > 0
+          ? Math.min(20, Math.floor(args.minEvents))
+          : 10;
+      const result = await fetchUpcomingMatches();
+      if (!result.ok) {
+        return {
+          step: {
+            tool: 'tippmix_ticket',
+            args: { stakeFt, minEvents },
+            ok: false,
+            sandboxed: isSandboxed,
+            outputPreview: 'nincs valós meccsadat',
+          },
+          observation: `Tippmix szelvény nem készíthető: ${result.error}. Kitalált párosítást nem adok meg; próbáld újra később.`,
+        };
+      }
+      const ticket = formatTippmixTicket(result.matches, {
+        stakeFt,
+        minEvents,
+        partialError: result.partialError,
+      });
+      return {
+        step: {
+          tool: 'tippmix_ticket',
+          args: { stakeFt, minEvents },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${Math.min(result.matches.length, Math.max(minEvents, 12))} esemény valós meccsekből`,
+        },
+        observation: tagUntrustedContent('tippmix:matches', ticket),
       };
     }
 

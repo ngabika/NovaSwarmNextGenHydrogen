@@ -684,9 +684,15 @@ export async function processTelegramInput(
   if (text === '/idojaras' || text.startsWith('/idojaras ')) {
     const loc = text.replace(/^\/idojaras\s*/i, '').trim() || undefined;
     const w = await fetchOpenMeteoWeather(loc);
-    return w.ok
-      ? `Időjárás (${w.location}): ${w.temperatureC}°C · ${w.condition} · Szél: ${w.windKmh} km/h (Min/Max: ${w.dailyMinC}°C / ${w.dailyMaxC}°C)`
-      : `Időjárás lekérdezés hiba: ${w.error}`;
+    if (!w.ok) return `Időjárás lekérdezés hiba: ${w.error}`;
+    const forecastLines = (w.forecast || [])
+      .map((f) =>
+        f.available
+          ? `${f.label} (${f.date}): ${f.minC ?? '?'}–${f.maxC ?? '?'}°C${f.condition ? `, ${f.condition}` : ''}`
+          : `${f.label} (${f.date}): előrejelzés nem érhető el`
+      )
+      .join('\n');
+    return `Időjárás (${w.location}): ${w.temperatureC}°C · ${w.condition} · Szél: ${w.windKmh} km/h${forecastLines ? `\n${forecastLines}` : ''}`;
   }
 
   /** B1: Autonomous Mission via /mission <goal> */

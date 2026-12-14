@@ -35,6 +35,12 @@ import { appendAuditLog, getState, updateState } from '../state/store';
 import { runUptimeChecks } from '../system/ops';
 import { sendTelegramMessage } from '../telegram/bot';
 import { cleanHtmlToMarkdown, performWebSearch } from '../web/searchAndBrowser';
+import {
+  budapestTodayIso,
+  validateForecastDays,
+  type ForecastDayEntry,
+  type ForecastDaySlot,
+} from '../integrations/liveDataSuite';
 
 const HU_DISTRICT_ALIASES: Record<
   string,
@@ -123,10 +129,7 @@ function wmoWeatherCodeToHu(code: number): string {
 }
 
 /** Ú59: Zero-key Live Weather (Open-Meteo + HU district aliases + wttr.in fallback) */
-export async function fetchOpenMeteoWeather(
-  location?: string,
-  fetchImpl: typeof fetch = fetch
-): Promise<{
+export interface WeatherResult {
   ok: boolean;
   location: string;
   temperatureC?: number;
@@ -135,9 +138,18 @@ export async function fetchOpenMeteoWeather(
   condition?: string;
   dailyMinC?: number;
   dailyMaxC?: number;
+  /** Ma/holnap/holnapután dátumvalidált előrejelzés; hiányzó nap available=false. */
+  forecast?: ForecastDaySlot[];
+  /** Őszinte jelzés, ha valamelyik napra nincs előrejelzés. */
+  forecastNote?: string;
   source?: 'open-meteo' | 'wttr.in';
   error?: string;
-}> {
+}
+
+export async function fetchOpenMeteoWeather(
+  location?: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<WeatherResult> {
   const city = (location || getState().settings.weatherLocation || 'Budapest').trim();
   const normalizedKey = normalizeWeatherPlaceKey(city);
   const alias = HU_DISTRICT_ALIASES[normalizedKey] || HU_DISTRICT_ALIASES[city.toLowerCase()];
@@ -172,6 +184,58 @@ export async function fetchOpenMeteoWeather(
     );
   };
 
+  /** Alternatív forrás (wttr.in): aktuális adat + 3 napos előrejelzés dátummal. */
+  const tryWttr = async (): Promise<WeatherResult> => {
+    const wttrQuery = alias ? `${city}, Budapest` : city;
+    const wttrRes = await fetchImpl(`https://wttr.in/${encodeURIComponent(wttrQuery)}?format=j1`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!wttrRes.ok) throw new Error(`wttr.in HTTP ${wttrRes.status}`);
+    const data = (await wttrRes.json()) as {
+      current_condition?: Array<{
+        temp_C?: string;
+        windspeedKmph?: string;
+        weatherDesc?: Array<{ value?: string }>;
+        localObsDateTime?: string;
+      }>;
+      weather?: Array<{
+        date?: string;
+        mintempC?: string;
+        maxtempC?: string;
+        hourly?: Array<{ weatherDesc?: Array<{ value?: string }> }>;
+      }>;
+      nearest_area?: Array<{ areaName?: Array<{ value?: string }> }>;
+    };
+    const cur = data.current_condition?.[0];
+    if (!cur) throw new Error('wttr.in üres válasz');
+    const entries: ForecastDayEntry[] = (data.weather || [])
+      .filter((d) => typeof d.date === 'string' && d.date.length === 10)
+      .map((d) => ({
+        date: d.date as string,
+        minC: d.mintempC !== undefined ? Number(d.mintempC) : undefined,
+        maxC: d.maxtempC !== undefined ? Number(d.maxtempC) : undefined,
+        condition: d.hourly?.[4]?.weatherDesc?.[0]?.value || d.hourly?.[0]?.weatherDesc?.[0]?.value,
+      }));
+    const todayIso = cur.localObsDateTime?.slice(0, 10) || budapestTodayIso();
+    const forecast = validateForecastDays(entries, todayIso);
+    const todaySlot = forecast[0];
+    const areaName = alias?.label || data.nearest_area?.[0]?.areaName?.[0]?.value || city;
+    return {
+      ok: true,
+      location: areaName,
+      temperatureC: cur.temp_C !== undefined ? Number(cur.temp_C) : undefined,
+      windKmh: cur.windspeedKmph !== undefined ? Number(cur.windspeedKmph) : undefined,
+      condition: cur.weatherDesc?.[0]?.value || 'Ismeretlen',
+      dailyMinC: todaySlot?.available ? todaySlot.minC : undefined,
+      dailyMaxC: todaySlot?.available ? todaySlot.maxC : undefined,
+      forecast,
+      forecastNote: forecast.every((f) => f.available)
+        ? undefined
+        : 'Egyes napokra az alternatív forrás sem adott előrejelzést.',
+      source: 'wttr.in',
+    };
+  };
+
   let lastErr = '';
   try {
     if (!resolvedPlace) {
@@ -185,15 +249,61 @@ export async function fetchOpenMeteoWeather(
     }
 
     const wRes = await fetchImpl(
-      `https://api.open-meteo.com/v1/forecast?latitude=${resolvedPlace.latitude}&longitude=${resolvedPlace.longitude}&current=temperature_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`,
+      `https://api.open-meteo.com/v1/forecast?latitude=${resolvedPlace.latitude}&longitude=${resolvedPlace.longitude}&current=temperature_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`,
       { signal: AbortSignal.timeout(5000) }
     );
     if (!wRes.ok) throw new Error(`Forecast HTTP ${wRes.status}`);
     const w = (await wRes.json()) as {
-      current?: { temperature_2m?: number; wind_speed_10m?: number; weather_code?: number };
-      daily?: { temperature_2m_min?: number[]; temperature_2m_max?: number[] };
+      current?: {
+        time?: string;
+        temperature_2m?: number;
+        wind_speed_10m?: number;
+        weather_code?: number;
+      };
+      daily?: {
+        time?: string[];
+        weather_code?: number[];
+        temperature_2m_min?: number[];
+        temperature_2m_max?: number[];
+      };
     };
     const code = w.current?.weather_code ?? 0;
+    const entries: ForecastDayEntry[] = (w.daily?.time || []).map((date, i) => ({
+      date,
+      minC: w.daily?.temperature_2m_min?.[i],
+      maxC: w.daily?.temperature_2m_max?.[i],
+      condition:
+        w.daily?.weather_code?.[i] !== undefined
+          ? wmoWeatherCodeToHu(w.daily.weather_code[i])
+          : undefined,
+    }));
+    // A "ma" horgonya a forrás saját aktuális ideje; dátumeltérésnél a
+    // validálás nem címkézi át az adatot másik napra.
+    const todayIso = w.current?.time?.slice(0, 10) || budapestTodayIso();
+    let forecast = validateForecastDays(entries, todayIso);
+    let forecastNote: string | undefined;
+
+    if (!forecast.every((f) => f.available)) {
+      // Elsődleges forrás nem ad teljes előrejelzést: alternatív forrás.
+      try {
+        const alt = await tryWttr();
+        if (alt.forecast) {
+          forecast = forecast.map((slot) =>
+            slot.available
+              ? slot
+              : alt.forecast?.find((a) => a.date === slot.date && a.available) || slot
+          );
+        }
+      } catch {
+        // marad az elsődleges részleges előrejelzés, őszinte jelzéssel
+      }
+      if (!forecast.every((f) => f.available)) {
+        forecastNote =
+          'Egyes napokra egyik forrás sem adott előrejelzést; mai adatot nem adok vissza jövőbeli dátummal.';
+      }
+    }
+
+    const todaySlot = forecast[0];
     return {
       ok: true,
       location: `${resolvedPlace.name}${resolvedPlace.country ? `, ${resolvedPlace.country}` : ''}`,
@@ -201,8 +311,10 @@ export async function fetchOpenMeteoWeather(
       windKmh: w.current?.wind_speed_10m,
       weatherCode: code,
       condition: wmoWeatherCodeToHu(code),
-      dailyMinC: w.daily?.temperature_2m_min?.[0],
-      dailyMaxC: w.daily?.temperature_2m_max?.[0],
+      dailyMinC: todaySlot?.available ? todaySlot.minC : undefined,
+      dailyMaxC: todaySlot?.available ? todaySlot.maxC : undefined,
+      forecast,
+      forecastNote,
       source: 'open-meteo',
     };
   } catch (err) {
@@ -211,34 +323,7 @@ export async function fetchOpenMeteoWeather(
 
   // Fallback source: wttr.in JSON API
   try {
-    const wttrQuery = alias ? `${city}, Budapest` : city;
-    const wttrRes = await fetchImpl(`https://wttr.in/${encodeURIComponent(wttrQuery)}?format=j1`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!wttrRes.ok) throw new Error(`wttr.in HTTP ${wttrRes.status}`);
-    const data = (await wttrRes.json()) as {
-      current_condition?: Array<{
-        temp_C?: string;
-        windspeedKmph?: string;
-        weatherDesc?: Array<{ value?: string }>;
-      }>;
-      weather?: Array<{ mintempC?: string; maxtempC?: string }>;
-      nearest_area?: Array<{ areaName?: Array<{ value?: string }> }>;
-    };
-    const cur = data.current_condition?.[0];
-    if (!cur) throw new Error('wttr.in üres válasz');
-    const day = data.weather?.[0];
-    const areaName = alias?.label || data.nearest_area?.[0]?.areaName?.[0]?.value || city;
-    return {
-      ok: true,
-      location: areaName,
-      temperatureC: cur.temp_C !== undefined ? Number(cur.temp_C) : undefined,
-      windKmh: cur.windspeedKmph !== undefined ? Number(cur.windspeedKmph) : undefined,
-      condition: cur.weatherDesc?.[0]?.value || 'Ismeretlen',
-      dailyMinC: day?.mintempC !== undefined ? Number(day.mintempC) : undefined,
-      dailyMaxC: day?.maxtempC !== undefined ? Number(day.maxtempC) : undefined,
-      source: 'wttr.in',
-    };
+    return await tryWttr();
   } catch (fallbackErr) {
     const fbMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
     return {

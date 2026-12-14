@@ -254,7 +254,7 @@ export function shouldSkipCoordinatorDelegation(content: string): boolean {
     .toLowerCase();
   if (!q) return true;
   const directToolRe =
-    /(?<![\p{L}\p{N}])(költségkeret|koltsegkeret|napi\s+költés|budget|reggeli|összefoglal|osszfoglalo|7:00|07:00|morning\s+brief|telegram|ütemez|utemez|tippmix|sporttipp|hogyan\s+kérem|hogyan\s+kerem|preferencia|formátum|formatum|memória|memoria|emlékszel|emlekszel|időjárás|idojaras|weather|hőmérséklet|homerseklet|újpest|ujpest|emlékeztető|emlekezteto|reminder|naptár|naptar|calendar|email|e-mail|gmail|levél|level|inbox|drive|github|workflow|actions|commit|kanban|kártya|kartya|cardid|mozgasd|wake[\s-]?on[\s-]?lan|fordít|fordits|audit\s+log|auditlog|automatizmus|plugin|marketplace|nyújtás|nyujtas|pi\s+állapot|rendszerállapot|system\s+status)|(?<![\p{L}\p{N}])(keret|spend|limit|cv|ci|wol|lan)(?![\p{L}\p{N}])/iu;
+    /(?<![\p{L}\p{N}])(költségkeret|koltsegkeret|napi\s+költés|budget|reggeli|összefoglal|osszfoglalo|7:00|07:00|morning\s+brief|telegram|ütemez|utemez|tippmix|sporttipp|hogyan\s+kérem|hogyan\s+kerem|preferencia|formátum|formatum|memória|memoria|emlékszel|emlekszel|időjárás|idojaras|weather|hőmérséklet|homerseklet|újpest|ujpest|emlékeztető|emlekezteto|reminder|naptár|naptar|calendar|email|e-mail|gmail|levél|level|inbox|drive|github|workflow|actions|commit|kanban|kártya|kartya|cardid|mozgasd|hírek|hirek|news|szelvény|szelveny|wake[\s-]?on[\s-]?lan|fordít|fordits|audit\s+log|auditlog|automatizmus|plugin|marketplace|nyújtás|nyujtas|pi\s+állapot|rendszerállapot|system\s+status)|(?<![\p{L}\p{N}])(keret|spend|limit|cv|ci|wol|lan)(?![\p{L}\p{N}])/iu;
   if (directToolRe.test(q)) return true;
   // Also skip delegating short, simple non-architectural messages
   const complexAnalysisRe =
@@ -332,7 +332,7 @@ export function buildDynamicAgentSystemPrompt(
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
         : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
-    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás, nyeremény vagy múltbeli eredmény tippként! Mindig élő web_search / sport API adatból dolgozz, de KERÜLD a timeoutot (max 1–2 gyors web_search hívás); ha nincs megbízható valós meccsadat időben, jelezd őszintén vagy adj csak igazolt részleges szelvényt. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza (pl. tét, min. eseményszám, stílus), NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt, és csak annak friss USD számait használd (mai költés, keret, hátralévő); eurós értéket vagy régi költést SOHA ne találj ki, párhuzamos kérdésben sem — minden részhez eszközadat kell. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt repó megadása nélkül (mindig a konfigurált otaRepoSlug az irányadó, másik repót soha ne találgass); a válaszban add meg a commit rövid hashét és a futás időpontját, és ha a legújabb commitra még nincs futás, azt jelezd őszintén. TILOS kitalált commit hash vagy futás — ha a GitHub API nem érhető el, jelezd őszintén a konfigurált repóval! (6) PROFILHŰSÉG: LinkedIn poszt és reggeli összefoglaló kizárólag a valós profilból/memóriából és élő eszközadatokból készüljön — TILOS kitalált munkahely, tapasztalat, esemény vagy email (7) MINTA: minta/példa kérésre a válasz ELEJÉN szerepeljen: „Minta — kitalált adatokkal". (8) ÉRZÉKENY AZONOSÍTÓK: kötvény-, számla- és ügyfélazonosítót összefoglalóban alapból maszkolva/kihagyva adj meg, csak kifejezett kérésre mutasd teljesen!',
+    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: MINDIG a tippmix_ticket eszközt hívd (jövőbeli valós meccsek, pontos eredmények elemzés nélkül, sportág/bajnokság szerint, 500 Ft, min. 10 esemény); a kapott szelvényt add vissza változtatás nélkül. TILOS kitalált meccs, párosítás, odds/nyeremény vagy múltbeli eredmény tippként; kevés meccsnél a részleges szelvény őszinte jelzését is add vissza. (1b) Hírek: MINDIG a news_headlines eszközt hívd (kategória: altalanos/technologia/gazdasag/sport), dátummal és forrásmegjelöléssel add vissza; forrás nélkül ne állítsd, hogy nincs valós adat. (1c) Időjárás: a weather eszköz ma/holnap/holnapután előrejelzését dátummal add vissza; mai adatot SOHA ne címkézz jövőbeli dátummal, hiányzó napot jelezz őszintén. Újpest = Budapest IV. kerület. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza (pl. tét, min. eseményszám, stílus), NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt, és csak annak friss USD számait használd (mai költés, keret, hátralévő); eurós értéket vagy régi költést SOHA ne találj ki, párhuzamos kérdésben sem — minden részhez eszközadat kell. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt repó megadása nélkül (mindig a konfigurált otaRepoSlug az irányadó, másik repót soha ne találgass); a válaszban add meg a commit rövid hashét és a futás időpontját, és ha a legújabb commitra még nincs futás, azt jelezd őszintén. TILOS kitalált commit hash vagy futás — ha a GitHub API nem érhető el, jelezd őszintén a konfigurált repóval! (6) PROFILHŰSÉG: LinkedIn poszt és reggeli összefoglaló kizárólag a valós profilból/memóriából és élő eszközadatokból készüljön — TILOS kitalált munkahely, tapasztalat, esemény vagy email (7) MINTA: minta/példa kérésre a válasz ELEJÉN szerepeljen: „Minta — kitalált adatokkal". (8) ÉRZÉKENY AZONOSÍTÓK: kötvény-, számla- és ügyfélazonosítót összefoglalóban alapból maszkolva/kihagyva adj meg, csak kifejezett kérésre mutasd teljesen!',
     'Koordinációs szabály: egyszerű, közvetlenül elvégezhető feladatokat (egyes eszköz-hívás, fájlkeresés, naptár/emlékeztető, LAN/WoL, rövid válasz) végezz el saját magad — NE delegáld feleslegesen al-ágensre.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
@@ -878,17 +878,45 @@ export async function runAgentWithTools(params: {
     }
 
     const stepStartedWithUntrusted = hasUntrustedContext;
-    const outcomes = await Promise.all(
-      calls.map((c) =>
-        executeAgentTool({
-          agent: params.agent,
-          toolName: c.name,
-          args: c.args,
-          isolationMode: params.isolationMode,
-          hasUntrustedContext: stepStartedWithUntrusted,
-        })
-      )
-    );
+    // Függő láncok (pl. kanban_create -> kanban_move -> kanban_list) sorban
+    // futnak, hogy minden lépés az előző friss állapotát lássa; független
+    // hívások továbbra is párhuzamosak.
+    const dependentTools = new Set([
+      'kanban_create',
+      'kanban_move',
+      'kanban_list',
+      'memory_save',
+      'schedule_reminder',
+    ]);
+    const runCall = (c: (typeof calls)[number], argsOverride?: Record<string, unknown>) =>
+      executeAgentTool({
+        agent: params.agent,
+        toolName: c.name,
+        args: argsOverride || c.args,
+        isolationMode: params.isolationMode,
+        hasUntrustedContext: stepStartedWithUntrusted,
+      });
+    let outcomes: Awaited<ReturnType<typeof executeAgentTool>>[];
+    if (calls.some((c) => dependentTools.has(c.name))) {
+      outcomes = [];
+      let lastCreatedCardId = '';
+      for (const c of calls) {
+        let args = c.args;
+        if (c.name === 'kanban_move' && lastCreatedCardId) {
+          const ref = String(args.cardId || args.id || '').trim();
+          const isPlaceholder = !ref || /^(cardid|card_id|last|\$last|\{\{.*\}\}|<.*>)$/i.test(ref);
+          if (isPlaceholder) args = { ...args, cardId: lastCreatedCardId };
+        }
+        const outcome = await runCall(c, args);
+        if (c.name === 'kanban_create' && outcome.step.ok) {
+          const createdId = String((outcome.step.args as Record<string, unknown>)?.cardId || '');
+          if (createdId) lastCreatedCardId = createdId;
+        }
+        outcomes.push(outcome);
+      }
+    } else {
+      outcomes = await Promise.all(calls.map((c) => runCall(c)));
+    }
 
     const obsBlocks: string[] = [];
     let anyFailed = false;
@@ -937,6 +965,26 @@ export async function runAgentWithTools(params: {
       }
     }
 
+    /** Kanban többlépéses lánc: létrehozás után a kért mozgatás/listázás is fusson le. */
+    let chainHint = '';
+    {
+      const doneTools = new Set(toolTrace.filter((t) => t.ok).map((t) => t.tool));
+      const promptLower = params.prompt.toLowerCase();
+      const wantsMove = /mozgat|mozgasd|in_progress|folyamatban|kész|kesz|done/.test(promptLower);
+      const wantsList = /listáz|listaz|lista|mutasd/.test(promptLower);
+      if (doneTools.has('kanban_create') && wantsMove && !doneTools.has('kanban_move')) {
+        chainHint +=
+          '\n\n[Kanban lánc]: A kártya létrejött, de a kért mozgatás még nem történt meg. Hívd a kanban_move eszközt a létrehozáskor kapott cardId-val a kért oszlopba, majd kanban_listtel igazold vissza a végső állapotot! Ha egy lépés elakad, jelezd, melyik és miért.';
+      } else if (
+        (doneTools.has('kanban_create') || doneTools.has('kanban_move')) &&
+        wantsList &&
+        !doneTools.has('kanban_list')
+      ) {
+        chainHint +=
+          '\n\n[Kanban lánc]: Hívd a kanban_list eszközt, és a friss lista alapján igazold vissza a kártya aktuális oszlopát!';
+      }
+    }
+
     /** M35: Self-healing tool retry injection */
     let healHint = '';
     if (anyFailed && retryCount < 2) {
@@ -944,7 +992,7 @@ export async function runAgentWithTools(params: {
       healHint = `\n\n[Öngyógyító Tool Figyelmeztetés (${retryCount}/2)]: Egy vagy több eszköz hívás sikertelen volt. Elemezd a pontos hibaüzenetet, javítsd az argumentumokat vagy útvonalat, és próbáld meg újra vagy válassz alternatív eszközt!`;
     }
 
-    runningPrompt = `${runningPrompt}\n\n${obsBlocks.join('\n\n')}${healHint}\n\nFolytasd a feladatot vagy adj végleges választ a felhasználónak.`;
+    runningPrompt = `${runningPrompt}\n\n${obsBlocks.join('\n\n')}${chainHint}${healHint}\n\nFolytasd a feladatot vagy adj végleges választ a felhasználónak.`;
   }
 
   return {

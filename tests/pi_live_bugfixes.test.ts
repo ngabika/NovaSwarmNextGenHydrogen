@@ -829,7 +829,8 @@ test('Drive fallback matches description, empty message names query, response qu
     const agent = getState().agents[0];
     const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix');
     assert.ok(prompt.includes('Tippmix'));
-    assert.ok(prompt.includes('élő web_search'));
+    assert.ok(prompt.includes('tippmix_ticket'));
+    assert.ok(prompt.includes('jövőbeli valós meccsek'));
     assert.ok(prompt.includes('NE delegáld feleslegesen'));
 
     // Morning Brief single-message helper
@@ -1074,8 +1075,9 @@ test('a59dc90 round: skip coordinator delegation on direct tool queries, multi-s
 
     // 3 & 5. Prompt explicitly guards against Tippmix timeout and fabricated GitHub CI commits/runs
     const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix és github ci');
-    assert.ok(prompt.includes('KERÜLD a timeoutot'));
-    assert.ok(prompt.includes('részleges szelvényt'));
+    assert.ok(prompt.includes('tippmix_ticket'));
+    assert.ok(prompt.includes('részleges szelvény'));
+    assert.ok(prompt.includes('news_headlines'));
     assert.ok(prompt.includes('TILOS kitalált commit hash vagy futás'));
   });
 });
