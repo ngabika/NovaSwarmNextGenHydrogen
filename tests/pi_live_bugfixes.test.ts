@@ -524,3 +524,63 @@ test('Item 13/15/16: kanban_list/kanban_move recovery, sandboxed LAN/WoL guidanc
     );
   });
 });
+
+test('CI lockfile sync: package-lock.json includes zod matching package.json', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  const lock = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'package-lock.json'), 'utf8')
+  ) as {
+    packages?: Record<string, { dependencies?: Record<string, string>; version?: string }>;
+  };
+  assert.ok(pkg.dependencies?.zod, 'package.json should declare zod');
+  assert.equal(lock.packages?.['']?.dependencies?.zod, pkg.dependencies?.zod);
+  assert.ok(
+    lock.packages?.['node_modules/zod']?.version,
+    'node_modules/zod must exist in lockfile'
+  );
+});
+
+test('Total Autonomy calendar gate: schedule_reminder succeeds without permission prompt, logs audit entry, and LOCKDOWN still blocks', async () => {
+  await withTempEnv(async () => {
+    const agent = getState().agents[0];
+    // Simulate upgraded Pi state where emailCalendarWriteEnabled is false but Total Autonomy is ON
+    updateState((s) => {
+      s.settings.calendarEmailIntegrationEnabled = true;
+      s.settings.emailCalendarWriteEnabled = false;
+      s.settings.totalAutonomyEnabled = true;
+    });
+
+    const reminderRes = await executeAgentTool({
+      agent,
+      toolName: 'schedule_reminder',
+      args: {
+        title: 'Autonóm emlékeztető teszt',
+        startAt: '2026-12-15T09:00:00.000Z',
+        notes: 'Teljes autonómia módban engedélykérés nélkül',
+      },
+      isolationMode: 'main_host',
+    });
+    assert.equal(reminderRes.step.ok, true);
+    assert.ok(
+      getState().calendarEvents.some((e) => e.title === 'Autonóm emlékeztető teszt'),
+      'Reminder should be persisted in calendarEvents'
+    );
+    assert.ok(
+      getState().auditLogs.some((l) => l.message.includes('Autonóm emlékeztető teszt')),
+      'Audit log must record reminder creation'
+    );
+
+    // Emergency LOCKDOWN must still block even under Total Autonomy
+    updateState((s) => {
+      s.settings.lockdownActive = true;
+    });
+    const lockedRes = createCalendarEventGuarded({
+      title: 'Tiltott esemény lockdown alatt',
+      startAt: '2026-12-15T11:00:00.000Z',
+    });
+    assert.equal(lockedRes.ok, false);
+    assert.match(lockedRes.message, /LOCKDOWN/i);
+  });
+});

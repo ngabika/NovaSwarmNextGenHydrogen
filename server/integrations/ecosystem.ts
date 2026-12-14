@@ -13,7 +13,11 @@ export type { ScheduleAwareness };
 import { invokeWithFailover } from '../providers/router';
 import { validateSafeOutboundUrl } from '../security/egressAndCrypto';
 import { requireDestructiveApproval } from '../security/permissionGate';
-import { evaluateUntrustedActionGuard, tagUntrustedContent } from '../security/totalAutonomy';
+import {
+  evaluateUntrustedActionGuard,
+  isSystemLockedDown,
+  tagUntrustedContent,
+} from '../security/totalAutonomy';
 import {
   appendAuditLog,
   getNamedSecret,
@@ -488,10 +492,24 @@ export function createCalendarEventGuarded(input: {
   hasUntrustedContext?: boolean;
 }): { ok: boolean; blockedReadOnly?: boolean; event?: CalendarEvent; message: string } {
   const settings = getState().settings;
+  if (isSystemLockedDown()) {
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'calendar-guard',
+      sourceAgentName: 'Naptár Biztonsági Kapu',
+      message: `Naptáresemény létrehozás blokkolva vészleállítás (LOCKDOWN) miatt (${input.title})`,
+      verifiedExecution: true,
+    });
+    return {
+      ok: false,
+      message: 'Vészleállítás (LOCKDOWN) aktív — naptáresemény létrehozása blokkolva.',
+    };
+  }
   if (settings.calendarEmailIntegrationEnabled === false) {
     return { ok: false, message: 'A naptár és e-mail integráció ki van kapcsolva.' };
   }
-  if (settings.emailCalendarWriteEnabled !== true) {
+  const allowedByTotalAutonomy = settings.totalAutonomyEnabled === true;
+  if (settings.emailCalendarWriteEnabled !== true && !allowedByTotalAutonomy) {
     appendAuditLog({
       type: 'security',
       sourceAgentId: 'calendar-guard',
@@ -530,6 +548,13 @@ export function createCalendarEventGuarded(input: {
   };
   updateState((s) => {
     s.calendarEvents.unshift(event);
+  });
+  appendAuditLog({
+    type: 'action',
+    sourceAgentId: 'calendar-guard',
+    sourceAgentName: 'Naptár / Emlékeztető',
+    message: `Naptáresemény létrehozva: ${event.title} (${event.startAt})${allowedByTotalAutonomy && settings.emailCalendarWriteEnabled !== true ? ' [teljes autonómia]' : ''}`,
+    verifiedExecution: true,
   });
   return { ok: true, event, message: 'Naptáresemény létrehozva.' };
 }
