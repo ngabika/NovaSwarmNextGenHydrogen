@@ -30,6 +30,7 @@ import type {
   Settings,
   Skill,
 } from '../../shared/types';
+import { googleScopeShortName } from '../../shared/googleScopes';
 import { useLocale } from '../locales/translations';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import type { UiComplexityMode } from '../utils/uiPrefs';
@@ -612,6 +613,23 @@ export const McpSkillsView: React.FC<Props> = ({
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 mt-1">{srv.lastCheckMessage}</div>
+                      {srv.isGoogleWorkspace && srv.googleReauthRequired && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            Hiányzó Google engedély:{' '}
+                            {(srv.googleMissingScopes || []).map(googleScopeShortName).join(', ')}.
+                            A Drive keresés és a naptárírás újraengedélyezés nélkül nem működik.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleGoogleOAuth()}
+                            className="px-2.5 py-1 text-xs font-semibold bg-amber-600 text-white rounded-md hover:bg-amber-700 whitespace-nowrap"
+                          >
+                            Újraengedélyezés (Google OAuth2)
+                          </button>
+                        </div>
+                      )}
                       {(srv.sourceType || srv.riskLevel || srv.requestedPermissions?.length) && (
                         <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-500">
                           {srv.sourceType && (

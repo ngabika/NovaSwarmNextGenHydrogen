@@ -20,7 +20,13 @@ import {
   updateState,
 } from '../state/store';
 import {
+  GOOGLE_WORKSPACE_SCOPE_STRING,
+  GOOGLE_WORKSPACE_SCOPES,
+  googleReauthMessage,
+} from '../../shared/googleScopes';
+import {
   executeGoogleWorkspaceTool,
+  getGoogleScopeStatus,
   GOOGLE_WORKSPACE_MCP_ID,
   GOOGLE_WORKSPACE_TOOLS,
   markGoogleWorkspaceConnected,
@@ -1424,7 +1430,11 @@ export function buildGoogleOAuthUrl(redirectUri: string): {
   configured: boolean;
   url: string | null;
   reason?: string;
+  requiredScopes: string[];
+  missingScopes: string[];
+  reauthRequired: boolean;
 } {
+  const scopeStatus = getGoogleScopeStatus(GOOGLE_WORKSPACE_MCP_ID);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!clientId) {
     return {
@@ -1432,26 +1442,26 @@ export function buildGoogleOAuthUrl(redirectUri: string): {
       url: null,
       reason:
         'Nincs konfigurálva GOOGLE_CLIENT_ID a szerver környezetben (.env). Valós OAuth2 hitelesítéshez add meg a Google Cloud OAuth2 kliens adatait.',
+      requiredScopes: [...GOOGLE_WORKSPACE_SCOPES],
+      missingScopes: scopeStatus.missingScopes,
+      reauthRequired: scopeStatus.reauthRequired,
     };
   }
-  const scopes = [
-    'https://www.googleapis.com/auth/gmail.readonly',
-    'https://www.googleapis.com/auth/calendar.readonly',
-    'https://www.googleapis.com/auth/calendar.events',
-    'https://www.googleapis.com/auth/drive.readonly',
-    'https://www.googleapis.com/auth/photoslibrary.readonly',
-  ].join(' ');
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
     access_type: 'offline',
     prompt: 'consent',
-    scope: scopes,
+    // Single source of truth: shared/googleScopes.ts (auth URL, scope checks, UI).
+    scope: GOOGLE_WORKSPACE_SCOPE_STRING,
   });
   return {
     configured: true,
     url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    requiredScopes: [...GOOGLE_WORKSPACE_SCOPES],
+    missingScopes: scopeStatus.missingScopes,
+    reauthRequired: scopeStatus.reauthRequired,
   };
 }
 
@@ -1464,6 +1474,8 @@ export async function exchangeGoogleOAuthCode(params: {
   status: 'connected' | 'error';
   message: string;
   hasRefreshToken?: boolean;
+  missingScopes?: string[];
+  reauthRequired?: boolean;
 }> {
   const code = String(params.code || '').trim();
   if (!code) {
@@ -1545,6 +1557,7 @@ export async function exchangeGoogleOAuthCode(params: {
     });
 
     markGoogleWorkspaceConnected(GOOGLE_WORKSPACE_MCP_ID);
+    const scopeStatus = getGoogleScopeStatus(GOOGLE_WORKSPACE_MCP_ID);
     appendAuditLog({
       type: 'security',
       sourceAgentId: 'google-oauth',
@@ -1556,8 +1569,15 @@ export async function exchangeGoogleOAuthCode(params: {
     return {
       ok: true,
       status: 'connected',
-      message: 'Google Workspace OAuth2 sikeresen csatlakoztatva.',
+      message: scopeStatus.reauthRequired
+        ? googleReauthMessage(
+            scopeStatus.missingScopes,
+            'Google Workspace OAuth2 csatlakoztatva, de nem minden engedélyt kaptunk meg.'
+          )
+        : 'Google Workspace OAuth2 sikeresen csatlakoztatva.',
       hasRefreshToken: Boolean(refreshToken),
+      missingScopes: scopeStatus.missingScopes,
+      reauthRequired: scopeStatus.reauthRequired,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

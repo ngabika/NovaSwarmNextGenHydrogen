@@ -313,6 +313,10 @@ export interface McpServer {
   oauthConfigured: boolean;
   isGoogleWorkspace?: boolean;
   googleServices?: ('gmail' | 'calendar' | 'drive' | 'photos')[];
+  /** Non-secret OAuth scope summary for the Google Workspace server (UI re-auth warning). */
+  googleGrantedScopes?: string[];
+  googleMissingScopes?: string[];
+  googleReauthRequired?: boolean;
   status: McpConnectionStatus;
   enabled?: boolean;
   capabilities?: string[];

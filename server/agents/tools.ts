@@ -27,6 +27,13 @@ import {
 } from '../integrations/ecosystem';
 import { callMcpTool, listMcpTools } from '../mcp/manager';
 import { collectDurablePreferences } from '../memory/preferences';
+import {
+  fetchGithubCiStatus,
+  formatBudgetStatus,
+  isValidRepoSlug,
+  normalizeRepoSlug,
+  resolveConfiguredCiRepo,
+} from './budgetCiStatus';
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import {
   executeApiStudioRequest,
@@ -137,9 +144,9 @@ Elérhető eszközök:
 38. lan_discover: {"targets": ["192.168.1.1"]} — passzív/biztonságos privát RFC1918 LAN eszközfelderítés (ARP, mDNS, SSDP, OUI gyártó). Publikus IP/domain tiltva.
 39. device_control: {"deviceId": "...", "mode": "status|read|act", "action": "...", "params": {...}, "dryRun": false} — egységes 12-adapteres eszközvezérlés visszavonással (undo); hiányzó jelszó esetén sosem találgat, hanem a tulajdonost kérdezi.
 40. decision_log: {"query": "...", "limit": 10} — autonóm döntési napló lekérdezése indoklással és elvetett alternatívákkal.
-42. budget_status: {} — aktuális napi AI költés, költségkeret, hátralévő összeg és kihasználtság (%) lekérdezése. Költségkeret-kérdésnél MINDIG ezt hívd!
+42. budget_status: {} — aktuális napi AI költés, költségkeret, hátralévő összeg és kihasználtság (%) lekérdezése USD-ben. Költségkeret-kérdésnél MINDIG ezt hívd, a válaszban csak az eszköz USD számait használd, eurós értéket SOHA ne találj ki (párhuzamos kérdésben sem)!
 43. morning_brief_status: {"action": "status|set_time", "time": "07:00"} — a reggeli Telegram összefoglaló ütemezésének és Telegram konfigurációjának (token/chatId megléte, magát a tokent sosem mutatja) ellenőrzése vagy időpont-beállítása. Ha a token és chatId be van állítva, NE kérj újat!
-44. github_ci_status: {"repo": "owner/repo", "limit": 5} — GitHub Actions legutóbbi CI futások (zöld/piros/fut) lekérdezése a GitHub API-ból.
+44. github_ci_status: {"limit": 5} — GitHub Actions legutóbbi CI futások (zöld/piros/fut) friss lekérdezése a GitHub API-ból. Repót NE adj meg: az eszköz mindig a konfigurált repót (otaRepoSlug) kérdezi, másik repót soha nem találgat.
 Ha már minden adat megvan a válaszadáshoz, válaszolj normál szöveggel (<tool_call> nélkül).`;
 
 export function buildDynamicToolsInstruction(): string {
@@ -1607,24 +1614,12 @@ export async function executeAgentTool(params: {
     }
 
     if (toolName === 'budget_status') {
+      // Always the current settings values, read fresh on every call — never
+      // a session-start snapshot and never an invented euro conversion.
       const st = getState();
       const spend = Number(st.settings.dailySpendUsd || 0);
       const limit = Number(st.settings.dailyCostLimitUsd || 0);
-      const remaining = Math.max(0, limit - spend);
       const pct = limit > 0 ? Math.round((spend / limit) * 100) : 0;
-      const nearLimit = limit > 0 && spend / limit >= 0.85;
-      const summary = [
-        `Napi AI költés: $${spend.toFixed(4)}`,
-        `Napi költségkeret: $${limit.toFixed(2)} (${st.settings.dailyCostLimitEnabled ? 'aktív' : 'kikapcsolva'})`,
-        `Hátralévő keret: $${remaining.toFixed(4)} (${pct}% felhasználva)`,
-        `Dátum: ${st.settings.dailySpendDate || new Date().toISOString().slice(0, 10)}`,
-        st.settings.ollamaOnlyMode ? 'Mód: csak lokális Ollama.' : '',
-        nearLimit
-          ? 'FIGYELEM: a napi költés elérte vagy megközelítette a keretet (≥85%). Telegram figyelmeztetés bekapcsolva.'
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
       return {
         step: {
           tool: 'budget_status',
@@ -1633,7 +1628,7 @@ export async function executeAgentTool(params: {
           sandboxed: isSandboxed,
           outputPreview: `$${spend.toFixed(4)} / $${limit.toFixed(2)} (${pct}%)`,
         },
-        observation: summary,
+        observation: formatBudgetStatus(st.settings),
       };
     }
 
@@ -1696,92 +1691,55 @@ export async function executeAgentTool(params: {
     }
 
     if (toolName === 'github_ci_status') {
-      const repo = String(
-        args.repo || process.env.GITHUB_REPO || 'ngabika/NovaSwarmNextGenHydrogen'
-      )
-        .trim()
-        .replace(/^https?:\/\/github\.com\//i, '')
-        .replace(/\.git$/i, '');
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+      // The repository comes from the single configured source
+      // (settings.otaRepoSlug). A repo passed by the agent is never queried:
+      // guessed slugs (NovaSwarm/core, NovaSwarm/NovaSwarm) caused 404s.
+      const requestedRepo = normalizeRepoSlug(typeof args.repo === 'string' ? args.repo : '');
+      if (requestedRepo && !isValidRepoSlug(requestedRepo)) {
         return {
           step: {
             tool: 'github_ci_status',
-            args: { repo },
+            args: { repo: requestedRepo },
             ok: false,
             sandboxed: isSandboxed,
             outputPreview: 'Érvénytelen repó név',
           },
-          observation: `Érvénytelen GitHub repository formátum: "${repo}". Elvárt: owner/repo`,
+          observation: `Érvénytelen GitHub repository formátum: "${requestedRepo}". Repót nem kell megadni: az eszköz mindig a konfigurált repót (otaRepoSlug) kérdezi.`,
+        };
+      }
+      const resolved = resolveConfiguredCiRepo(getState().settings);
+      if (!resolved.ok) {
+        return {
+          step: {
+            tool: 'github_ci_status',
+            args: {},
+            ok: false,
+            sandboxed: isSandboxed,
+            outputPreview: 'Nincs érvényes konfigurált repó',
+          },
+          observation: resolved.observation,
         };
       }
       const limit = Math.min(10, Math.max(1, Number(args.limit || 5)));
-      const headers: Record<string, string> = {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'NovaSwarm-CI-Check',
-      };
-      const ghToken = process.env.GITHUB_TOKEN?.trim();
-      if (ghToken) headers.Authorization = `Bearer ${ghToken}`;
-
-      const url = `https://api.github.com/repos/${repo}/actions/runs?per_page=${limit}`;
-      const res = await __sf(url, { method: 'GET', headers });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        return {
-          step: {
-            tool: 'github_ci_status',
-            args: { repo, limit },
-            ok: false,
-            sandboxed: isSandboxed,
-            outputPreview: `GitHub HTTP ${res.status}`,
-          },
-          observation: `GitHub CI lekérdezés sikertelen (${repo}, HTTP ${res.status}): ${errText.slice(0, 200)}`,
-        };
-      }
-      const data = (await res.json()) as {
-        workflow_runs?: Array<{
-          name?: string;
-          head_branch?: string;
-          head_sha?: string;
-          status?: string;
-          conclusion?: string | null;
-          created_at?: string;
-          html_url?: string;
-        }>;
-      };
-      const runs = data.workflow_runs || [];
-      if (runs.length === 0) {
-        return {
-          step: {
-            tool: 'github_ci_status',
-            args: { repo, limit },
-            ok: true,
-            sandboxed: isSandboxed,
-            outputPreview: '0 futás',
-          },
-          observation: `Nincs elérhető GitHub Actions futás a(z) ${repo} repóban.`,
-        };
-      }
-      const lines = runs.map((r) => {
-        const sha = String(r.head_sha || '').slice(0, 7);
-        const icon =
-          r.conclusion === 'success'
-            ? '✅ ZÖLD'
-            : r.conclusion === 'failure'
-              ? '❌ PIROS'
-              : r.status !== 'completed'
-                ? `⏳ ${r.status || 'fut'}`
-                : `⚠️ ${r.conclusion || r.status || 'ismeretlen'}`;
-        return `- ${icon} | ${r.name || 'workflow'} | ${r.head_branch || '?'}@${sha} | ${r.created_at || ''} | ${r.html_url || ''}`;
+      const result = await fetchGithubCiStatus({
+        repo: resolved.repo,
+        limit,
+        token: process.env.GITHUB_TOKEN,
+        fetchImpl: __sf as unknown as typeof fetch,
       });
+      const ignoredNote =
+        requestedRepo && requestedRepo !== resolved.repo
+          ? `\n(Megjegyzés: a kért "${requestedRepo}" repót nem kérdeztem le; mindig a konfigurált repó az irányadó.)`
+          : '';
       return {
         step: {
           tool: 'github_ci_status',
-          args: { repo, limit },
-          ok: true,
+          args: { repo: resolved.repo, limit },
+          ok: result.ok,
           sandboxed: isSandboxed,
-          outputPreview: `${runs.length} futás (${runs[0]?.conclusion || runs[0]?.status || '?'})`,
+          outputPreview: result.preview,
         },
-        observation: tagUntrustedContent('github-ci', `Repo: ${repo}\n${lines.join('\n')}`),
+        observation: `${result.observation}${ignoredNote}`,
       };
     }
 

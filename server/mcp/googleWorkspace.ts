@@ -1,3 +1,11 @@
+import type { McpServer } from '../../shared/types';
+import {
+  googleReauthMessage,
+  googleScopeShortName,
+  isGoogleScopeInsufficientError,
+  missingGoogleWorkspaceScopes,
+  parseGrantedScopes,
+} from '../../shared/googleScopes';
 import { safeFetch } from '../security/safeFetch';
 import { tagUntrustedContent } from '../security/totalAutonomy';
 import {
@@ -8,6 +16,61 @@ import {
 } from '../state/store';
 
 export const GOOGLE_WORKSPACE_MCP_ID = 'mcp-google-workspace';
+
+export interface GoogleScopeStatus {
+  grantedScopes: string[];
+  missingScopes: string[];
+  /** True only when a token exists and its known scope lacks a required permission. */
+  reauthRequired: boolean;
+  hasToken: boolean;
+}
+
+export function getGoogleScopeStatus(mcpId: string = GOOGLE_WORKSPACE_MCP_ID): GoogleScopeStatus {
+  const creds = getMcpCredentialSecret(mcpId);
+  const grantedScopes = parseGrantedScopes(creds?.scope);
+  const missingScopes = missingGoogleWorkspaceScopes(creds?.scope);
+  const hasToken = Boolean(creds?.accessToken || creds?.refreshToken);
+  return {
+    grantedScopes,
+    missingScopes,
+    // Unknown (empty) scope must not block/warn: only a known, too-narrow
+    // grant (e.g. an old drive.file-only token) needs re-authorization.
+    reauthRequired: hasToken && grantedScopes.length > 0 && missingScopes.length > 0,
+    hasToken,
+  };
+}
+
+/**
+ * Returns copies of the MCP server list with the Google scope summary filled
+ * in from the vault, so the Web UI can show the re-authorization warning
+ * immediately after an update, without waiting for a token refresh.
+ * Scope strings are not secrets; tokens are never included.
+ */
+export function decorateGoogleWorkspaceServers(servers: McpServer[]): McpServer[] {
+  const status = getGoogleScopeStatus();
+  return servers.map((srv) =>
+    srv.isGoogleWorkspace || srv.id === GOOGLE_WORKSPACE_MCP_ID
+      ? {
+          ...srv,
+          googleGrantedScopes: status.grantedScopes,
+          googleMissingScopes: status.missingScopes,
+          googleReauthRequired: status.reauthRequired,
+        }
+      : srv
+  );
+}
+
+function syncGoogleScopeStatusToState(mcpId: string): GoogleScopeStatus {
+  const status = getGoogleScopeStatus(mcpId);
+  updateState((s) => {
+    const srv = s.mcpServers.find((m) => m.id === mcpId || m.isGoogleWorkspace);
+    if (!srv) return;
+    srv.googleGrantedScopes = status.grantedScopes;
+    srv.googleMissingScopes = status.missingScopes;
+    srv.googleReauthRequired = status.reauthRequired;
+  });
+  return status;
+}
 
 export interface GoogleWorkspaceToolDefinition {
   name: string;
@@ -192,6 +255,10 @@ export async function refreshGoogleAccessToken(
     scope: data.scope || creds?.scope || '',
     expiresAt: new Date(Date.now() + Math.max(60, expiresInSec) * 1000).toISOString(),
   });
+  // A refresh can never widen the original grant, so re-check the granted
+  // scope against the single required list and surface any gap in the UI
+  // instead of failing later inside Drive/Calendar calls.
+  syncGoogleScopeStatusToState(mcpId);
   return data.access_token;
 }
 
@@ -441,6 +508,19 @@ export async function executeGoogleWorkspaceTool(
     if (!title || !startAt) {
       return { ok: false, output: 'title és startAt kötelező a create_calendar_event eszközhöz.' };
     }
+    const scopeStatus = getGoogleScopeStatus(mcpId);
+    if (
+      scopeStatus.grantedScopes.length > 0 &&
+      scopeStatus.missingScopes.includes('https://www.googleapis.com/auth/calendar.events')
+    ) {
+      return {
+        ok: false,
+        output: googleReauthMessage(
+          ['https://www.googleapis.com/auth/calendar.events'],
+          'A Google Naptárba íráshoz calendar.events engedély kell, a jelenlegi token csak olvasásra jó, ezért az esemény nem jött létre.'
+        ),
+      };
+    }
     const startMs = Date.parse(startAt);
     const endAt =
       typeof args.endAt === 'string' && args.endAt.trim()
@@ -466,6 +546,15 @@ export async function executeGoogleWorkspaceTool(
     );
     if (!res.ok) {
       const errText = await res.text();
+      if (isGoogleScopeInsufficientError(res.status, errText)) {
+        return {
+          ok: false,
+          output: googleReauthMessage(
+            ['https://www.googleapis.com/auth/calendar.events'],
+            'A Google elutasította a naptárírást jogosultság hiányában (403), az esemény nem jött létre.'
+          ),
+        };
+      }
       return {
         ok: false,
         output: `Google Naptár írási hiba (HTTP ${res.status}): ${errText.slice(0, 240)}`,
@@ -482,12 +571,10 @@ export async function executeGoogleWorkspaceTool(
   if (toolName === 'search_drive_files') {
     const rawQuery = String(args.query || '').trim();
     const maxResults = Math.min(20, Math.max(1, Number(args.maxResults || 10)));
-    const creds = getMcpCredentialSecret(mcpId);
-    const scopeStr = String(creds?.scope || '');
-    const hasNarrowDriveOnly =
-      scopeStr.includes('auth/drive.file') &&
-      !scopeStr.includes('auth/drive.readonly') &&
-      !/auth\/drive(\s|$)/.test(scopeStr);
+    const scopeStatus = getGoogleScopeStatus(mcpId);
+    const driveScopeMissing =
+      scopeStatus.grantedScopes.length > 0 &&
+      scopeStatus.missingScopes.includes('https://www.googleapis.com/auth/drive.readonly');
 
     const buildUrl = (qExpr: string, pageSize: number) => {
       const u = new URL('https://www.googleapis.com/drive/v3/files');
@@ -500,10 +587,19 @@ export async function executeGoogleWorkspaceTool(
       return u;
     };
 
-    const escaped = rawQuery.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const primaryQuery = rawQuery
-      ? `(name contains '${escaped}' or fullText contains '${escaped}') and trashed = false`
-      : 'trashed = false';
+    // Partial, case-insensitive matching by name AND full text. Multi-word
+    // queries match per token, so "Gábor CV" also finds "CV Nagy Gábor.pdf".
+    const tokens = rawQuery.split(/\s+/).filter(Boolean);
+    const escapeDriveTerm = (term: string) => term.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const primaryQuery =
+      tokens.length > 0
+        ? `${tokens
+            .map(
+              (t) =>
+                `(name contains '${escapeDriveTerm(t)}' or fullText contains '${escapeDriveTerm(t)}')`
+            )
+            .join(' and ')} and trashed = false`
+        : 'trashed = false';
 
     const res = await googleApiFetch(
       buildUrl(primaryQuery, maxResults).toString(),
@@ -513,14 +609,13 @@ export async function executeGoogleWorkspaceTool(
     );
     if (!res.ok) {
       const errText = await res.text();
-      if (
-        res.status === 403 &&
-        /insufficient|scope|permission|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(errText)
-      ) {
+      if (isGoogleScopeInsufficientError(res.status, errText)) {
         return {
           ok: false,
-          output:
-            'Google Drive jogosultság kevés (régi token scope): a teljes Drive kereséshez drive.readonly engedély szükséges. Csatlakoztasd újra a Google Workspace OAuth2 integrációt a Beállítások / MCP panelen!',
+          output: googleReauthMessage(
+            ['https://www.googleapis.com/auth/drive.readonly'],
+            'Google Drive jogosultság kevés (régi token scope): a teljes Drive kereséshez drive.readonly engedély szükséges.'
+          ),
         };
       }
       return {
@@ -550,20 +645,30 @@ export async function executeGoogleWorkspaceTool(
       );
       if (fallbackRes.ok) {
         const fbData = (await fallbackRes.json()) as typeof data;
-        const needle = rawQuery.toLowerCase();
+        // Case- and accent-insensitive partial match: "gabor cv" must find
+        // "Nagy Gábor CV.pdf" even when Drive's own query returned nothing.
+        const normalize = (value: string) =>
+          value
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+        const needles = tokens.map(normalize);
         files = (fbData.files || [])
-          .filter(
-            (f) =>
-              (f.name || '').toLowerCase().includes(needle) ||
-              (f.description || '').toLowerCase().includes(needle)
-          )
+          .filter((f) => {
+            const haystack = normalize(`${f.name || ''} ${f.description || ''}`);
+            return needles.every((needle) => haystack.includes(needle));
+          })
           .slice(0, maxResults);
       }
     }
 
     if (files.length === 0) {
-      const scopeHint = hasNarrowDriveOnly
-        ? ' Figyelem: a jelenlegi Google token csak drive.file jogosultságú (nem látja a már meglévő fájlokat). Csatlakoztasd újra a Google Workspace OAuth2-t a drive.readonly jogosultságért!'
+      const scopeHint = driveScopeMissing
+        ? ` Figyelem: a jelenlegi Google token jogosultsága kevés (${scopeStatus.grantedScopes
+            .map(googleScopeShortName)
+            .join(', ')}), nem látja a már meglévő fájlokat. ${googleReauthMessage([
+            'https://www.googleapis.com/auth/drive.readonly',
+          ])}`
         : '';
       return {
         ok: true,
@@ -590,6 +695,7 @@ export async function executeGoogleWorkspaceTool(
 }
 
 export function markGoogleWorkspaceConnected(mcpId: string = GOOGLE_WORKSPACE_MCP_ID): void {
+  const scopeStatus = getGoogleScopeStatus(mcpId);
   updateState((s) => {
     const srv = s.mcpServers.find((m) => m.id === mcpId || m.isGoogleWorkspace);
     if (!srv) return;
@@ -597,6 +703,14 @@ export function markGoogleWorkspaceConnected(mcpId: string = GOOGLE_WORKSPACE_MC
     srv.hasCredentials = true;
     srv.status = 'connected';
     srv.lastCheckedAt = new Date().toISOString();
-    srv.lastCheckMessage = 'Google OAuth2 sikeresen csatlakoztatva.';
+    srv.googleGrantedScopes = scopeStatus.grantedScopes;
+    srv.googleMissingScopes = scopeStatus.missingScopes;
+    srv.googleReauthRequired = scopeStatus.reauthRequired;
+    srv.lastCheckMessage = scopeStatus.reauthRequired
+      ? googleReauthMessage(
+          scopeStatus.missingScopes,
+          'Google OAuth2 csatlakoztatva, de nem minden engedélyt kaptunk meg.'
+        )
+      : 'Google OAuth2 sikeresen csatlakoztatva.';
   });
 }

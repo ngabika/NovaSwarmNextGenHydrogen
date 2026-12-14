@@ -165,6 +165,7 @@ import {
   uninstallMcpServer,
   updateMcpCredentials,
 } from '../mcp/manager';
+import { decorateGoogleWorkspaceServers } from '../mcp/googleWorkspace';
 import {
   addPersistentMemory,
   addPersistentMemoryAsync,
@@ -638,7 +639,13 @@ export function createApiRouter(
   });
 
   router.get('/state', (_req, res) => {
-    const state = getState();
+    const rawState = getState();
+    // Fill in the non-secret Google scope summary so the UI can warn about a
+    // too-narrow old token and offer re-authorization right after an update.
+    const state = {
+      ...rawState,
+      mcpServers: decorateGoogleWorkspaceServers(rawState.mcpServers),
+    };
     const hardware = collectHardwareMetrics();
     const terminalSessions = listTerminalSessions();
     const sudoStatus = getCachedSudoStatus() || checkSudoNopasswd();
