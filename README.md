@@ -244,7 +244,7 @@ Remote access is **off by default (opt-in)** and never exposes a plain HTTP port
 
 - **Connection ladder:** LAN (`_novaswarm._tcp` mDNS + QR pairing) → Tailscale VPN (no public Funnel) → WireGuard split-tunnel (`/32`) → optional self-hosted E2E encrypted relay.
 - **CLI diagnostics:** `novaswarm pair`, `novaswarm remote doctor`, and `novaswarm remote status`.
-- **Mobile readiness:** the server is ready to connect a future mobile app (pairing, device auth, RBAC, step-up, emergency stop channel). The Android app itself is planned separately and is not bundled yet.
+- **Mobile readiness:** the server is ready to connect a future mobile app (pairing, device auth, RBAC, step-up, emergency stop channel). The native Android client lives in `apps/android/` in this repository (prepared; server contract ready).
 
 ## Project status and documents
 
@@ -260,4 +260,4 @@ NovaSwarm is under active development. Run it on a trusted network, keep backups
 
 ## License
 
-No license has been specified yet. Until a `LICENSE` file is added, all rights are reserved by the author.
+MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 Nagy Gábor.

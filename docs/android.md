@@ -1,6 +1,6 @@
 # Mobilkliens bekötési előkészítés (Android)
 
-A NovaSwarm szerveroldala és webes felülete **fel van készítve** egy későbbi Android-alkalmazás biztonságos bekötésére, maga a különálló Android-alkalmazás még **nem készült el** ebben a repóban.
+A NovaSwarm szerveroldala és webes felülete **fel van készítve** egy későbbi Android-alkalmazás biztonságos bekötésére, a natív Android kliens előkészített helye az `apps/android/` mappa ebben a repóban; a kliens kódja még nem készült el, a szerveroldali szerződés (`/api/v1`) viszont kész és tesztelt.
 
 ## Elkészült szerveroldali alapok
 
@@ -16,3 +16,7 @@ A NovaSwarm szerveroldala és webes felülete **fel van készítve** egy későb
 - `network_security_config.xml`: sima HTTP csak LAN/VPN alagúton, minden más TLS
 - Alapértelmezett Google-mentes értesítés (ntfy / UnifiedPush)
 - Kézi ellenőrzőlista valódi telefonhoz a `docs/remote-access.md` fájlban.
+
+## Döntés (2026-12-14)
+
+A mobil irány egy repóban marad: a szerveroldali mobil készenlét (párosítás, `/api/v1`, Ed25519, biometrikus step-up) a fő kódbázis része, a natív Android kliens pedig az `apps/android/` mappába kerül, amikor elkészül. Így a kliens és a szerver szerződése együtt verziózható, és a régi NovaSwarm-ról való frissítés nem igényel külön telepítési utat. A külön AI Studio projekt (NovaSwarm (Android)) ötletei — QR-párosítás, Ed25519 aláírás, biometria — ebbe a mappába költöznek át, nem külön repóba.

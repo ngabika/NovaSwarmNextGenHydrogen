@@ -244,7 +244,7 @@ A távoli elérés **alapból ki van kapcsolva (opt-in)**, és sosem nyit sima H
 
 - **Elérhetőségi lépcső:** LAN (`_novaswarm._tcp` mDNS + QR-párosítás) → Tailscale VPN (nyilvános Funnel nélkül) → WireGuard split-tunnel (`/32`) → opcionális önálló E2E titkosított relé.
 - **CLI-diagnosztika:** `novaswarm pair`, `novaswarm remote doctor` és `novaswarm remote status`.
-- **Mobil előkészítés:** a szerver készen áll egy későbbi telefonos alkalmazás biztonságos bekötésére (párosítás, eszközhitelesítés, jogosultságok, step-up, vészleállító csatorna). Maga az Android-alkalmazás külön lépésként készül el, még nincs a repóban.
+- **Mobil előkészítés:** a szerver készen áll egy későbbi telefonos alkalmazás biztonságos bekötésére (párosítás, eszközhitelesítés, jogosultságok, step-up, vészleállító csatorna). A natív Android kliens helye az `apps/android/` mappa ebben a repóban (előkészítve; a szerveroldali szerződés kész).
 
 ## Projekt állapota és dokumentumok
 
@@ -260,4 +260,4 @@ A NovaSwarm aktív fejlesztés alatt áll. Megbízható hálózaton futtasd, ké
 
 ## Licenc
 
-Licenc még nincs megadva. Amíg nincs `LICENSE` fájl, minden jogot a szerző fenntart.
+MIT licenc — lásd [LICENSE](LICENSE). Copyright (c) 2026 Nagy Gábor.

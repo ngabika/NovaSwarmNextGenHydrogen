@@ -3,6 +3,13 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.2.0] - 2026-12-14
+
+### Hozzáadva
+- MIT licenc (Nagy Gábor, 2026), a korábbi „döntésre vár” helyőrző helyett.
+- Átírási program: funkcióleltár és rétegzett architektúra (`core / providers / tools / channels / memory / automation / ui`) migrációs ellenőrzőlistával, a régi állapot veszteségmentes átvételével.
+- Android döntés: a szerveroldali mobil készenlét (párosítás, `/api/v1`) a fő repóban marad; a natív kliens előkészített helye `apps/android/` (lásd `docs/android.md`).
+
 ## [0.1.0] - 2026-12-12
 
 ### Hozzáadva
