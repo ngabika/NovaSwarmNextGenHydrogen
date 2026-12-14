@@ -16,7 +16,7 @@ export interface SafeFetchOptions {
   allowedContentTypes?: string[];
   /** HTTP method, headers, body */
   method?: string;
-  headers?: Record<string, string>;
+  headers?: Headers | Array<[string, string]> | Record<string, string>;
   body?: string | Buffer | Uint8Array | FormData;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -398,7 +398,18 @@ export async function safeFetch(
   }
 
   const originalHost = currentUrl.hostname.toLowerCase();
-  let currentHeaders: Record<string, string> = { ...(opts.headers || {}) };
+  let currentHeaders: Record<string, string> = {};
+  if (opts.headers instanceof Headers) {
+    opts.headers.forEach((value, key) => {
+      currentHeaders[key] = value;
+    });
+  } else if (Array.isArray(opts.headers)) {
+    for (const [key, value] of opts.headers) {
+      currentHeaders[key] = value;
+    }
+  } else if (opts.headers && typeof opts.headers === 'object') {
+    currentHeaders = { ...(opts.headers as Record<string, string>) };
+  }
 
   const timeoutController = new AbortController();
   const timer = setTimeout(

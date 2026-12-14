@@ -29,6 +29,7 @@ import {
 } from '../server/providers/router';
 import { classifyProviderError } from '../server/providers/smartRouting';
 import { requireWebAuthMiddleware } from '../server/security/auth';
+import { safeFetch } from '../server/security/safeFetch';
 import {
   getMcpCredentialSecret,
   getState,
@@ -582,5 +583,114 @@ test('Total Autonomy calendar gate: schedule_reminder succeeds without permissio
     });
     assert.equal(lockedRes.ok, false);
     assert.match(lockedRes.message, /LOCKDOWN/i);
+  });
+});
+
+test('Google Workspace Authorization header: preserved via safeFetch (Headers/array/record), updated after 401 refresh, and redacted on persistent 401', async () => {
+  await withTempEnv(async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+    // 1. Verify safeFetch preserves Authorization from a Headers instance (previously lost by object spread)
+    const seenSafeFetchAuth: string[] = [];
+    const underlyingFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      seenSafeFetchAuth.push(h.get('authorization') || '');
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const fakeDns = async () => [{ address: '142.250.180.1', family: 4 }];
+    await safeFetch('https://www.googleapis.com/drive/v3/files', {
+      profile: 'public',
+      headers: new Headers({ Authorization: 'Bearer hdr-instance-tok' }),
+      dnsLookup: fakeDns,
+      fetchImpl: underlyingFetch,
+    });
+    await safeFetch('https://www.googleapis.com/drive/v3/files', {
+      profile: 'public',
+      headers: [['authorization', 'Bearer tuple-tok']],
+      dnsLookup: fakeDns,
+      fetchImpl: underlyingFetch,
+    });
+    assert.deepEqual(seenSafeFetchAuth, ['Bearer hdr-instance-tok', 'Bearer tuple-tok']);
+
+    // 2. Verify Google API calls send Authorization initially and with NEW token after 401 refresh
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: 'stale-secret-tok-111',
+      refreshToken: 'refresh-tok-222',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+
+    const authHeadersSent: Array<{ url: string; auth: string }> = [];
+    let refreshAttempted = false;
+    const mockGoogleFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = input.toString();
+      const h = new Headers(init?.headers);
+      const auth = h.get('authorization') || '';
+      authHeadersSent.push({ url, auth });
+
+      if (url.includes('oauth2.googleapis.com/token')) {
+        refreshAttempted = true;
+        return new Response(
+          JSON.stringify({ access_token: 'refreshed-secret-tok-333', expires_in: 3600 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (auth === 'Bearer stale-secret-tok-111') {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      if (auth === 'Bearer refreshed-secret-tok-333') {
+        return new Response(
+          JSON.stringify({
+            files: [{ id: 'f-auth-ok', name: 'Auth_OK.pdf', mimeType: 'application/pdf' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Missing header', { status: 401 });
+    }) as unknown as typeof fetch;
+
+    const okAfterRefresh = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'Auth_OK' },
+      mockGoogleFetch
+    );
+    assert.equal(refreshAttempted, true);
+    assert.equal(okAfterRefresh.ok, true);
+    assert.ok(okAfterRefresh.output.includes('Auth_OK.pdf'));
+    const driveHeaders = authHeadersSent
+      .filter((x) => x.url.includes('drive/v3/files'))
+      .map((x) => x.auth);
+    assert.deepEqual(driveHeaders, [
+      'Bearer stale-secret-tok-111',
+      'Bearer refreshed-secret-tok-333',
+    ]);
+
+    // 3. Persistent 401 returns clear Hungarian error and never leaks the raw token
+    const leakedToken = 'ya29.super-secret-leaked-token-value';
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: leakedToken,
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    const always401Fetch = (async () =>
+      new Response(`Invalid token: Bearer ${leakedToken}`, {
+        status: 401,
+      })) as unknown as typeof fetch;
+    const errRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'Test' },
+      always401Fetch
+    );
+    assert.equal(errRes.ok, false);
+    assert.ok(errRes.output.includes('401'));
+    assert.ok(
+      !errRes.output.includes(leakedToken),
+      'Raw access token must never leak in error output'
+    );
   });
 });

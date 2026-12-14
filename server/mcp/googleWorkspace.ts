@@ -215,6 +215,45 @@ export async function getValidGoogleAccessToken(
   return creds.accessToken;
 }
 
+function buildPlainHeaders(
+  input: RequestInit['headers'],
+  accessToken: string
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const setNormalized = (key: string, value: string) => {
+    const lower = key.toLowerCase();
+    for (const existingKey of Object.keys(out)) {
+      if (existingKey.toLowerCase() === lower) {
+        delete out[existingKey];
+      }
+    }
+    out[key] = value;
+  };
+  if (input instanceof Headers) {
+    input.forEach((v, k) => setNormalized(k, v));
+  } else if (Array.isArray(input)) {
+    for (const entry of input) {
+      if (entry.length >= 2) setNormalized(entry[0], entry[1]);
+    }
+  } else if (input && typeof input === 'object') {
+    for (const [k, v] of Object.entries(input)) {
+      if (typeof v === 'string') setNormalized(k, v);
+      else if (Array.isArray(v)) setNormalized(k, v.join(', '));
+    }
+  }
+  setNormalized('Authorization', `Bearer ${accessToken}`);
+  setNormalized('Accept', 'application/json');
+  return out;
+}
+
+function redactTokenFromText(text: string, token?: string): string {
+  let clean = String(text || '');
+  if (token && token.length >= 6) {
+    clean = clean.split(token).join('[REDACTED]');
+  }
+  return clean.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]');
+}
+
 async function googleApiFetch(
   url: string,
   init: RequestInit = {},
@@ -224,9 +263,7 @@ async function googleApiFetch(
   const doFetch = fetchImpl || createDefaultFetch();
   let token = await getValidGoogleAccessToken(mcpId, doFetch);
   const execute = (accessToken: string) => {
-    const headers = new Headers(init.headers);
-    headers.set('Authorization', `Bearer ${accessToken}`);
-    headers.set('Accept', 'application/json');
+    const headers = buildPlainHeaders(init.headers, accessToken);
     return doFetch(url, { ...init, headers });
   };
   let res = await execute(token);
@@ -236,6 +273,22 @@ async function googleApiFetch(
       token = await refreshGoogleAccessToken(mcpId, doFetch);
       res = await execute(token);
     }
+  }
+  if (res.status === 401) {
+    const rawBody = await res
+      .clone()
+      .text()
+      .catch(() => '');
+    const safeDetail = redactTokenFromText(rawBody, token).slice(0, 160);
+    return new Response(
+      JSON.stringify({
+        error: {
+          code: 401,
+          message: `Google hitelesítés sikertelen (401) — ellenőrizd az OAuth2 csatlakozást vagy jelentkezz be újra.${safeDetail ? ` (${safeDetail})` : ''}`,
+        },
+      }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } }
+    );
   }
   return res;
 }
