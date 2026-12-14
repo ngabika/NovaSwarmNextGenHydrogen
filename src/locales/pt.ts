@@ -5843,6 +5843,19 @@ const phrases: Record<PhraseKey, string> = {
   'Szolgáltatók és költségek megnyitása': 'Abrir fornecedores e custos',
   'Okos funkciók, biztonsági mentés és szenzorok':
     'Funcionalidades inteligentes, cópia de segurança e sensores',
+  Szolgáltatók: 'Provedores',
+  'Swarm csapat-chat, hangvezérlés, mai áttekintés, gyors műveletek és Kanban.':
+    'Chat da equipa Swarm, controlo por voz, resumo de hoje, ações rápidas e Kanban.',
+  'AI csapattagok, szerepkörök, küldetések és személyiség-beállítások.':
+    'Colegas de IA, funções, missões e definições de personalidade.',
+  'Munkapad és küldetések, személyes élet, pénzügy, okosotthon és LAN eszközök.':
+    'Bancada e missões, vida pessoal, finanças, casa inteligente e dispositivos LAN.',
+  'Tudásgráf, éjszakai álmodás, helyi dokumentumkereső (RAG) és Obsidian Wiki.':
+    'Grafo de conhecimento, sonhos noturnos, pesquisa local de documentos (RAG) e Obsidian Wiki.',
+  'AI szolgáltatók, modellek és kulcsok, költségkeret, helyi Ollama, MCP és skillek.':
+    'Provedores de IA, modelos e chaves, orçamento, Ollama local, MCP e skills.',
+  'Beállítások, autonómia és biztonság, üzemeltetés, terminál, mentés és látható funkciók.':
+    'Definições, autonomia e segurança, operações, terminal, cópia de segurança e funções visíveis.',
 } as const;
 const bundle: LocaleBundle<PhraseKey> = { core, phrases };
 export default bundle;

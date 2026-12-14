@@ -4751,6 +4751,13 @@ export const HU_PHRASE_LIST = [
   'Nem mentett módosítások',
   'Szolgáltatók és költségek megnyitása',
   'Okos funkciók, biztonsági mentés és szenzorok',
+  'Szolgáltatók',
+  'Swarm csapat-chat, hangvezérlés, mai áttekintés, gyors műveletek és Kanban.',
+  'AI csapattagok, szerepkörök, küldetések és személyiség-beállítások.',
+  'Munkapad és küldetések, személyes élet, pénzügy, okosotthon és LAN eszközök.',
+  'Tudásgráf, éjszakai álmodás, helyi dokumentumkereső (RAG) és Obsidian Wiki.',
+  'AI szolgáltatók, modellek és kulcsok, költségkeret, helyi Ollama, MCP és skillek.',
+  'Beállítások, autonómia és biztonság, üzemeltetés, terminál, mentés és látható funkciók.',
 ] as const;
 
 export type PhraseKey = (typeof HU_PHRASE_LIST)[number];

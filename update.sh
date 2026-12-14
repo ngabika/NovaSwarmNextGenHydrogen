@@ -112,7 +112,22 @@ elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files | grep -q
   if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
     echo "✅ /healthz rendben frissítés után (port ${APP_PORT})."
   else
-    echo "❌ HIBA: /healthz nem válaszolt frissítés után (port ${APP_PORT})!" >&2
+    echo "❌ HIBA: /healthz nem válaszolt frissítés után (port ${APP_PORT})! Automatikus visszaállítás..." >&2
+    if [[ "${PREV_COMMIT}" =~ ^[0-9a-f]{7,40}$ ]]; then
+      git reset --hard "${PREV_COMMIT}" || true
+    fi
+    if [ -f "${BACKUP_FILE}" ]; then
+      tar -xzf "${BACKUP_FILE}" 2>/dev/null || true
+      chmod 600 .secrets.vault.json .secrets.key .state.json .config.json 2>/dev/null || true
+    fi
+    npm run build >/dev/null 2>&1 || true
+    $SUDO systemctl restart "${SERVICE_NAME}" || true
+    sleep 2
+    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
+      echo "↩️ Visszaállítás kész: a régi verzió fut, az állapot a frissítés előtti mentésből helyreállt."
+    else
+      echo "❌ A visszaállítás után sem válaszol a /healthz — kézi beavatkozás kell. Mentés: ${BACKUP_FILE}" >&2
+    fi
     exit 1
   fi
 fi

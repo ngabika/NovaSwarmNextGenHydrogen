@@ -68,3 +68,41 @@ test('migration: legacy state loads without data loss', () => {
   // New fields get safe defaults instead of crashing.
   assert.equal(typeof migrated.settings.dailySpendUsd, 'number');
 });
+
+test('i18n: 7-section menu labels and descriptions exist in every locale', async () => {
+  const { LOCALES, SUPPORTED_LANGUAGES, loadAllLocales } =
+    await import('../src/locales/translations');
+  const { MAIN_MENUS } = await import('../src/featureManifest');
+  await loadAllLocales();
+  assert.equal(MAIN_MENUS.length, 7);
+  assert.deepEqual(
+    MAIN_MENUS.map((m) => m.labelHu),
+    [
+      'Beszélgetés',
+      'Ágensek',
+      'Feladatok',
+      'Memória',
+      'Automatizmusok',
+      'Szolgáltatók és költségek',
+      'Rendszer',
+    ]
+  );
+  for (const { code } of SUPPORTED_LANGUAGES) {
+    if (code === 'hu') continue;
+    const phrases = LOCALES[code].phrases as Record<string, string>;
+    for (const menu of MAIN_MENUS) {
+      for (const key of [menu.labelHu, menu.shortLabelHu, menu.descriptionHu]) {
+        assert.ok(phrases[key]?.trim(), `Missing menu translation ${code}: ${key}`);
+        if (key !== 'Memória') assert.notEqual(phrases[key], key, `Untranslated ${code}: ${key}`);
+      }
+    }
+  }
+});
+
+test('update: health failure rolls back code and pre-update state backup', () => {
+  const sh = fs.readFileSync(path.join(ROOT, 'update.sh'), 'utf8');
+  assert.ok(sh.includes('pre-update-'), 'pre-update backup missing');
+  assert.ok(sh.includes('git reset --hard "${PREV_COMMIT}"'), 'code rollback missing');
+  assert.ok(sh.includes('tar -xzf "${BACKUP_FILE}"'), 'state restore missing');
+  assert.ok(sh.includes('/healthz'), 'health check missing');
+});

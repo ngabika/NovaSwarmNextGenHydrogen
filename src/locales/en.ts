@@ -5760,6 +5760,19 @@ const phrases: Record<PhraseKey, string> = {
   'Nem mentett módosítások': 'Unsaved changes',
   'Szolgáltatók és költségek megnyitása': 'Open providers and costs',
   'Okos funkciók, biztonsági mentés és szenzorok': 'Smart features, backup and sensors',
+  Szolgáltatók: 'Providers',
+  'Swarm csapat-chat, hangvezérlés, mai áttekintés, gyors műveletek és Kanban.':
+    'Swarm team chat, voice control, today overview, quick actions and Kanban.',
+  'AI csapattagok, szerepkörök, küldetések és személyiség-beállítások.':
+    'AI teammates, roles, missions and personality settings.',
+  'Munkapad és küldetések, személyes élet, pénzügy, okosotthon és LAN eszközök.':
+    'Workbench and missions, personal life, finance, smart home and LAN devices.',
+  'Tudásgráf, éjszakai álmodás, helyi dokumentumkereső (RAG) és Obsidian Wiki.':
+    'Knowledge graph, night dreaming, local document search (RAG) and Obsidian Wiki.',
+  'AI szolgáltatók, modellek és kulcsok, költségkeret, helyi Ollama, MCP és skillek.':
+    'AI providers, models and keys, budget, local Ollama, MCP and skills.',
+  'Beállítások, autonómia és biztonság, üzemeltetés, terminál, mentés és látható funkciók.':
+    'Settings, autonomy and security, operations, terminal, backup and visible features.',
 };
 const bundle: LocaleBundle<PhraseKey> = { core, phrases };
 export default bundle;
