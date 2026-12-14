@@ -69,7 +69,7 @@ import {
 } from '../network/deviceDiscoveryAndAdapters';
 import { assertNotForbiddenModificationZone } from '../selfmod/gitGuard';
 import { createAndValidateSkill } from '../skills/loader';
-import { appendAuditLog, getState, updateState } from '../state/store';
+import { appendAuditLog, getState, getTelegramTokenSecret, updateState } from '../state/store';
 import {
   cleanHtmlToMarkdown,
   performWebSearch,
@@ -136,6 +136,9 @@ Elérhető eszközök:
 38. lan_discover: {"targets": ["192.168.1.1"]} — passzív/biztonságos privát RFC1918 LAN eszközfelderítés (ARP, mDNS, SSDP, OUI gyártó). Publikus IP/domain tiltva.
 39. device_control: {"deviceId": "...", "mode": "status|read|act", "action": "...", "params": {...}, "dryRun": false} — egységes 12-adapteres eszközvezérlés visszavonással (undo); hiányzó jelszó esetén sosem találgat, hanem a tulajdonost kérdezi.
 40. decision_log: {"query": "...", "limit": 10} — autonóm döntési napló lekérdezése indoklással és elvetett alternatívákkal.
+42. budget_status: {} — aktuális napi AI költés, költségkeret, hátralévő összeg és kihasználtság (%) lekérdezése. Költségkeret-kérdésnél MINDIG ezt hívd!
+43. morning_brief_status: {"action": "status|set_time", "time": "07:00"} — a reggeli Telegram összefoglaló ütemezésének és Telegram konfigurációjának (token/chatId megléte, magát a tokent sosem mutatja) ellenőrzése vagy időpont-beállítása. Ha a token és chatId be van állítva, NE kérj újat!
+44. github_ci_status: {"repo": "owner/repo", "limit": 5} — GitHub Actions legutóbbi CI futások (zöld/piros/fut) lekérdezése a GitHub API-ból.
 Ha már minden adat megvan a válaszadáshoz, válaszolj normál szöveggel (<tool_call> nélkül).`;
 
 export function buildDynamicToolsInstruction(): string {
@@ -1591,6 +1594,185 @@ export async function executeAgentTool(params: {
           outputPreview: `${matches.length} döntés`,
         },
         observation: rendered || 'Nincs találat az autonóm döntési naplóban.',
+      };
+    }
+
+    if (toolName === 'budget_status') {
+      const st = getState();
+      const spend = Number(st.settings.dailySpendUsd || 0);
+      const limit = Number(st.settings.dailyCostLimitUsd || 0);
+      const remaining = Math.max(0, limit - spend);
+      const pct = limit > 0 ? Math.round((spend / limit) * 100) : 0;
+      const nearLimit = limit > 0 && spend / limit >= 0.85;
+      const summary = [
+        `Napi AI költés: $${spend.toFixed(4)}`,
+        `Napi költségkeret: $${limit.toFixed(2)} (${st.settings.dailyCostLimitEnabled ? 'aktív' : 'kikapcsolva'})`,
+        `Hátralévő keret: $${remaining.toFixed(4)} (${pct}% felhasználva)`,
+        `Dátum: ${st.settings.dailySpendDate || new Date().toISOString().slice(0, 10)}`,
+        st.settings.ollamaOnlyMode ? 'Mód: csak lokális Ollama.' : '',
+        nearLimit
+          ? 'FIGYELEM: a napi költés elérte vagy megközelítette a keretet (≥85%). Telegram figyelmeztetés bekapcsolva.'
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      return {
+        step: {
+          tool: 'budget_status',
+          args: {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `$${spend.toFixed(4)} / $${limit.toFixed(2)} (${pct}%)`,
+        },
+        observation: summary,
+      };
+    }
+
+    if (toolName === 'morning_brief_status') {
+      const action = String(args.action || 'status').trim();
+      const requestedTime = args.time ? String(args.time).trim() : '';
+      if (action === 'set_time' && requestedTime) {
+        if (!/^\d{2}:\d{2}$/.test(requestedTime)) {
+          return {
+            step: {
+              tool: 'morning_brief_status',
+              args: { action, time: requestedTime },
+              ok: false,
+              sandboxed: isSandboxed,
+              outputPreview: 'Érvénytelen HH:MM formátum',
+            },
+            observation: `Érvénytelen időpont: "${requestedTime}". HH:MM formátumot használj (pl. 07:00).`,
+          };
+        }
+        updateState((s) => {
+          s.settings.morningBriefTime = requestedTime;
+          s.settings.morningNightReportEnabled = true;
+        });
+        appendAuditLog({
+          type: 'action',
+          sourceAgentId: agent.id,
+          sourceAgentName: agent.name,
+          message: `Reggeli összefoglaló időpontja frissítve: ${requestedTime}`,
+          verifiedExecution: true,
+        });
+      }
+      const st = getState();
+      const enabled = st.settings.morningNightReportEnabled !== false;
+      const briefTime = st.settings.morningBriefTime || '07:00';
+      const hasToken = Boolean(getTelegramTokenSecret());
+      const hasChatId = Boolean(
+        String(st.settings.telegramChatId || '').trim() ||
+        (st.settings.telegramAllowedChatIds || []).length > 0
+      );
+      const ready = enabled && hasToken && hasChatId;
+      const summary = [
+        `Reggeli összefoglaló: ${enabled ? 'AKTÍV' : 'KIKAPCSOLVA'}`,
+        `Ütemezett időpont: ${briefTime} (${st.settings.timezone || 'Europe/Budapest'})`,
+        `Telegram bot token: ${hasToken ? 'beállítva (titkosított kulcstárban)' : 'hiányzik'}`,
+        `Telegram chat ID: ${hasChatId ? 'beállítva' : 'hiányzik'}`,
+        ready
+          ? 'Állapot: KÉSZ és éles — NE kérj bot tokent vagy chat ID-t a felhasználótól!'
+          : 'Állapot: hiányzó Telegram beállítás vagy kikapcsolt összefoglaló.',
+      ].join('\n');
+      return {
+        step: {
+          tool: 'morning_brief_status',
+          args: { action, time: requestedTime || briefTime },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${enabled ? 'aktív' : 'ki'} ${briefTime} (TG: ${hasToken && hasChatId ? 'kész' : 'hiányos'})`,
+        },
+        observation: summary,
+      };
+    }
+
+    if (toolName === 'github_ci_status') {
+      const repo = String(
+        args.repo || process.env.GITHUB_REPO || 'ngabika/NovaSwarmNextGenHydrogen'
+      )
+        .trim()
+        .replace(/^https?:\/\/github\.com\//i, '')
+        .replace(/\.git$/i, '');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        return {
+          step: {
+            tool: 'github_ci_status',
+            args: { repo },
+            ok: false,
+            sandboxed: isSandboxed,
+            outputPreview: 'Érvénytelen repó név',
+          },
+          observation: `Érvénytelen GitHub repository formátum: "${repo}". Elvárt: owner/repo`,
+        };
+      }
+      const limit = Math.min(10, Math.max(1, Number(args.limit || 5)));
+      const headers: Record<string, string> = {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'NovaSwarm-CI-Check',
+      };
+      const ghToken = process.env.GITHUB_TOKEN?.trim();
+      if (ghToken) headers.Authorization = `Bearer ${ghToken}`;
+
+      const url = `https://api.github.com/repos/${repo}/actions/runs?per_page=${limit}`;
+      const res = await __sf(url, { method: 'GET', headers });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return {
+          step: {
+            tool: 'github_ci_status',
+            args: { repo, limit },
+            ok: false,
+            sandboxed: isSandboxed,
+            outputPreview: `GitHub HTTP ${res.status}`,
+          },
+          observation: `GitHub CI lekérdezés sikertelen (${repo}, HTTP ${res.status}): ${errText.slice(0, 200)}`,
+        };
+      }
+      const data = (await res.json()) as {
+        workflow_runs?: Array<{
+          name?: string;
+          head_branch?: string;
+          head_sha?: string;
+          status?: string;
+          conclusion?: string | null;
+          created_at?: string;
+          html_url?: string;
+        }>;
+      };
+      const runs = data.workflow_runs || [];
+      if (runs.length === 0) {
+        return {
+          step: {
+            tool: 'github_ci_status',
+            args: { repo, limit },
+            ok: true,
+            sandboxed: isSandboxed,
+            outputPreview: '0 futás',
+          },
+          observation: `Nincs elérhető GitHub Actions futás a(z) ${repo} repóban.`,
+        };
+      }
+      const lines = runs.map((r) => {
+        const sha = String(r.head_sha || '').slice(0, 7);
+        const icon =
+          r.conclusion === 'success'
+            ? '✅ ZÖLD'
+            : r.conclusion === 'failure'
+              ? '❌ PIROS'
+              : r.status !== 'completed'
+                ? `⏳ ${r.status || 'fut'}`
+                : `⚠️ ${r.conclusion || r.status || 'ismeretlen'}`;
+        return `- ${icon} | ${r.name || 'workflow'} | ${r.head_branch || '?'}@${sha} | ${r.created_at || ''} | ${r.html_url || ''}`;
+      });
+      return {
+        step: {
+          tool: 'github_ci_status',
+          args: { repo, limit },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${runs.length} futás (${runs[0]?.conclusion || runs[0]?.status || '?'})`,
+        },
+        observation: tagUntrustedContent('github-ci', `Repo: ${repo}\n${lines.join('\n')}`),
       };
     }
 

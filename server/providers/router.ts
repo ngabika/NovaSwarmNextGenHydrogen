@@ -2779,12 +2779,38 @@ async function invokeWithFailoverInternal(
       }
     } else if (ratio >= 0.85) {
       forceOllama = true;
+      const pct = Math.round(ratio * 100);
       appendAuditLog({
         type: 'system',
         sourceAgentId: 'budget-guard',
         sourceAgentName: 'Költséglimit Őr',
-        message: `Napi költséglimit közelében (${Math.round(ratio * 100)}%) — automatikus átállás lokális Ollama modellre.`,
+        message: `Napi költséglimit közelében (${pct}%) — automatikus átállás lokális Ollama modellre.`,
       });
+      const warnKey = `budget-warn-${state.settings.dailySpendDate}`;
+      if (
+        !(state.autonomyDecisions || []).some(
+          (d) => d.category === 'budget_failover' && d.decision.includes(warnKey)
+        )
+      ) {
+        try {
+          const ta = await import('../security/totalAutonomy');
+          ta.recordAutonomyDecision({
+            agentId: 'budget-guard',
+            category: 'budget_failover',
+            decision: `Költségkeret figyelmeztetés (${warnKey})`,
+            rationale: `Napi felhő költés ($${state.settings.dailySpendUsd.toFixed(4)}) elérte a keret ${pct}%-át ($${state.settings.dailyCostLimitUsd.toFixed(2)}).`,
+            rejectedAlternatives: ['További fizetős hívás jelzés nélkül'],
+            outcome: 'applied',
+            highImpact: false,
+          });
+          await ta.notifyExceptionToTelegram(
+            `[Költségkeret Figyelmeztetés] A napi AI költés elérte a keret ${pct}%-át ($${state.settings.dailySpendUsd.toFixed(4)} / $${state.settings.dailyCostLimitUsd.toFixed(2)}, hátralévő: $${Math.max(0, state.settings.dailyCostLimitUsd - state.settings.dailySpendUsd).toFixed(4)}).`,
+            true
+          );
+        } catch {
+          // non-fatal alert failure
+        }
+      }
     }
   }
 

@@ -36,7 +36,93 @@ import { runUptimeChecks } from '../system/ops';
 import { sendTelegramMessage } from '../telegram/bot';
 import { cleanHtmlToMarkdown, performWebSearch } from '../web/searchAndBrowser';
 
-/** Ú59: Zero-key Live Open-Meteo Weather */
+const HU_DISTRICT_ALIASES: Record<
+  string,
+  { city: string; label: string; lat: number; lon: number }
+> = {
+  ujpest: { city: 'Budapest', label: 'Újpest (Budapest IV.)', lat: 47.5608, lon: 19.0897 },
+  angyalfold: { city: 'Budapest', label: 'Angyalföld (Budapest XIII.)', lat: 47.5349, lon: 19.076 },
+  zuglo: { city: 'Budapest', label: 'Zugló (Budapest XIV.)', lat: 47.515, lon: 19.104 },
+  kobanya: { city: 'Budapest', label: 'Kőbánya (Budapest X.)', lat: 47.484, lon: 19.146 },
+  kispest: { city: 'Budapest', label: 'Kispest (Budapest XIX.)', lat: 47.454, lon: 19.14 },
+  csepel: { city: 'Budapest', label: 'Csepel (Budapest XXI.)', lat: 47.428, lon: 19.066 },
+  obuda: { city: 'Budapest', label: 'Óbuda (Budapest III.)', lat: 47.539, lon: 19.035 },
+  bekasmegyer: { city: 'Budapest', label: 'Békásmegyer (Budapest III.)', lat: 47.596, lon: 19.05 },
+  budafok: { city: 'Budapest', label: 'Budafok (Budapest XXII.)', lat: 47.426, lon: 19.036 },
+  pestszentlorinc: {
+    city: 'Budapest',
+    label: 'Pestszentlőrinc (Budapest XVIII.)',
+    lat: 47.441,
+    lon: 19.177,
+  },
+  rakospalota: {
+    city: 'Budapest',
+    label: 'Rákospalota (Budapest XV.)',
+    lat: 47.562,
+    lon: 19.118,
+  },
+  rakosmente: {
+    city: 'Budapest',
+    label: 'Rákosmente (Budapest XVII.)',
+    lat: 47.479,
+    lon: 19.256,
+  },
+  soroksar: { city: 'Budapest', label: 'Soroksár (Budapest XXIII.)', lat: 47.398, lon: 19.11 },
+  pestszenterzsebet: {
+    city: 'Budapest',
+    label: 'Pestszenterzsébet (Budapest XX.)',
+    lat: 47.434,
+    lon: 19.114,
+  },
+  ferencvaros: {
+    city: 'Budapest',
+    label: 'Ferencváros (Budapest IX.)',
+    lat: 47.479,
+    lon: 19.071,
+  },
+  jozsefvaros: {
+    city: 'Budapest',
+    label: 'Józsefváros (Budapest VIII.)',
+    lat: 47.493,
+    lon: 19.077,
+  },
+  erzsebetvaros: {
+    city: 'Budapest',
+    label: 'Erzsébetváros (Budapest VII.)',
+    lat: 47.501,
+    lon: 19.073,
+  },
+  terezvaros: { city: 'Budapest', label: 'Terézváros (Budapest VI.)', lat: 47.505, lon: 19.061 },
+  belvaros: { city: 'Budapest', label: 'Belváros (Budapest V.)', lat: 47.496, lon: 19.051 },
+  budapest: { city: 'Budapest', label: 'Budapest, Magyarország', lat: 47.4979, lon: 19.0402 },
+};
+
+function normalizeWeatherPlaceKey(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[,.-]+/g, ' ')
+    .replace(/\b(budapest|kerulet|ker|hu|magyarorszag|hungary)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function wmoWeatherCodeToHu(code: number): string {
+  return code === 0
+    ? 'Derült'
+    : code <= 3
+      ? 'Részben felhős'
+      : code <= 48
+        ? 'Ködös'
+        : code <= 67
+          ? 'Esős'
+          : code <= 77
+            ? 'Havas'
+            : 'Zivataros / záporos';
+}
+
+/** Ú59: Zero-key Live Weather (Open-Meteo + HU district aliases + wttr.in fallback) */
 export async function fetchOpenMeteoWeather(
   location?: string,
   fetchImpl: typeof fetch = fetch
@@ -49,25 +135,57 @@ export async function fetchOpenMeteoWeather(
   condition?: string;
   dailyMinC?: number;
   dailyMaxC?: number;
+  source?: 'open-meteo' | 'wttr.in';
   error?: string;
 }> {
   const city = (location || getState().settings.weatherLocation || 'Budapest').trim();
-  try {
+  const normalizedKey = normalizeWeatherPlaceKey(city);
+  const alias = HU_DISTRICT_ALIASES[normalizedKey] || HU_DISTRICT_ALIASES[city.toLowerCase()];
+
+  let resolvedPlace: {
+    name: string;
+    country?: string;
+    latitude: number;
+    longitude: number;
+  } | null = alias
+    ? {
+        name: alias.label,
+        country: undefined,
+        latitude: alias.lat,
+        longitude: alias.lon,
+      }
+    : null;
+
+  const tryOpenMeteoGeocode = async (query: string) => {
     const geoRes = await fetchImpl(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`,
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=3&language=hu&format=json`,
       { signal: AbortSignal.timeout(5000) }
     );
     if (!geoRes.ok) throw new Error(`Geocoding HTTP ${geoRes.status}`);
     const geo = (await geoRes.json()) as {
       results?: Array<{ name: string; country?: string; latitude: number; longitude: number }>;
     };
-    const place = geo.results?.[0];
-    if (!place) {
-      return { ok: false, location: city, error: `Település nem található: ${city}` };
+    return (
+      geo.results?.find((r) => /magyar|hungary/i.test(String(r.country || ''))) ||
+      geo.results?.[0] ||
+      null
+    );
+  };
+
+  let lastErr = '';
+  try {
+    if (!resolvedPlace) {
+      resolvedPlace = await tryOpenMeteoGeocode(city);
+    }
+    if (!resolvedPlace && city.includes(',')) {
+      resolvedPlace = await tryOpenMeteoGeocode(city.split(',')[0].trim());
+    }
+    if (!resolvedPlace) {
+      throw new Error(`Település nem található az Open-Meteo keresésben: ${city}`);
     }
 
     const wRes = await fetchImpl(
-      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`,
+      `https://api.open-meteo.com/v1/forecast?latitude=${resolvedPlace.latitude}&longitude=${resolvedPlace.longitude}&current=temperature_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`,
       { signal: AbortSignal.timeout(5000) }
     );
     if (!wRes.ok) throw new Error(`Forecast HTTP ${wRes.status}`);
@@ -76,34 +194,57 @@ export async function fetchOpenMeteoWeather(
       daily?: { temperature_2m_min?: number[]; temperature_2m_max?: number[] };
     };
     const code = w.current?.weather_code ?? 0;
-    const condition =
-      code === 0
-        ? 'Derült'
-        : code <= 3
-          ? 'Részben felhős'
-          : code <= 48
-            ? 'Ködös'
-            : code <= 67
-              ? 'Esős'
-              : code <= 77
-                ? 'Havas'
-                : 'Zivataros / záporos';
-
     return {
       ok: true,
-      location: `${place.name}${place.country ? `, ${place.country}` : ''}`,
+      location: `${resolvedPlace.name}${resolvedPlace.country ? `, ${resolvedPlace.country}` : ''}`,
       temperatureC: w.current?.temperature_2m,
       windKmh: w.current?.wind_speed_10m,
       weatherCode: code,
-      condition,
+      condition: wmoWeatherCodeToHu(code),
       dailyMinC: w.daily?.temperature_2m_min?.[0],
       dailyMaxC: w.daily?.temperature_2m_max?.[0],
+      source: 'open-meteo',
     };
   } catch (err) {
+    lastErr = err instanceof Error ? err.message : String(err);
+  }
+
+  // Fallback source: wttr.in JSON API
+  try {
+    const wttrQuery = alias ? `${city}, Budapest` : city;
+    const wttrRes = await fetchImpl(`https://wttr.in/${encodeURIComponent(wttrQuery)}?format=j1`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!wttrRes.ok) throw new Error(`wttr.in HTTP ${wttrRes.status}`);
+    const data = (await wttrRes.json()) as {
+      current_condition?: Array<{
+        temp_C?: string;
+        windspeedKmph?: string;
+        weatherDesc?: Array<{ value?: string }>;
+      }>;
+      weather?: Array<{ mintempC?: string; maxtempC?: string }>;
+      nearest_area?: Array<{ areaName?: Array<{ value?: string }> }>;
+    };
+    const cur = data.current_condition?.[0];
+    if (!cur) throw new Error('wttr.in üres válasz');
+    const day = data.weather?.[0];
+    const areaName = alias?.label || data.nearest_area?.[0]?.areaName?.[0]?.value || city;
+    return {
+      ok: true,
+      location: areaName,
+      temperatureC: cur.temp_C !== undefined ? Number(cur.temp_C) : undefined,
+      windKmh: cur.windspeedKmph !== undefined ? Number(cur.windspeedKmph) : undefined,
+      condition: cur.weatherDesc?.[0]?.value || 'Ismeretlen',
+      dailyMinC: day?.mintempC !== undefined ? Number(day.mintempC) : undefined,
+      dailyMaxC: day?.maxtempC !== undefined ? Number(day.maxtempC) : undefined,
+      source: 'wttr.in',
+    };
+  } catch (fallbackErr) {
+    const fbMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
     return {
       ok: false,
       location: city,
-      error: err instanceof Error ? err.message : String(err),
+      error: `Időjárás lekérdezés sikertelen (${lastErr}; alternatív wttr.in: ${fbMsg})`,
     };
   }
 }

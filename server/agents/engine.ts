@@ -132,7 +132,19 @@ export function buildCurrentDateTimeContext(now: Date = new Date(), timeZone?: s
   return `Aktuális helyi dátum és idő: ${formatted} (időzóna: ${tz}, ISO: ${now.toISOString()}, év: ${year}). Emlékeztetőknél, naptáreseményeknél és "ma/holnap/jövő hét" kifejezéseknél MINDIG ebből a pontos időpontból számolj!`;
 }
 
-export function isSuspiciousOrTemplateResponse(text: string, previousText?: string): boolean {
+function obsBlocksText(toolTrace: ToolExecutionStep[]): string {
+  if (!toolTrace || toolTrace.length === 0) return '';
+  return `Eddigi eszköz-eredmények:\n${toolTrace
+    .slice(-5)
+    .map((t) => `- ${t.tool} (${t.ok ? 'OK' : 'HIBA'}): ${t.outputPreview}`)
+    .join('\n')}`;
+}
+
+export function isSuspiciousOrTemplateResponse(
+  text: string,
+  previousText?: string,
+  userPrompt?: string
+): boolean {
   const clean = String(text || '').trim();
   if (!clean) return true;
   if (clean.length < 4 && !/^(ok|igen|nem|kész|rendben|szia|helló|hello|hi)\b/i.test(clean)) {
@@ -151,6 +163,30 @@ export function isSuspiciousOrTemplateResponse(text: string, previousText?: stri
     const prevClean = String(previousText).trim();
     if (prevClean.length >= 24 && prevClean.toLowerCase() === clean.toLowerCase()) {
       return true;
+    }
+  }
+  if (userPrompt) {
+    const q = userPrompt.toLowerCase();
+    // Preference question answered with generic registration steps instead of saved format
+    if (
+      /hogyan\s+k[ée]rem|milyen\s+form[áa]tumban|eml[ée]kszel/.test(q) &&
+      /regisztr[áa]lj|hozz\s+l[ée]tre\s+fi[óo]kot|szem[ée]lyi\s+igazolv[áa]ny|bejelentkez[ée]s\s+ut[áa]n/i.test(
+        clean
+      )
+    ) {
+      return true;
+    }
+    // Asking for Telegram token/chat ID when Telegram is already configured
+    if (
+      /reggeli|összefoglal[óo]|7:00|07:00|telegram/.test(q) &&
+      /(add meg|küldd el|szükségem van).{0,40}(bot\s*token|chat\s*id)/i.test(clean)
+    ) {
+      const s = getState();
+      const hasTg = Boolean(
+        String(s.settings.telegramChatId || '').trim() ||
+        (s.settings.telegramAllowedChatIds || []).length > 0
+      );
+      if (hasTg) return true;
     }
   }
   return false;
@@ -219,13 +255,13 @@ export function buildDynamicAgentSystemPrompt(
     state.settings.defaultResponseTone
       ? `Alapértelmezett válaszstílus: ${state.settings.defaultResponseTone}.`
       : '',
-    'Kommunikációs szabály: rövid, lényegre törő válaszok konkrét számokkal és dátumokkal; nincs felesleges architektúra-kitérő, nincs visszakérdezés, ha a kérés egyértelmű.',
+    'VÁLASZSTÍLUS-PROFIL (MINDEN KÖRBEN KÖTELEZŐ): rövid, lényegre törő válaszok konkrét számokkal és dátumokkal; nincs felesleges architektúra-kitérő, nincs visszakérdezés, ha a kérés egyértelmű; mérnöki/fejlesztői válasz végén sorold fel a módosított fájlokat és a teszteredményeket.',
     state.settings.adaptiveVerbosity === 'concise'
       ? 'Válasz mélység: legyél kifejezetten tömör, bullet-pontos és lényegre törő.'
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
         : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
-    'Speciális kérésformátumok: (1) Sporttippek / Tippmix esetén használj élő webkeresést a valós aktuális meccsekhez, ne kérdezz vissza, és adj pontos eredményeket elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel és alacsony kockázattal. (2) Reggeli összefoglaló esetén egyetlen rövid üzenetben add vissza: naptár, fontos emailek, időjárás, határidők.',
+    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás vagy nyeremény! Mindig élő web_search / sport API adatból dolgozz; ha nincs megbízható valós meccsadat, jelezd őszintén. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza, NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt.',
     'Koordinációs szabály: egyszerű, közvetlenül elvégezhető feladatokat (egyes eszköz-hívás, fájlkeresés, naptár/emlékeztető, LAN/WoL, rövid válasz) végezz el saját magad — NE delegáld feleslegesen al-ágensre.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
@@ -676,10 +712,18 @@ export async function runAgentWithTools(params: {
         !res.queued &&
         !qualityRetryUsed &&
         step + 1 < maxSteps &&
-        isSuspiciousOrTemplateResponse(finalText, previousAgentReply)
+        isSuspiciousOrTemplateResponse(finalText, previousAgentReply, params.prompt)
       ) {
         qualityRetryUsed = true;
-        runningPrompt = `${runningPrompt}\n\n[Minőségi ellenőrzés]: Az előző válaszod üres, gyanúsan rövid, sablonos vagy ismételte a korábbi válaszodat. Adj új, érdemi, konkrét és rövid választ!`;
+        runningPrompt = [
+          `Eredeti felhasználói kérés (MARADJ EBBEN A KONTEXTUSBAN):`,
+          params.prompt,
+          '',
+          obsBlocksText(toolTrace),
+          `[Minőségi ellenőrzés]: Az előző válaszod üres, gyanúsan rövid, sablonos, nem a kérdésre felelt vagy ismételte a korábbi válaszodat. Tartsd meg az eredeti kontextust, szükség esetén használd a memory_search / budget_status / morning_brief_status / github_ci_status eszközt, és adj új, érdemi, rövid, konkrét választ!`,
+        ]
+          .filter(Boolean)
+          .join('\n');
         continue;
       }
       if (!res.queued) {

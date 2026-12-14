@@ -1438,7 +1438,7 @@ export function buildGoogleOAuthUrl(redirectUri: string): {
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/calendar.readonly',
     'https://www.googleapis.com/auth/calendar.events',
-    'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/drive.readonly',
     'https://www.googleapis.com/auth/photoslibrary.readonly',
   ].join(' ');
   const params = new URLSearchParams({

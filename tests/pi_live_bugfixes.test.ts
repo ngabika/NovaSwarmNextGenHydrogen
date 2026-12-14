@@ -38,11 +38,13 @@ import {
 import { classifyProviderError } from '../server/providers/smartRouting';
 import { requireWebAuthMiddleware } from '../server/security/auth';
 import { safeFetch } from '../server/security/safeFetch';
+import { fetchOpenMeteoWeather } from '../server/power/universalSuite';
 import {
   getMcpCredentialSecret,
   getState,
   resetInMemoryStateForTests,
   setMcpCredentialSecret,
+  setTelegramTokenSecret,
   updateState,
 } from '../server/state/store';
 
@@ -823,7 +825,7 @@ test('Drive fallback matches description, empty message names query, response qu
     const agent = getState().agents[0];
     const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix');
     assert.ok(prompt.includes('Tippmix'));
-    assert.ok(prompt.includes('élő webkeresést'));
+    assert.ok(prompt.includes('élő web_search'));
     assert.ok(prompt.includes('NE delegáld feleslegesen'));
 
     // Morning Brief single-message helper
@@ -855,5 +857,153 @@ test('Drive fallback matches description, empty message names query, response qu
     assert.ok(brief.includes('Reggeli összefoglaló'));
     assert.ok(brief.includes('Reggeli standup'));
     assert.ok(brief.includes('Pi mentés ellenőrzés'));
+  });
+});
+
+test('95e1219 round: drive.readonly scope + re-auth hint, Újpest weather + wttr.in fallback, budget/morning/CI tools, and preference/template guards', async () => {
+  await withTempEnv(async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+    // 1. OAuth URL requests drive.readonly instead of drive.file
+    const authInfo = buildGoogleOAuthUrl('http://localhost:3000/api/mcp/google-oauth-callback');
+    assert.equal(authInfo.configured, true);
+    assert.ok(authInfo.url?.includes('drive.readonly'));
+    assert.ok(!authInfo.url?.includes('drive.file'));
+
+    // Old drive.file token + empty search gives clear re-authorization hint
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: 'old-narrow-tok',
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    const emptyDriveFetch = (async () =>
+      new Response(JSON.stringify({ files: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as unknown as typeof fetch;
+    const cvNarrowRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'CV' },
+      emptyDriveFetch
+    );
+    assert.equal(cvNarrowRes.ok, true);
+    assert.ok(cvNarrowRes.output.includes('drive.file'));
+    assert.ok(cvNarrowRes.output.includes('drive.readonly'));
+
+    // 403 insufficient scope returns explicit re-auth error
+    const scope403Fetch = (async () =>
+      new Response(
+        JSON.stringify({ error: { message: 'Request had insufficient authentication scopes.' } }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      )) as unknown as typeof fetch;
+    const scopeErrRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'CV' },
+      scope403Fetch
+    );
+    assert.equal(scopeErrRes.ok, false);
+    assert.ok(scopeErrRes.output.includes('drive.readonly'));
+
+    // 6. Weather resolves Hungarian district ("Újpest") and falls back to wttr.in when Open-Meteo fails
+    const seenWeatherUrls: string[] = [];
+    const fallbackWttrFetch = (async (input: string | URL | Request) => {
+      const url = input.toString();
+      seenWeatherUrls.push(url);
+      if (url.includes('open-meteo.com')) {
+        return new Response('Upstream error', { status: 503 });
+      }
+      if (url.includes('wttr.in')) {
+        return new Response(
+          JSON.stringify({
+            current_condition: [
+              { temp_C: '8', windspeedKmph: '14', weatherDesc: [{ value: 'Partly cloudy' }] },
+            ],
+            weather: [{ mintempC: '4', maxtempC: '10' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as unknown as typeof fetch;
+    const wRes = await fetchOpenMeteoWeather('Újpest', fallbackWttrFetch);
+    assert.equal(wRes.ok, true);
+    assert.equal(wRes.source, 'wttr.in');
+    assert.ok(wRes.location.includes('Újpest'));
+    assert.equal(wRes.temperatureC, 8);
+    assert.ok(seenWeatherUrls.some((u) => u.includes('wttr.in')));
+
+    // 3. budget_status tool
+    const agent = getState().agents[0];
+    updateState((s) => {
+      s.settings.dailyCostLimitEnabled = true;
+      s.settings.dailySpendUsd = 0.42;
+      s.settings.dailyCostLimitUsd = 2.0;
+    });
+    const budgetRes = await executeAgentTool({
+      agent,
+      toolName: 'budget_status',
+      args: {},
+      isolationMode: 'main_host',
+    });
+    assert.equal(budgetRes.step.ok, true);
+    assert.ok(budgetRes.observation.includes('$0.4200'));
+    assert.ok(budgetRes.observation.includes('$2.00'));
+    assert.ok(budgetRes.observation.includes('$1.5800'));
+
+    // 4. morning_brief_status confirms configured Telegram without requesting token/chatId
+    setTelegramTokenSecret('mock-bot-token-xyz');
+    updateState((s) => {
+      s.settings.telegramChatId = '123456789';
+      s.settings.morningNightReportEnabled = true;
+      s.settings.morningBriefTime = '07:00';
+    });
+    const mbRes = await executeAgentTool({
+      agent,
+      toolName: 'morning_brief_status',
+      args: { action: 'status' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(mbRes.step.ok, true);
+    assert.ok(mbRes.observation.includes('07:00'));
+    assert.ok(mbRes.observation.includes('AKTÍV'));
+    assert.ok(mbRes.observation.includes('NE kérj bot tokent'));
+    assert.ok(!mbRes.observation.includes('mock-bot-token-xyz'));
+
+    // 9. github_ci_status validates repo format cleanly
+    const badRepoRes = await executeAgentTool({
+      agent,
+      toolName: 'github_ci_status',
+      args: { repo: 'invalid repo name' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(badRepoRes.step.ok, false);
+
+    // 2/5/7/8. Template detector & prompt rules
+    assert.equal(
+      isSuspiciousOrTemplateResponse(
+        'Először regisztrálj a TippmixPro oldalon és töltsd fel a személyi igazolványodat.',
+        undefined,
+        'Hogyan kérem a Tippmixet?'
+      ),
+      true
+    );
+    assert.equal(
+      isSuspiciousOrTemplateResponse(
+        'Kérlek add meg a Telegram bot tokened és a chat ID-dat.',
+        undefined,
+        'Állítsd be a 7:00 reggeli összefoglalót!'
+      ),
+      true
+    );
+    assert.ok(AGENT_TOOLS_INSTRUCTION.includes('budget_status'));
+    assert.ok(AGENT_TOOLS_INSTRUCTION.includes('morning_brief_status'));
+    assert.ok(AGENT_TOOLS_INSTRUCTION.includes('github_ci_status'));
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'mai tippmix');
+    assert.ok(prompt.includes('TILOS kitalált meccs'));
+    assert.ok(prompt.includes('VÁLASZSTÍLUS-PROFIL'));
+    assert.ok(prompt.includes('memory_search'));
   });
 });

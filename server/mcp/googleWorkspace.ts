@@ -482,6 +482,13 @@ export async function executeGoogleWorkspaceTool(
   if (toolName === 'search_drive_files') {
     const rawQuery = String(args.query || '').trim();
     const maxResults = Math.min(20, Math.max(1, Number(args.maxResults || 10)));
+    const creds = getMcpCredentialSecret(mcpId);
+    const scopeStr = String(creds?.scope || '');
+    const hasNarrowDriveOnly =
+      scopeStr.includes('auth/drive.file') &&
+      !scopeStr.includes('auth/drive.readonly') &&
+      !/auth\/drive(\s|$)/.test(scopeStr);
+
     const buildUrl = (qExpr: string, pageSize: number) => {
       const u = new URL('https://www.googleapis.com/drive/v3/files');
       u.searchParams.set('pageSize', String(pageSize));
@@ -506,6 +513,16 @@ export async function executeGoogleWorkspaceTool(
     );
     if (!res.ok) {
       const errText = await res.text();
+      if (
+        res.status === 403 &&
+        /insufficient|scope|permission|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(errText)
+      ) {
+        return {
+          ok: false,
+          output:
+            'Google Drive jogosultság kevés (régi token scope): a teljes Drive kereséshez drive.readonly engedély szükséges. Csatlakoztasd újra a Google Workspace OAuth2 integrációt a Beállítások / MCP panelen!',
+        };
+      }
       return {
         ok: false,
         output: `Google Drive keresési hiba (HTTP ${res.status}): ${errText.slice(0, 240)}`,
@@ -545,11 +562,14 @@ export async function executeGoogleWorkspaceTool(
     }
 
     if (files.length === 0) {
+      const scopeHint = hasNarrowDriveOnly
+        ? ' Figyelem: a jelenlegi Google token csak drive.file jogosultságú (nem látja a már meglévő fájlokat). Csatlakoztasd újra a Google Workspace OAuth2-t a drive.readonly jogosultságért!'
+        : '';
       return {
         ok: true,
         output: rawQuery
-          ? `Nincs Google Drive találat a(z) "${rawQuery}" keresésre (elsődleges keresés és az utolsó 100 fájl név/leírás szűrése sem adott találatot).`
-          : 'Nincs elérhető Google Drive fájl.',
+          ? `Nincs Google Drive találat a(z) "${rawQuery}" keresésre (elsődleges keresés és az utolsó 100 fájl név/leírás szűrése sem adott találatot).${scopeHint}`
+          : `Nincs elérhető Google Drive fájl.${scopeHint}`,
       };
     }
     const lines = files.map(
