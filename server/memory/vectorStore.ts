@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { MemoryEntry, MemoryRelation, MemoryTier } from '../../shared/types';
 import { computeOllamaEmbedding } from '../providers/router';
 import { appendAuditLog, getState, updateState } from '../state/store';
+import { expandHungarianQueryTokens, repairMojibake } from './preferences';
 
 const VAULT_DIR = path.join(process.cwd(), 'memory-vault');
 
@@ -169,6 +170,12 @@ export function addPersistentMemory(params: {
   agentId?: string;
   vaultBaseDir?: string;
 }): MemoryEntry {
+  params = {
+    ...params,
+    content: repairMojibake(params.content),
+    entity: repairMojibake(params.entity),
+    tags: params.tags?.map((t) => repairMojibake(t)),
+  };
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   const tags = Array.from(new Set([...(params.tags ?? ['memory']), 'novaswarm']));
@@ -267,12 +274,19 @@ export function searchMemories(
   opts?: { tier?: MemoryTier | 'all'; agentId?: string; reinforce?: boolean }
 ): Array<MemoryEntry & { score: number }> {
   const state = getState();
-  const qVec = computeLocalEmbedding(query);
-  const qLower = stripAccents(query.toLowerCase().trim());
-  const qTokens = qLower
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 2);
+  const cleanQuery = repairMojibake(query);
+  const qVec = computeLocalEmbedding(cleanQuery);
+  const qLower = stripAccents(cleanQuery.toLowerCase().trim());
+  // Hungarian synonyms (tippmix/sporttipp/szelvény, profil/LinkedIn …),
+  // accent-folded, so saved preferences are found with or without accents.
+  const qTokens = expandHungarianQueryTokens(cleanQuery);
+  const qTokenBase = Math.max(
+    1,
+    qLower
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 2).length
+  );
 
   let pool = (state.memories || []).filter((m) => {
     if (!m || typeof m !== 'object') return false;
@@ -288,7 +302,9 @@ export function searchMemories(
       const meta = stripAccents(
         `${typeof m.entity === 'string' ? m.entity : ''} ${(Array.isArray(m.tags) ? m.tags : []).join(' ')}`.toLowerCase()
       );
-      return /\b(preferenc|preference|tippmix|formatum|user_pref|stilus)\b/.test(meta);
+      return /(preferenc|preference|tippmix|sporttipp|szelveny|formatum|user_pref|stilus|profil|linkedin|reggeli|munkahely)/.test(
+        meta
+      );
     });
   }
 
@@ -316,8 +332,9 @@ export function searchMemories(
       }
     }
     const exactPhraseBonus = qLower.length >= 3 && hay.includes(qLower) ? 1.5 : 0;
-    const lexScore =
-      qTokens.length > 0 ? lexHits / qTokens.length + exactPhraseBonus : exactPhraseBonus;
+    // Denominator is the original token count so synonym hits boost rather
+    // than dilute the lexical score of a saved preference.
+    const lexScore = Math.min(2, lexHits / qTokenBase) + exactPhraseBonus;
     return {
       entry: { ...m, entity: safeEntity, content: safeContent, tags: safeTags },
       vecSim,

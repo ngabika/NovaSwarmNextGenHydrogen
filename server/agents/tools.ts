@@ -26,6 +26,7 @@ import {
   queryHomeAssistantStates,
 } from '../integrations/ecosystem';
 import { callMcpTool, listMcpTools } from '../mcp/manager';
+import { collectDurablePreferences } from '../memory/preferences';
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import {
   executeApiStudioRequest,
@@ -600,9 +601,15 @@ export async function executeAgentTool(params: {
     if (toolName === 'memory_search') {
       const q = String(args.query || '');
       const hits = searchMemories(q, 5, { reinforce: true });
-      const out =
-        hits.map((h) => `[${h.tier || 'warm'} | ${h.entity}] ${h.content}`).join('\n') ||
-        'Nincs találat.';
+      // Durable preferences/profile are always available, not search-only:
+      // surface them first so a saved format is never reported as missing.
+      const st = getState();
+      const durable = collectDurablePreferences(st.memories, st.settings.userProfile);
+      const durableLines = durable.map((d) => `[PREFERENCIA | ${d.label}] ${d.content}`);
+      const hitLines = hits
+        .filter((h) => !durable.some((d) => d.content === h.content))
+        .map((h) => `[${h.tier || 'warm'} | ${h.entity}] ${h.content}`);
+      const out = [...durableLines, ...hitLines].join('\n') || 'Nincs találat.';
       return {
         step: {
           tool: 'memory_search',
@@ -636,7 +643,9 @@ export async function executeAgentTool(params: {
           sandboxed: isSandboxed,
           outputPreview: saved.id,
         },
-        observation: `Mentve (${saved.id}) az Obsidian vaultba (${saved.obsidianPath}).`,
+        observation: `Mentve (${saved.id}) az Obsidian vaultba (${saved.obsidianPath}). Azonnal kereshető: ${
+          searchMemories(content.slice(0, 60), 5).some((h) => h.id === saved.id) ? 'igen' : 'nem'
+        }.`,
       };
     }
 

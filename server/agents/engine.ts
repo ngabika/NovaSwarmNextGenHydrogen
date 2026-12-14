@@ -16,6 +16,15 @@ import type {
   UnifiedMessage,
 } from '../../shared/types';
 import { ensureKanbanGitBranch } from '../infra/hostAdmin';
+import {
+  applyIdentifierMasking,
+  buildDurablePreferenceBlock,
+  ensureSampleLabel,
+  hasStoredPreference,
+  hasStoredProfile,
+  isSampleRequest,
+  maskSensitiveIdentifiers,
+} from '../memory/preferences';
 import { preCompactThreadMemory, searchMemories } from '../memory/vectorStore';
 import {
   invokeStreamWithFailover,
@@ -167,6 +176,30 @@ export function isSuspiciousOrTemplateResponse(
   }
   if (userPrompt) {
     const q = userPrompt.toLowerCase();
+    // Sample/example answer must start with the invented-data label
+    if (isSampleRequest(userPrompt) && !/minta\s*[—-]\s*kitalált adatokkal/i.test(clean)) {
+      return true;
+    }
+    // Denying stored profile/preference data that actually exists
+    const deniesStoredData =
+      /nincs\s+(mentett\s+)?(profil|preferencia|adat)|nem\s+talál(ható|tam)|nem\s+ismerem\s+a\s+profil|add\s+meg\s+(a\s+)?(profil|munkahely|tapasztalat)/i.test(
+        clean
+      );
+    if (deniesStoredData) {
+      const st = getState();
+      if (
+        /linkedin|mit tudsz rólam|profil|headline/.test(q) &&
+        hasStoredProfile(st.memories, st.settings.userProfile)
+      ) {
+        return true;
+      }
+      if (
+        /tippmix|sporttipp|szelvény|preferencia|formátum|hogyan kérem/.test(q) &&
+        hasStoredPreference(st.memories, st.settings.userProfile)
+      ) {
+        return true;
+      }
+    }
     // Preference question answered with generic registration steps instead of saved format
     if (
       /hogyan\s+k[ée]rem|milyen\s+form[áa]tumban|eml[ée]kszel/.test(q) &&
@@ -281,7 +314,7 @@ export function buildDynamicAgentSystemPrompt(
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
         : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
-    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás, nyeremény vagy múltbeli eredmény tippként! Mindig élő web_search / sport API adatból dolgozz, de KERÜLD a timeoutot (max 1–2 gyors web_search hívás); ha nincs megbízható valós meccsadat időben, jelezd őszintén vagy adj csak igazolt részleges szelvényt. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza (pl. tét, min. eseményszám, stílus), NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt; TILOS kitalált commit hash vagy futás — ha a GitHub API nem érhető el, jelezd őszintén! (6) PROFILHŰSÉG: LinkedIn poszt és reggeli összefoglaló kizárólag a valós profilból/memóriából és élő eszközadatokból készüljön — TILOS kitalált munkahely, tapasztalat, esemény vagy email!',
+    'Speciális kérésformátumok: (1) Sporttippek / Tippmix: TILOS kitalált meccs, párosítás, nyeremény vagy múltbeli eredmény tippként! Mindig élő web_search / sport API adatból dolgozz, de KERÜLD a timeoutot (max 1–2 gyors web_search hívás); ha nincs megbízható valós meccsadat időben, jelezd őszintén vagy adj csak igazolt részleges szelvényt. Ha van adat, adj pontos eredményeket (pl. 2–1) elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel, alacsony kockázattal, visszakérdezés nélkül. (2) Preferencia-kérdésnél (pl. "Hogyan kérem a Tippmixet?") előbb hívd a memory_search eszközt és a mentett formátumot add vissza (pl. tét, min. eseményszám, stílus), NE általános regisztrációs lépéseket! (3) Költségkeret-kérdésnél hívd a budget_status eszközt. (4) Reggeli összefoglaló / 7:00 Telegram ütemezésnél hívd a morning_brief_status eszközt (SOHA ne kérj bot tokent vagy chat ID-t, ha már be vannak állítva!). (5) GitHub CI állapotkérdésnél hívd a github_ci_status eszközt; TILOS kitalált commit hash vagy futás — ha a GitHub API nem érhető el, jelezd őszintén! (6) PROFILHŰSÉG: LinkedIn poszt és reggeli összefoglaló kizárólag a valós profilból/memóriából és élő eszközadatokból készüljön — TILOS kitalált munkahely, tapasztalat, esemény vagy email! (7) MINTA: minta/példa kérésre a válasz ELEJÉN szerepeljen: „Minta — kitalált adatokkal". (8) ÉRZÉKENY AZONOSÍTÓK: kötvény-, számla- és ügyfélazonosítót összefoglalóban alapból maszkolva/kihagyva adj meg, csak kifejezett kérésre mutasd teljesen!',
     'Koordinációs szabály: egyszerű, közvetlenül elvégezhető feladatokat (egyes eszköz-hívás, fájlkeresés, naptár/emlékeztető, LAN/WoL, rövid válasz) végezz el saját magad — NE delegáld feleslegesen al-ágensre.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
@@ -307,6 +340,7 @@ export function buildDynamicAgentSystemPrompt(
         : 'fő operátori szál'
     }).`,
     `Felhasználói profil és kommunikációs elvárás:\n${state.settings.userProfile || 'Még nincs megadva.'}`,
+    buildDurablePreferenceBlock(state.memories, state.settings.userProfile),
     activeRoster
       ? `Aktuális csapattagok (valós, dinamikus lista):\n${activeRoster}`
       : 'Jelenleg te vagy az egyetlen aktív felhasználói ágens a csapatban.',
@@ -769,6 +803,10 @@ export async function runAgentWithTools(params: {
           }
         }
       }
+      finalText = applyIdentifierMasking(
+        ensureSampleLabel(finalText, params.prompt || ''),
+        params.prompt || ''
+      );
       return {
         text: finalText,
         model: lastModel,
@@ -1904,12 +1942,15 @@ export function buildMorningBriefMessage(now: Date = new Date()): string {
 
   const eventLines =
     todayEvents.length > 0
-      ? todayEvents.map((ev) => `• ${ev.title} (${ev.startAt.slice(11, 16) || 'egész nap'})`)
+      ? todayEvents.map(
+          (ev) =>
+            `• ${maskSensitiveIdentifiers(ev.title)} (${ev.startAt.slice(11, 16) || 'egész nap'})`
+        )
       : ['• Nincs mai naptáresemény'];
 
   const taskLines =
     openTasks.length > 0
-      ? openTasks.map((c) => `• [${c.priority}] ${c.title} (${c.status})`)
+      ? openTasks.map((c) => `• [${c.priority}] ${maskSensitiveIdentifiers(c.title)} (${c.status})`)
       : ['• Nincs nyitott határidős feladat'];
 
   return [
