@@ -322,7 +322,7 @@ test('OverviewDashboard renders Ma Home layout, 5-tile strip, Attention, and Eme
   assert.ok(html.includes('Vészleállító (/stop)'));
 });
 
-test('SettingsView renders Basic fields, Search bar, Haladó A–D sections, and Operator Password controls', () => {
+test('SettingsView renders Basic fields, Search bar, descriptive thematic sections, and Operator Password controls', () => {
   const state = createInitialState();
   const html = wrapHu(
     React.createElement(SettingsView, {
@@ -334,10 +334,10 @@ test('SettingsView renders Basic fields, Search bar, Haladó A–D sections, and
   );
   assert.ok(html.includes('Alap beállítások'));
   assert.ok(html.includes('Keresés a beállításokban'));
-  assert.ok(html.includes('Haladó A'));
-  assert.ok(html.includes('Haladó B'));
-  assert.ok(html.includes('Haladó C'));
-  assert.ok(html.includes('Haladó D'));
+  assert.ok(html.includes('Hang, Telegram, AI hangolás és integrációk'));
+  assert.ok(html.includes('Biztonság, autonómia és Sandbox izoláció'));
+  assert.ok(html.includes('Hardver, hálózat, Raspberry Pi és válaszstílus'));
+  assert.ok(html.includes('Okos funkciók, MCP szabályok és külső mentés'));
   assert.ok(html.includes('id="set-theme-mode"'));
   assert.ok(html.includes('id="set-tg-chat"'));
   assert.ok(html.includes('id="operator-password-input"'));

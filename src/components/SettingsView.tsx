@@ -295,9 +295,9 @@ export const SettingsView: React.FC<Props> = ({
               {t('navSettings')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tx(
-                'Az Alap szekcióban a leggyakoribb beállítások találhatók; minden finomhangolás kereshető a Haladó csoportokban.'
-              )}
+              {
+                'Az Alap szekcióban a leggyakoribb beállítások találhatók; minden finomhangolás kereshető az alábbi tematikus csoportokban.'
+              }
             </p>
           </div>
           <button
@@ -337,7 +337,7 @@ export const SettingsView: React.FC<Props> = ({
         {sq && (
           <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
             {matchesA || matchesB || matchesC || matchesD
-              ? tx('Keresési találat: az érintett Haladó szekciók automatikusan megnyíltak.')
+              ? 'Keresési találat: az érintett beállítási csoportok automatikusan megnyíltak.'
               : tx(
                   'Ellenőrizd az Alap mezőket fent, vagy próbálj más kulcsszót (pl. ollama, telegram, sandbox, tdp, mcp).'
                 )}
@@ -670,7 +670,7 @@ export const SettingsView: React.FC<Props> = ({
 
         {/* HALADÓ A */}
         <CollapsibleSection
-          title={tx('Haladó A — AI hangolás, Telegram engedélylista, hangvezérlés és integrációk')}
+          title="Hang, Telegram, AI hangolás és integrációk"
           subtitle={tx('Mentés ütemezése, SearXNG/Brave, Home Assistant, MQTT, CalDAV, Piper TTS')}
           badgeText={tx('Haladó')}
           defaultOpen={isAdvancedDefault}
@@ -1368,7 +1368,7 @@ export const SettingsView: React.FC<Props> = ({
         </CollapsibleSection>
 
         <CollapsibleSection
-          title={tx('Haladó B — Autonómia finomhangolás, Veszélyes Zóna és Sandbox izoláció')}
+          title="Biztonság, autonómia és Sandbox izoláció"
           subtitle={tx(
             'Egyéni autonómia kapcsolók, Totális Autonómia, Docker/bwrap Sandbox és Audit Horgony'
           )}
@@ -1926,7 +1926,7 @@ export const SettingsView: React.FC<Props> = ({
         </CollapsibleSection>
 
         <CollapsibleSection
-          title={tx('Haladó C — Hardver, Raspberry Pi, LAN Őrszem és Ágens Válaszstílus')}
+          title="Hardver, hálózat, Raspberry Pi és válaszstílus"
           subtitle={tx(
             'RAM/OOM őrszem, Pi SD-kímélő, brief időpontok, üzemmódok és személyre szabás'
           )}
@@ -2385,7 +2385,7 @@ export const SettingsView: React.FC<Props> = ({
         </CollapsibleSection>
 
         <CollapsibleSection
-          title={tx('Haladó D — Okos funkciók, MCP biztonsági szabályok, TDP és Külső Mentés')}
+          title="Okos funkciók, MCP szabályok és külső mentés"
           subtitle={tx(
             'MCP parancs/HTTP fehérlisták, TDP/áramár, AES-256-GCM külső mentés és adattörlés'
           )}

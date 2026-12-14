@@ -892,6 +892,32 @@ export function createApiRouter(
         externalBackupS3Token?: string;
       };
       const currentSettings = getState().settings;
+      const SECRET_PATCH_KEYS = new Set([
+        'telegramToken',
+        'braveSearchKey',
+        'homeAssistantToken',
+        'externalBackupPassword',
+        'externalBackupS3Token',
+      ]);
+      const EXTRA_SUPPORTED_KEYS = new Set([
+        'highContrastMode',
+        'agentSelfCritiquePass',
+        'proactiveFollowUpSuggestions',
+        'adaptiveVerbosity',
+      ]);
+      const knownKeys = new Set([
+        ...Object.keys(currentSettings),
+        ...SECRET_PATCH_KEYS,
+        ...EXTRA_SUPPORTED_KEYS,
+      ]);
+      const unknownKeys = Object.keys(patch || {}).filter((k) => !knownKeys.has(k));
+      if (unknownKeys.length > 0) {
+        return res.status(400).json({
+          error: `Ismeretlen vagy nem kezelt beállítási kulcs(ok): ${unknownKeys.join(', ')}`,
+          code: 'UNKNOWN_SETTINGS_KEY',
+          unknownKeys,
+        });
+      }
       const changedSecurityKeys = getChangedSecuritySettingsKeys(
         patch as Record<string, unknown>,
         currentSettings
@@ -1630,6 +1656,22 @@ export function createApiRouter(
         }
         if (typeof patch.qaMockProvidersEnabled === 'boolean' && !req.headers['x-novaswarm-tool']) {
           s.settings.qaMockProvidersEnabled = patch.qaMockProvidersEnabled;
+        }
+        if (typeof patch.highContrastMode === 'boolean') {
+          s.settings.highContrastMode = patch.highContrastMode;
+        }
+        if (typeof patch.agentSelfCritiquePass === 'boolean') {
+          s.settings.agentSelfCritiquePass = patch.agentSelfCritiquePass;
+        }
+        if (typeof patch.proactiveFollowUpSuggestions === 'boolean') {
+          s.settings.proactiveFollowUpSuggestions = patch.proactiveFollowUpSuggestions;
+        }
+        if (
+          patch.adaptiveVerbosity === 'concise' ||
+          patch.adaptiveVerbosity === 'balanced' ||
+          patch.adaptiveVerbosity === 'exhaustive'
+        ) {
+          s.settings.adaptiveVerbosity = patch.adaptiveVerbosity;
         }
       });
       if (typeof patch.externalBackupPassword === 'string' && patch.externalBackupPassword.trim()) {

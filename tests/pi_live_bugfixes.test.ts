@@ -12,10 +12,13 @@ import {
 } from '../server/agents/engine';
 import { runDreamingCycle } from '../server/dreaming/engine';
 import {
+  addPersistentMemory,
   getMemoryGraphData,
   runSalienceDecayAndTiering,
   searchMemories,
 } from '../server/memory/vectorStore';
+import { createApiRouter } from '../server/routes/api';
+import express from 'express';
 import {
   AGENT_TOOLS_INSTRUCTION,
   parseAllToolCallsFromResponse,
@@ -1074,5 +1077,86 @@ test('a59dc90 round: skip coordinator delegation on direct tool queries, multi-s
     assert.ok(prompt.includes('KERÜLD a timeoutot'));
     assert.ok(prompt.includes('részleges szelvényt'));
     assert.ok(prompt.includes('TILOS kitalált commit hash vagy futás'));
+  });
+});
+
+test('fd7e1b7 round: PATCH /settings persists UI toggles & rejects unknown keys with 400, Tippmix preference recall, past-match & profile-fidelity rules', async () => {
+  await withTempEnv(async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(
+      '/api',
+      createApiRouter(() => {})
+    );
+    const server = app.listen(0);
+    const addr = server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}/api`;
+
+    try {
+      // 1a. All 4 previously silently-dropped UI settings persist and read back
+      const patchRes = await fetch(`${baseUrl}/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          highContrastMode: true,
+          agentSelfCritiquePass: false,
+          proactiveFollowUpSuggestions: true,
+          adaptiveVerbosity: 'concise',
+        }),
+      });
+      assert.equal(patchRes.status, 200);
+      const patchJson = (await patchRes.json()) as {
+        ok: boolean;
+        settings: Record<string, unknown>;
+      };
+      assert.equal(patchJson.ok, true);
+      assert.equal(patchJson.settings.highContrastMode, true);
+      assert.equal(patchJson.settings.agentSelfCritiquePass, false);
+      assert.equal(patchJson.settings.proactiveFollowUpSuggestions, true);
+      assert.equal(patchJson.settings.adaptiveVerbosity, 'concise');
+
+      const s = getState().settings;
+      assert.equal(s.highContrastMode, true);
+      assert.equal(s.agentSelfCritiquePass, false);
+      assert.equal(s.proactiveFollowUpSuggestions, true);
+      assert.equal(s.adaptiveVerbosity, 'concise');
+
+      // 1b. Unknown key MUST fail with HTTP 400 instead of silent ok:true
+      const badRes = await fetch(`${baseUrl}/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ totallyUnknownSettingKey123: true }),
+      });
+      assert.equal(badRes.status, 400);
+      const badJson = (await badRes.json()) as { code?: string; unknownKeys?: string[] };
+      assert.equal(badJson.code, 'UNKNOWN_SETTINGS_KEY');
+      assert.ok(badJson.unknownKeys?.includes('totallyUnknownSettingKey123'));
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+
+    // 2. Tippmix preference recall works across agent scopes and Hungarian suffixes ("Tippmixet")
+    addPersistentMemory({
+      entity: 'Tippmix preferencia',
+      content: '500 Ft tét, min. 10 esemény, pontos eredmény elemzés nélkül.',
+      tags: ['preferencia', 'tippmix', 'formatum'],
+      agentId: 'agent-creator-only',
+      tier: 'warm',
+    });
+    const memHits = searchMemories('Hogyan kérem a Tippmixet?', 5, {
+      agentId: 'completely-different-agent',
+    });
+    assert.ok(
+      memHits.some((m) => m.content.includes('500 Ft') && m.content.includes('min. 10')),
+      'Tippmix preference must be recalled across agent scopes and Hungarian suffixes'
+    );
+
+    // 4 & 7. Prompt explicitly forbids past matches as tips and enforces profile fidelity
+    const agent = getState().agents[0];
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'LinkedIn poszt');
+    assert.ok(prompt.includes('múltbeli eredmény tippként'));
+    assert.ok(prompt.includes('PROFILHŰSÉG'));
+    assert.ok(prompt.includes('LinkedIn poszt'));
   });
 });

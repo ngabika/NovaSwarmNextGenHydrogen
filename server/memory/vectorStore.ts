@@ -283,7 +283,13 @@ export function searchMemories(
     pool = pool.filter((m) => (m.tier ?? 'warm') === opts.tier);
   }
   if (opts?.agentId) {
-    pool = pool.filter((m) => !m.agentId || m.agentId === opts.agentId || m.tier === 'shared');
+    pool = pool.filter((m) => {
+      if (!m.agentId || m.agentId === opts.agentId || m.tier === 'shared') return true;
+      const meta = stripAccents(
+        `${typeof m.entity === 'string' ? m.entity : ''} ${(Array.isArray(m.tags) ? m.tags : []).join(' ')}`.toLowerCase()
+      );
+      return /\b(preferenc|preference|tippmix|formatum|user_pref|stilus)\b/.test(meta);
+    });
   }
 
   if (pool.length === 0) return [];
@@ -299,7 +305,15 @@ export function searchMemories(
     const hay = stripAccents(`${safeEntity} ${safeContent} ${safeTags.join(' ')}`.toLowerCase());
     let lexHits = 0;
     for (const tok of qTokens) {
-      if (hay.includes(tok)) lexHits += 1;
+      if (hay.includes(tok)) {
+        lexHits += 1;
+      } else if (tok.length >= 6) {
+        // Hungarian suffix tolerance (e.g. "tippmixet" -> "tippmix", "formatumot" -> "formatum")
+        const stem = tok.slice(0, Math.min(tok.length - 2, 8));
+        if (stem.length >= 4 && hay.includes(stem)) {
+          lexHits += 0.85;
+        }
+      }
     }
     const exactPhraseBonus = qLower.length >= 3 && hay.includes(qLower) ? 1.5 : 0;
     const lexScore =
