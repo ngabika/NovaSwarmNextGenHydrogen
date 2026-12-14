@@ -1,0 +1,526 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  buildCurrentDateTimeContext,
+  buildDynamicAgentSystemPrompt,
+} from '../server/agents/engine';
+import {
+  AGENT_TOOLS_INSTRUCTION,
+  parseAllToolCallsFromResponse,
+  stripToolCallTags,
+} from '../server/agents/tools';
+import { createCalendarEventGuarded } from '../server/integrations/ecosystem';
+import { executeGoogleWorkspaceTool, GOOGLE_WORKSPACE_MCP_ID } from '../server/mcp/googleWorkspace';
+import {
+  buildGoogleOAuthUrl,
+  callMcpTool,
+  exchangeGoogleOAuthCode,
+  listMcpTools,
+} from '../server/mcp/manager';
+import { executeAgentTool } from '../server/agents/tools';
+import { normalizeBedrockModelId } from '../server/providers/bedrock';
+import {
+  autoRecoverExpiredKeyModelMatrix,
+  getKeyModelMatrixDiagnostics,
+  requestDailyBudgetIncrease,
+} from '../server/providers/router';
+import { classifyProviderError } from '../server/providers/smartRouting';
+import { requireWebAuthMiddleware } from '../server/security/auth';
+import {
+  getMcpCredentialSecret,
+  getState,
+  resetInMemoryStateForTests,
+  setMcpCredentialSecret,
+  updateState,
+} from '../server/state/store';
+
+function withTempEnv(fn: () => Promise<void> | void): Promise<void> | void {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'novaswarm-pi-fixes-'));
+  const prevCwd = process.cwd();
+  const prevClientId = process.env.GOOGLE_CLIENT_ID;
+  const prevClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  process.chdir(tmpDir);
+  resetInMemoryStateForTests();
+
+  const cleanup = () => {
+    process.chdir(prevCwd);
+    if (prevClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = prevClientId;
+    if (prevClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+    else process.env.GOOGLE_CLIENT_SECRET = prevClientSecret;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  };
+
+  try {
+    const out = fn();
+    if (out && typeof (out as Promise<void>).then === 'function') {
+      return (out as Promise<void>).finally(cleanup);
+    }
+    cleanup();
+    return undefined;
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
+}
+
+test('Bug 1: Google OAuth callback exchanges code for tokens, stores in vault, and marks MCP connected', async () => {
+  await withTempEnv(async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+    const authInfo = buildGoogleOAuthUrl('http://localhost:3000/api/mcp/google-oauth-callback');
+    assert.equal(authInfo.configured, true);
+    assert.ok(authInfo.url?.includes('calendar.events'));
+
+    // Missing code returns error cleanly
+    const missingCode = await exchangeGoogleOAuthCode({
+      code: '',
+      redirectUri: 'http://localhost:3000/api/mcp/google-oauth-callback',
+    });
+    assert.equal(missingCode.ok, false);
+    assert.equal(missingCode.status, 'error');
+
+    // Mocked token exchange success
+    const mockFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          access_token: 'mock-access-token-123',
+          refresh_token: 'mock-refresh-token-456',
+          expires_in: 3600,
+          token_type: 'Bearer',
+          scope: 'https://www.googleapis.com/auth/gmail.readonly',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as unknown as typeof fetch;
+
+    const okRes = await exchangeGoogleOAuthCode({
+      code: 'valid-auth-code',
+      redirectUri: 'http://localhost:3000/api/mcp/google-oauth-callback',
+      fetchImpl: mockFetch,
+    });
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.status, 'connected');
+    assert.equal(okRes.hasRefreshToken, true);
+
+    const creds = getMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID);
+    assert.equal(creds?.accessToken, 'mock-access-token-123');
+    assert.equal(creds?.refreshToken, 'mock-refresh-token-456');
+
+    const srv = getState().mcpServers.find((m) => m.id === GOOGLE_WORKSPACE_MCP_ID);
+    assert.equal(srv?.status, 'connected');
+    assert.equal(srv?.oauthConfigured, true);
+
+    // Mocked error response updates status to error
+    const errFetch = (async () =>
+      new Response(JSON.stringify({ error: 'invalid_grant', error_description: 'Code expired' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      })) as unknown as typeof fetch;
+
+    const errRes = await exchangeGoogleOAuthCode({
+      code: 'expired-code',
+      redirectUri: 'http://localhost:3000/api/mcp/google-oauth-callback',
+      fetchImpl: errFetch,
+    });
+    assert.equal(errRes.ok, false);
+    assert.equal(errRes.status, 'error');
+    assert.ok(errRes.message.includes('Code expired'));
+  });
+});
+
+test('Bug 2: Google Workspace tools implement search_messages, get_message, list_calendar_events, search_drive_files with automatic token refresh', async () => {
+  await withTempEnv(async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+    const toolList = await listMcpTools(GOOGLE_WORKSPACE_MCP_ID);
+    const names = toolList.tools.map((t) => t.name);
+    assert.ok(names.includes('search_messages'));
+    assert.ok(names.includes('get_message'));
+    assert.ok(names.includes('list_calendar_events'));
+    assert.ok(names.includes('search_drive_files'));
+    assert.ok(names.includes('create_calendar_event'));
+
+    // Prompt explicitly instructs immediate search_messages call for Gmail questions
+    assert.ok(AGENT_TOOLS_INSTRUCTION.includes('search_messages'));
+    assert.ok(AGENT_TOOLS_INSTRUCTION.includes('mcp-google-workspace'));
+
+    // Seed an expired token so automatic refresh triggers
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: 'expired-token',
+      refreshToken: 'valid-refresh',
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+
+    const calledUrls: string[] = [];
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = input.toString();
+      calledUrls.push(url);
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'fresh-token-999', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/users/me/messages?')) {
+        return new Response(JSON.stringify({ messages: [{ id: 'msg-1' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/users/me/messages/msg-1?format=metadata')) {
+        return new Response(
+          JSON.stringify({
+            id: 'msg-1',
+            snippet: 'Fontos teszt üzenet',
+            payload: {
+              headers: [
+                { name: 'From', value: 'sender@example.com' },
+                { name: 'Subject', value: 'Teszt tárgy' },
+                { name: 'Date', value: 'Mon, 14 Dec 2026 08:00:00 +0100' },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/users/me/messages/msg-1?format=full')) {
+        const bodyB64 = Buffer.from('Szia! Ez a teljes levéltörzs.').toString('base64url');
+        return new Response(
+          JSON.stringify({
+            id: 'msg-1',
+            payload: {
+              headers: [{ name: 'Subject', value: 'Teszt tárgy' }],
+              body: { data: bodyB64 },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/calendars/primary/events')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              { id: 'ev-1', summary: 'Standup', start: { dateTime: '2026-12-14T09:00:00Z' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/drive/v3/files')) {
+        return new Response(
+          JSON.stringify({
+            files: [{ id: 'f-1', name: 'Projektterv.pdf', mimeType: 'application/pdf' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const searchRes = await callMcpTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_messages',
+      { query: 'is:unread' },
+      mockFetch
+    );
+    assert.equal(searchRes.ok, true);
+    assert.ok(searchRes.output.includes('Teszt tárgy'));
+    assert.ok(calledUrls.some((u) => u.includes('oauth2.googleapis.com/token')));
+    assert.equal(getMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID)?.accessToken, 'fresh-token-999');
+
+    const msgRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'get_message',
+      { messageId: 'msg-1' },
+      mockFetch
+    );
+    assert.equal(msgRes.ok, true);
+    assert.ok(msgRes.output.includes('teljes levéltörzs'));
+
+    const calRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'list_calendar_events',
+      { maxResults: 5 },
+      mockFetch
+    );
+    assert.equal(calRes.ok, true);
+    assert.ok(calRes.output.includes('Standup'));
+
+    const driveRes = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'Projekt' },
+      mockFetch
+    );
+    assert.equal(driveRes.ok, true);
+    assert.ok(driveRes.output.includes('Projektterv.pdf'));
+  });
+});
+
+test('Bug 3: tool_call parser handles duplicated/unclosed tags and stripToolCallTags prevents leakage', () => {
+  const duplicatedUnclosed =
+    'Ellenőrzöm a leveleket:\n<tool_call><tool_call>{"name":"mcp_call","args":{"mcpId":"mcp-google-workspace","toolName":"search_messages","args":{"query":"is:unread"}}}';
+  const calls = parseAllToolCallsFromResponse(duplicatedUnclosed);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, 'mcp_call');
+  assert.equal(calls[0].args.toolName, 'search_messages');
+
+  const brokenUnclosed = 'Válasz eleje\n<tool_call><tool_call>{"name":"broken"';
+  assert.equal(parseAllToolCallsFromResponse(brokenUnclosed).length, 0);
+  const sanitized = stripToolCallTags(brokenUnclosed);
+  assert.equal(sanitized, 'Válasz eleje');
+  assert.ok(!sanitized.includes('<tool_call>'));
+});
+
+test('Bug 4: Every agent turn receives exact current local date, time, year, and timezone', () => {
+  withTempEnv(() => {
+    const fixed = new Date('2026-12-14T08:30:00.000Z');
+    const ctx = buildCurrentDateTimeContext(fixed, 'Europe/Budapest');
+    assert.ok(ctx.includes('2026'));
+    assert.ok(ctx.includes('Europe/Budapest'));
+    assert.ok(ctx.includes('2026-12-14T08:30:00.000Z'));
+
+    const agent = getState().agents[0];
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'emlékeztető holnapra');
+    assert.ok(prompt.includes('Aktuális helyi dátum és idő:'));
+    assert.ok(prompt.includes(String(new Date().getFullYear())));
+  });
+});
+
+test('Bug 5: Model-level Bedrock error is classified as model_unavailable (not auth_invalid) and us./eu. prefix is added automatically', () => {
+  const validationErr = classifyProviderError(
+    'HTTP 400: ValidationException: Invocation of model ID anthropic.claude-3-5-sonnet-20241022-v2:0 with on-demand throughput isn’t supported. Retry your request with the ID or ARN of an inference profile.',
+    400
+  );
+  assert.equal(validationErr.kind, 'model_unavailable');
+
+  const accessDeniedModel = classifyProviderError(
+    "HTTP 403: AccessDeniedException: You don't have access to the model with the specified model ID.",
+    403
+  );
+  assert.equal(accessDeniedModel.kind, 'model_unavailable');
+
+  const realAuthError = classifyProviderError('HTTP 401: invalid_api_key', 401);
+  assert.equal(realAuthError.kind, 'auth_invalid');
+
+  assert.equal(
+    normalizeBedrockModelId('anthropic.claude-3-5-sonnet-20241022-v2:0', 'us-east-1'),
+    'us.anthropic.claude-3-5-sonnet-20241022-v2:0'
+  );
+  assert.equal(
+    normalizeBedrockModelId('anthropic.claude-3-5-sonnet-20241022-v2:0', 'eu-central-1'),
+    'eu.anthropic.claude-3-5-sonnet-20241022-v2:0'
+  );
+  assert.equal(
+    normalizeBedrockModelId('us.anthropic.claude-3-5-sonnet-20241022-v2:0', 'us-east-1'),
+    'us.anthropic.claude-3-5-sonnet-20241022-v2:0'
+  );
+  assert.equal(
+    normalizeBedrockModelId('amazon.nova-lite-v1:0', 'us-east-1'),
+    'amazon.nova-lite-v1:0'
+  );
+});
+
+test('Bug 6: Calendar write is enabled by default for reminders while untrusted context guard remains active', () => {
+  withTempEnv(() => {
+    assert.equal(getState().settings.emailCalendarWriteEnabled, true);
+
+    const created = createCalendarEventGuarded({
+      title: 'Fogorvos emlékeztető',
+      startAt: '2026-12-15T10:00:00.000Z',
+    });
+    assert.equal(created.ok, true);
+    assert.ok(created.event?.id);
+
+    const blockedUntrusted = createCalendarEventGuarded({
+      title: 'Gyanús esemény',
+      startAt: '2026-12-15T12:00:00.000Z',
+      hasUntrustedContext: true,
+    });
+    assert.equal(blockedUntrusted.ok, false);
+  });
+});
+
+test('Item 1 auth bypass: GET /api/mcp/google-oauth-callback works without operator cookie when webAuthEnabled is true', () => {
+  withTempEnv(() => {
+    updateState((s) => {
+      s.settings.webAuthEnabled = true;
+    });
+    let nextCalled = false;
+    let statusSent = 200;
+    const req = {
+      method: 'GET',
+      path: '/mcp/google-oauth-callback',
+      headers: { host: 'localhost:3000' },
+      socket: { remoteAddress: '192.168.1.50' },
+    } as never;
+    const res = {
+      status(code: number) {
+        statusSent = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    } as never;
+    requireWebAuthMiddleware(req, res, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+    assert.equal(statusSent, 200);
+  });
+});
+
+test('Item 5/7/8/9/10/11: Legacy Bedrock error, live MCP authority, matrix diagnostics & auto-recovery, concise/sports/morning prompt rules', () => {
+  withTempEnv(() => {
+    const legacyErr = classifyProviderError(
+      'HTTP 403: AccessDeniedException: Model is Legacy and not available for this account',
+      403
+    );
+    assert.equal(legacyErr.kind, 'model_unavailable');
+
+    const agent = getState().agents[0];
+    const prompt = buildDynamicAgentSystemPrompt(agent, 'main_host', 'reggeli összefoglaló');
+    assert.ok(prompt.includes('ÉLŐ RENDSZERÁLLAPOT'));
+    assert.ok(prompt.includes('Sporttippek'));
+    assert.ok(prompt.includes('Reggeli összefoglaló'));
+    assert.ok(prompt.includes('rövid, lényegre törő'));
+
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    updateState((s) => {
+      s.keyModelMatrix = [
+        {
+          keyId: 'k1',
+          provider: 'bedrock',
+          modelId: 'us.anthropic.claude-3-5-sonnet-20241022-v2:0',
+          status: 'rpm_cooldown',
+          cooldownUntil: pastIso,
+          reason: 'Model cooldown expired',
+          failureCount: 1,
+        },
+      ];
+    });
+    const diagBefore = getKeyModelMatrixDiagnostics();
+    assert.equal(diagBefore.expiredRecoverable, 1);
+
+    const recovered = autoRecoverExpiredKeyModelMatrix();
+    assert.equal(recovered.recoveredCount, 1);
+
+    const diagAfter = getKeyModelMatrixDiagnostics();
+    assert.equal(diagAfter.available, 1);
+    assert.equal(diagAfter.expiredRecoverable, 0);
+  });
+});
+
+test('Item 12: Google Drive search falls back to case-insensitive partial match when primary query returns empty', async () => {
+  await withTempEnv(async () => {
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      accessToken: 'valid-token',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    let callCount = 0;
+    const mockFetch = (async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Response(JSON.stringify({ files: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          files: [
+            { id: 'f-99', name: 'My_Invoice_2026.pdf', mimeType: 'application/pdf' },
+            { id: 'f-100', name: 'Notes.txt', mimeType: 'text/plain' },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const res = await executeGoogleWorkspaceTool(
+      GOOGLE_WORKSPACE_MCP_ID,
+      'search_drive_files',
+      { query: 'invoice' },
+      mockFetch
+    );
+    assert.equal(res.ok, true);
+    assert.ok(res.output.includes('My_Invoice_2026.pdf'));
+    assert.ok(!res.output.includes('Notes.txt'));
+  });
+});
+
+test('Item 13/15/16: kanban_list/kanban_move recovery, sandboxed LAN/WoL guidance, and approval-gated budget increase', async () => {
+  await withTempEnv(async () => {
+    const agent = getState().agents[0];
+    updateState((s) => {
+      s.kanban = [
+        {
+          id: 'card-abc-123',
+          title: 'Pi szerver mentés ellenőrzése',
+          description: 'Backup teszt',
+          status: 'todo',
+          priority: 'high',
+          assignedAgentId: agent.id,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+      s.settings.dailyCostLimitUsd = 2.0;
+    });
+
+    const listRes = await executeAgentTool({
+      agent,
+      toolName: 'kanban_list',
+      args: {},
+      isolationMode: 'main_host',
+    });
+    assert.equal(listRes.step.ok, true);
+    assert.ok(listRes.observation.includes('card-abc-123'));
+
+    // Title-based fuzzy fallback when agent misses exact cardId
+    const moveRes = await executeAgentTool({
+      agent,
+      toolName: 'kanban_move',
+      args: { cardId: 'Pi szerver mentés', status: 'in_progress' },
+      isolationMode: 'main_host',
+    });
+    assert.equal(moveRes.step.ok, true);
+    assert.equal(getState().kanban[0].status, 'in_progress');
+
+    // Sandboxed LAN & WoL explicitly warn not to delegate and point to approval/main_host
+    const lanRes = await executeAgentTool({
+      agent,
+      toolName: 'lan_discover',
+      args: { targets: ['192.168.1.1'] },
+      isolationMode: 'sandboxed',
+    });
+    assert.equal(lanRes.step.ok, false);
+    assert.ok(lanRes.observation.includes('NE delegáld al-ágensre'));
+
+    const wolRes = await executeAgentTool({
+      agent,
+      toolName: 'wake_on_lan',
+      args: { mac: 'AA:BB:CC:DD:EE:FF' },
+      isolationMode: 'sandboxed',
+    });
+    assert.equal(wolRes.step.ok, false);
+    assert.ok(wolRes.observation.includes('NE delegáld al-ágensre'));
+
+    // Budget increase creates pending approval without silently raising limit
+    const reqRes = requestDailyBudgetIncrease({
+      requestedLimitUsd: 5.0,
+      reason: 'Pi éles teszt',
+      agentId: agent.id,
+    });
+    assert.equal(getState().settings.dailyCostLimitUsd, 2.0);
+    assert.ok(
+      getState().approvals.some((a) => a.id === reqRes.approvalId && a.status === 'pending')
+    );
+  });
+});

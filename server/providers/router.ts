@@ -1,7 +1,11 @@
 import { safeFetch } from '../security/safeFetch';
-import { buildBedrockAllowedHosts, parseBedrockKeyAndRegion } from './bedrock';
+import {
+  buildBedrockAllowedHosts,
+  normalizeBedrockModelId,
+  parseBedrockKeyAndRegion,
+} from './bedrock';
 
-export { buildBedrockAllowedHosts, parseBedrockKeyAndRegion };
+export { buildBedrockAllowedHosts, normalizeBedrockModelId, parseBedrockKeyAndRegion };
 
 export const PROVIDER_ALLOWED_HOSTS = [
   'generativelanguage.googleapis.com',
@@ -1959,8 +1963,9 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
   }
 
   if (params.provider === 'bedrock') {
-    const modelId = params.model || 'amazon.nova-lite-v1:0';
+    const rawModelId = params.model || 'amazon.nova-lite-v1:0';
     const { region, apiKey } = parseBedrockKeyAndRegion(params.apiKey);
+    const modelId = normalizeBedrockModelId(rawModelId, region);
     const url = `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(modelId)}/converse`;
     const bedrockPayload: Record<string, unknown> = {
       messages: [
@@ -2721,7 +2726,7 @@ async function invokeWithFailoverInternal(
       (ag.dailySpendUsd ?? 0) >= ag.dailyBudgetUsd
     ) {
       throw new Error(
-        `Az ágens (${ag.name}) napi költségkerete elérve ($${(ag.dailySpendUsd ?? 0).toFixed(4)} / $${ag.dailyBudgetUsd.toFixed(2)}).`
+        `Az ágens (${ag.name}) napi költségkerete elérve ($${(ag.dailySpendUsd ?? 0).toFixed(4)} / $${ag.dailyBudgetUsd.toFixed(2)}). Kérj tulajdonosi jóváhagyással keretemelést a Szolgáltatók és költségek / Jóváhagyások panelen.`
       );
     }
   }
@@ -3269,6 +3274,26 @@ async function invokeWithFailoverInternal(
                 )
                 .catch(() => {});
               switchReason = `${keyCand.key.label} 401/403 letiltva -> következő kulcs`;
+            } else if (classified.kind === 'model_unavailable') {
+              const untilIso = new Date(Date.now() + classified.retryAfterMs).toISOString();
+              updateState((s) => {
+                const keyRef = s.settings.providerKeys[provider].find(
+                  (k) => k.id === keyCand.key.id
+                );
+                if (keyRef) {
+                  keyRef.lastError = msg;
+                }
+                const mat = s.keyModelMatrix?.find(
+                  (m) => m.keyId === keyCand.key.id && m.modelId === model
+                );
+                if (mat) {
+                  mat.status = 'rpm_cooldown';
+                  mat.cooldownUntil = untilIso;
+                  mat.reason = classified.reason;
+                  mat.failureCount = (mat.failureCount || 0) + 1;
+                }
+              });
+              switchReason = `${model} nem elérhető (kulcs aktív marad) -> következő modell`;
             } else if (classified.kind === 'daily_exhausted') {
               const resetIso =
                 classified.resetAtIso || new Date(Date.now() + 3_600_000).toISOString();
@@ -3507,4 +3532,118 @@ export async function deleteOllamaModelViaRouter(
     signal: AbortSignal.timeout(10000),
   });
   return { ok: resp.ok, status: resp.status };
+}
+
+export interface KeyModelMatrixDiagnosticEntry {
+  keyId: string;
+  provider: ProviderId;
+  modelId: string;
+  status: string;
+  reason: string;
+  untilIso: string | null;
+  expired: boolean;
+}
+
+export function getKeyModelMatrixDiagnostics(nowMs: number = Date.now()): {
+  total: number;
+  available: number;
+  coolingDown: number;
+  dailyExhausted: number;
+  disabledInvalid: number;
+  expiredRecoverable: number;
+  entries: KeyModelMatrixDiagnosticEntry[];
+} {
+  const entries: KeyModelMatrixDiagnosticEntry[] = (getState().keyModelMatrix || []).map((m) => {
+    const untilIso = m.cooldownUntil || m.resetAt || null;
+    const expired =
+      (m.status === 'rpm_cooldown' || m.status === 'daily_exhausted') &&
+      Boolean(untilIso && Date.parse(untilIso) <= nowMs);
+    return {
+      keyId: m.keyId,
+      provider: m.provider,
+      modelId: m.modelId,
+      status: m.status,
+      reason: m.reason || (m.status === 'available' ? 'Rendben' : 'Ismeretlen ok'),
+      untilIso,
+      expired,
+    };
+  });
+  return {
+    total: entries.length,
+    available: entries.filter((e) => e.status === 'available').length,
+    coolingDown: entries.filter((e) => e.status === 'rpm_cooldown' && !e.expired).length,
+    dailyExhausted: entries.filter((e) => e.status === 'daily_exhausted' && !e.expired).length,
+    disabledInvalid: entries.filter((e) => e.status === 'disabled_invalid').length,
+    expiredRecoverable: entries.filter((e) => e.expired).length,
+    entries,
+  };
+}
+
+export function autoRecoverExpiredKeyModelMatrix(nowMs: number = Date.now()): {
+  recoveredCount: number;
+} {
+  let recoveredCount = 0;
+  updateState((s) => {
+    for (const m of s.keyModelMatrix || []) {
+      const untilIso = m.cooldownUntil || m.resetAt;
+      if (
+        (m.status === 'rpm_cooldown' || m.status === 'daily_exhausted') &&
+        untilIso &&
+        Date.parse(untilIso) <= nowMs
+      ) {
+        m.status = 'available';
+        m.cooldownUntil = undefined;
+        m.resetAt = undefined;
+        m.reason = 'Automatikusan helyreállítva (pihenőidő lejárt)';
+        recoveredCount += 1;
+      }
+    }
+    for (const prov of ['gemini', 'openrouter', 'openai', 'anthropic', 'bedrock'] as const) {
+      for (const k of s.settings.providerKeys[prov] || []) {
+        if (k.cooldownUntil && Date.parse(k.cooldownUntil) <= nowMs) {
+          k.cooldownUntil = undefined;
+        }
+        if (k.dailyExhaustedUntil && Date.parse(k.dailyExhaustedUntil) <= nowMs) {
+          k.dailyExhaustedUntil = undefined;
+        }
+      }
+    }
+  });
+  return { recoveredCount };
+}
+
+export function requestDailyBudgetIncrease(input: {
+  requestedLimitUsd: number;
+  reason: string;
+  agentId?: string;
+}): { approvalId: string; currentLimitUsd: number; requestedLimitUsd: number; message: string } {
+  const state = getState();
+  const currentLimitUsd = Number(state.settings.dailyCostLimitUsd || 0);
+  const requestedLimitUsd = Math.max(currentLimitUsd + 0.01, Number(input.requestedLimitUsd || 0));
+  const approvalId = `budget-${crypto.randomUUID().slice(0, 8)}`;
+  updateState((s) => {
+    s.approvals.unshift({
+      id: approvalId,
+      type: 'daily_budget_increase',
+      title: `Napi költségkeret emelés: $${currentLimitUsd.toFixed(2)} → $${requestedLimitUsd.toFixed(2)}`,
+      commandOrTarget: `dailyCostLimitUsd=${requestedLimitUsd.toFixed(2)}`,
+      requestedBy: input.agentId || 'budget-guard',
+      impactSummary: input.reason,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    });
+  });
+  appendAuditLog({
+    type: 'security',
+    sourceAgentId: input.agentId || 'budget-guard',
+    sourceAgentName: 'Költségkeret Figyelő',
+    message: `Jóváhagyási kérelem napi költségkeret emelésre: $${currentLimitUsd.toFixed(2)} -> $${requestedLimitUsd.toFixed(2)}`,
+    verifiedExecution: true,
+  });
+  return {
+    approvalId,
+    currentLimitUsd,
+    requestedLimitUsd,
+    message: `Jóváhagyási kérelem létrehozva (${approvalId}): $${currentLimitUsd.toFixed(2)} → $${requestedLimitUsd.toFixed(2)}.`,
+  };
 }

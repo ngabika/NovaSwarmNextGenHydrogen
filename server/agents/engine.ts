@@ -60,6 +60,7 @@ import {
   buildDynamicToolsInstruction,
   executeAgentTool,
   parseAllToolCallsFromResponse,
+  stripToolCallTags,
 } from './tools';
 
 export const SELF_DOCUMENTATION_TEXT = `NovaSwarm Önismereti Architektúra Dokumentáció:
@@ -105,6 +106,30 @@ function recordAgentRunTimestamp(agentId: string): void {
     if (!ag) return;
     ag.runTimestamps = [...(ag.runTimestamps || []).filter((t) => Date.parse(t) >= cutoff), nowIso];
   });
+}
+
+/**
+ * Returns a localized current date/time/timezone header injected into every agent turn
+ * so reminders and calendar events always use the real current year and local timezone.
+ */
+export function buildCurrentDateTimeContext(now: Date = new Date(), timeZone?: string): string {
+  const tz =
+    (timeZone && timeZone.trim()) ||
+    process.env.TZ?.trim() ||
+    Intl.DateTimeFormat().resolvedOptions().timeZone ||
+    'UTC';
+  let formatted = '';
+  try {
+    formatted = new Intl.DateTimeFormat('hu-HU', {
+      timeZone: tz,
+      dateStyle: 'full',
+      timeStyle: 'medium',
+    }).format(now);
+  } catch {
+    formatted = now.toISOString();
+  }
+  const year = now.getFullYear();
+  return `Aktuális helyi dátum és idő: ${formatted} (időzóna: ${tz}, ISO: ${now.toISOString()}, év: ${year}). Emlékeztetőknél, naptáreseményeknél és "ma/holnap/jövő hét" kifejezéseknél MINDIG ebből a pontos időpontból számolj!`;
 }
 
 export function buildDynamicAgentSystemPrompt(
@@ -170,22 +195,24 @@ export function buildDynamicAgentSystemPrompt(
     state.settings.defaultResponseTone
       ? `Alapértelmezett válaszstílus: ${state.settings.defaultResponseTone}.`
       : '',
+    'Kommunikációs szabály: rövid, lényegre törő válaszok konkrét számokkal és dátumokkal; nincs felesleges architektúra-kitérő, nincs visszakérdezés, ha a kérés egyértelmű.',
     state.settings.adaptiveVerbosity === 'concise'
       ? 'Válasz mélység: legyél kifejezetten tömör, bullet-pontos és lényegre törő.'
       : state.settings.adaptiveVerbosity === 'exhaustive'
         ? 'Válasz mélység: adj mély, átfogó elemzést, példákat és él-eseteket.'
-        : 'Alkalmazkodj a kérés komplexitásához: rövid kérdésre tömör válasz, összetett feladatra strukturált terv.',
+        : 'Válasz mélység: röviden és konkrétan válaszolj, tartsd be a tartós memóriában rögzített felhasználói stíluspreferenciákat.',
+    'Speciális kérésformátumok: (1) Sporttippek esetén adj pontos eredményeket elemzés nélkül, sportágakra/bajnokságokra bontva, várható nyereménnyel és alacsony kockázattal. (2) Reggeli összefoglaló esetén egyetlen rövid üzenetben add vissza: naptár, fontos emailek, időjárás, határidők.',
     state.settings.agentSelfCritiquePass !== false
       ? 'Önellenőrzés: mielőtt válaszolsz, ellenőrizd röviden a feltételezéseket, biztonsági határokat és ténybeli pontosságot.'
-      : '',
-    state.settings.proactiveFollowUpSuggestions !== false
-      ? 'Ha hasznos, záráskor adj 1-2 tömör, logikus következő lépési javaslatot.'
       : '',
   ]
     .filter(Boolean)
     .join(' ');
 
+  const nowDateTimeBlock = buildCurrentDateTimeContext();
+
   return [
+    nowDateTimeBlock,
     `Te vagy ${agent.name}, szerepköröd: ${agent.role}.`,
     agent.systemPrompt,
     personaBlock,
@@ -202,7 +229,9 @@ export function buildDynamicAgentSystemPrompt(
     activeRoster
       ? `Aktuális csapattagok (valós, dinamikus lista):\n${activeRoster}`
       : 'Jelenleg te vagy az egyetlen aktív felhasználói ágens a csapatban.',
-    mcpSummary ? `Elérhető MCP szerverek:\n${mcpSummary}` : '',
+    mcpSummary
+      ? `Elérhető MCP szerverek (ÉLŐ RENDSZERÁLLAPOT — mindig ez az irányadó, régebbi beszélgetés-összefoglaló vagy memória SOHA ne írja felül, ha pl. korábban not_configured szerepelt, most viszont connected):\n${mcpSummary}`
+      : '',
     memories ? `Kapcsolódó tartós memóriák:\n${memories}` : '',
     skillsIndex ? `Elérhető ellenőrzött skillek (progressive disclosure):\n${skillsIndex}` : '',
     AGENT_TOOLS_INSTRUCTION,
@@ -607,7 +636,11 @@ export async function runAgentWithTools(params: {
 
     const calls = parseAllToolCallsFromResponse(res.text);
     if (calls.length === 0) {
-      let finalText = res.text;
+      let finalText = stripToolCallTags(res.text);
+      if (!finalText && /<tool_call>/i.test(res.text)) {
+        finalText =
+          'Hibás formátumú eszközhívást kaptam a modelltől, ezért elutasítottam. Kérlek, ismételd meg a kérést.';
+      }
       if (!res.queued) {
         const hasToolProof = toolTrace.some((t) => t.ok);
         const claimRe =

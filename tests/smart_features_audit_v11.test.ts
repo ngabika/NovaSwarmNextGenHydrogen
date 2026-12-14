@@ -296,9 +296,13 @@ test('4c: Web Push VAPID private key stays in encrypted vault and HTTP /api/push
   }
 });
 
-test('4d: Email & Calendar read-only default blocks ICS import route and schedule_reminder tool, and prompt-injection in untrusted context is blocked even when write enabled', async () => {
+test('4d: Email & Calendar read-only mode blocks ICS import route and schedule_reminder tool, and prompt-injection in untrusted context is blocked even when write enabled', async () => {
   const env = createTempEnv();
   try {
+    updateState((s) => {
+      s.settings.calendarEmailIntegrationEnabled = true;
+      s.settings.emailCalendarWriteEnabled = false;
+    });
     const app = express();
     app.use(express.json());
     app.use(

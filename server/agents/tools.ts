@@ -106,11 +106,12 @@ Elérhető eszközök:
 9. memory_save: {"entity": "...", "content": "...", "tags": ["..."]} — új tartós memória mentése.
 10. offline_knowledge: {"query": "..."} — internet nélküli keresés a helyi RAG dokumentumokban, Vaultban és Linux man oldalakban.
 11. kanban_create: {"title": "...", "description": "...", "priority": "medium|high"} — új Kanban feladat felvétele.
-12. kanban_move: {"cardId": "...", "status": "todo|in_progress|done"} — Kanban kártya mozgatása.
+12. kanban_move: {"cardId": "...", "status": "todo|in_progress|done"} — Kanban kártya mozgatása. Ha nem tudod a cardId-t, előbb hívd a kanban_list eszközt!
+41. kanban_list: {"status": "opcionális: todo|in_progress|done"} — Kanban kártyák listázása használható cardId azonosítókkal.
 13. spawn_subagent: {"name": "...", "role": "...", "systemPrompt": "..."} — új al-ágens létrehozása a csapatban.
 14. create_skill: {"name": "...", "description": "...", "code": "..."} — új Node.js skill létrehozása (Felügyelő Sandbox teszteli).
 15. mcp_list_tools: {"mcpId": "opcionális-mcp-id"} — engedélyezett MCP szerverek eszközeinek lekérdezése.
-16. mcp_call: {"mcpId": "...", "toolName": "...", "args": {...}} — külső MCP eszköz meghívása.
+16. mcp_call: {"mcpId": "...", "toolName": "...", "args": {...}} — külső MCP eszköz meghívása. Google Workspace (mcp-google-workspace) elérhető eszközei: search_messages, get_message, list_calendar_events, create_calendar_event, search_drive_files. Gmail-kérdésnél (pl. "nézd meg az olvasatlan leveleimet" vagy "jött levél X-től?") AZONNAL hívd a search_messages eszközt, NE kérdezz vissza! Példa: <tool_call>{"name":"mcp_call","args":{"mcpId":"mcp-google-workspace","toolName":"search_messages","args":{"query":"is:unread","maxResults":5}}}</tool_call>
 17. generate_image: {"prompt": "...", "title": "..."} — AI kép generálása az erőforrástárba.
 18. run_code_sandbox: {"language": "javascript|python", "code": "..."} — elszigetelt kód-értelmező futtatása.
 19. create_svg_chart: {"title": "...", "labels": ["..."], "values": [10,20], "unit": "%"} — SVG oszlopdiagram artifact készítése.
@@ -155,21 +156,109 @@ export function parseToolCallFromResponse(text: string): ParsedToolCall | null {
   return all.length > 0 ? all[0] : null;
 }
 
-/** M3: Parse multiple <tool_call> blocks for parallel execution in a single turn */
-export function parseAllToolCallsFromResponse(text: string): ParsedToolCall[] {
-  const calls: ParsedToolCall[] = [];
-  const regex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null && calls.length < 4) {
-    try {
-      const parsed = JSON.parse(match[1]) as { name?: string; args?: Record<string, unknown> };
-      if (parsed?.name) {
-        calls.push({ name: parsed.name, args: parsed.args || {} });
+/** Extract a balanced JSON object starting at the first '{' at or after startIdx. */
+function extractBalancedJsonObject(
+  text: string,
+  startIdx: number
+): { json: string; end: number } | null {
+  const openIdx = text.indexOf('{', startIdx);
+  if (openIdx === -1) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = openIdx; i < text.length; i++) {
+    const ch = text[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return { json: text.slice(openIdx, i + 1), end: i + 1 };
       }
-    } catch {
-      // skip malformed tool call block
     }
   }
+  return null;
+}
+
+/**
+ * Strip all <tool_call>...</tool_call> blocks, unclosed <tool_call> fragments,
+ * and stray opening/closing tags so raw tool_call markup never leaks to the user.
+ */
+export function stripToolCallTags(text: string): string {
+  if (!text) return '';
+  let cleaned = text.replace(/<tool_call>\s*[\s\S]*?<\/tool_call>/gi, '');
+  cleaned = cleaned.replace(/<tool_call>[\s\S]*$/gi, '');
+  cleaned = cleaned.replace(/<\/?tool_call>/gi, '');
+  return cleaned.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** M3: Parse multiple <tool_call> blocks (including malformed/duplicated/unclosed opening tags) */
+export function parseAllToolCallsFromResponse(text: string): ParsedToolCall[] {
+  const calls: ParsedToolCall[] = [];
+  if (!text || !/<tool_call>/i.test(text)) return calls;
+
+  const seen = new Set<string>();
+  const pushIfValid = (rawJson: string) => {
+    if (calls.length >= 4) return;
+    try {
+      const parsed = JSON.parse(rawJson.trim()) as {
+        name?: unknown;
+        args?: Record<string, unknown>;
+      };
+      if (typeof parsed?.name === 'string' && parsed.name.trim()) {
+        const entry: ParsedToolCall = {
+          name: parsed.name.trim(),
+          args: parsed.args && typeof parsed.args === 'object' ? parsed.args : {},
+        };
+        const sig = `${entry.name}:${JSON.stringify(entry.args)}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          calls.push(entry);
+        }
+      }
+    } catch {
+      // skip malformed JSON block
+    }
+  };
+
+  // Pass 1: standard closed <tool_call>...</tool_call> blocks
+  const closedRegex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = closedRegex.exec(text)) !== null && calls.length < 4) {
+    const inner = match[1].replace(/<tool_call>/gi, '').trim();
+    const extracted = extractBalancedJsonObject(inner, 0);
+    if (extracted) {
+      pushIfValid(extracted.json);
+    } else {
+      pushIfValid(inner);
+    }
+  }
+
+  // Pass 2: fallback for unclosed or duplicated <tool_call> opening tags without </tool_call>
+  if (calls.length === 0) {
+    const openRegex = /<tool_call>/gi;
+    let openMatch: RegExpExecArray | null;
+    while ((openMatch = openRegex.exec(text)) !== null && calls.length < 4) {
+      const extracted = extractBalancedJsonObject(text, openMatch.index + openMatch[0].length);
+      if (extracted) {
+        pushIfValid(extracted.json);
+        openRegex.lastIndex = extracted.end;
+      }
+    }
+  }
+
   return calls;
 }
 
@@ -611,35 +700,74 @@ export async function executeAgentTool(params: {
       };
     }
 
+    if (toolName === 'kanban_list') {
+      const statusFilter =
+        typeof args.status === 'string' && args.status.trim() ? args.status.trim() : '';
+      const cards = getState().kanban.filter((c) => !statusFilter || c.status === statusFilter);
+      const rendered =
+        cards.length > 0
+          ? cards
+              .map(
+                (c) =>
+                  `- cardId: ${c.id} | státusz: ${c.status} | prioritás: ${c.priority} | cím: ${c.title}`
+              )
+              .join('\n')
+          : 'Nincs Kanban kártya a megadott szűrővel.';
+      return {
+        step: {
+          tool: 'kanban_list',
+          args: statusFilter ? { status: statusFilter } : {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${cards.length} kártya`,
+        },
+        observation: rendered,
+      };
+    }
+
     if (toolName === 'kanban_move') {
-      const cardId = String(args.cardId || '');
+      const rawRef = String(args.cardId || args.title || '').trim();
       const status = (args.status as KanbanStatus) || 'in_progress';
-      let found = false;
+      let matchedId = '';
+      let matchedTitle = '';
       updateState((s) => {
-        const c = s.kanban.find((x) => x.id === cardId);
+        let c = s.kanban.find((x) => x.id === rawRef);
+        if (!c && rawRef) {
+          const needle = rawRef.toLowerCase();
+          c = s.kanban.find((x) => x.title.toLowerCase().includes(needle));
+        }
         if (c) {
           c.status = status;
           c.updatedAt = new Date().toISOString();
-          found = true;
+          matchedId = c.id;
+          matchedTitle = c.title;
         }
       });
-      if (!found) throw new Error(`Kártya nem található: ${cardId}`);
+      if (!matchedId) {
+        const available = getState()
+          .kanban.slice(0, 15)
+          .map((c) => `${c.id} (${c.title})`)
+          .join(', ');
+        throw new Error(
+          `Kártya nem található: "${rawRef}". Elérhető cardId-k: ${available || 'nincs kártya'}.`
+        );
+      }
       appendAuditLog({
         type: 'kanban',
         sourceAgentId: agent.id,
         sourceAgentName: agent.name,
-        message: `Tool kanban_move: ${cardId} -> ${status}`,
+        message: `Tool kanban_move: ${matchedId} -> ${status}`,
         verifiedExecution: true,
       });
       return {
         step: {
           tool: 'kanban_move',
-          args: { cardId, status },
+          args: { cardId: matchedId, status },
           ok: true,
           sandboxed: isSandboxed,
-          outputPreview: `${cardId} -> ${status}`,
+          outputPreview: `${matchedId} -> ${status}`,
         },
-        observation: `Kanban kártya mozgatva: ${cardId} -> ${status}`,
+        observation: `Kanban kártya mozgatva: ${matchedId} (${matchedTitle}) -> ${status}`,
       };
     }
 
@@ -779,18 +907,35 @@ export async function executeAgentTool(params: {
       const prompt = String(args.prompt || '').trim();
       const title = String(args.title || prompt.slice(0, 50) || 'Generált kép');
       if (!prompt) throw new Error('Kép prompt kötelező.');
-      const art = await generateImageArtifactWithGemini({ prompt, agentId: agent.id });
-      return {
-        step: {
-          tool: 'generate_image',
-          args: { title },
-          ok: true,
-          sandboxed: isSandboxed,
-          outputPreview: art.id,
-        },
-        observation: `Kép legenerálva és elmentve az Erőforrástárba (ID: ${art.id}, cím: ${art.title}).`,
-        createdArtifactId: art.id,
-      };
+      try {
+        const art = await generateImageArtifactWithGemini({ prompt, agentId: agent.id });
+        return {
+          step: {
+            tool: 'generate_image',
+            args: { title },
+            ok: true,
+            sandboxed: isSandboxed,
+            outputPreview: art.id,
+          },
+          observation: `Kép legenerálva és elmentve az Erőforrástárba (ID: ${art.id}, cím: ${art.title}).`,
+          createdArtifactId: art.id,
+        };
+      } catch (imgErr) {
+        const rawMsg = imgErr instanceof Error ? imgErr.message : String(imgErr);
+        if (/\b(429|quota|limit|resource_exhausted|kvóta)\b/i.test(rawMsg)) {
+          return {
+            step: {
+              tool: 'generate_image',
+              args: { title },
+              ok: false,
+              sandboxed: isSandboxed,
+              outputPreview: 'Gemini kvóta kimerült',
+            },
+            observation: `A képgenerálás jelenleg nem sikerült, mert a Gemini képgenerálási kvóta kimerült (${rawMsg.slice(0, 140)}). Alternatív lehetőségek: (1) OpenAI (gpt-image-1) vagy OpenRouter képgeneráló modell beállítása a Szolgáltatóknál, (2) SVG diagram / grafika készítése (create_svg_chart), (3) próba később a kvóta újraindulása után.`,
+          };
+        }
+        throw imgErr;
+      }
     }
 
     /** Ú18: Sandboxed Code Interpreter */
@@ -1060,6 +1205,19 @@ export async function executeAgentTool(params: {
 
     /** Batch 3 Tools 28..35 */
     if (toolName === 'wake_on_lan') {
+      if (isSandboxed) {
+        return {
+          step: {
+            tool: 'wake_on_lan',
+            args: { mac: String(args.mac || '') },
+            ok: false,
+            sandboxed: true,
+            outputPreview: 'Sandboxban tiltva — main_host jóváhagyás szükséges',
+          },
+          observation:
+            'A Wake-on-LAN biztonsági szabály miatt tiltott elszigetelt (sandboxed) szálon. NE delegáld al-ágensre a korlát megkerüléséhez; jelezd a felhasználónak, hogy váltson main_host szálra vagy hagyja jóvá a műveletet a Rendszer / Jóváhagyások panelen.',
+        };
+      }
       const mac = String(args.mac || '').trim();
       const broadcastIp = args.broadcastIp ? String(args.broadcastIp) : '255.255.255.255';
       const wol = await sendWakeOnLanPacket(mac, broadcastIp);
@@ -1068,7 +1226,7 @@ export async function executeAgentTool(params: {
           tool: 'wake_on_lan',
           args: { mac, broadcastIp },
           ok: wol.ok,
-          sandboxed: isSandboxed,
+          sandboxed: false,
           outputPreview: wol.message,
         },
         observation: wol.message,
@@ -1345,7 +1503,19 @@ export async function executeAgentTool(params: {
     }
 
     if (toolName === 'lan_discover') {
-      if (isSandboxed) throw new Error('Elszigetelt szálban a LAN eszközfelderítés tiltva.');
+      if (isSandboxed) {
+        return {
+          step: {
+            tool: 'lan_discover',
+            args: { targets: Array.isArray(args.targets) ? args.targets.map(String) : undefined },
+            ok: false,
+            sandboxed: true,
+            outputPreview: 'Sandboxban tiltva — main_host jóváhagyás szükséges',
+          },
+          observation:
+            'A LAN eszközfelderítés biztonsági szabály miatt tiltott elszigetelt (sandboxed) szálon. NE delegáld al-ágensre a korlát megkerüléséhez; jelezd a felhasználónak, hogy váltson main_host szálra vagy hagyja jóvá a műveletet a Rendszer / Jóváhagyások panelen.',
+        };
+      }
       const targets = Array.isArray(args.targets) ? args.targets.map(String) : undefined;
       const res = await discoverLanDevicesSafe({ targets });
       const summary = res.devices

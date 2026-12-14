@@ -957,7 +957,7 @@ export function createDefaultSettings(): Settings {
     electricityPricePerKwh: 0.11,
     electricityCurrency: 'USD',
     calendarEmailIntegrationEnabled: true,
-    emailCalendarWriteEnabled: false,
+    emailCalendarWriteEnabled: true,
     smartHomeHabitLearningEnabled: true,
     webPushEnabled: false,
     voiceControlEnabled: false,

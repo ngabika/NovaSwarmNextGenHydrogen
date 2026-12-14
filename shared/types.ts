@@ -562,7 +562,8 @@ export type DestructiveActionType =
   | 'systemd_control'
   | 'email_send'
   | 'router_block'
-  | 'destructive_shell';
+  | 'destructive_shell'
+  | 'daily_budget_increase';
 
 export interface ApprovalRequest {
   id: string;

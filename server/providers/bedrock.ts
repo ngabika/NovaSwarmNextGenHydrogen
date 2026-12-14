@@ -39,3 +39,28 @@ export function parseBedrockKeyAndRegion(rawSecret: string): {
   const region = BEDROCK_REGION_PATTERN.test(envRegion) ? envRegion : 'us-east-1';
   return { region, apiKey: trimmed };
 }
+
+/**
+ * Automatically adds the geo inference-profile prefix (e.g. `us.`, `eu.`, `ap.`) for
+ * Bedrock Anthropic Claude models when omitted, since on-demand calls without it fail
+ * with ValidationException on AWS Bedrock.
+ */
+export function normalizeBedrockModelId(modelId: string, region: string): string {
+  const cleanId = String(modelId || '').trim();
+  if (!cleanId) return 'amazon.nova-lite-v1:0';
+  if (/^(us|eu|ap|global)\./i.test(cleanId)) {
+    return cleanId;
+  }
+  if (/^anthropic\.claude-/i.test(cleanId)) {
+    const cleanRegion = String(region || 'us-east-1')
+      .trim()
+      .toLowerCase();
+    const prefix = cleanRegion.startsWith('eu-')
+      ? 'eu'
+      : cleanRegion.startsWith('ap-')
+        ? 'ap'
+        : 'us';
+    return `${prefix}.${cleanId}`;
+  }
+  return cleanId;
+}

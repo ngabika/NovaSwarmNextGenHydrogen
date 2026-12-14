@@ -70,7 +70,13 @@ export function classifyTaskType(input: ClassifyTaskInput): TaskType {
 }
 
 export interface ClassifiedProviderError {
-  kind: 'auth_invalid' | 'daily_exhausted' | 'rpm_cooldown' | 'transient_5xx' | 'other';
+  kind:
+    | 'auth_invalid'
+    | 'model_unavailable'
+    | 'daily_exhausted'
+    | 'rpm_cooldown'
+    | 'transient_5xx'
+    | 'other';
   retryAfterMs: number;
   resetAtIso?: string;
   reason: string;
@@ -152,6 +158,24 @@ export function classifyProviderError(
     (msg.match(/\b(401|403|429|500|502|503|504)\b/)?.[1]
       ? Number(msg.match(/\b(401|403|429|500|502|503|504)\b/)![1])
       : undefined);
+
+  // Model-level errors (unavailable/missing model, inference profile required, model access denied)
+  // must NEVER disable the entire API key — only cool down that specific model.
+  const isModelLevelError =
+    /\b(inference profile|on-demand throughput isn’t supported|on-demand throughput isn't supported|model_not_found|model not found|model .* does not exist|invalid model|unsupported model|model.*not supported|no longer available|not available for this account|legacy|deprecated model|model is deprecated|end[- ]of[- ]life|not enabled for your account|don't have access to the model|access to the model with the specified model ID|ResourceNotFoundException.*model|ValidationException.*(model|inference profile))\b/i.test(
+      msg
+    ) ||
+    (code === 404 && /\bmodel\b/i.test(msg));
+
+  if (isModelLevelError) {
+    const cooldownMs = 30 * 60_000;
+    return {
+      kind: 'model_unavailable',
+      retryAfterMs: cooldownMs,
+      resetAtIso: new Date(Date.now() + cooldownMs).toISOString(),
+      reason: `Modell nem elérhető (a kulcs aktív marad): ${msg.slice(0, 120)}`,
+    };
+  }
 
   if (
     code === 401 ||

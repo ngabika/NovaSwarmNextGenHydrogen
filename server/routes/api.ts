@@ -152,6 +152,7 @@ import {
 import {
   autonomousDiscoverAndInstallMcp,
   buildGoogleOAuthUrl,
+  exchangeGoogleOAuthCode,
   type CatalogTemplate,
   decideMcpInstall,
   fetchExternalCatalogWithOrigin,
@@ -3167,6 +3168,54 @@ export function createApiRouter(
     const origin = `${req.protocol}://${req.get('host')}`;
     const info = buildGoogleOAuthUrl(`${origin}/api/mcp/google-oauth-callback`);
     res.json(info);
+  });
+
+  router.get('/mcp/google-oauth-callback', async (req, res) => {
+    const wantsJson = String(req.headers.accept || '').includes('application/json');
+    const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
+    const oauthErrorDesc =
+      typeof req.query.error_description === 'string' ? req.query.error_description : '';
+
+    if (oauthError) {
+      const message = `Google OAuth2 megszakítva: ${oauthErrorDesc || oauthError}`;
+      if (wantsJson) return res.status(400).json({ ok: false, status: 'error', message });
+      return res
+        .status(400)
+        .type('html')
+        .send(
+          `<!doctype html><html lang="hu"><body style="font-family:sans-serif;padding:2rem;"><h2>Google csatlakozás sikertelen</h2><p>${message.replace(/</g, '&lt;')}</p><a href="/">Vissza a NovaSwarmhoz</a></body></html>`
+        );
+    }
+
+    const code = typeof req.query.code === 'string' ? req.query.code.trim() : '';
+    if (!code) {
+      const message = 'Hiányzó OAuth2 code paraméter.';
+      if (wantsJson) return res.status(400).json({ ok: false, status: 'error', message });
+      return res
+        .status(400)
+        .type('html')
+        .send(
+          `<!doctype html><html lang="hu"><body style="font-family:sans-serif;padding:2rem;"><h2>Google csatlakozás sikertelen</h2><p>${message}</p><a href="/">Vissza a NovaSwarmhoz</a></body></html>`
+        );
+    }
+
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const result = await exchangeGoogleOAuthCode({
+      code,
+      redirectUri: `${origin}/api/mcp/google-oauth-callback`,
+    });
+    if (result.ok) {
+      broadcastEvent('state:updated');
+    }
+    if (wantsJson) {
+      return res.status(result.ok ? 200 : 400).json(result);
+    }
+    return res
+      .status(result.ok ? 200 : 400)
+      .type('html')
+      .send(
+        `<!doctype html><html lang="hu"><body style="font-family:sans-serif;padding:2rem;"><h2>${result.ok ? 'Google Workspace csatlakoztatva' : 'Google csatlakozás sikertelen'}</h2><p>${result.message.replace(/</g, '&lt;')}</p><a href="/">Vissza a NovaSwarmhoz</a></body></html>`
+      );
   });
 
   // Multi-Channel Connectors & Pairing (incl. M18 Bidirectional Polling)

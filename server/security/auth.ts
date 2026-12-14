@@ -616,8 +616,9 @@ export function requireWebAuthMiddleware(
 
   const p = req.path || '';
   const isWebhookOrFed = p.startsWith('/channels/inbound/') || p.startsWith('/federation/');
-
   const method = (req.method || 'GET').toUpperCase();
+  const isGoogleOAuthCallback = method === 'GET' && p === '/mcp/google-oauth-callback';
+
   if (!isWebhookOrFed && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     if (
       !verifySameOriginRequest({
@@ -655,7 +656,7 @@ export function requireWebAuthMiddleware(
     return;
   }
 
-  if (p.startsWith('/auth/') || isWebhookOrFed) {
+  if (p.startsWith('/auth/') || isWebhookOrFed || isGoogleOAuthCallback) {
     next();
     return;
   }

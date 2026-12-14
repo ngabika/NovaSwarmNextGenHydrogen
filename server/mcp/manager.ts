@@ -19,6 +19,12 @@ import {
   setMcpCredentialSecret,
   updateState,
 } from '../state/store';
+import {
+  executeGoogleWorkspaceTool,
+  GOOGLE_WORKSPACE_MCP_ID,
+  GOOGLE_WORKSPACE_TOOLS,
+  markGoogleWorkspaceConnected,
+} from './googleWorkspace';
 
 export interface CatalogTemplate {
   name: string;
@@ -1431,6 +1437,7 @@ export function buildGoogleOAuthUrl(redirectUri: string): {
   const scopes = [
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/calendar.readonly',
+    'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/drive.file',
     'https://www.googleapis.com/auth/photoslibrary.readonly',
   ].join(' ');
@@ -1446,6 +1453,120 @@ export function buildGoogleOAuthUrl(redirectUri: string): {
     configured: true,
     url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
   };
+}
+
+export async function exchangeGoogleOAuthCode(params: {
+  code: string;
+  redirectUri: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  ok: boolean;
+  status: 'connected' | 'error';
+  message: string;
+  hasRefreshToken?: boolean;
+}> {
+  const code = String(params.code || '').trim();
+  if (!code) {
+    return { ok: false, status: 'error', message: 'Hiányzó OAuth2 authorization code.' };
+  }
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
+    return {
+      ok: false,
+      status: 'error',
+      message: 'GOOGLE_CLIENT_ID vagy GOOGLE_CLIENT_SECRET nincs konfigurálva a szerveren.',
+    };
+  }
+
+  const doFetch: typeof fetch =
+    params.fetchImpl ||
+    ((input: string | URL | Request, init?: RequestInit) =>
+      safeFetch(input.toString(), {
+        ...(init as Record<string, unknown>),
+        profile: 'public',
+        caller: 'google-oauth',
+      }));
+
+  const body = new URLSearchParams({
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: params.redirectUri,
+    grant_type: 'authorization_code',
+  });
+
+  try {
+    const res = await doFetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const data = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      scope?: string;
+      token_type?: string;
+      error?: string;
+      error_description?: string;
+    };
+
+    if (!res.ok || !data.access_token) {
+      const errMsg = data.error_description || data.error || `HTTP ${res.status}`;
+      updateState((s) => {
+        const srv = s.mcpServers.find(
+          (m) => m.id === GOOGLE_WORKSPACE_MCP_ID || m.isGoogleWorkspace
+        );
+        if (srv) {
+          srv.status = 'error';
+          srv.lastCheckedAt = new Date().toISOString();
+          srv.lastCheckMessage = `OAuth2 token csere sikertelen: ${errMsg}`;
+        }
+      });
+      return {
+        ok: false,
+        status: 'error',
+        message: `Google OAuth2 token csere sikertelen: ${errMsg}`,
+      };
+    }
+
+    const existing = getMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID) || {};
+    const expiresInSec = Number(data.expires_in || 3600);
+    const refreshToken = data.refresh_token || existing.refreshToken || '';
+
+    setMcpCredentialSecret(GOOGLE_WORKSPACE_MCP_ID, {
+      ...existing,
+      accessToken: data.access_token,
+      ...(refreshToken ? { refreshToken } : {}),
+      tokenType: data.token_type || 'Bearer',
+      scope: data.scope || existing.scope || '',
+      expiresAt: new Date(Date.now() + Math.max(60, expiresInSec) * 1000).toISOString(),
+    });
+
+    markGoogleWorkspaceConnected(GOOGLE_WORKSPACE_MCP_ID);
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'google-oauth',
+      sourceAgentName: 'Google OAuth2',
+      message: `Google Workspace sikeresen csatlakoztatva (${refreshToken ? 'refresh tokennel' : 'refresh token nélkül'}).`,
+      verifiedExecution: true,
+    });
+
+    return {
+      ok: true,
+      status: 'connected',
+      message: 'Google Workspace OAuth2 sikeresen csatlakoztatva.',
+      hasRefreshToken: Boolean(refreshToken),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      status: 'error',
+      message: `Google OAuth2 callback hiba: ${msg}`,
+    };
+  }
 }
 
 export interface McpToolInfo {
@@ -1480,6 +1601,14 @@ export async function listMcpTools(
   const state = getState();
   const srv = state.mcpServers.find((m) => m.id === mcpId);
   if (!srv) throw new Error(`MCP szerver nem található: ${mcpId}`);
+
+  if (srv.isGoogleWorkspace || srv.id === GOOGLE_WORKSPACE_MCP_ID) {
+    return {
+      mcpId: srv.id,
+      mcpName: srv.name,
+      tools: GOOGLE_WORKSPACE_TOOLS,
+    };
+  }
 
   const creds = getMcpCredentialSecret(mcpId);
 
@@ -1558,6 +1687,25 @@ export async function callMcpTool(
 
   const startedAt = Date.now();
   try {
+    if (srv.isGoogleWorkspace || srv.id === GOOGLE_WORKSPACE_MCP_ID) {
+      const wsResult = await executeGoogleWorkspaceTool(
+        srv.id,
+        toolName.trim(),
+        args,
+        fetchImpl === fetch ? undefined : fetchImpl
+      );
+      const latencyMs = Date.now() - startedAt;
+      const safeOutput = redactLeakedSecrets(wsResult.output).redacted;
+      recordMcpCallOutcome(mcpId, wsResult.ok, latencyMs);
+      appendAuditLog({
+        type: 'action',
+        sourceAgentId: 'mcp-manager',
+        sourceAgentName: 'Google Workspace MCP',
+        message: `MCP [${srv.name}] -> ${toolName}: ${wsResult.ok ? 'OK' : 'ERR'} (${latencyMs}ms)`,
+        verifiedExecution: true,
+      });
+      return { ok: wsResult.ok, output: safeOutput, raw: wsResult.raw };
+    }
     if (srv.transport === 'stdio') {
       if (!srv.command?.trim()) throw new Error(`MCP stdio parancs hiányzik (${srv.name}).`);
       assertStdioMcpExecutionAllowed(srv);

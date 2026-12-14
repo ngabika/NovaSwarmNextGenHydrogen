@@ -11,7 +11,7 @@ Ez a dokumentum a `FEATURES.md`, a `src/featureManifest.ts` (**361 manifest beje
 | Legnagyobb kód-fájlok | `featureManifest.ts` (6445), `shared/types.ts` (6217), `server/routes/api.ts` (4994), `server/providers/router.ts` (3546), `server/state/store.ts` (3415) | Minden fájl `< 1000` sor |
 | `server/` almappák | `42` | `7` fő réteg (`core`, `providers`, `tools`, `channels`, `memory`, `automation`, `platform`) |
 | `batch*` / `universal*` nevű forrásfájlok | `batch4PiHardwareAndNet.ts`, `universalConnectors.ts`, `universalSuite.ts` + `createBatch*`/`createUniversalV*` router-aliasok | Funkció szerinti tiszta nevek |
-| Fő UI csomag (`dist/assets/index-*.js`) | ~`1.6 MB gzip` | `< 500 KB gzip` + lazy-load |
+| Fő UI csomag (`dist/assets/index-*.js`) | ~`1.6 MB gzip` (előtte) → **`57.3 KB gzip` (utána)** | `< 500 KB gzip` + lazy-load ✅ |
 | Tesztfájlok (`tests/*.test.ts`) | `52` | Minden fázis végén bővítve és zöldben tartva |
 | Kiinduló tesztlefedettség (mag) | Lines `70.49%`, Branches `49.13%`, Functions `22.80%` | Növekvő áglefedettség |
 
@@ -84,4 +84,4 @@ Ezeket a migráció során **nem tüntetjük kész élő integrációnak** — k
 | Távoli mobil elérés (UPnP, CGNAT, Tailscale, WireGuard, VPS relé, valódi Android app) | Szerveroldali API és biztonsági logika kész & tesztelt; maga az Android app külön projekt | Valódi telefon, router, Tailscale/VPS |
 | Káosz-teszt és offline mock-szolgáltató csomag (F292, F296) | Szándékosan szimulált teszteszközök | Nem éles funkciók |
 
-> **Öröklött technikai adósság (jelezve):** `server/muse/universalConnectors.ts` közvetlen szolgáltatói végpont-URL stringeket tartalmaz, ami miatt `tests/smart_routing_and_ollama.test.ts` statikus router-határőr tesztje jelez. A 2. fázisban a csatlakozók URL-katalógusát külön adat-konfigurációba mozgatjuk, minden AI-hívást szigorúan a `providers/` rétegen keresztül vezetve.
+> **Javított örökölt adósság:** a `server/muse/universalConnectors.ts` AI-szolgáltatói végpont-katalógusa átkerült a `config/ai-connectors.json` fájlba (`loadAiConnectorCatalog()`), így a `tests/smart_routing_and_ollama.test.ts` statikus router-határőr tesztje **zöld**.
