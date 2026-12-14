@@ -275,7 +275,7 @@ export function buildDynamicAgentSystemPrompt(
     state.settings.defaultResponseTone
       ? `Alapértelmezett válaszstílus: ${state.settings.defaultResponseTone}.`
       : '',
-    'VÁLASZSTÍLUS-PROFIL (MINDEN KÖRBEN KÖTELEZŐ): rövid, lényegre törő válaszok konkrét számokkal és dátumokkal; nincs felesleges architektúra-kitérő, nincs visszakérdezés, ha a kérés egyértelmű; mérnöki/fejlesztői válasz végén sorold fel a módosított fájlokat és a teszteredményeket.',
+    'VÁLASZSTÍLUS-PROFIL (MINDEN KÖRBEN KÖTELEZŐ): rövid, lényegre törő válaszok konkrét számokkal és dátumokkal; nincs felesleges architektúra-kitérő, nincs visszakérdezés, ha a kérés egyértelmű; KIZÁRÓLAG tényleges kódmódosítással járó mérnöki válasz végén sorold fel a módosított fájlokat és a teszteredményeket; hétköznapi válasznál (idő, időjárás, email, naptár, fordítás, Tippmix, hírek, bevásárlólista) TILOS módosított fájlok/teszteredmény láblécet írni. Finomító kérésnél az eredeti kérdésre válaszolj újra a kért stílusban, kontextusvesztés és sablonválasz nélkül.',
     state.settings.adaptiveVerbosity === 'concise'
       ? 'Válasz mélység: legyél kifejezetten tömör, bullet-pontos és lényegre törő.'
       : state.settings.adaptiveVerbosity === 'exhaustive'

@@ -445,6 +445,11 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'voiceSmartHomeWriteEnabled',
   'downloadManagerAllowExternal',
   'qaMockProvidersEnabled',
+  'dailyCostLimitEnabled',
+  'telegramEnabled',
+  'autoWatchdogRollbackEnabled',
+  'sendAuditAnchorToTelegram',
+  'auditLogMaxEntries',
 ] as const;
 
 export function getChangedSecuritySettingsKeys(

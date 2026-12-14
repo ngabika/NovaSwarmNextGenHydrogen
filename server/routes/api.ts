@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { recordLoginEvent } from '../security/defensiveSuite';
 import { createBatch03Router } from './agentAutomationRouter';
+import { applyGenericSettingsPatch, validateSettingsPatch } from './settingsPatch';
 import { createBatch04Router } from './smarthomeNetworkCommsRouter';
 import { createBatch05Router } from './devToolsAgendaFinanceRouter';
 import { createBatch06Router } from './learningHealthMediaRouter';
@@ -904,6 +905,7 @@ export function createApiRouter(
         'agentSelfCritiquePass',
         'proactiveFollowUpSuggestions',
         'adaptiveVerbosity',
+        'confirmWebAuthDisable',
       ]);
       const knownKeys = new Set([
         ...Object.keys(currentSettings),
@@ -968,6 +970,37 @@ export function createApiRouter(
         }
       }
 
+      const settingsValidation = validateSettingsPatch(
+        patch as Record<string, unknown>,
+        currentSettings
+      );
+      if (settingsValidation.readonlyKeys.length > 0) {
+        return res.status(400).json({
+          error: `Csak olvasható (származtatott) beállítási kulcs(ok): ${settingsValidation.readonlyKeys.join(', ')}`,
+          code: 'READONLY_SETTINGS_KEY',
+          readonlyKeys: settingsValidation.readonlyKeys,
+        });
+      }
+      if (settingsValidation.invalidKeys.length > 0) {
+        return res.status(400).json({
+          error: `Érvénytelen beállítási érték: ${settingsValidation.invalidKeys.join(', ')}`,
+          code: 'INVALID_SETTINGS_VALUE',
+          invalidKeys: settingsValidation.invalidKeys,
+        });
+      }
+      if (
+        patch.webAuthEnabled === false &&
+        currentSettings.webAuthEnabled &&
+        hasWebAuthPassword() &&
+        (patch as Record<string, unknown>).confirmWebAuthDisable !== true
+      ) {
+        return res.status(400).json({
+          error:
+            'A Web UI jelszavas védelem kikapcsolásához külön megerősítés szükséges (confirmWebAuthDisable: true).',
+          code: 'WEB_AUTH_DISABLE_CONFIRMATION_REQUIRED',
+        });
+      }
+
       if (typeof patch.braveSearchKey === 'string' && patch.braveSearchKey.trim()) {
         setNamedSecret('brave_search_key', patch.braveSearchKey.trim());
       }
@@ -975,6 +1008,7 @@ export function createApiRouter(
         setNamedSecret('home_assistant_token', patch.homeAssistantToken.trim());
       }
       updateState((s) => {
+        applyGenericSettingsPatch(s.settings, patch as Record<string, unknown>);
         if (patch.language) s.settings.language = patch.language;
         if (typeof patch.hostPermissionsGranted === 'boolean') {
           s.settings.hostPermissionsGranted = patch.hostPermissionsGranted;

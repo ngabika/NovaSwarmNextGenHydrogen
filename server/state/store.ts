@@ -1998,6 +1998,8 @@ export function createDefaultPrivacyRetentionRules(): PrivacyRetentionRule[] {
 let cachedState: NovaSwarmState | null = null;
 let loadedStateMtimeMs: number | null = null;
 let loadedStatePath: string | null = null;
+let lastBackupRotationMs = 0;
+let lastConfigJson: string | null = null;
 let inMemoryTestMode = false;
 let preserveInMemoryTestMode = false;
 
@@ -2942,8 +2944,16 @@ export function saveState(state: NovaSwarmState): void {
     return;
   }
   inMemoryTestMode = preserveInMemoryTestMode;
-  rotateStateBackupGenerations(statePath);
-  atomicWriteFileSync(statePath, JSON.stringify(state, null, 2));
+  // Perf (night test): rotating 3 backup generations copies the multi-MB
+  // state file 3x on every save (~2-3s per settings PATCH on a Pi).
+  // Rotate at most once a minute; the atomic write itself still happens
+  // on every save, so durability is unchanged.
+  const nowMs = Date.now();
+  if (nowMs - lastBackupRotationMs >= 60_000) {
+    lastBackupRotationMs = nowMs;
+    rotateStateBackupGenerations(statePath);
+  }
+  atomicWriteFileSync(statePath, JSON.stringify(state));
   try {
     loadedStatePath = statePath;
     loadedStateMtimeMs = fs.statSync(statePath).mtimeMs;
@@ -3010,7 +3020,11 @@ export function saveState(state: NovaSwarmState): void {
     voiceActionFeedbackEnabled: state.settings.voiceActionFeedbackEnabled,
     qaMockProvidersEnabled: state.settings.qaMockProvidersEnabled,
   };
-  atomicWriteFileSync(configPath, JSON.stringify(nonSecretConfig, null, 2));
+  const configJson = JSON.stringify(nonSecretConfig, null, 2);
+  if (configJson !== lastConfigJson) {
+    lastConfigJson = configJson;
+    atomicWriteFileSync(configPath, configJson);
+  }
 }
 
 export function updateState(mutator: (draft: NovaSwarmState) => void): NovaSwarmState {
