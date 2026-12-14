@@ -77,7 +77,23 @@ import {
 } from '../network/deviceDiscoveryAndAdapters';
 import { assertNotForbiddenModificationZone } from '../selfmod/gitGuard';
 import { createAndValidateSkill } from '../skills/loader';
-import { appendAuditLog, getState, getTelegramTokenSecret, updateState } from '../state/store';
+import {
+  appendAuditLog,
+  getAuditJsonlPath,
+  getState,
+  getTelegramTokenSecret,
+  updateState,
+} from '../state/store';
+import {
+  formatAuditRecent,
+  formatAutomations,
+  formatHonestToolError,
+  formatPluginsStatus,
+  formatSystemStatus,
+  readAuditChainTail,
+  readSystemMetrics,
+  repairToolCallJson,
+} from './intentResponse';
 import {
   cleanHtmlToMarkdown,
   performWebSearch,
@@ -147,6 +163,10 @@ Elérhető eszközök:
 42. budget_status: {} — aktuális napi AI költés, költségkeret, hátralévő összeg és kihasználtság (%) lekérdezése USD-ben. Költségkeret-kérdésnél MINDIG ezt hívd, a válaszban csak az eszköz USD számait használd, eurós értéket SOHA ne találj ki (párhuzamos kérdésben sem)!
 43. morning_brief_status: {"action": "status|set_time", "time": "07:00"} — a reggeli Telegram összefoglaló ütemezésének és Telegram konfigurációjának (token/chatId megléte, magát a tokent sosem mutatja) ellenőrzése vagy időpont-beállítása. Ha a token és chatId be van állítva, NE kérj újat!
 44. github_ci_status: {"limit": 5} — GitHub Actions legutóbbi CI futások (zöld/piros/fut) friss lekérdezése a GitHub API-ból. Repót NE adj meg: az eszköz mindig a konfigurált repót (otaRepoSlug) kérdezi, másik repót soha nem találgat.
+45. system_status: {} — valós rendszer-/Pi-állapot mérése (CPU, RAM, lemez, hőmérséklet, üzemidő). Rendszerállapot-kérdésnél MINDIG ezt hívd, kitalált érték tilos!
+46. audit_log_recent: {"limit": 10} — az audit log valós utolsó bejegyzései, titkok redaktálva. Audit-kérdésnél MINDIG ezt hívd!
+47. automations_list: {} — a NovaSwarm saját automatizmusai/ütemezései (nem systemd timerek).
+48. plugins_status: {} — plugin/modul állapot őszinte magyarázattal.
 Ha már minden adat megvan a válaszadáshoz, válaszolj normál szöveggel (<tool_call> nélkül).`;
 
 export function buildDynamicToolsInstruction(): string {
@@ -240,7 +260,20 @@ export function parseAllToolCallsFromResponse(text: string): ParsedToolCall[] {
         }
       }
     } catch {
-      // skip malformed JSON block
+      // Fix 26a: automatic repair of malformed tool-call JSON (single
+      // quotes, trailing commas, unquoted keys, tool/parameters aliases).
+      const repaired = repairToolCallJson(rawJson);
+      if (repaired && typeof repaired.name === 'string') {
+        const entry: ParsedToolCall = {
+          name: repaired.name,
+          args: (repaired.args as Record<string, unknown>) || {},
+        };
+        const sig = `${entry.name}:${JSON.stringify(entry.args)}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          calls.push(entry);
+        }
+      }
     }
   };
 
@@ -1743,6 +1776,111 @@ export async function executeAgentTool(params: {
       };
     }
 
+    if (toolName === 'system_status') {
+      const summary = formatSystemStatus(readSystemMetrics());
+      return {
+        step: {
+          tool: 'system_status',
+          args: {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: summary.split('\n')[1] || 'mért',
+        },
+        observation: summary,
+      };
+    }
+
+    if (toolName === 'audit_log_recent') {
+      const limit = Math.min(30, Math.max(1, Number(args.limit || 10)));
+      const stateEntries = getState().auditLogs || [];
+      // Fix 27: state may be pruned while audit-chain.jsonl holds the real
+      // history — never report "empty" when the chain file has entries.
+      const entries =
+        stateEntries.length >= limit
+          ? stateEntries
+          : [...readAuditChainTail(getAuditJsonlPath(), limit), ...stateEntries].slice(-limit);
+      const summary = formatAuditRecent(entries, limit);
+      return {
+        step: {
+          tool: 'audit_log_recent',
+          args: { limit },
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${Math.min(entries.length, limit)} bejegyzés`,
+        },
+        observation: summary,
+      };
+    }
+
+    if (toolName === 'automations_list') {
+      const st = getState();
+      const items = [
+        ...(st.cronTasks || []).map((c) => ({
+          name: c.name,
+          schedule: c.cronExpression,
+          enabled: c.enabled,
+          source: 'NovaSwarm cron',
+        })),
+        ...(st.workflows || [])
+          .filter((w) => w.triggerType === 'cron')
+          .map((w) => ({
+            name: w.name,
+            schedule: w.triggerConfig,
+            enabled: w.enabled,
+            source: 'NovaSwarm workflow',
+          })),
+        ...(st.visualAutomationRules || []).map((r) => ({
+          name: r.name,
+          schedule: r.triggerKind,
+          enabled: r.enabled,
+          source: 'NovaSwarm automatizmus-szabály',
+        })),
+        ...(st.settings.morningBriefTime
+          ? [
+              {
+                name: 'Reggeli összefoglaló',
+                schedule: st.settings.morningBriefTime,
+                enabled: st.settings.morningNightReportEnabled !== false,
+                source: 'NovaSwarm beállítás',
+              },
+            ]
+          : []),
+      ];
+      const summary = formatAutomations(items);
+      return {
+        step: {
+          tool: 'automations_list',
+          args: {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: `${items.length} automatizmus`,
+        },
+        observation: summary,
+      };
+    }
+
+    if (toolName === 'plugins_status') {
+      const st = getState();
+      const summary = formatPluginsStatus(
+        (st.platformPlugins || []).map((pl) => ({
+          name: pl.name,
+          enabled: pl.enabled,
+          approvalStatus: pl.approvalStatus,
+        })),
+        (st.pluginPendingApprovals || []).length
+      );
+      return {
+        step: {
+          tool: 'plugins_status',
+          args: {},
+          ok: true,
+          sandboxed: isSandboxed,
+          outputPreview: summary.split(':')[1]?.trim().slice(0, 80) || 'plugin állapot',
+        },
+        observation: summary,
+      };
+    }
+
     /** B2: Dynamic User-Registered Runtime Tool Dispatch */
     const cleanDynName = toolName.replace(/^dyn:/, '');
     const dynDef = getState().dynamicTools.find((d) => d.enabled && d.name === cleanDynName);
@@ -1771,7 +1909,7 @@ export async function executeAgentTool(params: {
         sandboxed: isSandboxed,
         outputPreview: msg.slice(0, 200),
       },
-      observation: `HIBA (${toolName}): ${msg}`,
+      observation: formatHonestToolError(toolName, msg),
     };
   }
 }

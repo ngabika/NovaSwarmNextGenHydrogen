@@ -65,6 +65,23 @@ import {
   updateState,
 } from '../state/store';
 import {
+  buildIntentGuidance,
+  buildRefinementPrompt,
+  classifyIntent,
+  deterministicTranslation,
+  fixTranslationOutput,
+  formatAuditRecent,
+  formatAutomations,
+  formatPluginsStatus,
+  formatSystemStatus,
+  isFastPathIntent,
+  isOffTopicResponse,
+  readAuditChainTail,
+  readSystemMetrics,
+  stripEngineeringFooter,
+} from './intentResponse';
+import { getAuditJsonlPath } from '../state/store';
+import {
   AGENT_TOOLS_INSTRUCTION,
   buildDynamicToolsInstruction,
   executeAgentTool,
@@ -174,6 +191,7 @@ export function isSuspiciousOrTemplateResponse(
       return true;
     }
   }
+  if (userPrompt && isOffTopicResponse(clean, userPrompt)) return true;
   if (userPrompt) {
     const q = userPrompt.toLowerCase();
     // Sample/example answer must start with the invented-data label
@@ -236,7 +254,7 @@ export function shouldSkipCoordinatorDelegation(content: string): boolean {
     .toLowerCase();
   if (!q) return true;
   const directToolRe =
-    /(?<![\p{L}\p{N}])(költségkeret|koltsegkeret|napi\s+költés|budget|reggeli|összefoglal|osszfoglalo|7:00|07:00|morning\s+brief|telegram|ütemez|utemez|tippmix|sporttipp|hogyan\s+kérem|hogyan\s+kerem|preferencia|formátum|formatum|memória|memoria|emlékszel|emlekszel|időjárás|idojaras|weather|hőmérséklet|homerseklet|újpest|ujpest|emlékeztető|emlekezteto|reminder|naptár|naptar|calendar|email|e-mail|gmail|levél|level|inbox|drive|github|workflow|actions|commit|kanban|kártya|kartya|cardid|mozgasd|wake[\s-]?on[\s-]?lan)|(?<![\p{L}\p{N}])(keret|spend|limit|cv|ci|wol|lan)(?![\p{L}\p{N}])/iu;
+    /(?<![\p{L}\p{N}])(költségkeret|koltsegkeret|napi\s+költés|budget|reggeli|összefoglal|osszfoglalo|7:00|07:00|morning\s+brief|telegram|ütemez|utemez|tippmix|sporttipp|hogyan\s+kérem|hogyan\s+kerem|preferencia|formátum|formatum|memória|memoria|emlékszel|emlekszel|időjárás|idojaras|weather|hőmérséklet|homerseklet|újpest|ujpest|emlékeztető|emlekezteto|reminder|naptár|naptar|calendar|email|e-mail|gmail|levél|level|inbox|drive|github|workflow|actions|commit|kanban|kártya|kartya|cardid|mozgasd|wake[\s-]?on[\s-]?lan|fordít|fordits|audit\s+log|auditlog|automatizmus|plugin|marketplace|nyújtás|nyujtas|pi\s+állapot|rendszerállapot|system\s+status)|(?<![\p{L}\p{N}])(keret|spend|limit|cv|ci|wol|lan)(?![\p{L}\p{N}])/iu;
   if (directToolRe.test(q)) return true;
   // Also skip delegating short, simple non-architectural messages
   const complexAnalysisRe =
@@ -332,6 +350,7 @@ export function buildDynamicAgentSystemPrompt(
     personaBlock,
     contextBlock,
     omniGuidance,
+    taskHint ? buildIntentGuidance(taskHint) : '',
     styleBlock,
     factBlock,
     `Aktuális session biztonsági mód: ${isolationMode} (${
@@ -723,6 +742,7 @@ export async function runAgentWithTools(params: {
   let totalOutputTokens = 0;
   let retryCount = 0;
   let qualityRetryUsed = false;
+  let toolFormatRetryUsed = false;
   let lastModel = params.agent.modelId;
   let lastProvider = params.agent.providerId;
   let hasUntrustedContext = runningPrompt.includes('[NEM MEGBÍZHATÓ KÜLSŐ TARTALOM]');
@@ -759,9 +779,39 @@ export async function runAgentWithTools(params: {
     if (calls.length === 0) {
       let finalText = stripToolCallTags(res.text);
       if (!finalText && /<tool_call>/i.test(res.text)) {
+        // Fix 26a: one automatic retry asking for corrected tool-call format
+        // instead of rejecting the whole turn without an answer.
+        if (!toolFormatRetryUsed && step + 1 < maxSteps && !res.queued) {
+          toolFormatRetryUsed = true;
+          appendAuditLog({
+            type: 'supervisor',
+            sourceAgentId: params.agent.id,
+            sourceAgentName: params.agent.name,
+            message:
+              'Hibás formátumú eszközhívás: automatikus újrapróbálás javított formátum kérésével (max egyszer).',
+            verifiedExecution: true,
+          });
+          runningPrompt = buildRefinementPrompt({
+            originalPrompt: params.prompt,
+            toolObservations: obsBlocksText(toolTrace),
+            instruction:
+              'Az előző eszközhívásod formátuma hibás volt és nem tudtam végrehajtani. Ismételd meg pontosan ebben a formátumban, érvényes JSON-nal: <tool_call>{"name":"eszköz_neve","args":{...}}</tool_call> — vagy ha nincs szükség eszközre, válaszolj szöveggel.',
+          });
+          continue;
+        }
         finalText =
-          'Hibás formátumú eszközhívást kaptam a modelltől, ezért elutasítottam. Kérlek, ismételd meg a kérést.';
+          'Az eszközhívás formátuma többszöri javítási kísérlet után sem volt végrehajtható, ezért ezt a lépést nem tudtam elvégezni. A kérésedet megértettem; próbáld meg újra, vagy fogalmazd át rövidebben.';
       }
+      // Fix 9/24 post-processing: no engineering footer on everyday answers,
+      // translation output corrected and footer-free.
+      finalText =
+        classifyIntent(params.prompt) === 'translation'
+          ? fixTranslationOutput(finalText, params.prompt)
+          : stripEngineeringFooter(
+              finalText,
+              params.prompt,
+              toolTrace.map((t) => t.tool)
+            );
       if (
         !res.queued &&
         !qualityRetryUsed &&
@@ -769,15 +819,21 @@ export async function runAgentWithTools(params: {
         isSuspiciousOrTemplateResponse(finalText, previousAgentReply, params.prompt)
       ) {
         qualityRetryUsed = true;
-        runningPrompt = [
-          `Eredeti felhasználói kérés (MARADJ EBBEN A KONTEXTUSBAN):`,
-          params.prompt,
-          '',
-          obsBlocksText(toolTrace),
-          `[Minőségi ellenőrzés]: Az előző válaszod üres, gyanúsan rövid, sablonos, nem a kérdésre felelt vagy ismételte a korábbi válaszodat. Tartsd meg az eredeti kontextust, szükség esetén használd a memory_search / budget_status / morning_brief_status / github_ci_status eszközt, és adj új, érdemi, rövid, konkrét választ!`,
-        ]
-          .filter(Boolean)
-          .join('\n');
+        appendAuditLog({
+          type: 'supervisor',
+          sourceAgentId: params.agent.id,
+          sourceAgentName: params.agent.name,
+          message:
+            'Minőségi újrapróbálás (max egyszer): előző válasz üres/ismétlődő/sablonos/témaelhagyó volt, eredeti kontextussal újrapróbálva.',
+          verifiedExecution: true,
+        });
+        runningPrompt = buildRefinementPrompt({
+          originalPrompt: params.prompt,
+          previousReply: finalText,
+          toolObservations: obsBlocksText(toolTrace),
+          instruction:
+            'Az előző válasz üres, gyanúsan rövid, sablonos, ismétlődő vagy nem a kérdésre felelt. Tartsd meg az eredeti kérdést és kontextust, szükség esetén használd a memory_search / budget_status / morning_brief_status / github_ci_status eszközt, és adj új, érdemi, rövid, konkrét választ ugyanarra a kérdésre!',
+        });
         continue;
       }
       if (!res.queued) {
@@ -989,6 +1045,99 @@ export async function handleUserTurn(params: {
   updateState((s) => {
     s.activeExplicitTaskAgentId = targetAgent.id;
   });
+
+  // Fix 29 fast path: simple deterministic questions answered directly from
+  // real state/OS measurement — no LLM round-trip, no delegation.
+  if (isFastPathIntent(params.content) && !(params.attachments || []).length) {
+    const startedFast = Date.now();
+    const intent = classifyIntent(params.content);
+    const st = getState();
+    let fastText: string | null = null;
+    if (intent === 'system_status') fastText = formatSystemStatus(readSystemMetrics());
+    else if (intent === 'audit_log') {
+      const stateEntries = st.auditLogs || [];
+      const entries =
+        stateEntries.length >= 10
+          ? stateEntries
+          : [...readAuditChainTail(getAuditJsonlPath(), 10), ...stateEntries].slice(-10);
+      fastText = formatAuditRecent(entries, 10);
+    } else if (intent === 'automations') {
+      fastText = formatAutomations([
+        ...(st.cronTasks || []).map((c) => ({
+          name: c.name,
+          schedule: c.cronExpression,
+          enabled: c.enabled,
+          source: 'NovaSwarm cron',
+        })),
+        ...(st.workflows || [])
+          .filter((w) => w.triggerType === 'cron')
+          .map((w) => ({
+            name: w.name,
+            schedule: w.triggerConfig,
+            enabled: w.enabled,
+            source: 'NovaSwarm workflow',
+          })),
+        ...(st.visualAutomationRules || []).map((r) => ({
+          name: r.name,
+          schedule: r.triggerKind,
+          enabled: r.enabled,
+          source: 'NovaSwarm automatizmus-szabály',
+        })),
+        ...(st.settings.morningBriefTime
+          ? [
+              {
+                name: 'Reggeli összefoglaló',
+                schedule: st.settings.morningBriefTime,
+                enabled: st.settings.morningNightReportEnabled !== false,
+                source: 'NovaSwarm beállítás',
+              },
+            ]
+          : []),
+      ]);
+    } else if (intent === 'plugins') {
+      fastText = formatPluginsStatus(
+        (st.platformPlugins || []).map((pl) => ({
+          name: pl.name,
+          enabled: pl.enabled,
+          approvalStatus: pl.approvalStatus,
+        })),
+        (st.pluginPendingApprovals || []).length
+      );
+    } else if (intent === 'translation') {
+      fastText = deterministicTranslation(params.content);
+    } else {
+      const spend = Number(st.settings.dailySpendUsd || 0);
+      const limit = Number(st.settings.dailyCostLimitUsd || 0);
+      fastText = [
+        `Napi AI költés: $${spend.toFixed(4)}`,
+        `Napi költségkeret: $${limit.toFixed(2)} (${st.settings.dailyCostLimitEnabled ? 'aktív' : 'kikapcsolva'})`,
+        `Hátralévő keret: $${Math.max(0, limit - spend).toFixed(4)}`,
+      ].join('\n');
+    }
+    if (fastText !== null) {
+      const fastReply = appendUnifiedMessage({
+        threadId: params.threadId,
+        senderType: 'agent',
+        senderId: targetAgent.id,
+        senderName: targetAgent.name,
+        channel: params.channel,
+        content: fastText,
+        modelUsed: 'deterministic-fast-path',
+        providerUsed: targetAgent.providerId,
+        latencyMs: Date.now() - startedFast,
+        costUsd: 0,
+      });
+      appendAuditLog({
+        type: 'action',
+        sourceAgentId: targetAgent.id,
+        sourceAgentName: targetAgent.name,
+        message: `Determinisztikus gyors válasz (${intent}, delegálás és LLM nélkül, ${Date.now() - startedFast} ms).`,
+        verifiedExecution: true,
+      });
+      auditRecentCycle();
+      return { userMessage, agentMessages: [], coordinatorReply: fastReply };
+    }
+  }
 
   const agentMessages: UnifiedMessage[] = [];
   const subordinates = state.agents.filter(
