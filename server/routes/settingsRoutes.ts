@@ -29,6 +29,7 @@ export function registerSettingsRoutes(
         telegramToken?: string;
         braveSearchKey?: string;
         homeAssistantToken?: string;
+        routerPassword?: string;
         externalBackupPassword?: string;
         externalBackupS3Token?: string;
       };
@@ -37,6 +38,7 @@ export function registerSettingsRoutes(
         'telegramToken',
         'braveSearchKey',
         'homeAssistantToken',
+        'routerPassword',
         'externalBackupPassword',
         'externalBackupS3Token',
       ]);
@@ -146,6 +148,9 @@ export function registerSettingsRoutes(
       }
       if (typeof patch.homeAssistantToken === 'string' && patch.homeAssistantToken.trim()) {
         setNamedSecret('home_assistant_token', patch.homeAssistantToken.trim());
+      }
+      if (typeof patch.routerPassword === 'string' && patch.routerPassword.trim()) {
+        setNamedSecret('router_adapter_password', patch.routerPassword.trim());
       }
       updateState((s) => {
         applyGenericSettingsPatch(s.settings, patch as Record<string, unknown>);

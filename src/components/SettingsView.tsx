@@ -51,6 +51,7 @@ export const SettingsView: React.FC<Props> = ({
   const [telegramToken, setTelegramToken] = useState('');
   const [braveSearchKey, setBraveSearchKey] = useState('');
   const [homeAssistantToken, setHomeAssistantToken] = useState('');
+  const [routerPassword, setRouterPassword] = useState('');
   const [operatorPassword, setOperatorPassword] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [authMsg, setAuthMsg] = useState<string | null>(null);
@@ -93,6 +94,7 @@ export const SettingsView: React.FC<Props> = ({
         telegramToken,
         braveSearchKey,
         homeAssistantToken,
+        routerPassword,
         externalBackupPassword: extBackupPassword,
         externalBackupS3Token: extBackupS3Token,
       });
@@ -105,6 +107,7 @@ export const SettingsView: React.FC<Props> = ({
         setTelegramToken('');
         setBraveSearchKey('');
         setHomeAssistantToken('');
+        setRouterPassword('');
         setExtBackupPassword('');
         setExtBackupS3Token('');
         setLang(form.language);
@@ -276,6 +279,7 @@ export const SettingsView: React.FC<Props> = ({
       telegramToken.trim() ||
       braveSearchKey.trim() ||
       homeAssistantToken.trim() ||
+      routerPassword.trim() ||
       extBackupPassword.trim() ||
       extBackupS3Token.trim()
     );
@@ -433,6 +437,8 @@ export const SettingsView: React.FC<Props> = ({
           setBraveSearchKey={setBraveSearchKey}
           homeAssistantToken={homeAssistantToken}
           setHomeAssistantToken={setHomeAssistantToken}
+          routerPassword={routerPassword}
+          setRouterPassword={setRouterPassword}
         />
         <SettingsBiztonsagSection
           form={form}

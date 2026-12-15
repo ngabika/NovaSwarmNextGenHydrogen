@@ -3,6 +3,15 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.4.0] - 2026-12-15
+
+### Hozzáadva
+- Integrációk élesben előkészítve: determinisztikus integráció-állapotválasz (Google scope/újraengedélyezés, Home Assistant, router-adapter, Gemini kép-generálás, TTS) — kulcs nélkül őszinte „nincs beállítva" jelzés, kitalált állapot nélkül (`server/integrations/integrationStatus.ts`).
+- Router-adapter beállítási felület (OpenWrt/UniFi/MikroTik, csak LAN, csak olvasó; jelszó csak a titkosított vaultba), a Home Assistant mintájára.
+- Drive keresés determinisztikusan a valós eszközzel; scope/token hiányában őszinte üzenet, kitalált fájl nélkül.
+- Android kliens váza a repóban (`apps/android/`): MainActivity, QR-párosítás, eszközkulcs-aláírás, biometrikus step-up kapu; őszintén dokumentálva, hogy a fordításhoz Android SDK kell, a szerveroldali `/api/v1` szerződés tesztelt.
+- `release/v0.4.0` branch a GitHubon.
+
 ## [0.3.4] - 2026-12-15
 
 ### Javítva

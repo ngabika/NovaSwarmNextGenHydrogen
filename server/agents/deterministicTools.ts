@@ -9,6 +9,7 @@ import {
   normalizeNewsCategory,
 } from '../integrations/liveDataSuite';
 import { createCalendarEventGuarded } from '../integrations/ecosystem';
+import { formatIntegrationStatus } from '../integrations/integrationStatus';
 import { executeGoogleWorkspaceTool, GOOGLE_WORKSPACE_MCP_ID } from '../mcp/googleWorkspace';
 import {
   collectDurablePreferences,
@@ -46,7 +47,9 @@ export type DeterministicToolIntent =
   | 'version'
   | 'budget'
   | 'kanban_list'
-  | 'memory_save';
+  | 'memory_save'
+  | 'integration_status'
+  | 'drive_search';
 
 export function classifyDeterministicToolIntent(content: string): DeterministicToolIntent | null {
   const q = norm(content);
@@ -100,6 +103,18 @@ export function classifyDeterministicToolIntent(content: string): DeterministicT
     return 'calendar_today';
   }
   if (/(bejovo email|utolso \d+ email|olvasatlan email|emailjeim)/.test(q)) return 'email_list';
+  // Drive search runs the real tool; scope limits are reported honestly.
+  if (/drive/.test(q) && /(keres|keress|talalsz|fajl|cv|oneletrajz)/.test(q)) {
+    return 'drive_search';
+  }
+  // Integration status questions: never invent connected/configured state.
+  if (
+    /(integraciok? allapota|google.*(allapot|ujraengedely|scope|engedely)|ujraengedelyezes|home assistant.*(allapot|beallit|mukodik|csatlakoz)|router.*(allapot|beallit|adapter)|kep-?generalas.*(allapot|mukodik|kvota|kulcs)|tts.*(allapot|mukodik)|felolvasas.*(allapot|mukodik|motor))/.test(
+      q
+    )
+  ) {
+    return 'integration_status';
+  }
   if (parseReminderRequest(content)) return 'reminder';
   return null;
 }
@@ -618,6 +633,57 @@ export async function runDeterministicToolIntent(
       if (inCol.length > 10) lines.push(`- …és még ${inCol.length - 10} kártya`);
     }
     return { intent, toolName: 'kanban_list', ok: true, text: lines.join('\n') };
+  }
+
+  if (intent === 'integration_status') {
+    const q = norm(content);
+    const topic = /home assistant/.test(q)
+      ? 'home_assistant'
+      : /router/.test(q)
+        ? 'router'
+        : /kep-?generalas/.test(q)
+          ? 'gemini_image'
+          : /(tts|felolvasas)/.test(q)
+            ? 'tts'
+            : /google|ujraengedely/.test(q)
+              ? 'google'
+              : undefined;
+    return {
+      intent,
+      toolName: 'integration_status',
+      ok: true,
+      text: formatIntegrationStatus(topic),
+    };
+  }
+
+  if (intent === 'drive_search') {
+    const query =
+      content
+        .replace(/.*(?:keresd|keress|keres)\s+(?:meg\s+)?(?:a\s+|az\s+)?/i, '')
+        .replace(/\s+(?:a\s+)?drive(?:-on|-ban|ban)?\??$/i, '')
+        .trim() || 'CV';
+    let res: { ok: boolean; output: string };
+    try {
+      res = await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_drive_files', {
+        query,
+        maxResults: 10,
+      });
+    } catch (err) {
+      return {
+        intent,
+        toolName: 'search_drive_files',
+        ok: false,
+        text: `Drive keresés nem sikerült: ${err instanceof Error ? err.message : 'ismeretlen hiba'} Fájlt nem találok ki.`,
+      };
+    }
+    return {
+      intent,
+      toolName: 'search_drive_files',
+      ok: res.ok,
+      text: res.ok
+        ? maskSensitiveIdentifiers(stripUntrustedWrapper(res.output))
+        : stripUntrustedWrapper(res.output),
+    };
   }
 
   // reminder

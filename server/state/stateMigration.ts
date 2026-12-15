@@ -28,6 +28,7 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     webAuthHasPassword: hasWebAuthPassword(),
     braveHasKey: hasNamedSecret('brave_search_key'),
     homeAssistantHasToken: hasNamedSecret('home_assistant_token'),
+    routerHasPassword: hasNamedSecret('router_adapter_password'),
     otaRepoSlug: !source.settings?.otaRepoSlug
       ? 'ngabika/NovaSwarmNextGenHydrogen'
       : source.settings.otaRepoSlug,

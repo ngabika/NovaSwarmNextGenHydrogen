@@ -10,6 +10,8 @@ interface Props extends SettingsSectionProps {
   setBraveSearchKey: (value: string) => void;
   homeAssistantToken: string;
   setHomeAssistantToken: (value: string) => void;
+  routerPassword: string;
+  setRouterPassword: (value: string) => void;
 }
 
 /** Hang, Telegram és integrációk csoport. */
@@ -25,6 +27,8 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
   setBraveSearchKey,
   homeAssistantToken,
   setHomeAssistantToken,
+  routerPassword,
+  setRouterPassword,
 }) => {
   const media = getBrowserMediaAvailability();
   const imageAvailability = getImageGenerationAvailability(settings);
@@ -406,6 +410,50 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
                 value={homeAssistantToken}
                 onChange={(e) => setHomeAssistantToken(e.target.value)}
                 placeholder="Long-lived Token"
+                className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="set-router-kind"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Router-adapter (csak LAN, csak olvasó){' '}
+              {settings.routerHasPassword ? '(jelszó mentve)' : ''}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                id="set-router-kind"
+                value={form.routerAdapterKind || ''}
+                onChange={(e) => setForm({ ...form, routerAdapterKind: e.target.value })}
+                className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+              >
+                <option value="">Nincs beállítva</option>
+                <option value="openwrt">OpenWrt</option>
+                <option value="unifi">UniFi</option>
+                <option value="mikrotik">MikroTik</option>
+              </select>
+              <input
+                type="text"
+                value={form.routerBaseUrl || ''}
+                onChange={(e) => setForm({ ...form, routerBaseUrl: e.target.value })}
+                placeholder="http://192.168.1.1"
+                className="px-2.5 py-2 text-xs font-mono border border-slate-300 rounded-lg"
+              />
+              <input
+                type="text"
+                value={form.routerUsername || ''}
+                onChange={(e) => setForm({ ...form, routerUsername: e.target.value })}
+                placeholder="Felhasználónév"
+                className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+              />
+              <input
+                type="password"
+                value={routerPassword}
+                onChange={(e) => setRouterPassword(e.target.value)}
+                placeholder="Jelszó (csak vaultba)"
                 className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>

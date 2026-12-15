@@ -1,4 +1,13 @@
-# NovaSwarm Android kliens (előkészítve)
+# NovaSwarm Android kliens (váz, v0.4.0)
+
+A kliens váza a repóban van (`app/src/main/java/hu/novaswarm/client/`):
+MainActivity, QR-párosítás feldolgozás, eszközkulcs-aláírás fejlécek,
+biometrikus step-up kapu. Őszintén: ez még nem boltkész app, a fordításhoz
+Android SDK/Gradle kell, a CI nem futtatja. A szerveroldali szerződés
+(`/api/v1`, párosítás, Ed25519, nonce) kész és tesztelt
+(`tests/remote_access.test.ts`). Az Android Keystore Ed25519 támogatása
+készülékfüggő; ahol nincs, a kliensnek ezt jeleznie kell, nem csendben
+más algoritmusra váltania.
 
 Ez a mappa a natív Android companion kliens helye. A szerveroldali szerződés kész:
 

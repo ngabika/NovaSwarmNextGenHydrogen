@@ -12,6 +12,7 @@ export const READONLY_SETTINGS_KEYS = [
   'telegramHasToken',
   'braveHasKey',
   'homeAssistantHasToken',
+  'routerHasPassword',
   'cloudBackupGoogleDriveConnected',
   'webAuthHasPassword',
   'hasExternalBackupPassword',
@@ -46,6 +47,7 @@ export interface SettingsSecretInputs {
   telegramToken?: string;
   braveSearchKey?: string;
   homeAssistantToken?: string;
+  routerPassword?: string;
   externalBackupPassword?: string;
   externalBackupS3Token?: string;
 }
