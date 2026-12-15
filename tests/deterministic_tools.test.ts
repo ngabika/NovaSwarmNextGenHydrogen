@@ -173,5 +173,6 @@ test('Memory save then recall in same flow', async () => {
     assert.ok(saved?.ok, saved?.text);
     const recalled = await runDeterministicToolIntent('Emlékszel a kódszavamra? KEKROKA');
     assert.ok(recalled?.text.includes('KEKROKA-42'), recalled?.text);
+    assert.ok(!recalled?.text.includes('Tippmix'), recalled?.text);
   });
 });

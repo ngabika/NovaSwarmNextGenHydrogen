@@ -389,7 +389,9 @@ export async function runDeterministicToolIntent(
         ? prefs.filter((p) => p.category === 'profil')
         : /tippmix|sporttipp|szelveny/.test(q)
           ? prefs.filter((p) => p.category === 'tippmix')
-          : prefs.filter((p) => p.category !== 'reggeli_osszefoglalo');
+          : /stilus|formatum|preferencia/.test(q)
+            ? prefs.filter((p) => p.category === 'valaszstilus' || p.category === 'preferencia')
+            : [];
     const lines: string[] = [];
     if (relevant.length > 0) {
       lines.push(...relevant.map((p) => `- [${p.label}] ${maskSensitiveIdentifiers(p.content)}`));
