@@ -3,6 +3,19 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.3.1] - 2026-12-15
+
+### Hozzáadva
+- Verziónkénti release branchek a GitHubon az előző verziók visszanézéséhez: `release/v0.3.0` és `release/v0.3.1`; a fejlesztés továbbra is a `main` ágon folyik. Minden új verzióhoz külön `release/vX.Y.Z` branch készül.
+
+### Javítva
+- Determinisztikus eszköz-injektálás: Tippmix-, hírek-, reggeli összefoglaló-, memória-, naptár-, email-, FX- és emlékeztető-kérések mindig a megfelelő valós eszközzel futnak, kitalált meccs/hír/adat nélkül (`server/agents/deterministicTools.ts`).
+- Memória-visszaidézés csak releváns preferencia-kategóriával válaszol; preferencia-minőség szűrő és fordítási irány javítva.
+- Válasz-cache szigorítása (eltérő kérdésre nem ad előző választ), gateway dátum/identitás injektálás, ESPN Tippmix hónap forma és hosszabb timeout.
+- `update.sh`: megbízható szolgáltatás-újraindítás frissítés után (pipefail/SIGPIPE javítás), health-check várakozás lassú indulásnál, automatikus visszaállítás hibánál.
+- Azonosító-maszkolás nem maszkol dátumokat/időpontokat.
+- `/healthz` mostantól a futó verziót is jelenti (`version` mező a `package.json`-ból).
+
 ## [0.3.0] - 2026-12-15
 
 ### Hozzáadva

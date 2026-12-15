@@ -100,6 +100,16 @@ import {
 dotenv.config();
 
 const PORT = Number(process.env.PORT || 3000);
+const APP_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+      version?: string;
+    };
+    return pkg.version || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+})();
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function bootstrap() {
@@ -235,7 +245,7 @@ async function bootstrap() {
   });
 
   app.get('/healthz', (_req, res) => {
-    res.json({ ok: true, service: 'novaswarm', port: PORT });
+    res.json({ ok: true, service: 'novaswarm', version: APP_VERSION, port: PORT });
   });
 
   // Mount OpenAI-compatible AI Gateway Proxy (/v1/models, /v1/chat/completions, /v1/embeddings)
