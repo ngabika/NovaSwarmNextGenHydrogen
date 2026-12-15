@@ -106,6 +106,19 @@ if [ -z "${APP_PORT}" ] && [ -f .env ]; then
 fi
 APP_PORT="${APP_PORT:-3000}"
 
+
+wait_for_healthz() {
+  local tries=0
+  while [ "${tries}" -lt 30 ]; do
+    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 2
+  done
+  return 1
+}
+
 echo "[5/5] Szolgáltatás újraindítása..."
 if [ "${LOCKDOWN_PRESENT}" -eq 1 ]; then
   echo "FIGYELEM: Vészleállítás (LOCKDOWN) zárfájl aktív! A szolgáltatás zárolva marad a tulajdonosi feloldásig."
@@ -113,8 +126,7 @@ elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${SERVIC
   SUDO=""
   if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
   $SUDO systemctl restart "${SERVICE_NAME}"
-  sleep 2
-  if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
+  if wait_for_healthz; then
     echo "✅ /healthz rendben frissítés után (port ${APP_PORT})."
   else
     echo "❌ HIBA: /healthz nem válaszolt frissítés után (port ${APP_PORT})! Automatikus visszaállítás..." >&2
@@ -127,8 +139,7 @@ elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${SERVIC
     fi
     npm run build >/dev/null 2>&1 || true
     $SUDO systemctl restart "${SERVICE_NAME}" || true
-    sleep 2
-    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
+    if wait_for_healthz; then
       echo "↩️ Visszaállítás kész: a régi verzió fut, az állapot a frissítés előtti mentésből helyreállt."
     else
       echo "❌ A visszaállítás után sem válaszol a /healthz — kézi beavatkozás kell. Mentés: ${BACKUP_FILE}" >&2
