@@ -27,6 +27,7 @@ import { useLocale } from '../locales/translations';
 import { InfoHint } from './InfoHint';
 import { CollapsibleSection } from './ui/SharedPrimitives';
 import type { UiComplexityMode } from '../utils/uiPrefs';
+import { OrgAgentsViewSection1 } from './OrgAgentsView/OrgAgentsViewSection1';
 
 const AgentIntelligencePanel = lazy(() =>
   import('./AgentIntelligencePanel').then((m) => ({ default: m.AgentIntelligencePanel }))
@@ -589,581 +590,70 @@ export const OrgAgentsView: React.FC<Props> = ({
         </button>
       </div>
 
-      {activeSubTab === 'intelligence' ? (
-        <Suspense
-          fallback={
-            <div className="p-6 text-xs text-slate-500">
-              {tx('Ágens-intelligencia modul betöltése...')}
-            </div>
-          }
-        >
-          <AgentIntelligencePanel agents={agents} onRefreshState={onRefreshState} />
-        </Suspense>
-      ) : activeSubTab === 'roles_collab' ? (
-        <Suspense
-          fallback={
-            <div className="p-6 text-xs text-slate-500">
-              {tx('Szerepkörök és együttműködés modul betöltése...')}
-            </div>
-          }
-        >
-          <AgentRolesCollabPanel agents={agents} onRefreshState={onRefreshState} />
-        </Suspense>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-900">
-                  {tx('Szervezeti Hierarchia, MCP Mátrix & Ütemezés')}
-                </h2>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {agents.length} {tx('ágens')}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {rootAgents.map((root) => (
-                  <AgentTreeNode
-                    key={root.id}
-                    agent={root}
-                    allAgents={agents}
-                    mcpServers={mcpServers}
-                    depth={0}
-                    onToggle={handleToggle}
-                    onSavePolicy={handleSavePolicy}
-                    onRunBenchmark={handleRunBenchmark}
-                    onDelete={handleDelete}
-                  />
-                ))}
-              </div>
-
-              {agentBenchmarks.length > 0 && (
-                <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-                  <div className="text-xs font-semibold text-slate-900">
-                    {tx('Legutóbbi Ágens Benchmark Eredmények')}
-                  </div>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {agentBenchmarks
-                      .slice(-6)
-                      .reverse()
-                      .map((b) => (
-                        <div
-                          key={b.id}
-                          className="p-2 bg-slate-50 border border-slate-200 rounded flex justify-between text-xs font-mono tabular-nums"
-                        >
-                          <span>
-                            {b.agentName} · {b.passed}/{b.total} {tx('teszt')}
-                          </span>
-                          <span>
-                            {b.score}% · {b.avgLatencyMs}ms
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <form
-              onSubmit={handleCreate}
-              className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-3 h-fit"
-            >
-              <h3 className="text-base font-semibold text-slate-900">{t('createAgent')}</h3>
-              <div>
-                <label htmlFor="ag-name" className="block text-xs font-medium text-slate-700 mb-1">
-                  {tx('Név')}
-                </label>
-                <input
-                  id="ag-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={tx('Pl. Adatbázis Mérnök')}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div>
-                <label htmlFor="ag-role" className="block text-xs font-medium text-slate-700 mb-1">
-                  {tx('Szerepkör')}
-                </label>
-                <input
-                  id="ag-role"
-                  type="text"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  placeholder={tx('Pl. SQL & Optimalizáció')}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="ag-parent"
-                  className="block text-xs font-medium text-slate-700 mb-1"
-                >
-                  {tx('Felettes ágens (opcionális)')}
-                </label>
-                <select
-                  id="ag-parent"
-                  value={parentAgentId}
-                  onChange={(e) => setParentAgentId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="">{tx('Felső szint (nincs felettes)')}</option>
-                  {selectableParents.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label
-                    htmlFor="ag-prov"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    {tx('Szolgáltató')}
-                  </label>
-                  <select
-                    id="ag-prov"
-                    value={providerId}
-                    onChange={(e) => setProviderId(e.target.value as ProviderId)}
-                    className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="gemini">Gemini</option>
-                    <option value="openrouter">OpenRouter</option>
-                    <option value="openai">OpenAI</option>
-                    <option value="anthropic">Anthropic</option>
-                    <option value="ollama">Ollama</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="ag-model"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    {tx('Modell ID')}
-                  </label>
-                  <input
-                    id="ag-model"
-                    type="text"
-                    value={modelId}
-                    onChange={(e) => setModelId(e.target.value)}
-                    placeholder={tx('Automatikus (router választ)')}
-                    className="w-full px-2.5 py-2 text-xs font-mono border border-slate-300 rounded-lg"
-                  />
-                </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="ag-prompt"
-                  className="block text-xs font-medium text-slate-700 mb-1"
-                >
-                  {tx('Rendszerutasítás')}
-                </label>
-                <textarea
-                  id="ag-prompt"
-                  rows={3}
-                  value={systemPrompt}
-                  onChange={(e) => setSystemPrompt(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div className="flex items-center gap-4 text-xs">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={webSearchEnabled}
-                    onChange={(e) => setWebSearchEnabled(e.target.checked)}
-                  />
-                  {tx('Web keresés')}
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={hostExecutionEnabled}
-                    onChange={(e) => setHostExecutionEnabled(e.target.checked)}
-                  />
-                  {tx('Host parancsfuttatás')}
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
-              >
-                <Plus className="h-4 w-4" />
-                {t('createAgent')}
-              </button>
-            </form>
-          </div>
-
-          {/* P2P Federation & Night Shift Section */}
-          <CollapsibleSection
-            title={tx('Föderáció & Éjszakai Műszak')}
-            subtitle={tx(
-              'Távoli NovaSwarm csomópontok, Kanban handoff, memória-szinkron és éjszakai karbantartás'
-            )}
-            badgeText={tx('Haladó')}
-            defaultOpen={uiComplexityMode === 'advanced'}
-            forceOpen={uiComplexityMode === 'advanced' ? true : undefined}
-          >
-            <div className="space-y-6">
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-slate-700" />
-                      {tx(
-                        'Föderáció — Távoli NovaSwarm Példányok, Kanban Handoff & Memória Szinkron'
-                      )}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      {tx('Állapot:')} {federationEnabled ? tx('AKTÍV') : tx('Inaktív')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await fetch('/api/federation/ping-all', { method: 'POST' });
-                        await onRefreshState();
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-slate-300 bg-white text-slate-800 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      {tx('Mind Pingelése')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleSyncSharedMemory()}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-slate-300 bg-white text-slate-800 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      {tx('Shared Memória Szinkron')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await fetch('/api/settings', {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ federationEnabled: !federationEnabled }),
-                        });
-                        await onRefreshState();
-                      }}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 ${
-                        federationEnabled
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'border-slate-300 text-slate-700'
-                      }`}
-                    >
-                      {federationEnabled ? tx('Föderáció Aktív') : tx('Föderáció Bekapcsolása')}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Ú58: Live Federation Topology SVG Graph */}
-                {federationPeers.length > 0 && (
-                  <div className="border border-slate-200 rounded-lg bg-slate-50 p-2 overflow-x-auto">
-                    <svg
-                      viewBox="0 0 600 150"
-                      className="w-full min-w-[460px] h-36"
-                      role="img"
-                      aria-label={tx('Föderációs topológia')}
-                    >
-                      {federationPeers.map((p, idx) => {
-                        const spacing = 460 / Math.max(1, federationPeers.length);
-                        const px = 70 + idx * spacing + spacing / 2;
-                        const py = 112;
-                        const stroke =
-                          p.status === 'online'
-                            ? '#047857'
-                            : p.status === 'offline'
-                              ? '#b91c1c'
-                              : '#94a3b8';
-                        return (
-                          <g key={p.id}>
-                            <line
-                              x1={300}
-                              y1={32}
-                              x2={px}
-                              y2={py - 14}
-                              stroke={stroke}
-                              strokeWidth={1.8}
-                            />
-                            <rect
-                              x={px - 58}
-                              y={py - 14}
-                              width={116}
-                              height={28}
-                              rx={4}
-                              fill="#ffffff"
-                              stroke={stroke}
-                              strokeWidth={1.5}
-                            />
-                            <text
-                              x={px}
-                              y={py + 3}
-                              textAnchor="middle"
-                              fontSize="10"
-                              fontFamily="monospace"
-                              fill="#0f172a"
-                            >
-                              {p.name.slice(0, 14)} ({p.status})
-                            </text>
-                          </g>
-                        );
-                      })}
-                      <rect x={225} y={14} width={150} height={28} rx={4} fill="#0f172a" />
-                      <text
-                        x={300}
-                        y={32}
-                        textAnchor="middle"
-                        fontSize="11"
-                        fontFamily="monospace"
-                        fill="#ffffff"
-                      >
-                        {tx(
-                          'Helyi Csomópont ({0} ágens)',
-                          agents.filter((a) => !a.isSupervisor).length
-                        )}
-                      </text>
-                    </svg>
-                  </div>
-                )}
-
-                <form onSubmit={handleAddPeer} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <input
-                    type="text"
-                    value={peerName}
-                    onChange={(e) => setPeerName(e.target.value)}
-                    placeholder={tx('Társ neve (pl. pi-node-2)')}
-                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
-                  />
-                  <input
-                    type="url"
-                    value={peerUrl}
-                    onChange={(e) => setPeerUrl(e.target.value)}
-                    placeholder="https://peer:3000"
-                    className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
-                  />
-                  <input
-                    type="password"
-                    value={peerToken}
-                    onChange={(e) => setPeerToken(e.target.value)}
-                    placeholder={tx('Közös token (opcionális)')}
-                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
-                  >
-                    {tx('+ Föderációs Társ')}
-                  </button>
-                </form>
-
-                {federationPeers.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {federationPeers.map((p) => (
-                      <div
-                        key={p.id}
-                        className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <span className="font-semibold text-slate-900">{p.name}</span> ·{' '}
-                            <span className="font-mono text-slate-600">{p.baseUrl}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handlePingPeer(p.id)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 border border-slate-300 bg-white rounded"
-                            >
-                              <RefreshCw className="h-3 w-3" />
-                              {tx('Futtatás')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await fetch(`/api/federation/peers/${p.id}`, { method: 'DELETE' });
-                                await onRefreshState();
-                              }}
-                              className="text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-600">
-                          {tx('Státusz:')} {p.status} {tx('· Távoli ágensek:')}{' '}
-                          {p.remoteAgents.length}
-                          {p.lastError ? ` (${p.lastError})` : ''}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                  <form onSubmit={handleSendFed} className="flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      value={fedAddress}
-                      onChange={(e) => setFedAddress(e.target.value)}
-                      placeholder={tx('társ/ágens (pl. pi-2/kutato)')}
-                      className="w-44 px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
-                    />
-                    <input
-                      type="text"
-                      value={fedContent}
-                      onChange={(e) => setFedContent(e.target.value)}
-                      placeholder={tx('Üzenet a föderált ágensnek...')}
-                      className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded"
-                    >
-                      <Send className="h-3 w-3" />
-                      {tx('Küldés')}
-                    </button>
-                  </form>
-
-                  <form onSubmit={handleKanbanHandoff} className="flex flex-wrap gap-2">
-                    <select
-                      value={handoffCardId}
-                      onChange={(e) => setHandoffCardId(e.target.value)}
-                      aria-label={tx('Kanban kártya átadása...')}
-                      className="flex-1 px-2 py-1.5 text-xs border border-slate-300 rounded bg-white"
-                    >
-                      <option value="">{tx('Kanban kártya átadása...')}</option>
-                      {activeCards.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={handoffPeerId}
-                      onChange={(e) => setHandoffPeerId(e.target.value)}
-                      aria-label={tx('Cél társ...')}
-                      className="px-2 py-1.5 text-xs border border-slate-300 rounded bg-white"
-                    >
-                      <option value="">{tx('Cél társ...')}</option>
-                      {federationPeers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="submit"
-                      className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded whitespace-nowrap shrink-0"
-                    >
-                      {tx('Kártya Átadása')}
-                    </button>
-                  </form>
-                </div>
-
-                {fedReply && (
-                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono">
-                    {fedReply}
-                  </div>
-                )}
-              </div>
-
-              {/* Ú61: Night Shift Autonomous Coder */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <Moon className="h-4 w-4 text-indigo-600" />
-                      <span>{tx('Éjszakai Műszak — Önálló Háttér Karbantartó')}</span>
-                      <InfoHint
-                        label={tx('Éjszakai műszak')}
-                        text={tx(
-                          'Manuálisan is elindíthatod az éjszakai karbantartási kört, ami összegzi a függő kártyákat és rendezi a memóriát.'
-                        )}
-                      />
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      {tx(
-                        'Önállóan feldolgozza a függő Kanban kártyákat és frissíti a memóriát rákérdezés nélkül.'
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={nightBusy}
-                    onClick={async () => {
-                      setNightBusy(true);
-                      setNightStatus(null);
-                      try {
-                        const res = await fetch('/api/v3/nightshift/run', { method: 'POST' });
-                        const d = (await res.json()) as {
-                          reportSummary?: string;
-                          tasksCompleted?: number;
-                          error?: string;
-                        };
-                        setNightStatus(
-                          res.ok
-                            ? tx(
-                                'Műszak kész ({0} feladat): {1}',
-                                d.tasksCompleted ?? 0,
-                                d.reportSummary || 'OK'
-                              )
-                            : d.error || tx('Éjszakai műszak hiba')
-                        );
-                        await onRefreshState();
-                      } finally {
-                        setNightBusy(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    {nightBusy ? tx('Műszak fut...') : tx('Műszak Indítása Most')}
-                  </button>
-                </div>
-
-                {nightStatus && (
-                  <div className="p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-xs font-mono">
-                    {nightStatus}
-                  </div>
-                )}
-
-                {nightShiftRuns.length === 0 ? (
-                  <p className="text-xs text-slate-500">{tx('Még nem futott éjszakai műszak.')}</p>
-                ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto">
-                    {nightShiftRuns.slice(0, 8).map((run) => (
-                      <div
-                        key={run.id}
-                        className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs space-y-1"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {run.tasksCompleted} {tx('feladat')} · {run.actionsTaken?.length ?? 0}{' '}
-                            {tx('lépés · KÉSZ')}
-                          </span>
-                          <span className="text-slate-500">
-                            {new Date(run.completedAt || run.startedAt).toLocaleString(intlLocale)}
-                          </span>
-                        </div>
-                        <div className="text-slate-700 dark:text-slate-300">
-                          {run.reportSummary}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </CollapsibleSection>
-        </>
-      )}
+      <OrgAgentsViewSection1
+        ctx={{
+          activeCards,
+          activeSubTab,
+          agentBenchmarks,
+          agents,
+          fedAddress,
+          fedContent,
+          fedReply,
+          federationEnabled,
+          federationPeers,
+          handleAddPeer,
+          handleCreate,
+          handleDelete,
+          handleKanbanHandoff,
+          handlePingPeer,
+          handleRunBenchmark,
+          handleSavePolicy,
+          handleSendFed,
+          handleSyncSharedMemory,
+          handleToggle,
+          handoffCardId,
+          handoffPeerId,
+          hostExecutionEnabled,
+          intlLocale,
+          mcpServers,
+          modelId,
+          name,
+          nightBusy,
+          nightShiftRuns,
+          nightStatus,
+          onRefreshState,
+          parentAgentId,
+          peerName,
+          peerToken,
+          peerUrl,
+          providerId,
+          role,
+          rootAgents,
+          selectableParents,
+          setFedAddress,
+          setFedContent,
+          setHandoffCardId,
+          setHandoffPeerId,
+          setHostExecutionEnabled,
+          setModelId,
+          setName,
+          setNightBusy,
+          setNightStatus,
+          setParentAgentId,
+          setPeerName,
+          setPeerToken,
+          setPeerUrl,
+          setProviderId,
+          setRole,
+          setSystemPrompt,
+          setWebSearchEnabled,
+          systemPrompt,
+          t,
+          tx,
+          uiComplexityMode,
+          webSearchEnabled,
+        }}
+      />
     </div>
   );
 };
