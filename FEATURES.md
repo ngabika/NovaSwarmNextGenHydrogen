@@ -336,6 +336,6 @@ Külső szolgáltatások és hardverek, amelyek CI-ben / helyi fejlesztői körn
 - Felhős AI-szolgáltatók (`Gemini`, `OpenRouter`, stb.) és `Ollama` élő modellletöltés / benchmark
 - `Telegram` bot éles long-polling / webhook és kimenő értesítések
 - `SMTP` / `IMAP`, `Matrix`, `Home Assistant`, `MQTT`, `Zigbee`, `WebDAV`, `Immich`, `Paperless`, `Prometheus`, `NUT UPS`
-- `SSH` migráció és távoli parancsfuttatás, `OpenWrt` / `UniFi` / `MikroTik` router-adapterek
+- `SSH` migráció és távoli parancsfuttatás; `OpenWrt` / `UniFi` / `MikroTik` router-adapterek élő, csak-olvasó kóddal készültek el (`server/network/routerAdapters.ts`), éles ellenőrzésükhöz a tulajdonos LAN-címe és belépési adatai kellenek
 - Éles `MÁV` / `BKK` / `Open-Meteo` / `RSS` külső hálózati lekérdezések (SSRF-védelemmel és offline fallbackkel)
 - `Docker` / `Bubblewrap (bwrap)` konténeres `sandbox_js` és destruktív sandbox-bizonyítás olyan környezetben, ahol nincs telepítve konténer-backend (CI `ubuntu-latest` alatt fut)

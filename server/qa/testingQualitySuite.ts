@@ -315,12 +315,24 @@ export function runUiRegressionSnapshotCheck(): UiSnapshotCheckResult {
   const componentsDir = path.join(root, 'src', 'components');
   const manifestPath = path.join(root, 'src', 'featureManifest.ts');
   const phrasePath = path.join(root, 'src', 'locales', 'phraseKeys.ts');
+  // A manifest és a kifejezéslista modulokra van darabolva: a teljes
+  // forrás a barrel fájl + a részmodulok együttese.
+  const readSplitSource = (barrelPath: string, partsDir: string): string => {
+    let out = fs.existsSync(barrelPath) ? fs.readFileSync(barrelPath, 'utf8') : '';
+    const dir = path.join(root, partsDir);
+    if (fs.existsSync(dir)) {
+      for (const name of fs.readdirSync(dir).sort()) {
+        if (name.endsWith('.ts')) out += '\n' + fs.readFileSync(path.join(dir, name), 'utf8');
+      }
+    }
+    return out;
+  };
 
   const componentFiles = fs.existsSync(componentsDir)
     ? fs.readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'))
     : [];
-  const manifestSrc = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
-  const phraseSrc = fs.existsSync(phrasePath) ? fs.readFileSync(phrasePath, 'utf8') : '';
+  const manifestSrc = readSplitSource(manifestPath, path.join('src', 'featureManifest'));
+  const phraseSrc = readSplitSource(phrasePath, path.join('src', 'locales', 'phraseKeys'));
 
   const shellBlockMatch = manifestSrc.match(
     /export const INTERNAL_SHELL_COMPONENTS\s*=\s*\[([\s\S]*?)\]/

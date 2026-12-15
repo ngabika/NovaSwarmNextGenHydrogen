@@ -3,6 +3,18 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.3.0] - 2026-12-15
+
+### Hozzáadva
+- Bizalmi idővonal és szolgáltatónkénti költségkeret felület a Rendszer nézetben (`TrustBudgetPanel`, `/api/trust/timeline`, `/api/providers/budgets`).
+- Élő, csak-olvasó router-adapterek: OpenWrt (ubus), UniFi és MikroTik (REST), kizárólag LAN-címre, őszinte „nincs beállítva” jelzéssel kulcs nélkül (`server/network/routerAdapters.ts`).
+- Konfigurációs dokumentáció: `docs/configuration.md` (egy konfigurációs forrás, biztonságos alapértékek, külső integrációkhoz szükséges adatok).
+- Mentés-visszaállítás körteszt és fájlméret-őr teszt (minden forrásfájl 1000 sor alatt).
+
+### Módosítva
+- Teljes kódbázis-darabolás: a 63 darab 1000 sor feletti fájl (locale-ok, kifejezéslista, funkció-manifest, megosztott típusok, API/router/store/engine/tools, suite modulok, App és nagy panelek) 1000 sor alatti modulokra bontva, viselkedésváltozás nélkül.
+- Telepítő biztonságos alapértékek: generált operátori jelszó alapból (jelszó nélküli mód csak kifejezett `--no-password` kapcsolóval), `NOPASSWD` sudo csak `--with-nopasswd-sudo` kapcsolóval, állítható bind-cím (`--host`).
+
 ## [0.2.0] - 2026-12-14
 
 ### Hozzáadva
