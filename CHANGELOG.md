@@ -3,6 +3,15 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.3.2] - 2026-12-15
+
+### Javítva
+- A 0.3.1 Pi-teszt négy Pi-helyi javítása upstreambe került, regressziós tesztekkel: verzió kérdésre determinisztikus válasz a `package.json`-ból (kitalált verziószám nélkül), költés kérdésre valós állapotból (mai költés / napi keret / hátralévő USD-ben), Kanban lista oszloponként cardId-val (nem mondja üresnek a táblát nyitott kártyák mellett), kódszó teljes visszaidézése osztályozó javítással (`server/agents/deterministicTools.ts`).
+- Kódszó-válasz tisztítása: kódszó kérdésre csak a kódszót említő memória-találatok kerülnek a válaszba, irreleváns bejegyzések kiszűrve.
+
+### Hozzáadva
+- `release/v0.3.2` branch a GitHubon az előző verziók visszanézéséhez (`release/v0.3.0`, `release/v0.3.1` mellett); a fejlesztés továbbra is a `main` ágon folyik.
+
 ## [0.3.1] - 2026-12-15
 
 ### Hozzáadva

@@ -176,3 +176,80 @@ test('Memory save then recall in same flow', async () => {
     assert.ok(!recalled?.text.includes('Tippmix'), recalled?.text);
   });
 });
+
+test('Version/budget/kanban deterministic answers from real state (0.3.1 Pi fixes)', async () => {
+  assert.equal(classifyDeterministicToolIntent('Melyik verzió fut?'), 'version');
+  assert.equal(classifyDeterministicToolIntent('Mennyi a mai költésed?'), 'budget');
+  assert.equal(classifyDeterministicToolIntent('Sorold fel a Kanban kártyákat'), 'kanban_list');
+  assert.equal(classifyDeterministicToolIntent('Jegyezd meg: a kódszó KEKROKA-42'), 'memory_save');
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+    version: string;
+  };
+  const ver = await runDeterministicToolIntent('Melyik verzió fut?');
+  assert.ok(ver?.ok, ver?.text);
+  assert.ok(ver?.text.includes(pkg.version), ver?.text);
+
+  await inTempDir(async () => {
+    updateState((s) => {
+      s.settings.dailySpendUsd = 1.17;
+      s.settings.dailyCostLimitUsd = 50;
+      s.kanban = [
+        {
+          id: 'card-1',
+          title: 'Első feladat',
+          description: '',
+          status: 'todo',
+          assignedAgentId: null,
+        },
+        {
+          id: 'card-2',
+          title: 'Folyamatban lévő',
+          description: '',
+          status: 'in_progress',
+          assignedAgentId: null,
+        },
+        {
+          id: 'card-3',
+          title: 'Kész feladat',
+          description: '',
+          status: 'done',
+          assignedAgentId: null,
+        },
+      ];
+    });
+    const budget = await runDeterministicToolIntent('Mennyi a mai költésed?');
+    assert.ok(budget?.text.includes('$1.17'), budget?.text);
+    assert.ok(budget?.text.includes('$50.00'), budget?.text);
+    assert.ok(budget?.text.includes('$48.83'), budget?.text);
+
+    const kanban = await runDeterministicToolIntent('Sorold fel a Kanban kártyákat');
+    assert.ok(kanban?.text.includes('todo (1)'), kanban?.text);
+    assert.ok(kanban?.text.includes('[card-1] Első feladat'), kanban?.text);
+    assert.ok(kanban?.text.includes('in_progress (1)'), kanban?.text);
+    assert.ok(kanban?.text.includes('done (1)'), kanban?.text);
+    assert.ok(!kanban?.text.includes('üres'), kanban?.text);
+  });
+});
+
+test('Codeword recall: only codeword hits, unrelated memories filtered out', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({
+      content: 'A kódszó: KEKROKA-42, ezt jegyezd meg.',
+      entity: 'Kódszó',
+      tags: ['kodszó'],
+    });
+    addPersistentMemory({
+      content: 'KEKROKA említése egy bevásárlólistában, tej és kenyér.',
+      entity: 'Bevásárlás',
+    });
+    addPersistentMemory({
+      content: 'Tippmix szelvény: 500 Ft, min. 10 esemény.',
+      entity: 'Tippmix formátum',
+    });
+    const out = await runDeterministicToolIntent('Mi a kódszavam?');
+    assert.ok(out?.text.includes('KEKROKA-42'), out?.text);
+    assert.ok(!out?.text.includes('bevásárlólistában'), out?.text);
+    assert.ok(!out?.text.includes('Tippmix'), out?.text);
+  });
+});

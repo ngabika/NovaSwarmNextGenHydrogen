@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   fetchNewsHeadlines,
   fetchUpcomingMatches,
@@ -41,6 +43,9 @@ export type DeterministicToolIntent =
   | 'reminder'
   | 'calendar_today'
   | 'email_list'
+  | 'version'
+  | 'budget'
+  | 'kanban_list'
   | 'memory_save';
 
 export function classifyDeterministicToolIntent(content: string): DeterministicToolIntent | null {
@@ -70,10 +75,21 @@ export function classifyDeterministicToolIntent(content: string): DeterministicT
     return 'profile';
   }
   if (
-    /(emlekszel|emlekezz|mit mentettem|kodszavam|kodszot|memoriadban|memoriaban)/.test(q) &&
-    !/(emlekeztess|emlekeztetot)/.test(q)
+    /(emlekszel|emlekezz|mit mentettem|kodszavam|kodszot|kodszo|kulcsszo|memoriadban|memoriaban)/.test(
+      q
+    ) &&
+    !/(emlekeztess|emlekeztetot|jegyezd meg|mentsd el|tarold el)/.test(q)
   ) {
     return 'memory_recall';
+  }
+  if (/(melyik verzio|hanyas verzio|verzio fut|verziot futtatsz|mi a verzi)/.test(q)) {
+    return 'version';
+  }
+  if (/(mai koltes|napi koltes|koltesed|koltottel|napi keret|koltsegkeret)/.test(q)) {
+    return 'budget';
+  }
+  if (/(kanban)/.test(q) && /(sorold|listazd|mutasd|tabla|kartyak)/.test(q)) {
+    return 'kanban_list';
   }
   if (parseFxRequest(content)) return 'fx';
   if (/marketplace/.test(q) && /(mi az|mi a|mit jelent|definicio|magyarazd)/.test(q)) {
@@ -396,8 +412,14 @@ export async function runDeterministicToolIntent(
     if (relevant.length > 0) {
       lines.push(...relevant.map((p) => `- [${p.label}] ${maskSensitiveIdentifiers(p.content)}`));
     }
+    // Codeword question: only hits that actually mention a codeword, so
+    // unrelated memories never leak into the answer.
+    const codewordQuestion = /(kodsz|kulcssz|codeword)/.test(q);
     for (const h of hits) {
       if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
+        continue;
+      }
+      if (codewordQuestion && !/(kodsz|kulcssz|codeword)/.test(norm(h.content))) {
         continue;
       }
       const line = `- ${maskSensitiveIdentifiers(h.content).slice(0, 300)}`;
@@ -514,6 +536,62 @@ export async function runDeterministicToolIntent(
               })
               .join('\n')}`,
     };
+  }
+
+  if (intent === 'version') {
+    let version = 'unknown';
+    try {
+      const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+        version?: string;
+      };
+      version = pkg.version || 'unknown';
+    } catch {
+      version = 'unknown';
+    }
+    return {
+      intent,
+      toolName: 'app_version',
+      ok: version !== 'unknown',
+      text:
+        version !== 'unknown'
+          ? `A futó NovaSwarm verzió: ${version} (package.json alapján).`
+          : 'A futó verziót nem tudom kiolvasni a package.json-ból; verziót nem találok ki.',
+    };
+  }
+
+  if (intent === 'budget') {
+    const spend = Number(s.settings.dailySpendUsd || 0);
+    const limit = Number(s.settings.dailyCostLimitUsd || 0);
+    const remaining = Math.max(0, limit - spend);
+    return {
+      intent,
+      toolName: 'budget_status',
+      ok: true,
+      text: `Mai költés: $${spend.toFixed(2)} USD / napi keret $${limit.toFixed(2)} USD / hátralévő $${remaining.toFixed(2)} USD.`,
+    };
+  }
+
+  if (intent === 'kanban_list') {
+    const cards = (s.kanban || []).filter((c) => c && !c.archived);
+    if (cards.length === 0) {
+      return {
+        intent,
+        toolName: 'kanban_list',
+        ok: true,
+        text: 'A Kanban tábla üres, nincs kártya.',
+      };
+    }
+    const columns = ['todo', 'in_progress', 'done'];
+    const lines: string[] = [];
+    for (const col of columns) {
+      const inCol = cards.filter((c) => c.status === col);
+      lines.push(`${col} (${inCol.length}):`);
+      for (const c of inCol.slice(0, 10)) {
+        lines.push(`- [${c.id}] ${maskSensitiveIdentifiers(c.title)}`);
+      }
+      if (inCol.length > 10) lines.push(`- …és még ${inCol.length - 10} kártya`);
+    }
+    return { intent, toolName: 'kanban_list', ok: true, text: lines.join('\n') };
   }
 
   // reminder
