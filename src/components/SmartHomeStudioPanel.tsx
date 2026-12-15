@@ -29,6 +29,8 @@ import type {
   UtilityMeterAnomaly,
 } from '../../shared/types';
 import { useLocale } from '../locales/translations';
+import { SmartHomeStudioPanelSection1 } from './SmartHomeStudioPanel/SmartHomeStudioPanelSection1';
+import { SmartHomeStudioPanelSection2 } from './SmartHomeStudioPanel/SmartHomeStudioPanelSection2';
 
 interface SmartHomeOverview {
   scenes: SmartHomeScene[];
@@ -197,272 +199,32 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
         </div>
       )}
 
-      {section === 'scenes' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-                {tx('Jelenetek (Reggel / Este / Távozás / Egyedi)')}
-              </h3>
-              {lastUndoId && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const r = await fetch('/api/batch04/smarthome/scenes/undo', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ actionRecordId: lastUndoId }),
-                    });
-                    const d = (await r.json()) as { message?: string };
-                    setStatusMsg(d.message || tx('Visszavonás elküldve.'));
-                    setLastUndoId(null);
-                    await Promise.all([load(), onRefreshState()]);
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-amber-300 bg-amber-50 text-amber-900 rounded"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  {tx('Visszavonás')}
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              {(data?.scenes || []).map((sc) => (
-                <div
-                  key={sc.id}
-                  className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100">
-                      {sc.name}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {sc.description}
-                      {sc.lastRunSummary ? ` · ${sc.lastRunSummary}` : ''}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const r = await fetch(
-                          `/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`,
-                          {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ dryRun: true }),
-                          }
-                        );
-                        const d = (await r.json()) as { summary?: string };
-                        setStatusMsg(d.summary || tx('Dry-run lefutott.'));
-                        await load();
-                      }}
-                      className="px-2.5 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900"
-                    >
-                      Dry-Run
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const r = await fetch(
-                          `/api/batch04/smarthome/scenes/${encodeURIComponent(sc.id)}/run`,
-                          {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ dryRun: false }),
-                          }
-                        );
-                        const d = (await r.json()) as {
-                          summary?: string;
-                          executedActions?: Array<{ actionRecordId?: string }>;
-                        };
-                        const undoTarget =
-                          d.executedActions?.find((a) => a.actionRecordId)?.actionRecordId || null;
-                        setLastUndoId(undoTarget);
-                        setStatusMsg(d.summary || tx('Jelenet lefuttatva.'));
-                        await Promise.all([load(), onRefreshState()]);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 text-white rounded"
-                    >
-                      <Play className="h-3 w-3" />
-                      {tx('Indítás')}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!sceneName.trim()) return;
-                await fetch('/api/batch04/smarthome/scenes', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    name: sceneName,
-                    actions: [
-                      { label: sceneName, deviceIdOrEntity: sceneEntity, action: sceneAction },
-                    ],
-                  }),
-                });
-                setSceneName('');
-                setStatusMsg(tx('Új jelenet elmentve.'));
-                await load();
-              }}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800"
-            >
-              <input
-                type="text"
-                value={sceneName}
-                onChange={(e) => setSceneName(e.target.value)}
-                placeholder={tx('Egyedi jelenet neve')}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <input
-                type="text"
-                value={sceneEntity}
-                onChange={(e) => setSceneEntity(e.target.value)}
-                placeholder="light.nappali"
-                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <select
-                value={sceneAction}
-                onChange={(e) => setSceneAction(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              >
-                <option value="turn_on">{tx('Bekapcsolás')}</option>
-                <option value="turn_off">{tx('Kikapcsolás')}</option>
-                <option value="eco_mode">{tx('Takarékos mód')}</option>
-              </select>
-              <button
-                type="submit"
-                className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded"
-              >
-                {tx('+ Jelenet mentése')}
-              </button>
-            </form>
-          </div>
-
-          {/* F043 Presence */}
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-                {tx('Jelenlét-alapú automatika (Wifi / LAN)')}
-              </h3>
-              <button
-                type="button"
-                onClick={async () => {
-                  const r = await fetch('/api/batch04/smarthome/presence/evaluate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({}),
-                  });
-                  const d = (await r.json()) as {
-                    checkedCount: number;
-                    transitions: Array<{ personLabel: string; transition: string }>;
-                  };
-                  setStatusMsg(
-                    tx(
-                      'Jelenlét ellenőrizve ({0} szabály, {1} változás).',
-                      d.checkedCount,
-                      d.transitions.length
-                    )
-                  );
-                  await load();
-                }}
-                className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800"
-              >
-                {tx('Kiértékelés most')}
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const r = await fetch('/api/batch04/smarthome/presence', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    personLabel: presPerson,
-                    phoneMacOrIp: presTarget,
-                    onArriveAction: presArrive,
-                    onLeaveAction: presLeave,
-                  }),
-                });
-                const d = (await r.json()) as { error?: string };
-                if (!r.ok) setStatusMsg(d.error || 'Hiba');
-                else setStatusMsg(tx('Jelenlét-szabály rögzítve.'));
-                await load();
-              }}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-2"
-            >
-              <input
-                type="text"
-                value={presPerson}
-                onChange={(e) => setPresPerson(e.target.value)}
-                placeholder={tx('Személy neve')}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <input
-                type="text"
-                value={presTarget}
-                onChange={(e) => setPresTarget(e.target.value)}
-                placeholder={tx('Telefon LAN IP vagy MAC')}
-                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <input
-                type="text"
-                value={presArrive}
-                onChange={(e) => setPresArrive(e.target.value)}
-                placeholder={tx('Hazaérkezés művelet')}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={presLeave}
-                  onChange={(e) => setPresLeave(e.target.value)}
-                  placeholder={tx('Távozás művelet')}
-                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded shrink-0"
-                >
-                  {tx('Mentés')}
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {(data?.presenceRules || []).map((pr) => (
-                <div
-                  key={pr.id}
-                  className="p-2.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex justify-between items-center"
-                >
-                  <div>
-                    <span className="font-semibold">{pr.personLabel}</span>{' '}
-                    <span className="font-mono text-[11px] text-slate-500">
-                      ({pr.phoneMacOrIp})
-                    </span>
-                    <div className="text-[11px] text-slate-500">
-                      → {pr.onArriveAction} / {pr.onLeaveAction}
-                    </div>
-                  </div>
-                  <span
-                    className={`font-mono text-[11px] font-semibold ${pr.currentlyHome ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}
-                  >
-                    {pr.currentlyHome ? tx('ITTHON') : tx('TÁVOL')}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <SmartHomeStudioPanelSection1
+        ctx={{
+          data,
+          lastUndoId,
+          load,
+          onRefreshState,
+          presArrive,
+          presLeave,
+          presPerson,
+          presTarget,
+          sceneAction,
+          sceneEntity,
+          sceneName,
+          section,
+          setLastUndoId,
+          setPresArrive,
+          setPresLeave,
+          setPresPerson,
+          setPresTarget,
+          setSceneAction,
+          setSceneEntity,
+          setSceneName,
+          setStatusMsg,
+          tx,
+        }}
+      />
 
       {section === 'energy' && (
         <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-4">
@@ -947,237 +709,34 @@ export const SmartHomeStudioPanel: React.FC<{ onRefreshState: () => Promise<void
         </div>
       )}
 
-      {section === 'vacation_tts_cam' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* F048 Vacation */}
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-3">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5">
-              <Sun className="h-4 w-4 text-slate-600" />
-              {tx('Nyaralás világítási sablon')}
-            </h3>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await fetch('/api/batch04/smarthome/vacation', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    startHour: Number(vacStart),
-                    endHour: Number(vacEnd),
-                    entityOrDeviceIds: vacEntities
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  }),
-                });
-                setStatusMsg(tx('Véletlenszerű nyaralási világítási terv legenerálva.'));
-                await load();
-              }}
-              className="space-y-2 text-xs"
-            >
-              <input
-                type="text"
-                value={vacEntities}
-                onChange={(e) => setVacEntities(e.target.value)}
-                placeholder="light.nappali, light.eloter"
-                className="w-full px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  min="0"
-                  max="23"
-                  value={vacStart}
-                  onChange={(e) => setVacStart(Number(e.target.value))}
-                  className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  max="23"
-                  value={vacEnd}
-                  onChange={(e) => setVacEnd(Number(e.target.value))}
-                  className="w-20 px-2 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-                />
-                <button
-                  type="submit"
-                  className="flex-1 px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
-                >
-                  {tx('Terv generálása')}
-                </button>
-              </div>
-            </form>
-            {(data?.vacationPlans || []).slice(0, 2).map((vp) => (
-              <div
-                key={vp.id}
-                className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono space-y-0.5"
-              >
-                <div className="font-sans font-semibold">{vp.name}</div>
-                {vp.generatedSchedule.map((g, i) => (
-                  <div key={i}>
-                    {g.entityOrDeviceId}: {g.onHHMM}–{g.offHHMM} (
-                    {g.jitterMin >= 0 ? `+${g.jitterMin}` : g.jitterMin}p)
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          {/* F049 Smart Speaker TTS */}
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-3">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5">
-              <Volume2 className="h-4 w-4 text-slate-600" />
-              {tx('Okoshangszóró bejelentés (TTS)')}
-            </h3>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await fetch('/api/batch04/smarthome/announce', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ text: ttsText, speakerTarget: ttsTarget, dryRun: true }),
-                });
-                setStatusMsg(tx('Hangos bejelentés naplózva (Dry-Run).'));
-                await load();
-              }}
-              className="space-y-2 text-xs"
-            >
-              <input
-                type="text"
-                value={ttsText}
-                onChange={(e) => setTtsText(e.target.value)}
-                placeholder={tx('Bejelentés szövege...')}
-                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={ttsTarget}
-                  onChange={(e) => setTtsTarget(e.target.value)}
-                  placeholder="host_speaker / media_player.nappali"
-                  className="flex-1 px-2.5 py-1.5 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 font-semibold bg-slate-900 text-white rounded"
-                >
-                  {tx('Bejelentés')}
-                </button>
-              </div>
-            </form>
-            <div className="space-y-1 max-h-36 overflow-y-auto text-[11px]">
-              {(data?.speakerAnnouncements || []).slice(0, 4).map((a) => (
-                <div
-                  key={a.id}
-                  className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                >
-                  {a.detail}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* F050 Local Camera Event Summary */}
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold flex items-center gap-1.5">
-                <Camera className="h-4 w-4 text-slate-600" />
-                {tx('Helyi kamera esemény-összefoglaló')}
-              </h3>
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-semibold ${data?.cameraCloudUploadAllowed ? 'text-amber-700' : 'text-emerald-700 dark:text-emerald-400'}`}
-              >
-                {data?.cameraCloudUploadAllowed ? (
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5" />
-                )}
-                {data?.cameraCloudUploadAllowed ? tx('Felhő opció BE') : tx('Csak helyi')}
-              </span>
-            </div>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(data?.cameraCloudUploadAllowed)}
-                onChange={async (e) => {
-                  await fetch('/api/settings', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ cameraCloudUploadAllowed: e.target.checked }),
-                  });
-                  await Promise.all([load(), onRefreshState()]);
-                }}
-              />
-              <span>{tx('Felhőbe küldés engedélyezése (alapból tiltva)')}</span>
-            </label>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await fetch('/api/batch04/smarthome/camera-events', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    cameraId: 'cam-front',
-                    cameraName: camName,
-                    detectedLabel: camLabel,
-                    confidencePct: Number(camConf),
-                    motionRegionNote: camNote,
-                    requestCloudSummary: true,
-                  }),
-                });
-                setStatusMsg(tx('Kamera esemény összegzése kész.'));
-                await load();
-              }}
-              className="grid grid-cols-2 gap-1.5 text-xs"
-            >
-              <input
-                type="text"
-                value={camName}
-                onChange={(e) => setCamName(e.target.value)}
-                className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <select
-                value={camLabel}
-                onChange={(e) => setCamLabel(e.target.value as CameraEventSummary['detectedLabel'])}
-                className="px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              >
-                <option value="person">{tx('Személy')}</option>
-                <option value="vehicle">{tx('Jármű')}</option>
-                <option value="package">{tx('Csomag')}</option>
-                <option value="animal">{tx('Állat')}</option>
-                <option value="motion">{tx('Mozgás')}</option>
-              </select>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={camConf}
-                onChange={(e) => setCamConf(Number(e.target.value))}
-                className="px-2 py-1 font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
-              />
-              <button
-                type="submit"
-                className="px-2 py-1 font-semibold bg-slate-900 text-white rounded"
-              >
-                {tx('Esemény rögzítése')}
-              </button>
-            </form>
-            <div className="space-y-1 max-h-36 overflow-y-auto text-[11px]">
-              {(data?.cameraEvents || []).slice(0, 4).map((ce) => (
-                <div
-                  key={ce.id}
-                  className="p-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                >
-                  <div>{ce.summaryText}</div>
-                  <div className="text-slate-400 font-mono">
-                    {new Date(ce.capturedAt).toLocaleString(intlLocale)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <SmartHomeStudioPanelSection2
+        ctx={{
+          camConf,
+          camLabel,
+          camName,
+          camNote,
+          data,
+          intlLocale,
+          load,
+          onRefreshState,
+          section,
+          setCamConf,
+          setCamLabel,
+          setCamName,
+          setStatusMsg,
+          setTtsTarget,
+          setTtsText,
+          setVacEnd,
+          setVacEntities,
+          setVacStart,
+          ttsTarget,
+          ttsText,
+          tx,
+          vacEnd,
+          vacEntities,
+          vacStart,
+        }}
+      />
     </div>
   );
 };
