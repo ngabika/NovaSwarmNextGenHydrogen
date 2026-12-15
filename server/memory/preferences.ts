@@ -242,7 +242,10 @@ export function maskSensitiveIdentifiers(text: string): string {
   // Standalone long digit runs (8+ digits, optionally grouped) — but keep
   // dates (2026-12-14), times and short amounts untouched.
   out = out.replace(/(?<!\d)(?:\d[ -]?){7,}\d(?!\d)/g, (m) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(m.trim())) return m;
+    const t = m.trim();
+    // Dates and date+time stamps are not identifiers: keep them readable.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return m;
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return m;
     return maskValue(m);
   });
   return out;

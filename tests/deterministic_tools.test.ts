@@ -79,6 +79,11 @@ test('Identifier masking: labelled identifiers masked to last two digits', () =>
   const out = maskSensitiveIdentifiers('Kötvényszám: 12345678, számla: HU42 1234 5678 9012');
   assert.ok(out.includes('•••78'));
   assert.ok(!out.includes('12345678'));
+  // Dates/times are not identifiers and stay readable (Tippmix kickoff times).
+  assert.equal(
+    maskSensitiveIdentifiers('Meccs (2026-12-15 00:00): 3–1'),
+    'Meccs (2026-12-15 00:00): 3–1'
+  );
 });
 
 test('Memory save->recall: codeword found immediately, accent-insensitive', async () => {

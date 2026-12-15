@@ -65,4 +65,6 @@ test('Pi fix: update.sh re-execs when it changed during pull and warns without s
   assert.ok(script.includes('NOVASWARM_UPDATE_REEXEC'));
   assert.ok(script.includes('exec bash'));
   assert.ok(script.includes('nem található, a szolgáltatás nem indult újra'));
+  // pipefail + grep -q SIGPIPE made the restart branch silently skip.
+  assert.ok(!script.includes('list-unit-files | grep -q'));
 });

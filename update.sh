@@ -109,7 +109,7 @@ APP_PORT="${APP_PORT:-3000}"
 echo "[5/5] Szolgáltatás újraindítása..."
 if [ "${LOCKDOWN_PRESENT}" -eq 1 ]; then
   echo "FIGYELEM: Vészleállítás (LOCKDOWN) zárfájl aktív! A szolgáltatás zárolva marad a tulajdonosi feloldásig."
-elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files | grep -q "${SERVICE_NAME}.service"; then
+elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${SERVICE_NAME}.service" >/dev/null 2>&1; then
   SUDO=""
   if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
   $SUDO systemctl restart "${SERVICE_NAME}"
