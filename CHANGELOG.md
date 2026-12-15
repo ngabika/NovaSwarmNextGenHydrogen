@@ -3,6 +3,14 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.3.3] - 2026-12-15
+
+### Javítva
+- Kódszó-visszaidézés: a válasz a tárolt kódszó-értéket adja vissza, a kérdés beszélgetés-visszhangjai és az irreleváns memória-találatok nem kerülnek a válaszba (a 0.3.2 Pi-teszt találta).
+
+### Hozzáadva
+- `release/v0.3.3` branch a GitHubon.
+
 ## [0.3.2] - 2026-12-15
 
 ### Javítva

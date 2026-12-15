@@ -412,9 +412,32 @@ export async function runDeterministicToolIntent(
     if (relevant.length > 0) {
       lines.push(...relevant.map((p) => `- [${p.label}] ${maskSensitiveIdentifiers(p.content)}`));
     }
-    // Codeword question: only hits that actually mention a codeword, so
-    // unrelated memories never leak into the answer.
+    // Codeword question: extract the stored value itself. Conversation
+    // echoes of the question and unrelated memories never leak in.
     const codewordQuestion = /(kodsz|kulcssz|codeword)/.test(q);
+    if (codewordQuestion) {
+      const pool = searchMemories('kódszó kulcsszó codeword', 10, { reinforce: true });
+      const counts = new Map<string, number>();
+      for (const h of [...hits, ...pool]) {
+        if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
+          continue;
+        }
+        for (const m of h.content.matchAll(
+          /(?:kódszó|kódszava|kulcsszó|kulcsszava|codeword)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
+        )) {
+          counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+        }
+      }
+      const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (best) {
+        return {
+          intent,
+          toolName: 'memory_search',
+          ok: true,
+          text: `A memóriám alapján:\n- a kódszó: ${best[0]}`,
+        };
+      }
+    }
     for (const h of hits) {
       if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
         continue;

@@ -253,3 +253,17 @@ test('Codeword recall: only codeword hits, unrelated memories filtered out', asy
     assert.ok(!out?.text.includes('Tippmix'), out?.text);
   });
 });
+
+test('Codeword recall: question echoes do not replace the stored value', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({ content: 'a kódszó KEKROKA-42', entity: 'Gábor jegyzete' });
+    addPersistentMemory({ content: 'Mi a kódszó, amit megjegyeztél?', entity: 'user_web' });
+    addPersistentMemory({
+      content: 'Felhasználó: Mi a kódszó, amit megjegyeztél?',
+      entity: 'Beszélgetés Konszolidáció',
+    });
+    const out = await runDeterministicToolIntent('Mi a kódszó, amit megjegyeztél?');
+    assert.ok(out?.text.includes('KEKROKA-42'), out?.text);
+    assert.ok(!out?.text.includes('amit megjegyeztél?'), out?.text);
+  });
+});
