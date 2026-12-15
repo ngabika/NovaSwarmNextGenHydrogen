@@ -33,6 +33,11 @@ elif [ "${SIG_MODE}" != "0" ]; then
   echo "FIGYELEM: Aláíratlan OTA csatorna — nincs ellenőrizhető GPG-aláírt Git tag (NOVASWARM_VERIFY_TAG_SIG=${SIG_MODE})."
 fi
 git pull --ff-only origin main || git pull --ff-only
+# If update.sh itself changed, bash may execute a mix of old/new script; re-exec once.
+if [ -z "${NOVASWARM_UPDATE_REEXEC:-}" ] && [ -n "${PREV_COMMIT}" ] && ! git diff --quiet "${PREV_COMMIT}" HEAD -- update.sh 2>/dev/null; then
+  echo "Az update.sh frissült, újraindítom az új változattal..."
+  NOVASWARM_UPDATE_REEXEC=1 exec bash "${NOVASWARM_DIR}/update.sh"
+fi
 
 echo "[3/5] Függőségek és típusellenőrzés..."
 RAM_KB=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print $2}' || echo 4194304)
@@ -130,6 +135,8 @@ elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files | grep -q
     fi
     exit 1
   fi
+else
+  echo "FIGYELEM: ${SERVICE_NAME}.service nem található, a szolgáltatás nem indult újra automatikusan!" >&2
 fi
 
 echo "NovaSwarm frissítés sikeresen lefutott."

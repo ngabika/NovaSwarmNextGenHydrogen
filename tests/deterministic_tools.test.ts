@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  budapestWallClockToIso,
+  buildLiveMorningBrief,
+  classifyDeterministicToolIntent,
+  formatMarketplaceAnswer,
+  parseAuditLimit,
+  parseFxRequest,
+  parseReminderRequest,
+  runDeterministicToolIntent,
+} from '../server/agents/deterministicTools';
+import { maskSensitiveIdentifiers } from '../server/memory/preferences';
+import { addPersistentMemory, searchMemories } from '../server/memory/vectorStore';
+import { resetInMemoryStateForTests, updateState } from '../server/state/store';
+
+function inTempDir(fn: () => Promise<void>): Promise<void> {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'novaswarm-det-'));
+  const prev = process.cwd();
+  process.chdir(tmp);
+  resetInMemoryStateForTests();
+  return fn().finally(() => process.chdir(prev));
+}
+
+test('Deterministic intent: tippmix/news/morning/profile/fx/marketplace/reminder', () => {
+  assert.equal(classifyDeterministicToolIntent('Kérek egy Tippmix szelvényt'), 'tippmix');
+  assert.equal(classifyDeterministicToolIntent('Hogyan kérem a Tippmixet?'), 'memory_recall');
+  assert.equal(classifyDeterministicToolIntent('Mik a friss hírek?'), 'news');
+  assert.equal(classifyDeterministicToolIntent('Kérem a reggeli összefoglalót'), 'morning_brief');
+  assert.equal(
+    classifyDeterministicToolIntent('Állítsd be a reggeli összefoglalót 7:00-ra Telegramra'),
+    null
+  );
+  assert.equal(classifyDeterministicToolIntent('Mit tudsz rólam?'), 'profile');
+  assert.equal(classifyDeterministicToolIntent('Mennyi 100 EUR forintban? árfolyam'), 'fx');
+  assert.equal(classifyDeterministicToolIntent('Mi az a Marketplace?'), 'marketplace');
+  assert.equal(
+    classifyDeterministicToolIntent('Emlékeztess holnap 9:00-kor a CI ellenőrzésre'),
+    'reminder'
+  );
+  assert.equal(classifyDeterministicToolIntent('Írj egy verset a tavaszról'), null);
+});
+
+test('Reminder date: holnap 9:00 is tomorrow Europe/Budapest, not today', () => {
+  const now = new Date('2026-12-15T05:00:00Z'); // 06:00 Budapest
+  const req = parseReminderRequest('Emlékeztess holnap 9:00-kor a CI ellenőrzésre', now);
+  assert.ok(req);
+  assert.equal(req.dateLabel, '2026-12-16 09:00');
+  assert.equal(req.startAt, '2026-12-16T08:00:00.000Z'); // CET = UTC+1
+  assert.ok(req.title.includes('CI'));
+  const summer = parseReminderRequest(
+    'Emlékeztess holnap 9 órakor a megbeszélésre',
+    new Date('2026-07-01T05:00:00Z')
+  );
+  assert.equal(summer?.startAt, '2026-07-02T07:00:00.000Z'); // CEST = UTC+2
+  assert.equal(budapestWallClockToIso('2026-12-16', 9, 0), '2026-12-16T08:00:00.000Z');
+});
+
+test('Audit limit: requested count wins', () => {
+  assert.equal(parseAuditLimit('Mutasd az utolsó 3 audit bejegyzést'), 3);
+  assert.equal(parseAuditLimit('audit log'), 10);
+  assert.equal(parseAuditLimit('utolsó 99 audit'), 30);
+});
+
+test('FX parse + Marketplace not narrowed to AWS', () => {
+  assert.deepEqual(parseFxRequest('Mennyi 100 EUR forintban?'), {
+    amount: 100,
+    from: 'EUR',
+    to: 'HUF',
+  });
+  assert.ok(formatMarketplaceAnswer('Mi az a Marketplace?').includes('Facebook Marketplace'));
+  assert.ok(formatMarketplaceAnswer('Mi az AWS Marketplace?').includes('Amazon Web Services'));
+});
+
+test('Identifier masking: labelled identifiers masked to last two digits', () => {
+  const out = maskSensitiveIdentifiers('Kötvényszám: 12345678, számla: HU42 1234 5678 9012');
+  assert.ok(out.includes('•••78'));
+  assert.ok(!out.includes('12345678'));
+});
+
+test('Memory save->recall: codeword found immediately, accent-insensitive', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({
+      content: 'A titkos kódszó: KEKROKA-42, árvíztűrő tükörfúrógép.',
+      entity: 'kodszó',
+      tags: ['kodszó'],
+    });
+    for (let i = 0; i < 30; i++) {
+      addPersistentMemory({
+        content: `Általános jegyzet szám ${i} a rendszerről.`,
+        entity: 'jegyzet',
+      });
+    }
+    const hits = searchMemories('mi a kodszavam KEKROKA', 5);
+    assert.ok(hits.length > 0);
+    assert.ok(hits[0].content.includes('KEKROKA-42'), hits[0].content);
+    const out = await runDeterministicToolIntent('Emlékszel a kódszavamra? KEKROKA');
+    assert.ok(out?.text.includes('KEKROKA-42'), out?.text);
+  });
+});
+
+test('Profile answer from stored profile, no denial', async () => {
+  await inTempDir(async () => {
+    updateState((s) => {
+      s.settings.userProfile =
+        'Nagy Gábor, Lakossági ügyfélkapcsolati tanácsadó az OTP Banknál 2026 júliusa óta, korábban Samsung Experience Store.';
+    });
+    const out = await runDeterministicToolIntent('Mit tudsz rólam?');
+    assert.ok(out?.text.includes('OTP Bank'), out?.text);
+    assert.ok(!/nincs mentett|nem tudok/i.test(out?.text || ''));
+  });
+});
+
+test('Morning brief: real sections, missing sources flagged, nothing invented', async () => {
+  await inTempDir(async () => {
+    updateState((s) => {
+      s.kanban = [
+        {
+          id: 'k1',
+          title: 'CI ellenőrzés',
+          status: 'todo',
+          priority: 'high',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        } as never,
+      ];
+    });
+    const brief = await buildLiveMorningBrief(new Date('2026-12-15T06:00:00Z'));
+    assert.ok(brief.includes('Reggeli összefoglaló'));
+    assert.ok(brief.includes('Naptár (ma):'));
+    assert.ok(brief.includes('Fontos olvasatlan emailek:'));
+    assert.ok(brief.includes('Időjárás:'));
+    assert.ok(brief.includes('CI ellenőrzés'));
+  });
+});

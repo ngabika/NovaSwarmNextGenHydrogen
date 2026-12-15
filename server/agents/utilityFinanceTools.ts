@@ -141,7 +141,9 @@ export async function handleUtilityFinanceTool(
         sandboxed: isSandboxed,
         outputPreview: `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to}`,
       },
-      observation: `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to} (árfolyam: ${fx.rate}, forrás: ${fx.source})`,
+      observation: fx.ok
+        ? `${fx.amount} ${fx.from} = ${fx.converted} ${fx.to} (árfolyam: ${fx.rate}, forrás: ${fx.source}, dátum: ${fx.date})`
+        : `Árfolyam nem érhető el (${fx.from} → ${fx.to}); értéket nem találok ki.`,
     };
   }
 

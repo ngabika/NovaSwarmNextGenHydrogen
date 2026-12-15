@@ -200,7 +200,7 @@ export interface NewsFetchResult {
 export async function fetchNewsHeadlines(
   category: NewsCategory,
   fetchImpl: typeof fetch = defaultFetch,
-  timeoutMs = 6000
+  timeoutMs = 15000
 ): Promise<NewsFetchResult> {
   const queries = NEWS_QUERIES[category];
   const settled = await Promise.allSettled(
@@ -361,20 +361,26 @@ export interface UpcomingMatchesResult {
 export async function fetchUpcomingMatches(
   fetchImpl: typeof fetch = defaultFetch,
   now: Date = new Date(),
-  timeoutMs = 6000
+  timeoutMs = 15000
 ): Promise<UpcomingMatchesResult> {
-  const from = budapestTodayIso(now).replace(/-/g, '');
-  const to = addDaysIso(budapestTodayIso(now), 3).replace(/-/g, '');
+  // ESPN rejects YYYYMMDD-YYYYMMDD ranges with HTTP 400; month form works.
+  const months = [
+    ...new Set(
+      [0, 3].map((d) => addDaysIso(budapestTodayIso(now), d).slice(0, 7).replace('-', ''))
+    ),
+  ];
   const settled = await Promise.allSettled(
-    ESPN_LEAGUES.map(async (def) => {
-      const url = `https://site.api.espn.com/apis/site/v2/sports/${def.sport}/${def.leagueSlug}/scoreboard?dates=${from}-${to}`;
-      const res = await fetchImpl(url, {
-        headers: { 'User-Agent': 'NovaSwarm/2.0', Accept: 'application/json' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!res.ok) throw new Error(`${def.leagueLabel} HTTP ${res.status}`);
-      return parseEspnScoreboard(await res.json(), def, now);
-    })
+    ESPN_LEAGUES.flatMap((def) =>
+      months.map(async (month) => {
+        const url = `https://site.api.espn.com/apis/site/v2/sports/${def.sport}/${def.leagueSlug}/scoreboard?dates=${month}&limit=1000`;
+        const res = await fetchImpl(url, {
+          headers: { 'User-Agent': 'NovaSwarm/2.0', Accept: 'application/json' },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!res.ok) throw new Error(`${def.leagueLabel} HTTP ${res.status}`);
+        return parseEspnScoreboard(await res.json(), def, now);
+      })
+    )
   );
   const matches: UpcomingMatch[] = [];
   const seen = new Set<string>();
@@ -392,6 +398,9 @@ export async function fetchUpcomingMatches(
       errors.push(r.reason instanceof Error ? r.reason.message : String(r.reason));
     }
   }
+  const horizon = now.getTime() + 4 * 24 * 3600 * 1000;
+  for (let i = matches.length - 1; i >= 0; i--)
+    if (Date.parse(matches[i].startsAt) > horizon) matches.splice(i, 1);
   matches.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   if (matches.length === 0) {
     return {

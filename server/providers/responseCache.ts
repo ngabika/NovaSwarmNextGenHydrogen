@@ -109,9 +109,13 @@ export function findSemanticCacheHit(prompt: string, preset: ExecutionPreset): C
   const qVec = computeTrigramFreq(clean);
   const now = Date.now();
   let best: CacheEntry | null = null;
-  let bestSim = 0.94;
+  let bestSim = 0.995;
   for (const entry of responseCache.values()) {
     if (entry.expiresAt <= now || entry.preset !== preset) continue;
+    const lenRatio =
+      Math.min(clean.length, entry.normPrompt.length) /
+      Math.max(clean.length, entry.normPrompt.length);
+    if (lenRatio < 0.98) continue;
     const sim = trigramCosine(qVec, entry.trigrams);
     if (sim >= bestSim) {
       bestSim = sim;

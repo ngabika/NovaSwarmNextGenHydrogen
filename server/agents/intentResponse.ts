@@ -521,7 +521,7 @@ export function formatAuditRecent(entries: AuditEntryLike[], limit = 10): string
   }
   const lines = recent.map(
     (e) =>
-      `- [${e.timestamp}] (${e.type}${e.sourceAgentName ? `, ${e.sourceAgentName}` : ''}) ${redactSecrets(e.message).slice(0, 200)}`
+      `- [${e.timestamp}] (${e.type}${e.sourceAgentName ? `, ${e.sourceAgentName}` : ''}) ${redactSecrets(e.message).slice(0, 120)}`
   );
   return `Audit log — utolsó ${recent.length} bejegyzés (titkok redaktálva):\n${lines.join('\n')}`;
 }

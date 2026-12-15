@@ -17,6 +17,19 @@ import { appendAuditLog, getState, maskSecret, updateState } from '../state/stor
 
 const rpmWindows = new Map<string, number[]>();
 
+/** Identity + current Budapest date/time injected into every gateway call. */
+export function buildGatewaySystemInstruction(
+  systemParts: string[] = [],
+  now: Date = new Date()
+): string {
+  return [
+    'Te a NovaSwarm vagy, Gábor saját Raspberry Pi-n futó asszisztense. Aktuális dátum és idő (Europe/Budapest): ' +
+      now.toLocaleString('hu-HU', { timeZone: 'Europe/Budapest' }) +
+      '. Válaszolj magyarul, röviden és közvetlenül.',
+    ...systemParts,
+  ].join('\n');
+}
+
 export function hashVirtualKey(rawKey: string): string {
   return crypto.createHash('sha256').update(rawKey.trim()).digest('hex');
 }
@@ -342,7 +355,7 @@ export function createOpenAiProxyRouter(
 
       const taskType = classifyTaskType({
         prompt: userPrompt,
-        systemInstruction: systemParts.join('\n') || undefined,
+        systemInstruction: buildGatewaySystemInstruction(systemParts),
         complexity,
         hasImages: collectedImages.length > 0,
         hasTools: Boolean(body.tools && body.tools.length > 0),
@@ -351,7 +364,7 @@ export function createOpenAiProxyRouter(
       const result = await invokeWithFailover(
         {
           prompt: userPrompt,
-          systemInstruction: systemParts.join('\n') || undefined,
+          systemInstruction: buildGatewaySystemInstruction(systemParts),
           complexity,
           taskType,
           preferredProvider: parsed.provider,

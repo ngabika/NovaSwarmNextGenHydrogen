@@ -933,22 +933,14 @@ export async function convertCurrencyLive(
       date: data.date || new Date().toISOString().slice(0, 10),
     };
   } catch {
-    const refRatesPerEur: Record<string, number> = {
-      EUR: 1,
-      HUF: 400,
-      USD: 1.08,
-      GBP: 0.85,
-      CHF: 0.94,
-    };
-    const eurVal = amount / (refRatesPerEur[f] || 1);
-    const converted = eurVal * (refRatesPerEur[t] || 1);
+    // Honest failure: no invented reference rate when the live source is down.
     return {
-      ok: true,
+      ok: false,
       amount,
       from: f,
       to: t,
-      converted: Number(converted.toFixed(2)),
-      rate: Number((converted / Math.max(1e-9, amount)).toFixed(4)),
+      converted: 0,
+      rate: 0,
       source: 'fallback_reference',
       date: new Date().toISOString().slice(0, 10),
     };

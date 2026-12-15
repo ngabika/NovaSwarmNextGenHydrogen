@@ -39,6 +39,7 @@ import {
   shouldSkipCoordinatorDelegation,
 } from './agentPrompting';
 import { resolveTargetAgent, runAgentWithTools } from './agentTurnRunner';
+import { parseAuditLimit, runDeterministicToolIntent } from './deterministicTools';
 import { auditRecentCycle } from './hostExecution';
 
 export async function handleUserTurn(params: {
@@ -123,6 +124,49 @@ export async function handleUserTurn(params: {
     s.activeExplicitTaskAgentId = targetAgent.id;
   });
 
+  // Deterministic tool injection: Tippmix/news/morning-brief/memory/profile/
+  // FX/Marketplace/reminder requests always run the real tool first, so the
+  // LLM cannot skip it or invent matches, headlines, events or rates.
+  if (!(params.attachments || []).length) {
+    const det = await runDeterministicToolIntent(params.content).catch(() => null);
+    if (det) {
+      const startedDet = Date.now();
+      const detReply = appendUnifiedMessage({
+        threadId: params.threadId,
+        senderType: 'agent',
+        senderId: targetAgent.id,
+        senderName: targetAgent.name,
+        channel: params.channel,
+        content: det.text,
+        modelUsed: 'deterministic-tool-injection',
+        providerUsed: targetAgent.providerId,
+        latencyMs: Date.now() - startedDet,
+        costUsd: 0,
+        toolTrace: [
+          {
+            tool: det.toolName,
+            args: {},
+            ok: det.ok,
+            sandboxed: isolationMode !== 'main_host',
+            outputPreview: det.text.slice(0, 180),
+          },
+        ],
+      });
+      appendAuditLog({
+        type: 'action',
+        sourceAgentId: targetAgent.id,
+        sourceAgentName: targetAgent.name,
+        message: `Determinisztikus eszköz-injektálás (${det.intent} -> ${det.toolName}, ok=${det.ok}).`,
+        verifiedExecution: true,
+      });
+      updateState((st2) => {
+        st2.activeExplicitTaskAgentId = null;
+      });
+      auditRecentCycle();
+      return { userMessage, agentMessages: [], coordinatorReply: detReply };
+    }
+  }
+
   // Fix 29 fast path: simple deterministic questions answered directly from
   // real state/OS measurement — no LLM round-trip, no delegation.
   if (isFastPathIntent(params.content) && !(params.attachments || []).length) {
@@ -132,12 +176,13 @@ export async function handleUserTurn(params: {
     let fastText: string | null = null;
     if (intent === 'system_status') fastText = formatSystemStatus(readSystemMetrics());
     else if (intent === 'audit_log') {
+      const limit = parseAuditLimit(params.content);
       const stateEntries = st.auditLogs || [];
       const entries =
-        stateEntries.length >= 10
+        stateEntries.length >= limit
           ? stateEntries
-          : [...readAuditChainTail(getAuditJsonlPath(), 10), ...stateEntries].slice(-10);
-      fastText = formatAuditRecent(entries, 10);
+          : [...readAuditChainTail(getAuditJsonlPath(), limit), ...stateEntries].slice(-limit);
+      fastText = formatAuditRecent(entries, limit);
     } else if (intent === 'automations') {
       fastText = formatAutomations([
         ...(st.cronTasks || []).map((c) => ({

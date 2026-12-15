@@ -332,6 +332,12 @@ export function searchMemories(
       }
     }
     const exactPhraseBonus = qLower.length >= 3 && hay.includes(qLower) ? 1.5 : 0;
+    // Save->recall guarantee: an entry containing every distinctive query
+    // token (e.g. a saved codeword) must rank first, not get lost among
+    // hundreds of memories or MMR diversity filtering.
+    const distinctiveTokens = qTokens.filter((t) => t.length >= 4);
+    const exactAllTokens =
+      distinctiveTokens.length > 0 && distinctiveTokens.every((t) => hay.includes(t));
     // Denominator is the original token count so synonym hits boost rather
     // than dilute the lexical score of a saved preference.
     const lexScore = Math.min(2, lexHits / qTokenBase) + exactPhraseBonus;
@@ -339,6 +345,7 @@ export function searchMemories(
       entry: { ...m, entity: safeEntity, content: safeContent, tags: safeTags },
       vecSim,
       lexScore,
+      exactAllTokens,
     };
   });
 
@@ -355,7 +362,7 @@ export function searchMemories(
   };
 
   const ranked = scored
-    .map(({ entry, vecSim, lexScore }) => {
+    .map(({ entry, vecSim, lexScore, exactAllTokens }) => {
       const rVec = vecRank.get(entry.id) ?? pool.length;
       const rLex = lexRank.get(entry.id) ?? pool.length;
       const rrf = 1 / (60 + rVec) + 1 / (60 + rLex);
@@ -363,7 +370,7 @@ export function searchMemories(
       const tBoost = tierBoost[entry.tier ?? 'warm'] ?? 1.0;
       const supersededPenalty = entry.supersededBy ? 0.55 : 1.0;
       const hybridScore =
-        (rrf * 20 + Math.max(0, vecSim) * 0.6 + lexScore * 0.25) *
+        (rrf * 20 + Math.max(0, vecSim) * 0.6 + lexScore * 0.25 + (exactAllTokens ? 5 : 0)) *
         (0.7 + salience * 0.3) *
         tBoost *
         supersededPenalty;
