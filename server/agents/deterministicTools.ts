@@ -13,7 +13,7 @@ import {
   foldHungarian,
   maskSensitiveIdentifiers,
 } from '../memory/preferences';
-import { searchMemories } from '../memory/vectorStore';
+import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import { convertCurrencyLive } from '../power/lifeAndFinanceStudio';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
 import { getState } from '../state/store';
@@ -38,7 +38,10 @@ export type DeterministicToolIntent =
   | 'profile'
   | 'fx'
   | 'marketplace'
-  | 'reminder';
+  | 'reminder'
+  | 'calendar_today'
+  | 'email_list'
+  | 'memory_save';
 
 export function classifyDeterministicToolIntent(content: string): DeterministicToolIntent | null {
   const q = norm(content);
@@ -76,6 +79,11 @@ export function classifyDeterministicToolIntent(content: string): DeterministicT
   if (/marketplace/.test(q) && /(mi az|mi a|mit jelent|definicio|magyarazd)/.test(q)) {
     return 'marketplace';
   }
+  if (/(jegyezd meg|mentsd el|emlekezz erre|tarold el)/.test(q)) return 'memory_save';
+  if (/(naptaramban|naptarban|mai program|mi van ma)/.test(q) && !/(allits|emlekeztess)/.test(q)) {
+    return 'calendar_today';
+  }
+  if (/(bejovo email|utolso \d+ email|olvasatlan email|emailjeim)/.test(q)) return 'email_list';
   if (parseReminderRequest(content)) return 'reminder';
   return null;
 }
@@ -207,6 +215,7 @@ function stripUntrustedWrapper(text: string): string {
   return String(text || '')
     .replace(/\[NEM MEGBÍZHATÓ KÜLSŐ TARTALOM[^\]]*\]\s*/g, '')
     .replace(/\[\/NEM MEGBÍZHATÓ KÜLSŐ TARTALOM\]/g, '')
+    .replace(/^\(forrás: [^)]+\)\s*$/gm, '')
     .trim();
 }
 
@@ -225,7 +234,8 @@ export async function buildLiveMorningBrief(now: Date = new Date()): Promise<str
 
   const [calendarRes, mailRes, weatherRes] = await Promise.allSettled([
     executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
-      timeMin: now.toISOString(),
+      timeMin: budapestWallClockToIso(dayKey, 0, 0),
+      timeMax: budapestWallClockToIso(dayKey, 23, 59),
       maxResults: 10,
     }),
     executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
@@ -373,15 +383,21 @@ export async function runDeterministicToolIntent(
   if (intent === 'profile' || intent === 'memory_recall') {
     const prefs = collectDurablePreferences(s.memories, s.settings.userProfile);
     const hits = searchMemories(content, 5, { reinforce: true });
+    const q = norm(content);
     const relevant =
       intent === 'profile'
-        ? prefs.filter((p) => p.category === 'profil' || p.category === 'preferencia')
-        : prefs;
+        ? prefs.filter((p) => p.category === 'profil')
+        : /tippmix|sporttipp|szelveny/.test(q)
+          ? prefs.filter((p) => p.category === 'tippmix')
+          : prefs.filter((p) => p.category !== 'reggeli_osszefoglalo');
     const lines: string[] = [];
     if (relevant.length > 0) {
       lines.push(...relevant.map((p) => `- [${p.label}] ${maskSensitiveIdentifiers(p.content)}`));
     }
     for (const h of hits) {
+      if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
+        continue;
+      }
       const line = `- ${maskSensitiveIdentifiers(h.content).slice(0, 300)}`;
       if (!lines.some((l) => l.includes(line.slice(2, 60)))) lines.push(line);
       if (lines.length >= 8) break;
@@ -427,6 +443,74 @@ export async function runDeterministicToolIntent(
       toolName: 'marketplace_definition',
       ok: true,
       text: formatMarketplaceAnswer(content),
+    };
+  }
+
+  if (intent === 'memory_save') {
+    const fact = content
+      .replace(/^(jegyezd meg|mentsd el|emlékezz erre|tárold el)[:\s]*/i, '')
+      .trim();
+    if (!fact) {
+      return { intent, toolName: 'memory_save', ok: false, text: 'Mit jegyezzek meg pontosan?' };
+    }
+    addPersistentMemory({
+      content: fact,
+      entity: 'Gábor jegyzete',
+      tags: ['jegyzet'],
+      importanceScore: 0.9,
+    });
+    const verify = searchMemories(fact, 3).some((h) => h.content === fact);
+    return {
+      intent,
+      toolName: 'memory_save',
+      ok: verify,
+      text: verify
+        ? `Elmentettem: ${fact}`
+        : `Elmentettem, de a visszaidézés ellenőrzése nem igazolta: ${fact}`,
+    };
+  }
+
+  if (intent === 'calendar_today' || intent === 'email_list') {
+    const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest' }).format(now);
+    const res =
+      intent === 'calendar_today'
+        ? await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
+            timeMin: budapestWallClockToIso(dayKey, 0, 0),
+            timeMax: budapestWallClockToIso(dayKey, 23, 59),
+            maxResults: 10,
+          })
+        : await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
+            query: 'in:inbox',
+            maxResults: 5,
+          });
+    if (!res.ok) {
+      return {
+        intent,
+        toolName: intent === 'calendar_today' ? 'list_calendar_events' : 'search_messages',
+        ok: false,
+        text:
+          intent === 'calendar_today'
+            ? 'A Google Naptár nem elérhető jelenleg; eseményt nem találok ki.'
+            : 'A Gmail nem elérhető jelenleg; levelet nem találok ki.',
+      };
+    }
+    const body = stripUntrustedWrapper(res.output);
+    return {
+      intent,
+      toolName: intent === 'calendar_today' ? 'list_calendar_events' : 'search_messages',
+      ok: true,
+      text:
+        intent === 'calendar_today'
+          ? `Mai naptár (${dayKey}):\n${maskSensitiveIdentifiers(body)}`
+          : `Utolsó bejövő emailek (feladó + tárgy):\n${body
+              .split('\n')
+              .filter((l) => l.startsWith('- '))
+              .map((l) => {
+                const from = l.match(/Feladó: ([^|]+)/)?.[1]?.trim() || '';
+                const subject = l.match(/Tárgy: ([^|]+)/)?.[1]?.trim() || '';
+                return maskSensitiveIdentifiers(`- ${subject} — ${from}`);
+              })
+              .join('\n')}`,
     };
   }
 

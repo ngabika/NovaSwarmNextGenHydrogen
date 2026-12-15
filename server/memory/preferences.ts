@@ -121,9 +121,32 @@ export function collectDurablePreferences(
   const profileText = String(userProfile || '').trim();
   if (profileText) push('profil', profileText, 'userProfile');
 
+  const isPolluted = (m: Partial<MemoryEntry>): boolean => {
+    const entity = foldedLower(typeof m.entity === 'string' ? m.entity : '');
+    const content = typeof m.content === 'string' ? m.content.trim() : '';
+    // Conversation echoes / compaction summaries are not durable preferences:
+    // they drowned out the real Tippmix format and profile in live tests.
+    if (/(kontextus|beszelgetes konszolidacio|precompact)/.test(entity)) return true;
+    if (/^(precompact|felhasznalo:|kozponti asszisztens:)/.test(foldedLower(content))) return true;
+    if (content.length < 90 && /\?$/.test(content)) return true;
+    return false;
+  };
+  const quality = (m: Partial<MemoryEntry>): number => {
+    const c = foldedLower(typeof m.content === 'string' ? m.content : '');
+    let score = 0;
+    if (/\d+\s*ft/.test(c)) score += 3;
+    if (/(min\.?\s*\d+|pontos eredmeny|elemzes nelkul)/.test(c)) score += 2;
+    if (/(otp bank|samsung|telekom|bravophone|ujpest|lakossagi)/.test(c)) score += 3;
+    if (c.length > 120) score += 1;
+    return score;
+  };
   const sorted = [...(memories || [])]
-    .filter((m) => m && typeof m === 'object' && !m.supersededBy)
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    .filter((m) => m && typeof m === 'object' && !m.supersededBy && !isPolluted(m))
+    .sort(
+      (a, b) =>
+        quality(b) - quality(a) ||
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
   for (const m of sorted) {
     const entity = typeof m.entity === 'string' ? m.entity : '';
     const content = typeof m.content === 'string' ? m.content : '';

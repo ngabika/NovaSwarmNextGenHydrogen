@@ -256,8 +256,13 @@ export function deterministicTranslation(content: string): string | null {
   const source = extractTranslationSource(content) || content;
   const s = source.trim().replace(/[.!?]+$/, '');
   const lower = s.toLowerCase();
-  if (WEEKDAY_EN_HU[lower]) return WEEKDAY_EN_HU[lower];
-  if (WEEKDAY_HU_EN[lower]) return WEEKDAY_HU_EN[lower];
+  const wantsEnglish = /(angolra|english)/i.test(content);
+  const wantsHungarian = /(magyarra|hungarian)/i.test(content);
+  if (WEEKDAY_EN_HU[lower])
+    return wantsEnglish && !wantsHungarian
+      ? WEEKDAY_HU_EN[WEEKDAY_EN_HU[lower]]
+      : WEEKDAY_EN_HU[lower];
+  if (WEEKDAY_HU_EN[lower]) return wantsHungarian && !wantsEnglish ? lower : WEEKDAY_HU_EN[lower];
   const toEnglish = /(angolra|english)/i.test(content) || /[áéíóöőúüű]/i.test(source);
   for (const p of KNOWN_PHRASES) {
     if (p.re.test(source)) return toEnglish ? p.en : p.hu;

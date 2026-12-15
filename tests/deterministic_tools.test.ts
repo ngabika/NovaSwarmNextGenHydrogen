@@ -141,3 +141,37 @@ test('Morning brief: real sections, missing sources flagged, nothing invented', 
     assert.ok(brief.includes('CI ellenőrzés'));
   });
 });
+
+test('Preference store: compaction echoes do not drown real Tippmix format/profile', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({
+      content: 'Tippmix szelvény: 500 Ft, min. 10 esemény, pontos eredmények elemzés nélkül.',
+      entity: 'Tippmix formátum',
+      tags: ['tippmix'],
+    });
+    addPersistentMemory({
+      content:
+        'PreCompact összefoglaló: Felhasználó: Kérem a reggeli összefoglalót. Tippmix is volt.',
+      entity: 'Kontextus (Fő koordinációs szál)',
+    });
+    addPersistentMemory({
+      content:
+        'Nagy Gábor, Újpesten él. Jelenlegi munkahelye OTP Bank, lakossági ügyfélkapcsolati tanácsadó 2026 júliusától.',
+      entity: 'Gábor háttere',
+    });
+    const fmt = await runDeterministicToolIntent('Hogyan kérem a Tippmixet?');
+    assert.ok(fmt?.text.includes('500 Ft'), fmt?.text);
+    assert.ok(!fmt?.text.includes('PreCompact'), fmt?.text);
+    const prof = await runDeterministicToolIntent('Mit tudsz rólam?');
+    assert.ok(prof?.text.includes('OTP Bank'), prof?.text);
+  });
+});
+
+test('Memory save then recall in same flow', async () => {
+  await inTempDir(async () => {
+    const saved = await runDeterministicToolIntent('Jegyezd meg: a kódszó KEKROKA-42');
+    assert.ok(saved?.ok, saved?.text);
+    const recalled = await runDeterministicToolIntent('Emlékszel a kódszavamra? KEKROKA');
+    assert.ok(recalled?.text.includes('KEKROKA-42'), recalled?.text);
+  });
+});
