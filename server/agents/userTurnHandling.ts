@@ -128,7 +128,13 @@ export async function handleUserTurn(params: {
   // FX/Marketplace/reminder requests always run the real tool first, so the
   // LLM cannot skip it or invent matches, headlines, events or rates.
   if (!(params.attachments || []).length) {
-    const det = await runDeterministicToolIntent(params.content).catch(() => null);
+    const contextMessages = (getState().messages || [])
+      .filter((m) => m.threadId === params.threadId && m.id !== userMessage.id)
+      .slice(-8)
+      .map((m) => m.content);
+    const det = await runDeterministicToolIntent(params.content, new Date(), contextMessages).catch(
+      () => null
+    );
     if (det) {
       const startedDet = Date.now();
       const detReply = appendUnifiedMessage({

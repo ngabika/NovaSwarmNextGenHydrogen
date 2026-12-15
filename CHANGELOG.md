@@ -3,6 +3,14 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.4.2] - 2026-12-15
+
+### Javítva
+- Integráció beállítási kérdések determinisztikus válasszal: „Hova írjam be a Home Assistant IP-jét és kulcsát?" és a folytatás („De ahhoz hova írjam, hogy te rá tudj csatlakozni?") a NovaSwarm saját WebUI-jára mutat pontos lépésekkel (Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Home Assistant URL & Token" mezők, token csak a titkosított vaultba, chatbe nem), a beszélgetés kontextusával. Ugyanez routerre, Google újraengedélyezésre (Szolgáltatók és költségek → MCP & Skillek), Gemini kulcsra és Piper/TTS beállításra. Az ágens nem állítja többé, hogy nem tud csatlakozni meglévő integrációhoz, és nem irányít az eszköz saját konfigurációs fájljához; rendszerprompt-őr is védi (`server/agents/deterministicTools.ts`, `server/integrations/integrationStatus.ts`, `server/agents/agentPrompting.ts`).
+
+### Hozzáadva
+- `release/v0.4.2` branch a GitHubon.
+
 ## [0.4.1] - 2026-12-15
 
 ### Javítva

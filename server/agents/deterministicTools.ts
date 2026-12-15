@@ -9,7 +9,11 @@ import {
   normalizeNewsCategory,
 } from '../integrations/liveDataSuite';
 import { createCalendarEventGuarded } from '../integrations/ecosystem';
-import { formatIntegrationStatus } from '../integrations/integrationStatus';
+import {
+  formatIntegrationSetup,
+  formatIntegrationStatus,
+  type IntegrationSetupTopic,
+} from '../integrations/integrationStatus';
 import { executeGoogleWorkspaceTool, GOOGLE_WORKSPACE_MCP_ID } from '../mcp/googleWorkspace';
 import {
   collectDurablePreferences,
@@ -49,9 +53,57 @@ export type DeterministicToolIntent =
   | 'kanban_list'
   | 'memory_save'
   | 'integration_status'
+  | 'integration_setup'
   | 'drive_search';
 
-export function classifyDeterministicToolIntent(content: string): DeterministicToolIntent | null {
+/**
+ * Integration setup question ("hova írjam a Home Assistant IP-jét és
+ * kulcsát?", "de ahhoz hova írjam, hogy te rá tudj csatlakozni?").
+ * The follow-up form names no topic, so recent conversation context
+ * decides the topic; without context the generic guide answers.
+ */
+export function classifyIntegrationSetupTopic(
+  content: string,
+  contextMessages: string[] = []
+): IntegrationSetupTopic | 'generic' | null {
+  const q = norm(content);
+  if (!q.trim() || q.length > 400) return null;
+  const setupAsk =
+    /(hova (irjam|kell irni|kell beirni|irhatom|tegyem)|hol (adjam meg|kell megadni|allitsam be|kell beallitani|tudom megadni|tudom beallitani)|hogyan (allitsam|allitom|csatlakoz|kotom ossze|kotod ossze|adjam meg)|hogy (allitsam|csatlakoz|kotod|tudsz csatlakozni)|ra tudj csatlakozni|csatlakozni tudj|tudsz csatlakozni|beallitasahoz|beallitasat|konfigural|osszekot|csatlakoztass|ujraengedelyez)/.test(
+      q
+    );
+  const topicOf = (text: string): IntegrationSetupTopic | null => {
+    const t = norm(text);
+    if (/(home ?assistant|homeassistant)/.test(t)) return 'home_assistant';
+    if (/(router|openwrt|unifi|mikrotik)/.test(t)) return 'router';
+    if (/(tts|piper|espeak|felolvasas)/.test(t)) return 'tts';
+    if (/gemini/.test(t)) return 'gemini_image';
+    if (/(google|gmail|drive|naptar|oauth)/.test(t)) return 'google';
+    return null;
+  };
+  const topic = topicOf(content);
+  if (topic && (setupAsk || /(ip|token|kulcs|jelszo|cim|engedely)/.test(q))) {
+    // Pure status questions keep the status answer, even when they mention
+    // re-authorization ("Google újraengedélyezés kell? mi az állapota?").
+    const asksWhere =
+      /(hova|hol |hogyan|hogy |ra tudj csatlakozni|csatlakozni tudj|tudsz csatlakozni)/.test(q);
+    if (/(allapota|be van allitva|mukodik\?|kvota\?)/.test(q) && !asksWhere) return null;
+    return topic;
+  }
+  if (setupAsk && /(csatlakoz|hova irjam|hol adjam meg)/.test(q)) {
+    for (const prev of [...contextMessages].reverse()) {
+      const ctxTopic = topicOf(prev);
+      if (ctxTopic) return ctxTopic;
+    }
+    return 'generic';
+  }
+  return null;
+}
+
+export function classifyDeterministicToolIntent(
+  content: string,
+  contextMessages: string[] = []
+): DeterministicToolIntent | null {
   const q = norm(content);
   if (!q.trim() || q.length > 400) return null;
 
@@ -106,6 +158,11 @@ export function classifyDeterministicToolIntent(content: string): DeterministicT
   // Drive search runs the real tool; scope limits are reported honestly.
   if (/drive/.test(q) && /(keres|keress|talalsz|fajl|cv|oneletrajz)/.test(q)) {
     return 'drive_search';
+  }
+  // Integration setup questions: exact WebUI location, never "cannot
+  // connect" and never the device's own config file (v0.4.2 fix).
+  if (classifyIntegrationSetupTopic(content, contextMessages)) {
+    return 'integration_setup';
   }
   // Integration status questions: never invent connected/configured state.
   if (
@@ -355,9 +412,10 @@ export interface DeterministicToolOutcome {
  */
 export async function runDeterministicToolIntent(
   content: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  contextMessages: string[] = []
 ): Promise<DeterministicToolOutcome | null> {
-  const intent = classifyDeterministicToolIntent(content);
+  const intent = classifyDeterministicToolIntent(content, contextMessages);
   if (!intent) return null;
   const s = getState();
 
@@ -633,6 +691,16 @@ export async function runDeterministicToolIntent(
       if (inCol.length > 10) lines.push(`- …és még ${inCol.length - 10} kártya`);
     }
     return { intent, toolName: 'kanban_list', ok: true, text: lines.join('\n') };
+  }
+
+  if (intent === 'integration_setup') {
+    const topic = classifyIntegrationSetupTopic(content, contextMessages);
+    return {
+      intent,
+      toolName: 'integration_setup',
+      ok: true,
+      text: formatIntegrationSetup(topic && topic !== 'generic' ? topic : undefined),
+    };
   }
 
   if (intent === 'integration_status') {

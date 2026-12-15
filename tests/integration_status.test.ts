@@ -85,3 +85,72 @@ test('drive search without Google token is honest, invents no files', async () =
     assert.doesNotMatch(res.text, /\.pdf/i);
   });
 });
+
+test('integration setup questions point to the NovaSwarm WebUI (v0.4.2)', async () => {
+  const cases: Array<[string, string[]]> = [
+    // Gábor's exact Telegram messages, 2026-12-15 22:43.
+    ['Hova írjam be a Home assistant ip-jét, és kulcsát?', []],
+    [
+      'De ahhoz hova írjam hogy te rá tudj csatlakozni :)',
+      ['Hova írjam be a Home assistant ip-jét, és kulcsát?'],
+    ],
+    ['hova irjam a home assistant tokent?', []],
+    ['HOME ASSISTANT: hol adjam meg a címet és a kulcsot?', []],
+    ['Router beállítás: hova írjam a jelszót, hogy csatlakozni tudj?', []],
+    ['Hol adjam meg a MikroTik felhasználónevét?', []],
+    ['Google újraengedélyezés hol van?', []],
+    ['Hova írjam a Gemini kulcsot?', []],
+    ['Piper TTS beállítás hol van?', []],
+  ];
+  for (const [question, context] of cases) {
+    assert.equal(classifyDeterministicToolIntent(question, context), 'integration_setup', question);
+  }
+  // Status questions stay status answers.
+  assert.equal(
+    classifyDeterministicToolIntent('Home Assistant állapota? be van állítva?'),
+    'integration_status'
+  );
+
+  await inTempDir(async () => {
+    const ha = await runDeterministicToolIntent(
+      'Hova írjam be a Home assistant ip-jét, és kulcsát?'
+    );
+    assert.ok(ha);
+    assert.match(ha.text, /tudok csatlakozni a Home Assistantodhoz/);
+    assert.match(ha.text, /Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport/);
+    assert.match(ha.text, /Home Assistant URL & Token/);
+    assert.match(ha.text, /vaultba/);
+    assert.match(ha.text, /chatbe\/Telegramra ne írd/);
+    assert.match(ha.text, /Jelenlegi állapot: Home Assistant: nincs beállítva/);
+    assert.doesNotMatch(ha.text, /nem tudok csatlakozni|nem tud csatlakozni/);
+
+    const followUp = await runDeterministicToolIntent(
+      'De ahhoz hova írjam hogy te rá tudj csatlakozni :)',
+      new Date(),
+      ['Hova írjam be a Home assistant ip-jét, és kulcsát?']
+    );
+    assert.ok(followUp);
+    assert.match(followUp.text, /Home Assistant URL & Token/);
+    assert.doesNotMatch(followUp.text, /nem tudok csatlakozni/);
+
+    const router = await runDeterministicToolIntent('Router beállítás: hova írjam a jelszót?');
+    assert.ok(router);
+    assert.match(router.text, /Router-adapter \(csak LAN, csak olvasó\)/);
+    assert.match(router.text, /OpenWrt\/UniFi\/MikroTik/);
+    assert.match(router.text, /vaultba/);
+
+    const google = await runDeterministicToolIntent('Google újraengedélyezés hol van?');
+    assert.ok(google);
+    assert.match(google.text, /Szolgáltatók és költségek → MCP & Skillek/);
+    assert.match(google.text, /Újraengedélyezés \(Google OAuth2\)/);
+
+    const gemini = await runDeterministicToolIntent('Hova írjam a Gemini kulcsot?');
+    assert.ok(gemini);
+    assert.match(gemini.text, /Szolgáltatók és költségek képernyő/);
+    assert.match(gemini.text, /chatbe\/Telegramra ne írd/);
+
+    const tts = await runDeterministicToolIntent('Piper TTS beállítás hol van?');
+    assert.ok(tts);
+    assert.match(tts.text, /Piper Neurális TTS Parancs \/ Útvonal/);
+  });
+});

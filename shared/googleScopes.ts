@@ -77,8 +77,8 @@ export function googleReauthMessage(missingScopes: string[], context?: string): 
   const prefix = context ? `${context} ` : '';
   return (
     `${prefix}Hiányzó Google engedély: ${missing}. ` +
-    'A meglévő tokennel ez nem működik, újraengedélyezés kell: nyisd meg az MCP panelt, ' +
-    'kattints a Google OAuth2 (Újraengedélyezés) gombra, és a Google felületén engedélyezd ' +
+    'A meglévő tokennel ez nem működik, újraengedélyezés kell: NovaSwarm WebUI → Szolgáltatók és költségek → MCP & Skillek, ' +
+    'a Google Workspace sorában kattints az „Újraengedélyezés (Google OAuth2)" gombra, és a Google felületén engedélyezd ' +
     'az összes kért jogosultságot. Utána próbáld újra.'
   );
 }
