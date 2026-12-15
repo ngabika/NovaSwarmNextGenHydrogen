@@ -3,6 +3,14 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.4.1] - 2026-12-15
+
+### Javítva
+- Drive keresés: a magyar tárgyrag nem kerül a keresőkifejezésbe („CV-t" helyett „CV" keresés, a 0.4.0 Pi-teszt találta).
+
+### Hozzáadva
+- `release/v0.4.1` branch a GitHubon.
+
 ## [0.4.0] - 2026-12-15
 
 ### Hozzáadva

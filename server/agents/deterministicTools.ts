@@ -661,6 +661,7 @@ export async function runDeterministicToolIntent(
       content
         .replace(/.*(?:keresd|keress|keres)\s+(?:meg\s+)?(?:a\s+|az\s+)?/i, '')
         .replace(/\s+(?:a\s+)?drive(?:-on|-ban|ban)?\??$/i, '')
+        .replace(/-t$/, '')
         .trim() || 'CV';
     let res: { ok: boolean; output: string };
     try {
