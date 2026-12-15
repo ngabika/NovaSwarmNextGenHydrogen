@@ -605,7 +605,11 @@ test('Architecture Guard: @google/genai is imported ONLY in server/providers/rou
         const content = fs.readFileSync(full, 'utf8');
         if (content.includes('@google/genai')) {
           const rel = path.relative(process.cwd(), full).replace(/\\/g, '/');
-          if (rel !== 'server/providers/router.ts') offenders.push(rel);
+          if (
+            rel !== 'server/providers/providerCall.ts' &&
+            rel !== 'server/providers/mediaGeneration.ts'
+          )
+            offenders.push(rel);
         }
       }
     }

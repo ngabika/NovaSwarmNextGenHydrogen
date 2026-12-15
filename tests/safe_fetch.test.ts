@@ -31,7 +31,8 @@ describe('safeFetch centralized outbound HTTP security layer', () => {
         const line = lines[i];
         // Ignore single-line comments and defensiveSuite HTML injection fixture string
         if (/^\s*\/\//.test(line)) continue;
-        if (rel === 'server/security/defensiveSuite.ts' && line.includes('evil.invalid')) continue;
+        if (rel.startsWith('server/security/defensiveSuite') && line.includes('evil.invalid'))
+          continue;
         if (
           /\bfetch\s*\(|\bhttp\.request\s*\(|\bhttps\.request\s*\(|from\s+['"]undici['"]/.test(line)
         ) {

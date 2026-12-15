@@ -122,7 +122,13 @@ test('Google scope: narrow token flags re-auth in state decoration for the UI', 
 
 test('UI: McpSkillsView renders re-authorization warning and button', () => {
   const uiPath = path.join(process.cwd(), 'src/components/McpSkillsView.tsx');
-  const ui = fs.readFileSync(uiPath, 'utf8');
+  const partsDir = path.join(process.cwd(), 'src/components/McpSkillsView');
+  let ui = fs.readFileSync(uiPath, 'utf8');
+  if (fs.existsSync(partsDir)) {
+    for (const name of fs.readdirSync(partsDir).sort()) {
+      if (name.endsWith('.tsx')) ui += '\n' + fs.readFileSync(path.join(partsDir, name), 'utf8');
+    }
+  }
   assert.ok(ui.includes('googleReauthRequired'));
   assert.ok(ui.includes('Újraengedélyezés (Google OAuth2)'));
   assert.ok(ui.includes('handleGoogleOAuth'));

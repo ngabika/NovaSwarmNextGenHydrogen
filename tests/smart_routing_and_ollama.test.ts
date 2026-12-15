@@ -44,7 +44,20 @@ function collectServerTsFiles(dir: string): string[] {
 
 test('Static architectural boundary: ONLY server/providers/router.ts may call AI/Ollama APIs or import @google/genai', () => {
   const serverDir = path.join(process.cwd(), 'server');
-  const routerPath = path.resolve(serverDir, 'providers', 'router.ts');
+  // router.ts was split into provider-layer sibling modules; only these
+  // explicit modules (the former router.ts body) may call AI/Ollama APIs.
+  const providerLayerPaths = new Set(
+    [
+      'router.ts',
+      'providerTransport.ts',
+      'modelDiscovery.ts',
+      'ollamaRuntime.ts',
+      'providerCall.ts',
+      'routedCallLog.ts',
+      'mediaGeneration.ts',
+      'providerDiagnostics.ts',
+    ].map((f) => path.resolve(serverDir, 'providers', f))
+  );
   const files = collectServerTsFiles(serverDir);
 
   const forbiddenPatterns: Array<{ name: string; re: RegExp }> = [
@@ -63,7 +76,7 @@ test('Static architectural boundary: ONLY server/providers/router.ts may call AI
 
   const violations: string[] = [];
   for (const file of files) {
-    if (path.resolve(file) === routerPath) continue;
+    if (providerLayerPaths.has(path.resolve(file))) continue;
     const content = fs.readFileSync(file, 'utf8');
     for (const pat of forbiddenPatterns) {
       if (pat.re.test(content)) {
