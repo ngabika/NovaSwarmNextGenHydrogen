@@ -8,7 +8,11 @@ import {
   formatTippmixTicket,
   normalizeNewsCategory,
 } from '../integrations/liveDataSuite';
-import { createCalendarEventGuarded } from '../integrations/ecosystem';
+import {
+  createCalendarEventGuarded,
+  formatHomeAssistantStates,
+  queryHomeAssistantStates,
+} from '../integrations/ecosystem';
 import {
   formatIntegrationSetup,
   formatIntegrationStatus,
@@ -54,6 +58,8 @@ export type DeterministicToolIntent =
   | 'memory_save'
   | 'integration_status'
   | 'integration_setup'
+  | 'home_assistant_entities'
+  | 'home_assistant_entity'
   | 'drive_search';
 
 /**
@@ -82,7 +88,7 @@ export function classifyIntegrationSetupTopic(
     return null;
   };
   const topic = topicOf(content);
-  if (topic && (setupAsk || /(ip|token|kulcs|jelszo|cim|engedely)/.test(q))) {
+  if (topic && (setupAsk || /(?:^|\s)(ip|token|kulcs|jelszo|cim|engedely|beallitas)/.test(q))) {
     // Pure status questions keep the status answer, even when they mention
     // re-authorization ("Google újraengedélyezés kell? mi az állapota?").
     const asksWhere =
@@ -158,6 +164,34 @@ export function classifyDeterministicToolIntent(
   // Drive search runs the real tool; scope limits are reported honestly.
   if (/drive/.test(q) && /(keres|keress|talalsz|fajl|cv|oneletrajz)/.test(q)) {
     return 'drive_search';
+  }
+  // Home Assistant entity list / single entity state (v0.4.3): these run
+  // the real smart_home ha_states tool. They win over setup/status wording
+  // ("típusonként, entity_id-val, be van állítva?" is a list request, and
+  // the "ip" inside "típusonként" must not read as a setup question).
+  const haMention = /(home ?assistant|homeassistant)/.test(q);
+  const entityIdMatch = q.match(/\b([a-z][a-z0-9_]*)\.([a-z0-9_]+)\b/);
+  const knownHaDomain =
+    entityIdMatch &&
+    /^(sensor|binary_sensor|light|switch|climate|media_player|person|zone|update|automation|script|scene|cover|fan|lock|alarm_control_panel|camera|weather|sun|input_boolean|input_number|input_select|device_tracker|vacuum|humidifier|water_heater|button|number|select|text|todo|calendar|event|image|tts|stt|conversation|assist_satellite|wake_word|notify|remote|siren|valve|lawn_mower)$/.test(
+      entityIdMatch[1]
+    );
+  if (
+    (haMention || /(entitas|entity)/.test(q)) &&
+    /(entitas|entity)/.test(q) &&
+    /(list|sorold|mutasd|milyen|mik |osszes|tipusonkent|entity_id|darabszam)/.test(q)
+  ) {
+    return 'home_assistant_entities';
+  }
+  if (haMention && /(eszkozok|eszkozlista)/.test(q) && /(list|sorold|mutasd|milyen|mik )/.test(q)) {
+    return 'home_assistant_entities';
+  }
+  if (
+    knownHaDomain &&
+    /(allapot|state|mennyi|milyen|mutasd|kerdezd|nezd|ertek)/.test(q) &&
+    !/(kapcsold|kapcsol|allitsd|inditsd|turn )/.test(q)
+  ) {
+    return 'home_assistant_entity';
   }
   // Integration setup questions: exact WebUI location, never "cannot
   // connect" and never the device's own config file (v0.4.2 fix).
@@ -413,7 +447,8 @@ export interface DeterministicToolOutcome {
 export async function runDeterministicToolIntent(
   content: string,
   now: Date = new Date(),
-  contextMessages: string[] = []
+  contextMessages: string[] = [],
+  deps: { fetchImpl?: typeof fetch } = {}
 ): Promise<DeterministicToolOutcome | null> {
   const intent = classifyDeterministicToolIntent(content, contextMessages);
   if (!intent) return null;
@@ -691,6 +726,44 @@ export async function runDeterministicToolIntent(
       if (inCol.length > 10) lines.push(`- …és még ${inCol.length - 10} kártya`);
     }
     return { intent, toolName: 'kanban_list', ok: true, text: lines.join('\n') };
+  }
+
+  if (intent === 'home_assistant_entities' || intent === 'home_assistant_entity') {
+    const res = await queryHomeAssistantStates(deps.fetchImpl);
+    if (!res.ok) {
+      return {
+        intent,
+        toolName: 'smart_home',
+        ok: false,
+        text: `Home Assistant entitások nem kérdezhetők le: ${res.error || 'ismeretlen hiba'} Entitást nem találok ki. Beállítás: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Home Assistant URL & Token" mezők, token csak a vaultba.`,
+      };
+    }
+    if (intent === 'home_assistant_entities') {
+      return {
+        intent,
+        toolName: 'smart_home',
+        ok: true,
+        text: formatHomeAssistantStates(res.states),
+      };
+    }
+    const entityId = (norm(content).match(/\b([a-z][a-z0-9_]*\.[a-z0-9_]+)\b/) || [])[1] || '';
+    const found = res.states.find((st) => st.entity_id.toLowerCase() === entityId);
+    if (!found) {
+      return {
+        intent,
+        toolName: 'smart_home',
+        ok: false,
+        text: `A(z) ${entityId} entitás nem található a Home Assistant ${res.totalCount} entitása között; állapotot nem találok ki hozzá. Kérd az entitáslistát a pontos entity_id-ért.`,
+      };
+    }
+    const friendly = String(found.attributes?.friendly_name || '').trim();
+    const unit = String(found.attributes?.unit_of_measurement || '').trim();
+    return {
+      intent,
+      toolName: 'smart_home',
+      ok: true,
+      text: `${found.entity_id}${friendly ? ` (${friendly})` : ''}: ${found.state}${unit ? ` ${unit}` : ''}`,
+    };
   }
 
   if (intent === 'integration_setup') {

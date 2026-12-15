@@ -3,6 +3,16 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.4.3] - 2026-12-15
+
+### Javítva
+- Home Assistant entitáslista és egyedi entitásállapot determinisztikus szándékkal: „Listázd a Home Assistant entitásokat típusonként, entity_id-val, be van állítva?" a valós `smart_home` `ha_states` eszközt hívja, nem beállítási útmutatót vagy állapotválaszt ad (a „típusonként" szóban lévő „ip" részsztring többé nem olvasható beállítási kérdésként); `sensor.… állapota?` típusú kérdésre az adott entitás valós állapota jön, nem létező entitásra őszinte jelzés (`server/agents/deterministicTools.ts`).
+- Home Assistant lekérdezés nem vág az első 40 entitásra: a teljes lista típusonként csoportosítva, a darabszámok a teljes halmazra vonatkoznak és kiadják az összesített számot; a részletes lista vágása esetén őszinte jelzés („első X a(z) N entitásból"), lámpa/kapcsoló hiánya csak a teljes listára állítva (`server/integrations/ecosystem.ts`).
+- `smart_home` `ha_states` és `ha_service` végrehajtások audit naplóba kerülnek (eszköz, mód, eredmény, entitás), token/titok nélkül; az „audit naplóval" állítás így igaz.
+
+### Hozzáadva
+- `release/v0.4.3` branch a GitHubon.
+
 ## [0.4.2] - 2026-12-15
 
 ### Javítva

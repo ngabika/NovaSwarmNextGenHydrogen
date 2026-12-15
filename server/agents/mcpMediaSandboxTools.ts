@@ -4,6 +4,7 @@ import {
 } from '../automation/workflowsAndProductivity';
 import {
   callHomeAssistantService,
+  formatHomeAssistantStates,
   publishMqttMessage,
   queryHomeAssistantStates,
 } from '../integrations/ecosystem';
@@ -164,7 +165,7 @@ export async function handleMcpMediaSandboxTool(
     if (mode === 'ha_states') {
       const res = await queryHomeAssistantStates();
       const obs = res.ok
-        ? res.states.map((s) => `${s.entity_id}: ${s.state}`).join('\n')
+        ? formatHomeAssistantStates(res.states)
         : res.error || 'Home Assistant nem elérhető';
       return {
         step: {
