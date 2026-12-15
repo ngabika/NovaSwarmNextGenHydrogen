@@ -267,3 +267,14 @@ test('Codeword recall: question echoes do not replace the stored value', async (
     assert.ok(!out?.text.includes('amit megjegyeztél?'), out?.text);
   });
 });
+
+test('Codeword recall: kódszó question does not return the kulcsszó value', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({ content: 'a kódszó KEKROKA-42', entity: 'Gábor jegyzete' });
+    addPersistentMemory({ content: 'kulcsszó: KEKROKA-99', entity: 'éjjeli teszt' });
+    addPersistentMemory({ content: 'éjjeli teszt kulcsszó KEKROKA-99', entity: 'user_web' });
+    const out = await runDeterministicToolIntent('Mi a kódszó, amit megjegyeztél?');
+    assert.ok(out?.text.includes('KEKROKA-42'), out?.text);
+    assert.ok(!out?.text.includes('KEKROKA-99'), out?.text);
+  });
+});

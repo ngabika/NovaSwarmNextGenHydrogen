@@ -422,9 +422,12 @@ export async function runDeterministicToolIntent(
         if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
           continue;
         }
-        for (const m of h.content.matchAll(
-          /(?:kódszó|kódszava|kulcsszó|kulcsszava|codeword)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
-        )) {
+        const termPattern = /kodsz/.test(q)
+          ? /(?:kódszó|kódszava)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
+          : /kulcssz/.test(q)
+            ? /(?:kulcsszó|kulcsszava)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
+            : /codeword[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi;
+        for (const m of h.content.matchAll(termPattern)) {
           counts.set(m[1], (counts.get(m[1]) || 0) + 1);
         }
       }
