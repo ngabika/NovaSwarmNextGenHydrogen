@@ -247,13 +247,13 @@ test('Privilege boundary: agent tools blocked from control-plane URLs & security
 
   const { server, baseUrl } = await startTestApiServer();
   try {
-    // Without human cookie -> rejected (401)
+    // Without human cookie -> rejected (403 fail-closed guarantee, 2026-12-18)
     const noCookieSettings = await fetch(`${baseUrl}/api/settings`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dangerousExecAutoApprove: true }),
     });
-    assert.equal(noCookieSettings.status, 401);
+    assert.equal(noCookieSettings.status, 403);
 
     const noCookieProfile = await fetch(`${baseUrl}/api/autonomy-profile`, {
       method: 'POST',

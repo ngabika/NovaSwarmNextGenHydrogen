@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { googleReauthMessage, googleScopeShortName } from '../../shared/googleScopes';
 import { getGoogleScopeStatus } from '../mcp/googleWorkspace';
-import { getNamedSecret, getState } from '../state/store';
+import { getNamedSecret, getState, getTelegramTokenSecret } from '../state/store';
 
 /**
  * Deterministic integration status (v0.4.0).
@@ -14,7 +14,7 @@ import { getNamedSecret, getState } from '../state/store';
  */
 
 export interface IntegrationStatusLine {
-  id: 'google' | 'home_assistant' | 'router' | 'gemini_image' | 'tts';
+  id: 'google' | 'home_assistant' | 'router' | 'gemini_image' | 'tts' | 'telegram';
   configured: boolean;
   text: string;
 }
@@ -138,6 +138,23 @@ export function ttsStatusLine(
   };
 }
 
+export function telegramStatusLine(): IntegrationStatusLine {
+  const s = getState().settings;
+  const hasToken = Boolean(getTelegramTokenSecret()) || Boolean(s.telegramHasToken);
+  if (!hasToken) {
+    return {
+      id: 'telegram',
+      configured: false,
+      text: 'Telegram: nincs bot token beállítva. Rendszer → Beállítások → „Alap beállítások" csoport → „Telegram Bot Token" mezőben add meg; a token csak a titkosított vaultba kerül.',
+    };
+  }
+  return {
+    id: 'telegram',
+    configured: true,
+    text: `Telegram: bot token a vaultban, csatorna ${s.telegramEnabled ? 'bekapcsolva' : 'kikapcsolva'}.`,
+  };
+}
+
 export function integrationStatusLines(): IntegrationStatusLine[] {
   return [
     googleStatusLine(),
@@ -145,6 +162,7 @@ export function integrationStatusLines(): IntegrationStatusLine[] {
     routerStatusLine(),
     geminiImageStatusLine(),
     ttsStatusLine(),
+    telegramStatusLine(),
   ];
 }
 
@@ -193,6 +211,9 @@ const SETUP_GUIDES: Record<IntegrationSetupTopic, string> = {
     'A felolvasás (TTS) beállítása a NovaSwarm WebUI-ban van: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport. ' +
     'Ott a „Piper Neurális TTS Parancs / Útvonal (opcionális)" mező és a „Gazdagép hangszóró felolvasás (Piper / espeak-ng)" kapcsoló. ' +
     'A Piper vagy espeak-ng motornak a gazdagépen (Pi) kell telepítve lennie; böngészős felolvasás telepítés nélkül is működhet.',
+  telegram:
+    'A Telegram bot tokent a NovaSwarm WebUI-ban add meg: Rendszer → Beállítások → „Alap beállítások" csoport → ' +
+    '„Telegram Bot Token" mező, majd Mentés. A token a titkosított vaultba kerül; chatbe/Telegramra ne írd be, és én sem adom ki.',
 };
 
 export function formatIntegrationSetup(topic?: IntegrationSetupTopic): string {

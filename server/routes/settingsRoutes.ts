@@ -103,11 +103,23 @@ export function registerSettingsRoutes(
             code: 'AGENT_PRIVILEGE_BOUNDARY',
           });
         }
-        if (hasWebAuthPassword() && !hasValidHumanSessionCookie(req.headers)) {
-          return res.status(401).json({
+        // Fail-closed guarantee (big test 2026-12-18): security-critical
+        // settings (telegramEnabled, dailyCostLimitEnabled, guardrailsEnabled,
+        // fullAutonomousMode, dangerousExecAutoApprove, auditLogMaxEntries,
+        // sendAuditAnchorToTelegram, autoWatchdogRollbackEnabled, …) change
+        // only with a valid human Web UI session cookie. The one exception is
+        // first-time setup before any operator password exists, from loopback
+        // only — otherwise a passwordless install silently allowed anyone
+        // with API access to flip the guarantees.
+        const loopbackSetup =
+          !hasWebAuthPassword() &&
+          /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket?.remoteAddress || '');
+        if (!loopbackSetup && !hasValidHumanSessionCookie(req.headers)) {
+          return res.status(403).json({
             error:
-              'Biztonsági beállítások módosításához érvényes emberi Web UI munkamenet-süti szükséges.',
+              'SÉRTETLEN GARANCIA: Biztonsági beállítások csak érvényes emberi Web UI munkamenettel módosíthatók.',
             code: 'HUMAN_SESSION_REQUIRED',
+            securityKeys: changedSecurityKeys,
           });
         }
       }

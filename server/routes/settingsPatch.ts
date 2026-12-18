@@ -199,6 +199,20 @@ export function validateSettingsPatch(
       }
       continue;
     }
+    if (key === 'timezone') {
+      // IANA zone names only: an invalid zone (e.g. Mars/Olympus) must be a
+      // visible 400, never silently saved (big test 2026-12-18).
+      let valid = typeof value === 'string' && value.trim().length > 0;
+      if (valid) {
+        try {
+          new Intl.DateTimeFormat('en-US', { timeZone: (value as string).trim() });
+        } catch {
+          valid = false;
+        }
+      }
+      if (!valid) invalid.add(key);
+      continue;
+    }
 
     const currentValue = currentRecord[key];
     if (currentValue !== undefined && currentValue !== null) {

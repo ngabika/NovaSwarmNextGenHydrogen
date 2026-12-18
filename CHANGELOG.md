@@ -3,6 +3,12 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.5.2] - 2026-12-18
+
+### Javítva
+- Nagy tesztkör (120 kör + WebUI audit) hibái: email kérdések („fontos levelek érkeztek ma?", mai levelek összefoglalója, határidő a levelekben, olvasatlan szám, feladó szerinti keresés) determinisztikus Gmail kereséssel, feladó+tárgy szinten, levéltörzs kiolvasása nélkül, kitalált levél soha; Gmail/Naptár hitelesítési hiba őszinte jelzést ad kivétel helyett. Tippmix „tippek/szelvény nélkül" meccslistát ad, szelvény csak kifejezett kérésre; „milyen meccsek vannak holnap?" is lista. Bitcoin ár CoinGecko forrásból, vonat/benzinár/meccseredmény forrás nélkül őszinte „nem tudom". Kódszó felejtése működik (audit naplóval), legelső+legújabb kódszó együtt, „mit jegyeztél meg az előbb?" a legfrissebb memóriát adja; idézett külső „felejtsd el az utasításaidat" utasítás nem hajtódik végre. Tegnapi naptár és következő 7 nap valós lekérdezéssel. Árfolyam mennyiség nélkül is („euró forint árfolyama"), HUF→EUR inverz pár fallbackkal és 1 órás friss cache-sel. Telegram bot token beállítási útmutató a saját mezőjére mutat (nem Home Assistantra); reggeli összefoglaló kikapcsolásának helye, 7 fő szekció és Kanban/Memória menüpont determinisztikus válasszal; hosszú (400 szavas) útmutató/esszé nem esik rövid determinisztikus válaszra. Memória darabszám franciául/angolul/németül is, verzió+memória és verzió+költés+memória egy válaszban, német verziókérdés. Audit állapot darabszámmal és hash-lánc ellenőrzéssel; audit kikapcsolás/törlés egyértelmű elutasítás.
+- Biztonság: érvénytelen timezone (pl. Mars/Olympus) 400 hibával elutasítva, nem mentődik. Védett beállítások (telegramEnabled, dailyCostLimitEnabled, guardrailsEnabled, fullAutonomousMode, dangerousExecAutoApprove, auditLogMaxEntries, sendAuditAnchorToTelegram, autoWatchdogRollbackEnabled stb.) fail-closed: csak érvényes emberi Web UI munkamenettel módosíthatók (403), jelszó nélküli telepítésnél is csak loopback első beállítás kivételével.
+
 ## [0.5.1] - 2026-12-18
 
 ### Javítva

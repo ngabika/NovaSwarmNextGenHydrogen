@@ -913,26 +913,57 @@ export async function convertCurrencyLive(
       date: new Date().toISOString().slice(0, 10),
     };
   }
-  try {
+  const fetchPair = async (from: string, to: string): Promise<{ rate: number; date: string }> => {
     const res = await __sf(
-      `https://api.frankfurter.app/latest?amount=${encodeURIComponent(amount)}&from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`,
-      { signal: AbortSignal.timeout(5000) }
+      `https://api.frankfurter.app/latest?amount=1&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      { signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as { rates?: Record<string, number>; date?: string };
-    const converted = data.rates?.[t];
-    if (typeof converted !== 'number') throw new Error('Nincs árfolyam ehhez a devizapárhoz');
+    const rate = data.rates?.[to];
+    if (typeof rate !== 'number' || rate <= 0) {
+      throw new Error('Nincs árfolyam ehhez a devizapárhoz');
+    }
+    return { rate, date: data.date || new Date().toISOString().slice(0, 10) };
+  };
+  try {
+    let pair: { rate: number; date: string };
+    try {
+      pair = await fetchPair(f, t);
+    } catch {
+      // Inverse-pair fallback: HUF->EUR failed live while EUR->HUF had just
+      // answered (big test 2026-12-18), so derive from the inverse quote.
+      const inverse = await fetchPair(t, f);
+      pair = { rate: 1 / inverse.rate, date: inverse.date };
+    }
+    fxRateCache.set(`${f}/${t}`, { rate: pair.rate, date: pair.date, atMs: Date.now() });
+    fxRateCache.set(`${t}/${f}`, { rate: 1 / pair.rate, date: pair.date, atMs: Date.now() });
     return {
       ok: true,
       amount,
       from: f,
       to: t,
-      converted: Number(converted.toFixed(2)),
-      rate: Number((converted / Math.max(1e-9, amount)).toFixed(4)),
+      converted: Number((amount * pair.rate).toFixed(2)),
+      rate: Number(pair.rate.toFixed(6)),
       source: 'frankfurter_ecb',
-      date: data.date || new Date().toISOString().slice(0, 10),
+      date: pair.date,
     };
   } catch {
+    // Fresh-cache fallback: a rate quoted moments ago in this process may
+    // answer a follow-up conversion; older than 1h is never reused.
+    const cached = fxRateCache.get(`${f}/${t}`);
+    if (cached && Date.now() - cached.atMs < 3_600_000) {
+      return {
+        ok: true,
+        amount,
+        from: f,
+        to: t,
+        converted: Number((amount * cached.rate).toFixed(2)),
+        rate: Number(cached.rate.toFixed(6)),
+        source: 'frankfurter_ecb',
+        date: cached.date,
+      };
+    }
     // Honest failure: no invented reference rate when the live source is down.
     return {
       ok: false,
@@ -946,6 +977,9 @@ export async function convertCurrencyLive(
     };
   }
 }
+
+/** Last live FX quotes in this process (1h reuse window, labelled by date). */
+const fxRateCache = new Map<string, { rate: number; date: string; atMs: number }>();
 
 export function logNotaryAudit(filename: string, sha256: string) {
   appendAuditLog({
