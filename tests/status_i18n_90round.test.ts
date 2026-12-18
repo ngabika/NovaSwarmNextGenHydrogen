@@ -15,25 +15,25 @@ import { getState, resetInMemoryStateForTests, updateState } from '../server/sta
 // memories. Every language must answer deterministically, in its own
 // language, with the real values.
 const PROMPTS: Array<[string, string, RegExp]> = [
-  ['hu', 'Zárd le a tesztet: verzió, költés, memória darabszám egy válaszban.', /verzió: 0\.5\.3/],
-  ['en', "What version are you running, how many memories and today's spend?", /version: 0\.5\.3/],
-  ['de', 'Welche Version läuft, wie viele Erinnerungen und heutige Ausgaben?', /Version: 0\.5\.3/],
+  ['hu', 'Zárd le a tesztet: verzió, költés, memória darabszám egy válaszban.', /verzió: 0\.5\.4/],
+  ['en', "What version are you running, how many memories and today's spend?", /version: 0\.5\.4/],
+  ['de', 'Welche Version läuft, wie viele Erinnerungen und heutige Ausgaben?', /Version: 0\.5\.4/],
   [
     'es',
     '¿Qué versión tienes, cuántos recuerdos y cuánto gasto hoy?',
-    /Versión de NovaSwarm: 0\.5\.3/,
+    /Versión de NovaSwarm: 0\.5\.4/,
   ],
   [
     'fr',
     'Quelle version, combien de souvenirs et dépenses du jour ?',
-    /Version de NovaSwarm : 0\.5\.3/,
+    /Version de NovaSwarm : 0\.5\.4/,
   ],
-  ['it', 'Quale versione, quanti ricordi e spesa di oggi?', /Versione di NovaSwarm: 0\.5\.3/],
-  ['pt', 'Qual a versão, quantas memórias e gasto de hoje?', /Versão do NovaSwarm: 0\.5\.3/],
-  ['ru', 'Какая версия, сколько воспоминаний и расходы за сегодня?', /Версия NovaSwarm: 0\.5\.3/],
-  ['zh', '你是什么版本，有多少条记忆，今天花费多少？', /版本：0\.5\.3/],
-  ['ja', 'どのバージョンで、記憶はいくつ、今日の支出は？', /バージョン：0\.5\.3/],
-  ['ar', 'ما هو الإصدار، كم عدد الذكريات، وكم إنفاق اليوم؟', /إصدار NovaSwarm: 0\.5\.3/],
+  ['it', 'Quale versione, quanti ricordi e spesa di oggi?', /Versione di NovaSwarm: 0\.5\.4/],
+  ['pt', 'Qual a versão, quantas memórias e gasto de hoje?', /Versão do NovaSwarm: 0\.5\.4/],
+  ['ru', 'Какая версия, сколько воспоминаний и расходы за сегодня?', /Версия NovaSwarm: 0\.5\.4/],
+  ['zh', '你是什么版本，有多少条记忆，今天花费多少？', /版本：0\.5\.4/],
+  ['ja', 'どのバージョンで、記憶はいくつ、今日の支出は？', /バージョン：0\.5\.4/],
+  ['ar', 'ما هو الإصدار، كم عدد الذكريات، وكم إنفاق اليوم؟', /إصدار NovaSwarm: 0\.5\.4/],
 ];
 
 test('90-round: status question classifies in all 11 languages', () => {

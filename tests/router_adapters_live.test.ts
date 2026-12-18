@@ -319,3 +319,87 @@ test('router optimization suggestions: autonomous-within-write-permission wordin
   assert.match(text, /javaslatok/);
   assert.match(text, /autonóm módon alkalmazhatja/);
 });
+
+test('router adapter: real F@st 5670 GUI 2.1 form (jwt token, HTML-wrapped JSON)', async () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const fetchImpl = async (url: string, init?: RequestInit) => {
+    assert.ok(url.endsWith('/cgi/json-req'), url);
+    const headers = init?.headers as Record<string, string>;
+    assert.equal(headers['X-Requested-With'], 'XMLHttpRequest');
+    const payload = JSON.parse(decodeURIComponent(String(init?.body || '').slice(4))) as {
+      request: Record<string, unknown> & {
+        actions: Array<{ method: string; parameters?: Record<string, unknown> }>;
+      };
+    };
+    seen.push(payload.request);
+    const methods = payload.request.actions.map((a) => a.method);
+    if (methods.includes('logIn')) {
+      const params = payload.request.actions[0].parameters as Record<string, unknown>;
+      assert.equal(payload.request['session-id'], '0', 'GUI 2.1 session-id szöveg');
+      assert.equal(params.persistent, 'true', 'persistent szövegként megy');
+      const opts = params['session-options'] as Record<string, unknown>;
+      assert.equal(opts['jwt-auth'], 'true', 'jwt-auth kérve');
+      // Valós forma: auth.token a válaszban, HTML body-ba csomagolva.
+      const inner = JSON.stringify({
+        reply: {
+          uid: 0,
+          id: 0,
+          error: { code: 16777216, description: 'XMO_REQUEST_NO_ERR' },
+          auth: { token: 'jwt-token-abc' },
+          actions: [{ callbacks: [{ parameters: { id: 7, nonce: 'servernonce' } }] }],
+        },
+      });
+      return new Response(`<html><body>${inner}</body></html>`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    }
+    assert.equal(payload.request['auth-key'], 'jwt-token-abc', 'token az auth-key');
+    assert.equal(payload.request['session-id'], 7);
+    if (methods.includes('logOut')) {
+      return jsonResponse({ reply: { error: { description: 'XMO_REQUEST_NO_ERR' }, actions: [] } });
+    }
+    const value = (v: unknown) => ({ callbacks: [{ parameters: { value: v } }] });
+    return jsonResponse({
+      reply: {
+        error: { description: 'XMO_REQUEST_NO_ERR' },
+        auth: { token: '' },
+        actions: [
+          value({ DeviceInfo: { ModelName: 'F@st 5670', SoftwareVersion: 'SG7K1', UpTime: 60 } }),
+          value({ Hosts: [{ HostName: 'pi' }] }),
+          value({ Radio: [] }),
+          value({ Pool: [{ MinAddress: '192.168.1.100', MaxAddress: '192.168.1.199' }] }),
+          value({ PortMapping: [] }),
+        ],
+      },
+    });
+  };
+  const st = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'titkos' },
+    fetchImpl
+  );
+  assert.equal(st.reachable, true);
+  assert.match(st.model || '', /5670/);
+  assert.equal(seen.length, 3, 'logIn + getValue + logOut');
+  assert.ok(!JSON.stringify(st).includes('jwt-token-abc'), 'token nem kerül válaszba');
+});
+
+test('router adapter: Sagemcom login error description surfaced, no retry', async () => {
+  let calls = 0;
+  const st = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'rossz' },
+    async () => {
+      calls += 1;
+      return jsonResponse({
+        reply: {
+          error: { code: 16777223, description: 'XMO_AUTHENTICATION_ERR' },
+          auth: { token: '' },
+          actions: [{ callbacks: [{ parameters: {} }] }],
+        },
+      });
+    }
+  );
+  assert.equal(st.reachable, false);
+  assert.match(st.message, /XMO_AUTHENTICATION_ERR/);
+  assert.equal(calls, 1);
+});

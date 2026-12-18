@@ -3,6 +3,11 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.5.4] - 2026-12-18
+
+### Javítva
+- Telekom Sagemcom router-adapter a valós F@st 5670 GUI 2.1 folyamathoz igazítva (csak olvasó felderítés a Pi-ről: `/` és `/cgi/json-req` GET 307 → `/2.1/gui/login/`, profil `magyar_f5670`, GUI 1.111.11; POST `/cgi/json-req` JSON-t ad): `persistent: "true"` szövegként, `session-options` pontosan a GUI szerint `jwt-auth: "true"`-val, kezdeti `session-id: "0"`, a válasz `reply.auth.token` értékének használata auth-key-ként a következő kéréseknél, HTML `<body>`-ba csomagolt JSON kibontása (a GUI maga is így teszi), böngészős fejlécek (X-Requested-With, Referer, Accept), bejelentkezési hiba XMO leírásának megjelenítése. Korábban a helyes válasz is „nem JSON / bejelentkezés sikertelen" hibának látszott. Egyetlen bejelentkezési kísérlet továbbra is, zárolás ellen; routerbeállítás nem módosul olvasáskor.
+
 ## [0.5.3] - 2026-12-18
 
 ### Hozzáadva

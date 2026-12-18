@@ -327,9 +327,33 @@ function sha512Hex(value: string): string {
 
 interface SagemcomReply {
   reply?: {
-    error?: { description?: string };
+    error?: { code?: number; description?: string };
+    auth?: { token?: string };
     actions?: Array<{ callbacks?: Array<{ parameters?: Record<string, unknown> }> }>;
   };
+}
+
+/**
+ * A valós F@st 5670 (GUI 2.1, magyar_f5670 profil, gui-api.js) válasza
+ * néha HTML/XML `<body>`-ba csomagolt JSON; a GUI maga is így bontja ki
+ * (`$(y).find("body").text()` → JSON.parse). Ugyanezt tesszük, entitás-
+ * feloldással, különben a helyes válasz is „nem JSON" hibának látszik.
+ */
+export function parseSagemcomReplyText(text: string): SagemcomReply {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed) as SagemcomReply;
+  } catch {
+    const body = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1];
+    const candidate = (body ?? trimmed)
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .trim();
+    return JSON.parse(candidate) as SagemcomReply;
+  }
 }
 
 export function sagemcomActionValue(reply: SagemcomReply, index: number): unknown {
@@ -401,15 +425,21 @@ export async function openSagemcomSession(
     throw new Error(notConfigured(cfg.kind, 'a felhasználónév/jelszó').message);
   const username = cfg.username;
   const passwordHash = sha512Hex(cfg.password);
-  let sessionId = 0;
+  // A valós GUI 2.1 (F@st 5670, gui-api.js) pontos folyamata: session-id
+  // kezdetben "0" szöveg, a logIn session-options "jwt-auth":"true"-t kér,
+  // a válasz reply.auth.token értékét pedig a következő kéréseknél
+  // auth-key-ként küldi vissza (nem a hash-alapú kulcsot).
+  let sessionId: string | number = '0';
   let serverNonce = '';
+  let authToken = '';
   let requestId = -1;
 
   const send = async (actions: unknown[], priority: boolean): Promise<SagemcomReply> => {
     requestId += 1;
-    const cnonce = randomInt(0, 500000);
+    const cnonce = randomInt(0, 4294967295);
     const credentialHash = sha512Hex(`${username}:${serverNonce}:${passwordHash}`);
-    const authKey = sha512Hex(`${credentialHash}:${requestId}:${cnonce}:JSON:${SAGEMCOM_ENDPOINT}`);
+    const authKey =
+      authToken || sha512Hex(`${credentialHash}:${requestId}:${cnonce}:JSON:${SAGEMCOM_ENDPOINT}`);
     const payload = {
       request: {
         id: requestId,
@@ -422,7 +452,12 @@ export async function openSagemcomSession(
     };
     const res = await fetchImpl(`${v.base}${SAGEMCOM_ENDPOINT}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        Accept: 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        Referer: `${v.base}/2.1/gui/login/`,
+      },
       body: `req=${encodeURIComponent(JSON.stringify(payload))}`,
     });
     if (res.status === 404) {
@@ -432,13 +467,18 @@ export async function openSagemcomSession(
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
+    let reply: SagemcomReply;
     try {
-      return JSON.parse(text) as SagemcomReply;
+      reply = parseSagemcomReplyText(text);
     } catch {
+      const contentType = res.headers.get('content-type') || 'ismeretlen';
       throw new Error(
-        'A router válasza nem JSON (bejelentkező oldal lehet): nem támogatott modell/firmware vagy rossz LAN-cím.'
+        `A router válasza nem JSON (HTTP ${res.status}, ${contentType}; bejelentkező oldal lehet): nem támogatott modell/firmware vagy rossz LAN-cím.`
       );
     }
+    const token = reply.reply?.auth?.token;
+    if (typeof token === 'string' && token) authToken = token;
+    return reply;
   };
 
   const login = await send(
@@ -448,10 +488,10 @@ export async function openSagemcomSession(
         method: 'logIn',
         parameters: {
           user: username,
-          persistent: true,
+          // A GUI 2.1 szövegként küldi ("true"), nem boolean-ként.
+          persistent: 'true',
           'session-options': {
             nss: [{ name: 'gtw', uri: 'http://sagemcom.com/gateway-data' }],
-            language: 'ident',
             'context-flags': { 'get-content-name': true, 'local-time': true },
             'capability-depth': 2,
             'capability-flags': {
@@ -461,8 +501,7 @@ export async function openSagemcomSession(
               description: false,
             },
             'time-format': 'ISO_8601',
-            'write-only-string': '_XMO_WRITE_ONLY_',
-            'undefined-write-only-string': '_XMO_UNDEFINED_WRITE_ONLY_',
+            'jwt-auth': 'true',
           },
         },
       },
@@ -472,9 +511,16 @@ export async function openSagemcomSession(
   const loginParams = login.reply?.actions?.[0]?.callbacks?.[0]?.parameters;
   const newSessionId = loginParams?.id;
   const newNonce = loginParams?.nonce;
-  if (typeof newSessionId !== 'number' || typeof newNonce !== 'string' || !newNonce) {
+  if (
+    (typeof newSessionId !== 'number' && typeof newSessionId !== 'string') ||
+    !newSessionId ||
+    newSessionId === '0' ||
+    typeof newNonce !== 'string' ||
+    !newNonce
+  ) {
+    const desc = login.reply?.error?.description;
     throw new Error(
-      'Sagemcom bejelentkezés sikertelen: ellenőrizd a felhasználónevet/jelszót a vaultban (Telekomnál jellemzően admin). Ismételt sikertelen próbálkozás zárolhat, ezért nem próbálkozom újra automatikusan.'
+      `Sagemcom bejelentkezés sikertelen${desc ? ` (${desc})` : ''}: ellenőrizd a felhasználónevet/jelszót a vaultban (Telekomnál jellemzően admin). Ismételt sikertelen próbálkozás zárolhat, ezért nem próbálkozom újra automatikusan.`
     );
   }
   sessionId = newSessionId;
