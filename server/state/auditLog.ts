@@ -37,7 +37,24 @@ export interface ParsedAuditJsonlLine {
 export function readLastJsonlHash(jsonlPath: string): string {
   if (!fs.existsSync(jsonlPath)) return 'GENESIS';
   try {
-    const raw = fs.readFileSync(jsonlPath, 'utf8').trim();
+    // Tail read only: the audit chain grows append-only, and reading the
+    // whole file on every append made emergency-stop audit writes slow.
+    const fd = fs.openSync(jsonlPath, 'r');
+    let raw = '';
+    try {
+      const size = fs.fstatSync(fd).size;
+      const tailBytes = Math.min(size, 256 * 1024);
+      const buf = Buffer.alloc(tailBytes);
+      fs.readSync(fd, buf, 0, tailBytes, size - tailBytes);
+      raw = buf.toString('utf8');
+      if (size > tailBytes) {
+        const firstNewline = raw.indexOf('\n');
+        raw = firstNewline >= 0 ? raw.slice(firstNewline + 1) : '';
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    raw = raw.trim();
     if (!raw) return 'GENESIS';
     const lines = raw.split('\n').filter((l) => l.trim().length > 0);
     for (let i = lines.length - 1; i >= 0; i--) {
@@ -262,7 +279,13 @@ export function appendAuditLog(
   ) {
     appendAuditJsonlEntry(full);
   }
-  syncAuditEntryToWal(full);
+  if (
+    !preserveInMemoryTestMode ||
+    process.env.NOVASWARM_DATA_DIR ||
+    process.env.NOVASWARM_AUDIT_JSONL_PATH
+  ) {
+    syncAuditEntryToWal(full);
+  }
   novaBus.emitEvent('audit:appended', { id: full.id, type: full.type, message: full.message });
   return full;
 }

@@ -140,6 +140,7 @@ import type {
   ProviderOutageEvent,
   SavedWebPageRecord,
   ScopedApiTokenRecord,
+  ReliabilityRun,
   SelfTestRunReport,
   TaskDurationEstimateRecord,
   UncertaintyCheckRecord,
@@ -473,6 +474,7 @@ export interface NovaSwarmState {
   knownLoginDevices?: KnownLoginDevice[];
   attackSimulations?: AttackSimulationRun[];
   lastBackupRestoreTest?: BackupRestoreTestResult | null;
+  reliabilityRun?: ReliabilityRun | null;
   piHealthSnapshots?: PiHealthHistoryPoint[];
   savedWebPages?: SavedWebPageRecord[];
   dailyWeeklyNoteSummaries?: DailyWeeklyNoteSummary[];

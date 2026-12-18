@@ -3,6 +3,21 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.5.1] - 2026-12-18
+
+### Javítva
+- Intenzív élő teszt (44 kör, Pi 0.4.3) hibái: legújabb kódszó nyer a régivel szemben és a „csak erősítsd meg" utasítás nem kerül memóriába; verzió+költés és szolgáltató+keret együtt válaszol; angol verziókérdés; holnapi naptár nem a mait adja; memória darabszám és emlékeztető-lista determinisztikus; „mai Tippmix meccsek" valós meccslistát ad tippek nélkül, forrással; audit napló magyarázata nem listáz bejegyzéseket.
+- Vészleállítás azonnalisága: a folyamatok megölése megelőzi az állapotmentést, a Telegram értesítés (vault-redakció, scrypt) nem késlelteti a /stop választ (4,27 mp → 0,008 mp helyi mérés), a megállított folyamatok száma helyes, audit JSONL utolsó hash tail-olvasással, redakciós vault-értékek cache-elve fájlbélyeg alapján.
+
+## [0.5.0] - 2026-12-16
+
+### Hozzáadva
+- Megbízhatósági mérés (`server/infra/reliability.ts`): 7 napos futás indulása és óránkénti mintavétel (verzió, költés/keret, memória/Kanban darabszám, audit bejegyzések, 24 órás hibaszám), napi auditált önellenőrző jelentés, ütemezett helyi backup a `backupSchedule` szerint (daily/weekly/monthly), determinisztikus „backup állapota / megbízhatóság állapota” válasz valós állapotból, titkosított külső backup hiányának őszinte jelzésével. Költségkeret-szintek: 80% figyelmeztetés, 100% soft stop.
+- `release/v0.5.0` branch a GitHubon.
+
+### Javítva
+- Home Assistant `ha_service` nem küld üres `entity_id`-t (ez okozta a HTTP 400 hibát entitás nélküli service-nél, pl. `hassio.backup_full`), hosszú műveletek (`hassio.backup_full`, `hassio.backup_partial`, `homeassistant.restart`, `hassio.host_reboot`) 600 mp timeoutot kapnak 5 mp helyett, a nem létező `backup.create` service hívása helyett pontos hibajelzés a valódi service-nevekkel; `smart_home` eszköz `data` mezőt is átad. A Home Assistant kód külön modulba került (`server/integrations/homeAssistant.ts`), az `ecosystem.ts` 1000 sor alatt marad.
+
 ## [0.4.3] - 2026-12-15
 
 ### Javítva

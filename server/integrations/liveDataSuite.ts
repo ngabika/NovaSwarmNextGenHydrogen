@@ -482,3 +482,23 @@ export function formatTippmixTicket(
   );
   return lines.join('\n');
 }
+
+/** Valós meccslista tippek nélkül, forrásjelöléssel. */
+export function formatUpcomingMatches(
+  matches: UpcomingMatch[],
+  opts: { partialError?: string; limit?: number } = {}
+): string {
+  if (matches.length === 0) {
+    return 'Meccslista: nincs valós jövőbeli meccs a forrásban; párosítást nem találok ki.';
+  }
+  const selected = matches.slice(0, opts.limit ?? 20);
+  const lines = [
+    `Közelgő meccsek (forrás: ESPN scoreboard, ${selected.length} esemény, tippek nélkül):`,
+  ];
+  for (const m of selected) {
+    const when = m.startsAt.slice(0, 16).replace('T', ' ');
+    lines.push(`- ${m.sport} – ${m.league}: ${m.homeTeam} – ${m.awayTeam} (${when} UTC)`);
+  }
+  if (opts.partialError) lines.push(opts.partialError);
+  return lines.join('\n');
+}

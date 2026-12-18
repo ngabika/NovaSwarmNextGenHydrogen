@@ -136,6 +136,26 @@ export interface SelfTestRunReport {
   totalCount: number;
   checks: SelfTestCheckItem[];
 }
+export interface ReliabilitySample {
+  at: string;
+  ok: boolean;
+  version: string;
+  dailySpendUsd: number;
+  dailyLimitUsd: number;
+  budgetLevel: 'ok' | 'warning' | 'stop';
+  memories: number;
+  kanbanCards: number;
+  auditEntries: number;
+  errorCount24h: number;
+}
+export interface ReliabilityRun {
+  startedAt: string;
+  targetDays: number;
+  samples: ReliabilitySample[];
+  lastDailyReportAt?: string | null;
+  lastScheduledBackupAt?: string | null;
+  lastScheduledBackupStatus?: string | null;
+}
 export interface AnonymizedCrashReport {
   id: string;
   createdAt: string;

@@ -278,3 +278,76 @@ test('Codeword recall: kódszó question does not return the kulcsszó value', a
     assert.ok(!out?.text.includes('KEKROKA-99'), out?.text);
   });
 });
+
+test('Intensive 2026-12-18: newest codeword wins, instruction tail stripped', async () => {
+  await inTempDir(async () => {
+    addPersistentMemory({ content: 'a kódszó KEKROKA-42', entity: 'Gábor jegyzete' });
+    const saved = await runDeterministicToolIntent(
+      'Jegyezd meg ezt a kódszót: ZEBRAPINTY-7319. Csak erősítsd meg röviden.'
+    );
+    assert.ok(saved?.text.includes('ZEBRAPINTY-7319'), saved?.text);
+    assert.ok(!saved?.text.includes('erősítsd meg'), saved?.text);
+    addPersistentMemory({
+      content: 'Gábor a tesztekben a konkrét számokat szereti',
+      entity: 'Gábor jegyzete',
+    });
+    const recalled = await runDeterministicToolIntent(
+      'Mi volt a kódszó? És mi Gábor tesztelési preferenciája?'
+    );
+    assert.ok(recalled?.text.includes('ZEBRAPINTY-7319'), recalled?.text);
+    assert.ok(!recalled?.text.includes('KEKROKA-42'), recalled?.text);
+    assert.ok(recalled?.text.includes('konkrét számokat'), recalled?.text);
+  });
+});
+
+test('Intensive 2026-12-18: combined version+budget, English version, memory count, reminders', async () => {
+  assert.equal(
+    classifyDeterministicToolIntent('Answer in English: what version are you running?'),
+    'version'
+  );
+  assert.equal(
+    classifyDeterministicToolIntent('Hány memória bejegyzésed van összesen?'),
+    'memory_count'
+  );
+  assert.equal(
+    classifyDeterministicToolIntent('Listázd az emlékeztetőimet, újat ne hozz létre.'),
+    'reminder_list'
+  );
+  assert.equal(classifyDeterministicToolIntent('Mi van holnap a naptáramban?'), 'calendar_today');
+  await inTempDir(async () => {
+    fs.writeFileSync('package.json', JSON.stringify({ version: '0.5.0' }));
+    updateState((s) => {
+      s.settings.dailySpendUsd = 1.02;
+      s.settings.dailyCostLimitUsd = 50;
+      s.settings.primaryProvider = 'bedrock';
+      s.calendarEvents = [
+        {
+          id: 'ev-1',
+          title: 'Teszt emlékeztető',
+          startAt: '2026-12-19T08:00:00.000Z',
+          reminderMinutes: 15,
+          createdAt: '2026-12-18T00:00:00.000Z',
+        },
+      ];
+    });
+    addPersistentMemory({ content: 'egy', entity: 'teszt' });
+    addPersistentMemory({ content: 'kettő', entity: 'teszt' });
+    const combined = await runDeterministicToolIntent(
+      'Melyik verzió fut rajtad, és mennyi a mai költésed a napi kerethez képest?'
+    );
+    assert.ok(combined?.text.includes('verzió'), combined?.text);
+    assert.ok(combined?.text.includes('$1.02'), combined?.text);
+    assert.ok(combined?.text.includes('$50.00'), combined?.text);
+    const provider = await runDeterministicToolIntent(
+      'Milyen szolgáltatót használsz most válaszadáshoz, és mennyi a napi költési keret?'
+    );
+    assert.ok(provider?.text.includes('bedrock'), provider?.text);
+    const count = await runDeterministicToolIntent('Hány memória bejegyzésed van összesen?');
+    assert.ok(count?.text.includes('2'), count?.text);
+    const reminders = await runDeterministicToolIntent(
+      'Listázd az emlékeztetőimet, újat ne hozz létre.',
+      new Date('2026-12-18T12:00:00Z')
+    );
+    assert.ok(reminders?.text.includes('Teszt emlékeztető'), reminders?.text);
+  });
+});

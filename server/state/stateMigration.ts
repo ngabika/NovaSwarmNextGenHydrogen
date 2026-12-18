@@ -508,6 +508,7 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     knownLoginDevices: Array.isArray(source.knownLoginDevices) ? source.knownLoginDevices : [],
     attackSimulations: Array.isArray(source.attackSimulations) ? source.attackSimulations : [],
     lastBackupRestoreTest: source.lastBackupRestoreTest ?? null,
+    reliabilityRun: source.reliabilityRun ?? null,
     piHealthSnapshots: Array.isArray(source.piHealthSnapshots) ? source.piHealthSnapshots : [],
     savedWebPages: Array.isArray(source.savedWebPages) ? source.savedWebPages : [],
     dailyWeeklyNoteSummaries: Array.isArray(source.dailyWeeklyNoteSummaries)

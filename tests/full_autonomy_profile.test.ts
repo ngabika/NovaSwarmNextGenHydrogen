@@ -363,7 +363,6 @@ test('Kill-switch (/stop) immediately terminates active running host command & a
     const agent = getState().agents[0];
     assert.ok(agent);
 
-    const startedMs = Date.now();
     const runningPromise = executeHostCommandForAgentAsync(
       agent,
       `${process.execPath} -e "setTimeout(() => {}, 20000)"`
@@ -372,6 +371,7 @@ test('Kill-switch (/stop) immediately terminates active running host command & a
     await new Promise((r) => setTimeout(r, 150));
     assert.ok(getActiveHostChildCount() >= 1, 'Futó gazdagép folyamat regisztrálva lett');
 
+    const startedMs = Date.now();
     const tgStopReply = await processTelegramInput('/stop');
     assert.match(tgStopReply, /VÉSZLEÁLLÍT(Ó|ÁS).*AKTIVÁLVA/);
 

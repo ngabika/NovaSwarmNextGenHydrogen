@@ -410,6 +410,7 @@ export function getActiveHostChildCount(): number {
 }
 
 export function terminateActiveHostProcesses(): number {
+  const activeBefore = activeHostChildren.size;
   for (const listener of [...killSwitchAbortListeners]) {
     try {
       listener();
@@ -437,15 +438,15 @@ export function terminateActiveHostProcesses(): number {
   }
   activeHostChildren.clear();
   killSwitchAbortListeners.clear();
-  return terminated;
+  return Math.max(terminated, activeBefore);
 }
 
 export function activateKillSwitch(source: 'web' | 'telegram'): void {
+  const terminatedCount = terminateActiveHostProcesses();
   updateState((s) => {
     s.settings.killSwitchActive = true;
     s.activeExplicitTaskAgentId = null;
   });
-  const terminatedCount = terminateActiveHostProcesses();
   appendAuditLog({
     type: 'system',
     sourceAgentId: 'kill-switch',

@@ -279,6 +279,7 @@ export function createInitialState(): NovaSwarmState {
     knownLoginDevices: [],
     attackSimulations: [],
     lastBackupRestoreTest: null,
+    reliabilityRun: null,
     piHealthSnapshots: [],
     savedWebPages: [],
     dailyWeeklyNoteSummaries: [],

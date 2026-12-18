@@ -15,6 +15,7 @@ import { runDreamingCycle } from './server/dreaming/engine';
 import { createOpenAiProxyRouter } from './server/gateway/openaiProxy';
 import { dispatchWebPushNotification } from './server/channels/webPush';
 import { runExternalEncryptedBackup } from './server/infra/externalBackup';
+import { runReliabilityTick } from './server/infra/reliability';
 import { detectHabitPatternsAndProposeAutomations } from './server/network/deviceDiscoveryAndAdapters';
 import { resolveSharedPortalResource } from './server/power/lifeAndFinanceStudio';
 import {
@@ -473,6 +474,13 @@ export class ErrorOverlay extends HTMLElement {}
     // non-fatal
   }
   try {
+    // v0.5.0: start/continue the 7-day reliability measurement, run the
+    // scheduled local backup when due, emit the daily self-check report.
+    runReliabilityTick();
+  } catch {
+    // non-fatal
+  }
+  try {
     applyHardwareAdaptiveOptimization(false);
   } catch {
     // non-fatal on constrained containers
@@ -818,6 +826,14 @@ export class ErrorOverlay extends HTMLElement {}
     }
     try {
       runSqliteMaintenance();
+    } catch {
+      // non-fatal
+    }
+    try {
+      const reliability = runReliabilityTick();
+      if (reliability.sampled || reliability.backupCreated || reliability.dailyReport) {
+        broadcastEvent('state:updated');
+      }
     } catch {
       // non-fatal
     }

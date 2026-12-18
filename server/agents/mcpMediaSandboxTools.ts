@@ -182,7 +182,11 @@ export async function handleMcpMediaSandboxTool(
       const res = await callHomeAssistantService(
         String(args.domain || 'light'),
         String(args.service || 'toggle'),
-        String(args.entityId || '')
+        String(args.entityId || ''),
+        fetch,
+        args.data && typeof args.data === 'object' && !Array.isArray(args.data)
+          ? (args.data as Record<string, unknown>)
+          : undefined
       );
       return {
         step: {

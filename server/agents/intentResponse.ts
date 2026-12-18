@@ -39,7 +39,11 @@ export function classifyIntent(content: string): UserIntent {
   // Sample vs status: "minta/sablon/példa" always wins over status wording.
   if (/\b(minta|mintat|sablon|pelda|example|sample|template)\b/.test(q)) return 'sample';
 
-  if (/\b(audit|auditlog|audit log|naplo)\b/.test(q) && /(audit|naplo)/.test(q)) {
+  if (
+    /\b(audit|auditlog|audit log|naplo)\b/.test(q) &&
+    /(audit|naplo)/.test(q) &&
+    !/(mi az|magyarazd|magyarazat|mit jelent|mire jo|miert jo|what is|explain)/.test(q)
+  ) {
     if (/audit/.test(q)) return 'audit_log';
   }
   if (/(automatizmus|automatizalas|utemezes|utemezett|automations?)/.test(q)) {

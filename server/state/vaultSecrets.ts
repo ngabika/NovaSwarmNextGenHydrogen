@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import {
   decryptSecret,
   encryptSecret,
+  getSecretsPath,
   loadSecretVault,
   normalizePasswordInput,
   saveSecretVault,
@@ -282,7 +284,21 @@ export function deleteScopedApiTokenHash(tokenId: string): void {
   saveSecretVault(vault);
 }
 
+let redactionCache: { key: string; values: string[] } | null = null;
+
 export function listActiveVaultSecretValuesForRedaction(): string[] {
+  // decryptSecret runs scrypt per entry; redaction is called on hot paths
+  // (including emergency-stop notifications), so cache by vault file stamp.
+  let cacheKey = '';
+  try {
+    const st = fs.statSync(getSecretsPath());
+    cacheKey = `${getSecretsPath()}|${st.mtimeMs}|${st.size}`;
+  } catch {
+    cacheKey = `${getSecretsPath()}|missing`;
+  }
+  if (redactionCache && redactionCache.key === cacheKey) {
+    return [...redactionCache.values];
+  }
   const values: string[] = [];
   const vault = loadSecretVault();
   const addVal = (raw?: string) => {
@@ -304,5 +320,6 @@ export function listActiveVaultSecretValuesForRedaction(): string[] {
       // ignore corrupted entry
     }
   }
+  redactionCache = { key: cacheKey, values: [...values] };
   return values;
 }

@@ -193,6 +193,9 @@ export async function activateEmergencyLockdown(
   lockfilePath: string | null;
 }> {
   const now = new Date().toISOString();
+  // Kill first: state persistence can be slow with a large local database,
+  // and an emergency stop must not wait for it.
+  const terminatedProcesses = terminateActiveHostProcesses();
   updateState((s) => {
     s.settings.lockdownActive = true;
     s.settings.killSwitchActive = true;
@@ -201,8 +204,6 @@ export async function activateEmergencyLockdown(
     s.settings.lockdownActivatedAt = now;
     s.activeExplicitTaskAgentId = null;
   });
-
-  const terminatedProcesses = terminateActiveHostProcesses();
 
   let lockfilePath: string | null = null;
   const payload = JSON.stringify({
@@ -231,10 +232,14 @@ export async function activateEmergencyLockdown(
     verifiedExecution: true,
   });
 
-  await notifyExceptionToTelegram(
-    `🛑 [VÉSZLEÁLLÍTÁS AKTÍV] Forrás: ${source}\nOk: ${reason}\nMegállított host folyamatok: ${terminatedProcesses}\nFeloldás kizárólag a tulajdonos hitelesített jelszavával lehetséges.`,
-    true
-  ).catch(() => {});
+  // Deferred: redaction decrypts vault secrets (scrypt) and must not delay
+  // the emergency-stop response.
+  setTimeout(() => {
+    void notifyExceptionToTelegram(
+      `🛑 [VÉSZLEÁLLÍTÁS AKTÍV] Forrás: ${source}\nOk: ${reason}\nMegállított host folyamatok: ${terminatedProcesses}\nFeloldás kizárólag a tulajdonos hitelesített jelszavával lehetséges.`,
+      true
+    ).catch(() => {});
+  }, 0);
 
   return {
     lockdownActive: true,
@@ -304,10 +309,12 @@ export async function unlockEmergencyLockdown(params: {
     verifiedExecution: true,
   });
 
-  await notifyExceptionToTelegram(
-    '✅ [VÉSZLEÁLLÍTÁS FELOLDVA] A tulajdonos hitelesítetten visszaállította a rendszer működését.',
-    true
-  ).catch(() => {});
+  setTimeout(() => {
+    void notifyExceptionToTelegram(
+      '✅ [VÉSZLEÁLLÍTÁS FELOLDVA] A tulajdonos hitelesítetten visszaállította a rendszer működését.',
+      true
+    ).catch(() => {});
+  }, 0);
 
   return { ok: true, statusCode: 200 };
 }

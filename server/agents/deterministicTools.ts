@@ -6,6 +6,7 @@ import {
   formatForecastDays,
   formatNewsHeadlines,
   formatTippmixTicket,
+  formatUpcomingMatches,
   normalizeNewsCategory,
 } from '../integrations/liveDataSuite';
 import {
@@ -27,6 +28,7 @@ import {
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import { convertCurrencyLive } from '../power/lifeAndFinanceStudio';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
+import { formatReliabilityReport } from '../infra/reliability';
 import { getState } from '../state/store';
 
 /**
@@ -51,6 +53,8 @@ export type DeterministicToolIntent =
   | 'marketplace'
   | 'reminder'
   | 'calendar_today'
+  | 'memory_count'
+  | 'reminder_list'
   | 'email_list'
   | 'version'
   | 'budget'
@@ -60,7 +64,8 @@ export type DeterministicToolIntent =
   | 'integration_setup'
   | 'home_assistant_entities'
   | 'home_assistant_entity'
-  | 'drive_search';
+  | 'drive_search'
+  | 'reliability';
 
 /**
  * Integration setup question ("hova írjam a Home Assistant IP-jét és
@@ -143,10 +148,28 @@ export function classifyDeterministicToolIntent(
   ) {
     return 'memory_recall';
   }
-  if (/(melyik verzio|hanyas verzio|verzio fut|verziot futtatsz|mi a verzi)/.test(q)) {
+  if (
+    /(melyik verzio|hanyas verzio|verzio fut|verziot futtatsz|mi a verzi|what version|which version|version are you running)/.test(
+      q
+    )
+  ) {
     return 'version';
   }
-  if (/(mai koltes|napi koltes|koltesed|koltottel|napi keret|koltsegkeret)/.test(q)) {
+  if (/(hany memoria|memoria bejegyzes|memoriadban.*hany|hany.*memori)/.test(q)) {
+    return 'memory_count';
+  }
+  if (
+    (/(listazd|sorold|mutasd|mik az|milyen).*(emlekeztetoi|emlekeztetok|emlekeztetomet)/.test(q) &&
+      !/(^|\b)(hozz letre|allits be|emlekeztess)\b/.test(q)) ||
+    /ne hozz letre/.test(q)
+  ) {
+    return 'reminder_list';
+  }
+  if (
+    /(mai koltes|napi koltes|koltesed|koltottel|napi keret|koltsegkeret|milyen szolgaltatot|szolgaltato.*valaszadashoz|primary provider)/.test(
+      q
+    )
+  ) {
     return 'budget';
   }
   if (/(kanban)/.test(q) && /(sorold|listazd|mutasd|tabla|kartyak)/.test(q)) {
@@ -157,13 +180,26 @@ export function classifyDeterministicToolIntent(
     return 'marketplace';
   }
   if (/(jegyezd meg|mentsd el|emlekezz erre|tarold el)/.test(q)) return 'memory_save';
-  if (/(naptaramban|naptarban|mai program|mi van ma)/.test(q) && !/(allits|emlekeztess)/.test(q)) {
+  if (
+    /(naptaramban|naptarban|mai program|mi van ma|mi van holnap|holnapi program)/.test(q) &&
+    !/(allits|emlekeztess)/.test(q)
+  ) {
     return 'calendar_today';
   }
   if (/(bejovo email|utolso \d+ email|olvasatlan email|emailjeim)/.test(q)) return 'email_list';
   // Drive search runs the real tool; scope limits are reported honestly.
   if (/drive/.test(q) && /(keres|keress|talalsz|fajl|cv|oneletrajz)/.test(q)) {
     return 'drive_search';
+  }
+  // Reliability / NovaSwarm backup status (v0.5.0). A named HA backup
+  // sensor still goes to the HA entity path below.
+  if (
+    /(megbizhatosag|reliability|7 napos|backup allapota|mentes allapota|utolso mentes|napi onellenorzes)/.test(
+      q
+    ) &&
+    !/sensor\./.test(q)
+  ) {
+    return 'reliability';
   }
   // Home Assistant entity list / single entity state (v0.4.3): these run
   // the real smart_home ha_states tool. They win over setup/status wording
@@ -464,6 +500,18 @@ export async function runDeterministicToolIntent(
         text: `Tippmix szelvény nem készíthető: ${result.error}. Kitalált párosítást nem adok meg; próbáld újra később.`,
       };
     }
+    const q = norm(content);
+    if (
+      /(meccsek|meccslista|matches|fixtures)/.test(q) &&
+      !/(szelveny|tippelj|tippek|tippmix szelveny)/.test(q)
+    ) {
+      return {
+        intent,
+        toolName: 'upcoming_matches',
+        ok: true,
+        text: formatUpcomingMatches(result.matches, { partialError: result.partialError }),
+      };
+    }
     return {
       intent,
       toolName: 'tippmix_ticket',
@@ -524,28 +572,47 @@ export async function runDeterministicToolIntent(
     // echoes of the question and unrelated memories never leak in.
     const codewordQuestion = /(kodsz|kulcssz|codeword)/.test(q);
     if (codewordQuestion) {
-      const pool = searchMemories('kódszó kulcsszó codeword', 10, { reinforce: true });
-      const counts = new Map<string, number>();
-      for (const h of [...hits, ...pool]) {
+      const termPattern = /kodsz/.test(q)
+        ? /(?:kódszó|kódszót|kódszava|kódszavad)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
+        : /kulcssz/.test(q)
+          ? /(?:kulcsszó|kulcsszót|kulcsszava|kulcsszavad)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
+          : /codeword[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi;
+      let best: { value: string; createdAtMs: number } | null = null;
+      for (const h of s.memories || []) {
+        if (!h || h.supersededBy) continue;
         if (/precompact|kontextus|konszolidacio/i.test(`${h.entity} ${h.content.slice(0, 40)}`)) {
           continue;
         }
-        const termPattern = /kodsz/.test(q)
-          ? /(?:kódszó|kódszava)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
-          : /kulcssz/.test(q)
-            ? /(?:kulcsszó|kulcsszava)[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi
-            : /codeword[:\s]+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)/gi;
+        if (/^(mi a|melyik|emlekszel|felhasznalo:)/i.test(h.content.trim())) continue;
         for (const m of h.content.matchAll(termPattern)) {
-          counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+          const createdAtMs = Date.parse(h.createdAt || '') || 0;
+          if (!best || createdAtMs >= best.createdAtMs) {
+            best = { value: m[1], createdAtMs };
+          }
         }
       }
-      const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
       if (best) {
+        const extra: string[] = [];
+        if (/preferencia/.test(q)) {
+          const pref = (s.memories || [])
+            .filter(
+              (h) =>
+                h &&
+                !h.supersededBy &&
+                /(preferencia|tesztekben|konkret szamokat)/.test(norm(h.content)) &&
+                !/(kodsz|kulcssz|codeword)/.test(norm(h.content))
+            )
+            .sort(
+              (a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+            )[0];
+          if (pref)
+            extra.push(`- a preferencia: ${maskSensitiveIdentifiers(pref.content).slice(0, 300)}`);
+        }
         return {
           intent,
           toolName: 'memory_search',
           ok: true,
-          text: `A memóriám alapján:\n- a kódszó: ${best[0]}`,
+          text: `A memóriám alapján:\n- a kódszó: ${best.value}${extra.length ? `\n${extra.join('\n')}` : ''}`,
         };
       }
     }
@@ -607,6 +674,7 @@ export async function runDeterministicToolIntent(
   if (intent === 'memory_save') {
     const fact = content
       .replace(/^(jegyezd meg|mentsd el|emlékezz erre|tárold el)[:\s]*/i, '')
+      .replace(/[.\s]*(csak\s+)?(erősítsd meg|erositsd meg)(\s+röviden|\s+roviden)?\.?\s*$/i, '')
       .trim();
     if (!fact) {
       return { intent, toolName: 'memory_save', ok: false, text: 'Mit jegyezzek meg pontosan?' };
@@ -628,8 +696,39 @@ export async function runDeterministicToolIntent(
     };
   }
 
+  if (intent === 'memory_count') {
+    const count = (s.memories || []).length;
+    return {
+      intent,
+      toolName: 'memory_count',
+      ok: true,
+      text: `Memória bejegyzések száma: ${count}.`,
+    };
+  }
+
+  if (intent === 'reminder_list') {
+    const upcoming = (s.calendarEvents || [])
+      .filter((ev) => ev && Date.parse(ev.startAt || '') >= now.getTime())
+      .sort((a, b) => a.startAt.localeCompare(b.startAt))
+      .slice(0, 20);
+    return {
+      intent,
+      toolName: 'reminder_list',
+      ok: true,
+      text: upcoming.length
+        ? `Közelgő emlékeztetők:\n${upcoming
+            .map(
+              (ev) =>
+                `- ${ev.startAt.slice(0, 16).replace('T', ' ')} — ${maskSensitiveIdentifiers(ev.title)}`
+            )
+            .join('\n')}`
+        : 'Nincs közelgő emlékeztető a helyi naptárban.',
+    };
+  }
+
   if (intent === 'calendar_today' || intent === 'email_list') {
-    const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest' }).format(now);
+    const offset = /holnaputan/.test(norm(content)) ? 2 : /holnap/.test(norm(content)) ? 1 : 0;
+    const dayKey = budapestDateIso(now, offset);
     const res =
       intent === 'calendar_today'
         ? await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
@@ -659,7 +758,7 @@ export async function runDeterministicToolIntent(
       ok: true,
       text:
         intent === 'calendar_today'
-          ? `Mai naptár (${dayKey}):\n${maskSensitiveIdentifiers(body)}`
+          ? `${offset === 1 ? 'Holnapi' : offset === 2 ? 'Holnaputáni' : 'Mai'} naptár (${dayKey}):\n${maskSensitiveIdentifiers(body)}`
           : `Utolsó bejövő emailek (feladó + tárgy):\n${body
               .split('\n')
               .filter((l) => l.startsWith('- '))
@@ -669,6 +768,15 @@ export async function runDeterministicToolIntent(
                 return maskSensitiveIdentifiers(`- ${subject} — ${from}`);
               })
               .join('\n')}`,
+    };
+  }
+
+  if (intent === 'reliability') {
+    return {
+      intent,
+      toolName: 'reliability_status',
+      ok: true,
+      text: formatReliabilityReport(s, now),
     };
   }
 
@@ -682,13 +790,24 @@ export async function runDeterministicToolIntent(
     } catch {
       version = 'unknown';
     }
+    const q = norm(content);
+    const wantsBudget = /(koltes|keret|budget|spend)/.test(q);
+    const spend = Number(s.settings.dailySpendUsd || 0);
+    const limit = Number(s.settings.dailyCostLimitUsd || 0);
+    const remaining = Math.max(0, limit - spend);
+    const budgetLine = wantsBudget
+      ? ` Mai költés: $${spend.toFixed(2)} USD / napi keret $${limit.toFixed(2)} USD / hátralévő $${remaining.toFixed(2)} USD.`
+      : '';
+    const english = /(what version|which version|version are you running)/.test(q);
     return {
       intent,
       toolName: 'app_version',
       ok: version !== 'unknown',
       text:
         version !== 'unknown'
-          ? `A futó NovaSwarm verzió: ${version} (package.json alapján).`
+          ? english
+            ? `NovaSwarm version: ${version} (from package.json).${budgetLine}`
+            : `A futó NovaSwarm verzió: ${version} (package.json alapján).${budgetLine}`
           : 'A futó verziót nem tudom kiolvasni a package.json-ból; verziót nem találok ki.',
     };
   }
@@ -701,7 +820,7 @@ export async function runDeterministicToolIntent(
       intent,
       toolName: 'budget_status',
       ok: true,
-      text: `Mai költés: $${spend.toFixed(2)} USD / napi keret $${limit.toFixed(2)} USD / hátralévő $${remaining.toFixed(2)} USD.`,
+      text: `${/(szolgaltato|provider)/.test(norm(content)) ? `Elsődleges szolgáltató: ${s.settings.primaryProvider}. ` : ''}Mai költés: $${spend.toFixed(2)} USD / napi keret $${limit.toFixed(2)} USD / hátralévő $${remaining.toFixed(2)} USD.`,
     };
   }
 

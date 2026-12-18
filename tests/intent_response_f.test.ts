@@ -319,3 +319,11 @@ test('29: fast-path intents skip LLM/delegation; parallel tools are fast', async
     assert.ok(elapsed < 2000, `parallel deterministic tools took ${elapsed}ms`);
   });
 });
+
+test('Intensive 2026-12-18: audit explanation is not audit log listing', () => {
+  assert.notEqual(
+    classifyIntent('Magyarázd el röviden, mi az a hash-láncolt audit napló, és miért jó.'),
+    'audit_log'
+  );
+  assert.equal(classifyIntent('Audit log utolsó bejegyzések'), 'audit_log');
+});

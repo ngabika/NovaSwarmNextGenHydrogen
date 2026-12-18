@@ -126,6 +126,11 @@ export async function processTelegramInput(
   const text = aliased.trim();
   const state = getState();
 
+  if (text === '/stop' || text === '/veszleallito') {
+    const res = await activateEmergencyLockdown('telegram', 'Telegram /stop parancs');
+    return `🛑 VÉSZLEÁLLÍTÁS (LOCKDOWN) AKTIVÁLVA.\nMegállított host folyamatok: ${res.terminatedProcesses}\nTotális autonómia kikapcsolva. Feloldás kizárólag a tulajdonos hitelesített jelszavával lehetséges.`;
+  }
+
   appendAuditLog({
     type: 'telegram',
     sourceAgentId: forcedAgentId || 'telegram-gateway',
@@ -135,11 +140,6 @@ export async function processTelegramInput(
     message: `Bejövő Telegram üzenet: ${text.slice(0, 120)}`,
     verifiedExecution: true,
   });
-
-  if (text === '/stop' || text === '/veszleallito') {
-    const res = await activateEmergencyLockdown('telegram', 'Telegram /stop parancs');
-    return `🛑 VÉSZLEÁLLÍTÁS (LOCKDOWN) AKTIVÁLVA.\nMegállított host folyamatok: ${res.terminatedProcesses}\nTotális autonómia kikapcsolva. Feloldás kizárólag a tulajdonos hitelesített jelszavával lehetséges.`;
-  }
 
   if (text === '/visszaallit' || text.startsWith('/visszaallit ')) {
     const stepsArg = text.replace(/^\/visszaallit\s*/i, '').trim();
