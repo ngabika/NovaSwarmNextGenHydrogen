@@ -1,16 +1,41 @@
+import { createHash, randomInt } from 'node:crypto';
 import { isPrivateLanTarget } from './deviceDiscoveryAndAdapters';
 import { safeFetch } from '../security/safeFetch';
 
 /**
- * Élő, csak olvasó router-adapterek (OpenWrt / UniFi / MikroTik).
+ * Élő, csak olvasó router-adapterek (OpenWrt / UniFi / MikroTik / Sagemcom).
  *
- * - Csak privát LAN (RFC1918) célpont engedélyezett, safeFetch 'lan' profillal.
+ * - Csak privát LAN (RFC1918) célpont engedélyezett, safeFetch 'lan' profillal
+ *   (SSRF-védelem: publikus IP/hostnév elutasítva, mielőtt kérés menne ki).
  * - Hitelesítő adat nélkül őszintén `not_configured` állapotot ad vissza,
- *   nem szimulál sikert.
- * - Írási műveletet nem végez; a vezérlés külön, jóváhagyásos úton megy.
+ *   nem szimulál sikert. A jelszó csak a vaultból jöhet, és soha nem kerül
+ *   válaszba, logba vagy hibaüzenetbe.
+ * - Ez a modul csak olvas; az írás a routerControl modulban történik,
+ *   autonóm módon a WebUI írási engedélyen belül, audit naplóval.
+ * - `auto` típus: hitelesítés nélküli LAN fingerprint (HTTP fejléc/oldalcím)
+ *   alapján ismeri fel a gyártót, majd a megfelelő adaptert hívja; ismeretlen
+ *   eszköznél őszintén „nem támogatott" választ ad.
  */
 
-export type RouterAdapterKind = 'openwrt' | 'unifi' | 'mikrotik';
+export type RouterAdapterKind = 'openwrt' | 'unifi' | 'mikrotik' | 'sagemcom' | 'auto';
+export type DetectedRouterKind = Exclude<RouterAdapterKind, 'auto'> | 'unknown';
+
+export interface RouterWifiRadio {
+  band?: string;
+  channel?: number;
+  bandwidthMhz?: number;
+  autoChannel?: boolean;
+  enabled?: boolean;
+}
+
+export interface RouterOptimizationInput {
+  model?: string;
+  firmware?: string;
+  deviceCount?: number;
+  wifiRadios?: RouterWifiRadio[];
+  dhcpPoolSize?: number;
+  portMappingCount?: number;
+}
 
 export interface RouterAdapterConfig {
   kind: RouterAdapterKind;
@@ -28,10 +53,17 @@ export interface RouterStatus {
   firmware?: string;
   uptimeSeconds?: number;
   deviceCount?: number;
+  /** `auto` módban a fingerprint által felismert gyártó. */
+  detectedKind?: DetectedRouterKind;
+  wifiRadios?: RouterWifiRadio[];
+  dhcpPoolSize?: number;
+  portMappingCount?: number;
+  /** Csak javaslatok; végrehajtás nincs, az külön jóváhagyást igényel. */
+  optimizationSuggestions?: string[];
   message: string;
 }
 
-type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>;
+export type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>;
 
 const defaultFetch: FetchImpl = (url, init) =>
   safeFetch(url, { ...(init as RequestInit), profile: 'lan', caller: 'routerAdapters' } as never);
@@ -159,6 +191,428 @@ async function mikrotikStatus(
   };
 }
 
+/**
+ * Optimalizálási javaslatok — kizárólag javaslat, soha nem végrehajtás.
+ * A módosítás tervezett útja: javaslat → tulajdonosi jóváhagyás a WebUI-ban
+ * → audit naplóba írt, egyenként visszavonható lépés. Itt nincs írás.
+ */
+export function buildRouterOptimizationSuggestions(input: RouterOptimizationInput): string[] {
+  const out: string[] = [];
+  for (const radio of input.wifiRadios ?? []) {
+    const band = radio.band || 'Wi-Fi';
+    if (radio.enabled === false) {
+      out.push(
+        `${band} rádió ki van kapcsolva; ha szükséged van rá, kapcsold be a router felületén.`
+      );
+      continue;
+    }
+    if (radio.autoChannel === false && radio.channel) {
+      out.push(
+        `${band}: fix csatorna (${radio.channel}). Zsúfolt környezetben az automatikus csatornaválasztás vagy 2,4 GHz-en az 1/6/11 csatorna kevesebb ütközést adhat.`
+      );
+    }
+    if (/2[.,]4/.test(band) && (radio.bandwidthMhz ?? 0) > 20) {
+      out.push(
+        `${band}: ${radio.bandwidthMhz} MHz sávszélesség 2,4 GHz-en gyakran instabilabb; 20 MHz általában megbízhatóbb, a sebességet inkább 5 GHz-en érdemes keresni.`
+      );
+    }
+    if (/5/.test(band) && radio.bandwidthMhz && radio.bandwidthMhz < 80) {
+      out.push(
+        `${band}: ${radio.bandwidthMhz} MHz sávszélesség; ha a kliensek támogatják, 80 MHz nagyobb sebességet adhat.`
+      );
+    }
+  }
+  if (input.dhcpPoolSize !== undefined && input.deviceCount !== undefined) {
+    if (input.dhcpPoolSize > 0 && input.deviceCount > input.dhcpPoolSize * 0.8) {
+      out.push(
+        `DHCP-tartomány szűkös: ${input.deviceCount} eszköz ${input.dhcpPoolSize} címre; érdemes bővíteni a tartományt.`
+      );
+    }
+  }
+  if ((input.portMappingCount ?? 0) > 0) {
+    out.push(
+      `${input.portMappingCount} porttovábbítás (port forward) aktív; nézd át, mindegyikre szükség van-e, a felesleges nyitott port kockázat.`
+    );
+  }
+  if (input.firmware) {
+    out.push(
+      `Firmware: ${input.firmware}. A legfrissebb verziót a szolgáltató (Telekom) adja ki; frissítést csak a router saját felületén, saját jóváhagyással indíts.`
+    );
+  }
+  if (!out.length) {
+    out.push('A kiolvasott adatok alapján nincs egyértelmű optimalizálási javaslat.');
+  }
+  out.push(
+    'Ezek javaslatok: bekapcsolt WebUI írási engedéllyel a NovaSwarm autonóm módon alkalmazhatja őket (audit naplóval, visszaolvasással, hiba esetén visszaállítással); kikapcsolt engedéllyel csak olvas.'
+  );
+  return out;
+}
+
+const FINGERPRINT_PATTERNS: Array<{ kind: DetectedRouterKind; pattern: RegExp }> = [
+  { kind: 'sagemcom', pattern: /sagemcom|f@st|fast ?\d{4}|telekom.*gateway|speedport/i },
+  { kind: 'openwrt', pattern: /openwrt|luci/i },
+  { kind: 'unifi', pattern: /unifi|ubiquiti/i },
+  { kind: 'mikrotik', pattern: /mikrotik|routeros/i },
+];
+
+/**
+ * Általános típusfelismerés bármely routerre: hitelesítés nélkül, csak LAN-on
+ * lekéri a kezdőoldalt, és HTTP fejléc / oldalcím / törzs alapján gyártót
+ * azonosít. Jelszót nem küld, beállítást nem módosít.
+ */
+export async function detectRouterKind(
+  baseUrl: string,
+  fetchImpl: FetchImpl = defaultFetch
+): Promise<{ kind: DetectedRouterKind; reachable: boolean; evidence: string }> {
+  const check = isPrivateLanTarget(baseUrl);
+  if (!check.allowed) {
+    return {
+      kind: 'unknown',
+      reachable: false,
+      evidence: `Tiltott célpont: ${check.reason || check.host}`,
+    };
+  }
+  const base = baseUrl.replace(/\/+$/, '');
+  try {
+    const res = await fetchImpl(`${base}/`, { method: 'GET' });
+    const headers = [
+      res.headers.get('server') || '',
+      res.headers.get('www-authenticate') || '',
+      res.headers.get('x-powered-by') || '',
+    ].join(' ');
+    const body = (await res.text()).slice(0, 20000);
+    const title = body.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || '';
+    const haystack = `${headers} ${title} ${body}`;
+    for (const { kind, pattern } of FINGERPRINT_PATTERNS) {
+      if (pattern.test(haystack)) {
+        return {
+          kind,
+          reachable: true,
+          evidence: `Felismerve: ${kind}${title ? ` (oldalcím: ${title.trim().slice(0, 80)})` : ''}.`,
+        };
+      }
+    }
+    return {
+      kind: 'unknown',
+      reachable: true,
+      evidence: `Az eszköz válaszol LAN-on, de a gyártó nem ismerhető fel${title ? ` (oldalcím: ${title.trim().slice(0, 80)})` : ''}; nem támogatott modell lehet.`,
+    };
+  } catch (err) {
+    return {
+      kind: 'unknown',
+      reachable: false,
+      evidence: `Nem elérhető: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
+/**
+ * Telekom Sagemcom F@st (pl. F@st 5670) csak olvasó adapter az XMO JSON API-n
+ * (`POST /cgi/json-req`, form mező `req=<json>`).
+ *
+ * Hitelesítés: SHA512 (a Magyar Telekom F@st 5670 módszere; felhasználó
+ * jellemzően `admin`). Egyetlen bejelentkezési kísérlet történik: a firmware
+ * két sikertelen próbálkozás után kb. egy percre zárol, ezért nincs
+ * módszer-próbálgatás. A jelszó maga nem utazik: csak hash-alapú auth-key.
+ * Olvasott xpath-ok: Device/DeviceInfo, Device/Hosts/Hosts,
+ * Device/WiFi/Radios, Device/DHCPv4/Server/Pools, Device/NAT/PortMappings.
+ * Írás (setValue/reboot) szándékosan nincs. A munkamenetet a végén
+ * kijelentkeztetjük (az F@st 5670 egyidejűleg egy munkamenetet enged).
+ */
+const SAGEMCOM_ENDPOINT = '/cgi/json-req';
+
+function sha512Hex(value: string): string {
+  return createHash('sha512').update(value, 'utf8').digest('hex');
+}
+
+interface SagemcomReply {
+  reply?: {
+    error?: { description?: string };
+    actions?: Array<{ callbacks?: Array<{ parameters?: Record<string, unknown> }> }>;
+  };
+}
+
+export function sagemcomActionValue(reply: SagemcomReply, index: number): unknown {
+  return reply.reply?.actions?.[index]?.callbacks?.[0]?.parameters?.value;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** XMO lista lehet tömb vagy {Radio: [...]} / {Hosts: [...]} alakú. */
+function asList(value: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(value)) return value.map(asRecord);
+  const rec = asRecord(value);
+  for (const v of Object.values(rec)) {
+    if (Array.isArray(v)) return v.map(asRecord);
+  }
+  return Object.keys(rec).length ? [rec] : [];
+}
+
+function pickString(rec: Record<string, unknown>, keys: string[]): string | undefined {
+  for (const key of keys) {
+    const v = rec[key];
+    if (typeof v === 'string' && v.trim()) return v.trim();
+    if (typeof v === 'number') return String(v);
+  }
+  return undefined;
+}
+
+function pickNumber(rec: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const v = rec[key];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() && Number.isFinite(Number(v))) return Number(v);
+  }
+  return undefined;
+}
+
+function pickBool(rec: Record<string, unknown>, keys: string[]): boolean | undefined {
+  for (const key of keys) {
+    const v = rec[key];
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'string') {
+      if (/^(true|1|yes|on|up)$/i.test(v.trim())) return true;
+      if (/^(false|0|no|off|down)$/i.test(v.trim())) return false;
+    }
+  }
+  return undefined;
+}
+
+export interface SagemcomSession {
+  send: (actions: unknown[], priority: boolean) => Promise<SagemcomReply>;
+  logout: () => Promise<void>;
+}
+
+/**
+ * Bejelentkezett Sagemcom XMO munkamenet (olvasáshoz és jóváhagyott íráshoz).
+ * A hívó felel a logoutért. Jelszó csak hash formában utazik.
+ */
+export async function openSagemcomSession(
+  cfg: RouterAdapterConfig,
+  fetchImpl: FetchImpl = defaultFetch
+): Promise<SagemcomSession> {
+  const v = validateBase(cfg);
+  if ('error' in v) throw new Error(v.error.message);
+  if (!cfg.username || !cfg.password)
+    throw new Error(notConfigured(cfg.kind, 'a felhasználónév/jelszó').message);
+  const username = cfg.username;
+  const passwordHash = sha512Hex(cfg.password);
+  let sessionId = 0;
+  let serverNonce = '';
+  let requestId = -1;
+
+  const send = async (actions: unknown[], priority: boolean): Promise<SagemcomReply> => {
+    requestId += 1;
+    const cnonce = randomInt(0, 500000);
+    const credentialHash = sha512Hex(`${username}:${serverNonce}:${passwordHash}`);
+    const authKey = sha512Hex(`${credentialHash}:${requestId}:${cnonce}:JSON:${SAGEMCOM_ENDPOINT}`);
+    const payload = {
+      request: {
+        id: requestId,
+        'session-id': sessionId,
+        priority,
+        actions,
+        cnonce,
+        'auth-key': authKey,
+      },
+    };
+    const res = await fetchImpl(`${v.base}${SAGEMCOM_ENDPOINT}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `req=${encodeURIComponent(JSON.stringify(payload))}`,
+    });
+    if (res.status === 404) {
+      throw new Error(
+        'A /cgi/json-req végpont nem található: nem támogatott modell/firmware lehet (újabb Sagemcom firmware csak REST API-t ad).'
+      );
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    try {
+      return JSON.parse(text) as SagemcomReply;
+    } catch {
+      throw new Error(
+        'A router válasza nem JSON (bejelentkező oldal lehet): nem támogatott modell/firmware vagy rossz LAN-cím.'
+      );
+    }
+  };
+
+  const login = await send(
+    [
+      {
+        id: 0,
+        method: 'logIn',
+        parameters: {
+          user: username,
+          persistent: true,
+          'session-options': {
+            nss: [{ name: 'gtw', uri: 'http://sagemcom.com/gateway-data' }],
+            language: 'ident',
+            'context-flags': { 'get-content-name': true, 'local-time': true },
+            'capability-depth': 2,
+            'capability-flags': {
+              name: true,
+              'default-value': false,
+              restriction: true,
+              description: false,
+            },
+            'time-format': 'ISO_8601',
+            'write-only-string': '_XMO_WRITE_ONLY_',
+            'undefined-write-only-string': '_XMO_UNDEFINED_WRITE_ONLY_',
+          },
+        },
+      },
+    ],
+    true
+  );
+  const loginParams = login.reply?.actions?.[0]?.callbacks?.[0]?.parameters;
+  const newSessionId = loginParams?.id;
+  const newNonce = loginParams?.nonce;
+  if (typeof newSessionId !== 'number' || typeof newNonce !== 'string' || !newNonce) {
+    throw new Error(
+      'Sagemcom bejelentkezés sikertelen: ellenőrizd a felhasználónevet/jelszót a vaultban (Telekomnál jellemzően admin). Ismételt sikertelen próbálkozás zárolhat, ezért nem próbálkozom újra automatikusan.'
+    );
+  }
+  sessionId = newSessionId;
+  serverNonce = newNonce;
+  return {
+    send,
+    logout: async () => {
+      try {
+        await send([{ id: 0, method: 'logOut' }], false);
+      } catch {
+        // Kijelentkezési hiba nem írja felül az eredményt.
+      }
+    },
+  };
+}
+
+async function sagemcomStatus(
+  cfg: RouterAdapterConfig,
+  fetchImpl: FetchImpl
+): Promise<RouterStatus> {
+  const v = validateBase(cfg);
+  if ('error' in v) return v.error;
+  if (!cfg.username || !cfg.password) return notConfigured(cfg.kind, 'a felhasználónév/jelszó');
+  const session = await openSagemcomSession(cfg, fetchImpl);
+  const send = session.send;
+  try {
+    const xpaths = [
+      'Device/DeviceInfo',
+      'Device/Hosts/Hosts',
+      'Device/WiFi/Radios',
+      'Device/DHCPv4/Server/Pools',
+      'Device/NAT/PortMappings',
+    ];
+    const reply = await send(
+      xpaths.map((xpath, id) => ({ id, method: 'getValue', xpath, options: {} })),
+      false
+    );
+    const errorDesc = reply.reply?.error?.description;
+    if (errorDesc && errorDesc !== 'XMO_REQUEST_NO_ERR' && errorDesc !== 'Ok') {
+      throw new Error(`Sagemcom XMO hiba: ${errorDesc}`);
+    }
+    const infoRaw = asRecord(sagemcomActionValue(reply, 0));
+    const info = asRecord(infoRaw.DeviceInfo ?? infoRaw.device_info ?? infoRaw);
+    const hosts = asList(sagemcomActionValue(reply, 1));
+    const radios = asList(sagemcomActionValue(reply, 2)).map((r): RouterWifiRadio => {
+      const bandwidth = pickString(r, ['OperatingChannelBandwidth', 'ChannelBandwidth']);
+      return {
+        band: pickString(r, ['OperatingFrequencyBand', 'FrequencyBand', 'Name']),
+        channel: pickNumber(r, ['Channel', 'CurrentChannel']),
+        bandwidthMhz: bandwidth ? Number(bandwidth.replace(/[^0-9]/g, '')) || undefined : undefined,
+        autoChannel: pickBool(r, ['AutoChannelEnable', 'AutoChannel']),
+        enabled:
+          pickBool(r, ['Enable', 'Enabled']) ??
+          (pickString(r, ['Status']) ? /up/i.test(String(r.Status)) : undefined),
+      };
+    });
+    const pools = asList(sagemcomActionValue(reply, 3));
+    const pool = pools[0] ?? {};
+    const minAddr = pickString(pool, ['MinAddress']);
+    const maxAddr = pickString(pool, ['MaxAddress']);
+    const lastOctet = (ip?: string) => {
+      const n = Number(
+        String(ip || '')
+          .split('.')
+          .pop()
+      );
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const minLast = lastOctet(minAddr);
+    const maxLast = lastOctet(maxAddr);
+    const dhcpPoolSize =
+      minLast !== undefined && maxLast !== undefined && maxLast >= minLast
+        ? maxLast - minLast + 1
+        : undefined;
+    const portMappings = asList(sagemcomActionValue(reply, 4)).filter(
+      (p) => pickBool(p, ['Enable', 'Enabled']) !== false
+    );
+    const model = pickString(info, ['ModelName', 'ModelNumber', 'ProductClass', 'model_name']);
+    const firmware = pickString(info, ['SoftwareVersion', 'software_version']);
+    const uptimeSeconds = pickNumber(info, ['UpTime', 'Uptime', 'up_time']);
+    const deviceCount = hosts.length || undefined;
+    return {
+      kind: cfg.kind,
+      configured: true,
+      reachable: true,
+      model: model ? `Sagemcom ${model}` : 'Sagemcom F@st',
+      firmware,
+      uptimeSeconds,
+      deviceCount,
+      wifiRadios: radios.length ? radios : undefined,
+      dhcpPoolSize,
+      portMappingCount: portMappings.length,
+      optimizationSuggestions: buildRouterOptimizationSuggestions({
+        model,
+        firmware,
+        deviceCount,
+        wifiRadios: radios,
+        dhcpPoolSize,
+        portMappingCount: portMappings.length,
+      }),
+      message: 'Telekom Sagemcom elérhető (XMO JSON API, csak olvasás).',
+    };
+  } finally {
+    // Egy munkamenetes firmware (F@st 5670): mindig kijelentkezünk.
+    await session.logout();
+  }
+}
+
+async function autoStatus(cfg: RouterAdapterConfig, fetchImpl: FetchImpl): Promise<RouterStatus> {
+  const v = validateBase(cfg);
+  if ('error' in v) return v.error;
+  const detected = await detectRouterKind(v.base, fetchImpl);
+  if (!detected.reachable || detected.kind === 'unknown') {
+    return {
+      kind: 'auto',
+      configured: true,
+      reachable: detected.reachable,
+      detectedKind: detected.kind,
+      message: `Általános router-felismerés: ${detected.evidence} Routerállapotot nem találok ki.`,
+    };
+  }
+  if (!cfg.username || !cfg.password) {
+    return {
+      ...notConfigured('auto', 'a felhasználónév/jelszó'),
+      detectedKind: detected.kind,
+      reachable: true,
+      message: `${detected.evidence} A beolvasáshoz add meg a felhasználónevet és a jelszót a WebUI-ban (jelszó csak a vaultba kerül).`,
+    };
+  }
+  const inner = await getRouterStatus({ ...cfg, kind: detected.kind }, fetchImpl);
+  return { ...inner, kind: 'auto', detectedKind: detected.kind };
+}
+
+function sanitizeMessage(message: string, password?: string): string {
+  if (!password) return message;
+  return message.split(password).join('[jelszó elrejtve]');
+}
+
 export async function getRouterStatus(
   cfg: RouterAdapterConfig,
   fetchImpl: FetchImpl = defaultFetch
@@ -166,13 +620,18 @@ export async function getRouterStatus(
   try {
     if (cfg.kind === 'openwrt') return await openWrtStatus(cfg, fetchImpl);
     if (cfg.kind === 'unifi') return await unifiStatus(cfg, fetchImpl);
-    return await mikrotikStatus(cfg, fetchImpl);
+    if (cfg.kind === 'mikrotik') return await mikrotikStatus(cfg, fetchImpl);
+    if (cfg.kind === 'sagemcom') return await sagemcomStatus(cfg, fetchImpl);
+    return await autoStatus(cfg, fetchImpl);
   } catch (err) {
     return {
       kind: cfg.kind,
       configured: true,
       reachable: false,
-      message: `Router nem elérhető: ${err instanceof Error ? err.message : String(err)}`,
+      message: sanitizeMessage(
+        `Router nem elérhető: ${err instanceof Error ? err.message : String(err)}`,
+        cfg.password
+      ),
     };
   }
 }

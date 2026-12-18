@@ -14,7 +14,7 @@ import { getNamedSecret, getState, getTelegramTokenSecret } from '../state/store
  */
 
 export interface IntegrationStatusLine {
-  id: 'google' | 'home_assistant' | 'router' | 'gemini_image' | 'tts' | 'telegram';
+  id: 'google' | 'home_assistant' | 'router' | 'gemini_image' | 'tts' | 'telegram' | 'bedrock';
   configured: boolean;
   text: string;
 }
@@ -81,7 +81,7 @@ export function routerStatusLine(): IntegrationStatusLine {
   const hasPassword = Boolean(getNamedSecret('router_adapter_password'));
   if (!kind || !baseUrl || !username || !hasPassword) {
     const missing = [
-      !kind && 'adapter típus (OpenWrt/UniFi/MikroTik)',
+      !kind && 'adapter típus (Telekom Sagemcom/OpenWrt/UniFi/MikroTik/általános)',
       !baseUrl && 'LAN-cím',
       !username && 'felhasználónév',
       !hasPassword && 'jelszó',
@@ -91,13 +91,14 @@ export function routerStatusLine(): IntegrationStatusLine {
     return {
       id: 'router',
       configured: false,
-      text: `Router-adapter: nincs beállítva (hiányzik: ${missing}). Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Router-adapter" mezőkben add meg; csak LAN, csak olvasó, a jelszó csak a vaultba kerül. Addig routerállapotot nem találok ki.`,
+      text: `Router-adapter: nincs beállítva (hiányzik: ${missing}). Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Router-adapter" mezőkben add meg; csak LAN, a jelszó csak a vaultba kerül. Addig routerállapotot nem találok ki.`,
     };
   }
+  const writeEnabled = Boolean(s.routerWriteEnabled);
   return {
     id: 'router',
     configured: true,
-    text: `Router-adapter: beállítva (${kind}, ${baseUrl}), csak LAN, csak olvasó.`,
+    text: `Router-adapter: beállítva (${kind}, ${baseUrl}), csak LAN, jelszó a vaultban. Írási engedély: ${writeEnabled ? 'bekapcsolva (autonóm módosítás audit naplóval, visszaolvasással)' : 'kikapcsolva (csak olvasás)'}.`,
   };
 }
 
@@ -155,6 +156,23 @@ export function telegramStatusLine(): IntegrationStatusLine {
   };
 }
 
+export function bedrockStatusLine(): IntegrationStatusLine {
+  const pool = getState().settings.providerKeys?.bedrock || [];
+  const enabled = pool.filter((k) => k && k.enabled !== false);
+  if (enabled.length === 0) {
+    return {
+      id: 'bedrock',
+      configured: false,
+      text: 'Amazon Bedrock: nincs aktív Bedrock API kulcs. Szolgáltatók és költségek → „Kulcs-Pool, Projekt-kvóta & Terheléselosztás" panelen add hozzá, szolgáltató: Amazon Bedrock (AWS); nem a Telegram Bot Token mezőbe való.',
+    };
+  }
+  return {
+    id: 'bedrock',
+    configured: true,
+    text: `Amazon Bedrock: ${enabled.length} aktív kulcs van a vaultban (Szolgáltatók és költségek → Kulcs-Pool).`,
+  };
+}
+
 export function integrationStatusLines(): IntegrationStatusLine[] {
   return [
     googleStatusLine(),
@@ -163,6 +181,7 @@ export function integrationStatusLines(): IntegrationStatusLine[] {
     geminiImageStatusLine(),
     ttsStatusLine(),
     telegramStatusLine(),
+    bedrockStatusLine(),
   ];
 }
 
@@ -195,10 +214,11 @@ const SETUP_GUIDES: Record<IntegrationSetupTopic, string> = {
     'Balra a LAN-cím (pl. http://homeassistant.local:8123 vagy http://192.168.1.x:8123), jobbra a hosszú élettartamú (Long-lived) token, majd Mentés. ' +
     'A token a titkosított vaultba kerül; chatbe/Telegramra ne írd be.',
   router:
-    'Igen, tudok csatlakozni a routeredhez — csak LAN-on, csak olvasó módban. ' +
+    'Igen, tudok csatlakozni a routeredhez — csak LAN-on, Telekom Sagemcomhoz is. ' +
     'A NovaSwarm WebUI-ban add meg: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → ' +
-    '„Router-adapter (csak LAN, csak olvasó)" mezők: adapter típus (OpenWrt/UniFi/MikroTik), LAN-cím (pl. http://192.168.1.1), felhasználónév és jelszó, majd Mentés. ' +
-    'A jelszó csak a titkosított vaultba kerül; chatbe/Telegramra ne írd be.',
+    '„Router-adapter (csak LAN)" mezők: adapter típus (Telekom Sagemcom / OpenWrt / UniFi / MikroTik / Általános – típusfelismerés), LAN-cím (a router helyi címe, pl. http://192.168.1.1), felhasználónév (Telekom Sagemcomnál jellemzően admin) és jelszó, majd Mentés. ' +
+    'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg (csak „jelszó beállítva" jelzés látszik); chatbe/Telegramra ne írd be. ' +
+    'Olvasni tudok állapotot, Wi-Fi csatornát/sávszélességet, DHCP-t, porttovábbításokat és firmware-t, optimalizálási javaslatokat adok, és ha a WebUI-ban bekapcsolod a router írási engedélyt, a beállításokat autonóm módon módosítom is (Wi-Fi, DHCP, DNS, porttovábbítás, újraindítás) — engedélykérés nélkül, audit naplóval, visszaolvasással és hiba esetén visszaállítással. Veszélyes műveletet (firmware frissítés, gyári visszaállítás, WAN/PPPoE, távoli elérés) autonóm módon soha nem végzek.',
   google:
     'A Google (Gmail, Naptár, Drive) összekötése és újraengedélyezése a NovaSwarm WebUI-ban történik: ' +
     'Szolgáltatók és költségek → MCP & Skillek → a Google Workspace sorában az „Újraengedélyezés (Google OAuth2)" ' +
@@ -214,6 +234,11 @@ const SETUP_GUIDES: Record<IntegrationSetupTopic, string> = {
   telegram:
     'A Telegram bot tokent a NovaSwarm WebUI-ban add meg: Rendszer → Beállítások → „Alap beállítások" csoport → ' +
     '„Telegram Bot Token" mező, majd Mentés. A token a titkosított vaultba kerül; chatbe/Telegramra ne írd be, és én sem adom ki.',
+  bedrock:
+    'Az Amazon Bedrock (AWS) API kulcsot a NovaSwarm WebUI-ban add meg: Szolgáltatók és költségek fő szekció → ' +
+    '„Kulcs-Pool, Projekt-kvóta & Terheléselosztás" panel → szolgáltató legördülő: „Amazon Bedrock (AWS)", címke, majd az ' +
+    '„API kulcs (titkosítva a szerver vaultban tárolva)..." mező és „Hozzáadás" gomb. Nem a Telegram Bot Token mezőbe való. ' +
+    'A kulcs titkosítva kerül a vaultba; chatbe/Telegramra ne írd be.',
 };
 
 export function formatIntegrationSetup(topic?: IntegrationSetupTopic): string {

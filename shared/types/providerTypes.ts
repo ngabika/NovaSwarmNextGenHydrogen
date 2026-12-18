@@ -179,11 +179,13 @@ export interface Settings {
   /** Ú13: Home Assistant + MQTT */
   homeAssistantUrl: string;
   homeAssistantHasToken: boolean;
-  /** v0.4.0: read-only LAN router adapter (password only in vault) */
+  /** LAN router adapter (password only in vault); writes need explicit enable + approval */
   routerAdapterKind: string;
   routerBaseUrl: string;
   routerUsername: string;
   routerHasPassword: boolean;
+  /** Router-beállítás módosítás engedélye; alapból ki, csak emberi WebUI munkamenettel kapcsolható. */
+  routerWriteEnabled: boolean;
   mqttBrokerHost: string;
   mqttBrokerPort: number;
   /** M41, M60, Ú45, Ú46, Ú59: Ollama auto-unload, Weather, Voice & Mobile */

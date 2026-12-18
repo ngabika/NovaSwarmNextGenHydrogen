@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NovaSwarmState, ReliabilityRun, ReliabilitySample } from '../../shared/types';
 import { appendAuditLog, getState, updateState, verifyAuditLogChain } from '../state/store';
 import { createBackupPoint } from '../system/ops/part1';
@@ -34,7 +35,12 @@ export function isScheduledBackupDue(
 
 export function appVersion(): string {
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+    const pkg = JSON.parse(
+      fs.readFileSync(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json'),
+        'utf8'
+      )
+    ) as {
       version?: string;
     };
     return pkg.version || 'unknown';

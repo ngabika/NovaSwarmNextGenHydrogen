@@ -693,7 +693,8 @@ test('Batch 05 Feature Flags, Telegram /rogzit|/todo|/otlet parity, HTTP endpoin
       },
       body: JSON.stringify({ financeCloudAiAllowed: true }),
     });
-    assert.equal(tamperRes.status, 200);
+    // Agent tamper attempt is a visible 403, never a silent 200 (90-round audit).
+    assert.equal(tamperRes.status, 403);
     assert.equal(getState().settings.financeCloudAiAllowed, false);
 
     // 2. DevTools overview & secrets scan over HTTP

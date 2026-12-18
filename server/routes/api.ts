@@ -102,5 +102,15 @@ export function createApiRouter(
   router.use('/agent-studio', createMuseSuiteRouter(broadcastEvent));
   router.use('/remote', createRemoteAdminRouter(broadcastEvent));
 
+  // Unknown /api/* must be a JSON 404, never the SPA index.html with 200
+  // (WebUI audit, 90-round test): API clients cannot tell success from a
+  // typo'd path otherwise.
+  router.use((req, res) => {
+    return res.status(404).json({
+      error: `Ismeretlen API végpont: ${req.method} /api${req.path}`,
+      code: 'API_NOT_FOUND',
+    });
+  });
+
   return router;
 }

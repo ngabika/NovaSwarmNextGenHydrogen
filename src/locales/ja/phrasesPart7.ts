@@ -750,4 +750,13 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Kaosz-teszt (F292)': 'カオステスト (F292)',
   'Kaosz-teszt sorozat lefutott.': 'カオステストスイートが完了しました。',
   '{0}/{1} forgatókönyv sikeres': '{0}/{1} シナリオ成功',
+  'Router-adapter (csak LAN)': 'ルーターアダプター（LANのみ）',
+  '(jelszó beállítva)': '（パスワード設定済み）',
+  'Telekom Sagemcom': 'Telekom Sagemcom',
+  'Általános (típusfelismerés)': '汎用（タイプ検出）',
+  'Jelszó (csak vaultba)': 'パスワード（ボールトのみ）',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.':
+    'パスワードは暗号化ボールトにのみ保存され、再表示されません。Telekom Sagemcom のユーザー名は通常 admin、LAN アドレスは例 http://192.168.1.1。書き込み許可が有効な場合、NovaSwarm は許可を求めずに自律的にルーター設定を変更します（監査ログ、読み戻し確認、エラー時ロールバック）。危険な操作（ファームウェア、工場出荷リセット、WAN/PPPoE、リモートアクセス）は自動実行されません。',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
+    'ルーター設定の変更を許可（自律、監査ログ付き）',
 };

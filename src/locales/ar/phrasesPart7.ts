@@ -750,4 +750,13 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   Audit: 'تدقيق',
   'SSRF, traversal, injection, PII és auditlánc.':
     'SSRF واجتياز المسار والحقن والبيانات الشخصية وسلسلة التدقيق.',
+  'Router-adapter (csak LAN)': 'محول الراوتر (LAN فقط)',
+  '(jelszó beállítva)': '(تم تعيين كلمة المرور)',
+  'Telekom Sagemcom': 'Telekom Sagemcom',
+  'Általános (típusfelismerés)': 'عام (اكتشاف النوع)',
+  'Jelszó (csak vaultba)': 'كلمة المرور (الخزنة فقط)',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.':
+    'تذهب كلمة المرور إلى الخزنة المشفرة فقط ولا تظهر أبدًا. في Telekom Sagemcom اسم المستخدم عادة admin، وعنوان LAN مثل http://192.168.1.1. مع تفعيل إذن الكتابة يغيّر NovaSwarm إعدادات الراوتر بشكل مستقل (سجل تدقيق، تحقق بالقراءة، تراجع عند الخطأ) دون طلب إذن؛ العمليات الخطيرة (البرنامج الثابت، إعادة المصنع، WAN/PPPoE، الوصول عن بُعد) لا تتم تلقائيًا أبدًا.',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
+    'السماح بتغيير إعدادات الراوتر (مستقل، مع سجل تدقيق)',
 };

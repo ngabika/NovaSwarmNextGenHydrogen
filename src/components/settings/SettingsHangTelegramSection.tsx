@@ -420,8 +420,8 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
               htmlFor="set-router-kind"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
             >
-              Router-adapter (csak LAN, csak olvasó){' '}
-              {settings.routerHasPassword ? '(jelszó mentve)' : ''}
+              {tx('Router-adapter (csak LAN)')}{' '}
+              {settings.routerHasPassword ? tx('(jelszó beállítva)') : ''}
             </label>
             <div className="grid grid-cols-2 gap-2">
               <select
@@ -430,10 +430,12 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
                 onChange={(e) => setForm({ ...form, routerAdapterKind: e.target.value })}
                 className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
               >
-                <option value="">Nincs beállítva</option>
+                <option value="">{tx('Nincs beállítva')}</option>
+                <option value="sagemcom">{tx('Telekom Sagemcom')}</option>
                 <option value="openwrt">OpenWrt</option>
                 <option value="unifi">UniFi</option>
                 <option value="mikrotik">MikroTik</option>
+                <option value="auto">{tx('Általános (típusfelismerés)')}</option>
               </select>
               <input
                 type="text"
@@ -446,17 +448,31 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
                 type="text"
                 value={form.routerUsername || ''}
                 onChange={(e) => setForm({ ...form, routerUsername: e.target.value })}
-                placeholder="Felhasználónév"
+                placeholder={tx('Felhasználónév')}
                 className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
               />
               <input
                 type="password"
                 value={routerPassword}
                 onChange={(e) => setRouterPassword(e.target.value)}
-                placeholder="Jelszó (csak vaultba)"
+                placeholder={tx('Jelszó (csak vaultba)')}
                 className="px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
+            <label className="mt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+              <input
+                id="set-router-write"
+                type="checkbox"
+                checked={Boolean(form.routerWriteEnabled)}
+                onChange={(e) => setForm({ ...form, routerWriteEnabled: e.target.checked })}
+              />
+              {tx('Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)')}
+            </label>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              {tx(
+                'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.'
+              )}
+            </p>
           </div>
 
           <div>

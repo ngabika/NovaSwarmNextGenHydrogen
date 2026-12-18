@@ -443,6 +443,7 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'privacyAutoMaskInbound',
   'riskBasedPostAlertInFullMode',
   'voiceSmartHomeWriteEnabled',
+  'routerWriteEnabled',
   'downloadManagerAllowExternal',
   'qaMockProvidersEnabled',
   'dailyCostLimitEnabled',
@@ -450,6 +451,12 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'autoWatchdogRollbackEnabled',
   'sendAuditAnchorToTelegram',
   'auditLogMaxEntries',
+  // Tamper-guarded privacy/write switches: agent path is 403, never a
+  // silent 200 that drops the change (WebUI audit, 90-round test).
+  'cameraCloudUploadAllowed',
+  'financeCloudAiAllowed',
+  'sqlReadOnlyEnforced',
+  'integrationsWriteEnabled',
 ] as const;
 
 export function getChangedSecuritySettingsKeys(

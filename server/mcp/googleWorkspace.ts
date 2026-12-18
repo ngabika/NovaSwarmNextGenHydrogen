@@ -383,12 +383,20 @@ export async function executeGoogleWorkspaceTool(
         output: `Gmail keresési hiba (HTTP ${listRes.status}): ${errText.slice(0, 240)}`,
       };
     }
-    const listData = (await listRes.json()) as { messages?: Array<{ id: string }> };
+    const listData = (await listRes.json()) as {
+      messages?: Array<{ id: string }>;
+      resultSizeEstimate?: number;
+    };
     const refs = listData.messages || [];
+    const estimate =
+      typeof listData.resultSizeEstimate === 'number' ? listData.resultSizeEstimate : refs.length;
     if (refs.length === 0) {
       return {
         ok: true,
-        output: q ? `Nincs találat a(z) "${q}" Gmail keresésre.` : 'Nincs üzenet.',
+        output: q
+          ? `Találatok száma (Gmail becslés): 0\nNincs találat a(z) "${q}" Gmail keresésre.`
+          : 'Találatok száma (Gmail becslés): 0\nNincs üzenet.',
+        raw: { count: 0, resultSizeEstimate: 0, messageIds: [] },
       };
     }
     const items: string[] = [];
@@ -410,8 +418,11 @@ export async function executeGoogleWorkspaceTool(
     }
     return {
       ok: true,
-      output: tagUntrustedContent('gmail-search', items.join('\n')),
-      raw: { count: items.length, messageIds: refs.map((r) => r.id) },
+      output: tagUntrustedContent(
+        'gmail-search',
+        `Találatok száma (Gmail becslés): ${estimate}\n${items.join('\n')}`
+      ),
+      raw: { count: items.length, resultSizeEstimate: estimate, messageIds: refs.map((r) => r.id) },
     };
   }
 

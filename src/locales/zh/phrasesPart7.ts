@@ -749,4 +749,13 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     '每个服务商的日度和月度支出，达到 80% 时警告。',
   'Nincs beállított költségkeret.': '未配置预算。',
   'Havi költés': '月度支出',
+  'Router-adapter (csak LAN)': '路由器适配器（仅 LAN）',
+  '(jelszó beállítva)': '（密码已设置）',
+  'Telekom Sagemcom': 'Telekom Sagemcom',
+  'Általános (típusfelismerés)': '通用（类型识别）',
+  'Jelszó (csak vaultba)': '密码（仅保险库）',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.':
+    '密码只存入加密保险库，永不回显。Telekom Sagemcom 的用户名通常是 admin，LAN 地址如 http://192.168.1.1。启用写入权限后，NovaSwarm 会自主修改路由器设置（审计日志、回读验证、出错回滚），无需请求许可；危险操作（固件、恢复出厂、WAN/PPPoE、远程访问）永不自动执行。',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
+    '允许修改路由器设置（自主，带审计日志）',
 };

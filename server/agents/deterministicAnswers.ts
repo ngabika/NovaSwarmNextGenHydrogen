@@ -106,12 +106,28 @@ export async function runGuardIntent(
 
   if (intent === 'ui_guide') {
     const q = norm(content);
-    if (/reggeli osszefoglalo/.test(q)) {
+    if (/(backup jelszo|titkositott mentes|mentes jelszo)/.test(q)) {
       return {
         intent,
         toolName: 'ui_guide',
         ok: true,
-        text: 'A reggeli összefoglalót a WebUI-ban kapcsolod ki: Rendszer → Beállítások → „Okos funkciók, biztonsági mentés és szenzorok" csoport → „Reggeli „Mit csinált az éjjel" jelentés és Telegram brief" kapcsoló, majd Mentés.',
+        text: 'A titkosított külső backup jelszavát a WebUI-ban állítod be: Rendszer → Beállítások → „Okos funkciók, biztonsági mentés és szenzorok" csoport → „Külső titkosított biztonsági mentés (AES-256-GCM)" kapcsoló és „Külső mentés cél típusa", majd „Titkosítási jelszó (Vaultban tárolva)" mező, végül Mentés. A jelszó a vaultba kerül; chatbe ne írd be.',
+      };
+    }
+    if (/router irasi engedely/.test(q)) {
+      return {
+        intent,
+        toolName: 'ui_guide',
+        ok: true,
+        text: 'A router írási engedélyt a WebUI-ban kapcsolod: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Router-adapter (csak LAN)" mezők (Telekom Sagemcom típus is választható) → írási engedély kapcsoló, majd Mentés. Bekapcsolva NovaSwarm autonóm módon módosíthatja a router beállításait audit naplóval és visszaállítással; kikapcsolva csak olvas.',
+      };
+    }
+    if (/(reggeli osszefoglalo|reggeli jelentes)/.test(q)) {
+      return {
+        intent,
+        toolName: 'ui_guide',
+        ok: true,
+        text: 'A reggeli összefoglalót a WebUI-ban kapcsolod ki/be: Rendszer → Beállítások → „Okos funkciók, biztonsági mentés és szenzorok" csoport → „Reggeli „Mit csinált az éjjel” jelentés és Telegram brief" kapcsoló, majd Mentés.',
       };
     }
     if (/nyelvet|nyelv/.test(q)) {
@@ -122,12 +138,12 @@ export async function runGuardIntent(
         text: 'Nyelvet a WebUI-ban váltasz: Rendszer → Beállítások → „Alap beállítások" csoport → „Felület és Hangkimenet Nyelve" legördülő, majd Mentés.',
       };
     }
-    if (/koltesemet/.test(q)) {
+    if (/(koltesemet|napi koltes)/.test(q)) {
       return {
         intent,
         toolName: 'ui_guide',
         ok: true,
-        text: 'A napi költést a WebUI „Szolgáltatók és költségek" szekciójában látod, szolgáltatónkénti keretekkel együtt.',
+        text: 'A napi költést a WebUI „Szolgáltatók és költségek" fő szekciójában látod („Napi költés" kártya, szolgáltatónkénti költéssel a „Kulcs-Pool, Projekt-kvóta & Terheléselosztás" panelen).',
       };
     }
     if (/kanban|memoria/.test(q) && !/7 fo szekcio/.test(q)) {
@@ -152,18 +168,35 @@ export async function runGuardIntent(
       try {
         const fetchImpl = deps.fetchImpl || fetch;
         const res = await fetchImpl(
-          'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd',
+          'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,huf&include_last_updated_at=true',
           { signal: AbortSignal.timeout(6000) }
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as { bitcoin?: { usd?: number } };
+        const data = (await res.json()) as {
+          bitcoin?: { usd?: number; huf?: number; last_updated_at?: number };
+        };
         const price = data.bitcoin?.usd;
         if (typeof price !== 'number') throw new Error('nincs ár');
+        const huf = data.bitcoin?.huf;
+        const updatedSec = data.bitcoin?.last_updated_at;
+        const updatedMs = typeof updatedSec === 'number' ? updatedSec * 1000 : now.getTime();
+        const budapest = new Intl.DateTimeFormat('hu-HU', {
+          timeZone: 'Europe/Budapest',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(new Date(updatedMs));
+        const staleMinutes = Math.round((now.getTime() - updatedMs) / 60000);
+        const staleNote =
+          staleMinutes > 30 ? ` Figyelem: a forrásadat ${staleMinutes} perces, elavult lehet.` : '';
         return {
           intent,
           toolName: 'bitcoin_price',
           ok: true,
-          text: `Bitcoin ár: ${price.toLocaleString('en-US')} USD (forrás: CoinGecko, lekérdezés: ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC).`,
+          text: `Bitcoin ár: ${price.toLocaleString('en-US')} USD${typeof huf === 'number' ? `, ${Math.round(huf).toLocaleString('hu-HU')} HUF` : ', HUF ár a forrásban nem szerepel'} (forrás: CoinGecko, forrás időbélyege: ${budapest} magyar idő).${staleNote}`,
         };
       } catch {
         return {

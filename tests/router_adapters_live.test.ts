@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getRouterStatus } from '../server/network/routerAdapters';
+import {
+  buildRouterOptimizationSuggestions,
+  detectRouterKind,
+  getRouterStatus,
+} from '../server/network/routerAdapters';
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -84,4 +88,234 @@ test('router adapter: MikroTik REST resource (mock fetch), unreachable is honest
   );
   assert.equal(down.reachable, false);
   assert.match(down.message, /nem elérhető/);
+});
+
+function sagemcomMock(calls: string[]) {
+  return async (url: string, init?: RequestInit) => {
+    assert.ok(url.endsWith('/cgi/json-req'), url);
+    const body = String(init?.body || '');
+    assert.ok(body.startsWith('req='), 'form req= mező');
+    assert.ok(!body.includes('titkos-jelszo'), 'jelszó nem utazik nyersen');
+    const payload = JSON.parse(decodeURIComponent(body.slice(4))) as {
+      request: { actions: Array<{ method: string; xpath?: string }>; 'auth-key': string };
+    };
+    assert.match(payload.request['auth-key'], /^[0-9a-f]{128}$/, 'SHA512 auth-key');
+    const methods = payload.request.actions.map((a) => a.method);
+    calls.push(...methods);
+    if (methods.includes('logIn')) {
+      return jsonResponse({
+        reply: {
+          error: { description: 'XMO_REQUEST_NO_ERR' },
+          actions: [{ callbacks: [{ parameters: { id: 42, nonce: 'servernonce' } }] }],
+        },
+      });
+    }
+    if (methods.includes('logOut')) {
+      return jsonResponse({ reply: { error: { description: 'XMO_REQUEST_NO_ERR' }, actions: [] } });
+    }
+    const value = (v: unknown) => ({ callbacks: [{ parameters: { value: v } }] });
+    return jsonResponse({
+      reply: {
+        error: { description: 'XMO_REQUEST_NO_ERR' },
+        actions: [
+          value({
+            DeviceInfo: {
+              ModelName: 'F@st 5670',
+              SoftwareVersion: 'SG7K10001234',
+              UpTime: 86400,
+            },
+          }),
+          value({ Hosts: [{ HostName: 'pc' }, { HostName: 'telefon' }, { HostName: 'pi' }] }),
+          value({
+            Radio: [
+              {
+                OperatingFrequencyBand: '2.4GHz',
+                Channel: 3,
+                OperatingChannelBandwidth: '40MHz',
+                AutoChannelEnable: false,
+                Enable: true,
+              },
+              {
+                OperatingFrequencyBand: '5GHz',
+                Channel: 36,
+                OperatingChannelBandwidth: '80MHz',
+                AutoChannelEnable: true,
+                Enable: true,
+              },
+            ],
+          }),
+          value({ Pool: [{ MinAddress: '192.168.1.100', MaxAddress: '192.168.1.199' }] }),
+          value({ PortMapping: [{ Enable: true }, { Enable: false }] }),
+        ],
+      },
+    });
+  };
+}
+
+test('router adapter: Telekom Sagemcom XMO login + read-only status (mock)', async () => {
+  const calls: string[] = [];
+  const st = await getRouterStatus(
+    {
+      kind: 'sagemcom',
+      baseUrl: 'http://192.168.1.1',
+      username: 'admin',
+      password: 'titkos-jelszo',
+    },
+    sagemcomMock(calls)
+  );
+  assert.equal(st.reachable, true);
+  assert.match(st.model || '', /F@st 5670/);
+  assert.equal(st.firmware, 'SG7K10001234');
+  assert.equal(st.uptimeSeconds, 86400);
+  assert.equal(st.deviceCount, 3);
+  assert.equal(st.dhcpPoolSize, 100);
+  assert.equal(st.portMappingCount, 1);
+  assert.equal(st.wifiRadios?.length, 2);
+  assert.deepEqual(calls, [
+    'logIn',
+    'getValue',
+    'getValue',
+    'getValue',
+    'getValue',
+    'getValue',
+    'logOut',
+  ]);
+  assert.ok(!JSON.stringify(st).includes('titkos-jelszo'), 'jelszó nem kerül válaszba');
+  assert.ok(
+    st.optimizationSuggestions?.some((s) => /csatorna/i.test(s)),
+    'csatorna-javaslat van'
+  );
+  assert.ok(
+    st.optimizationSuggestions?.some((s) => /írási engedéllyel/i.test(s)),
+    'javaslat-jelleg jelölve'
+  );
+});
+
+test('router adapter: Sagemcom without password is honest not_configured, no request', async () => {
+  let called = false;
+  const st = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin' },
+    async () => {
+      called = true;
+      return jsonResponse({});
+    }
+  );
+  assert.equal(st.configured, false);
+  assert.match(st.message, /nincs beállítva/);
+  assert.equal(called, false);
+});
+
+test('router adapter: Sagemcom public target blocked, failed login honest, no retry', async () => {
+  const blocked = await getRouterStatus({
+    kind: 'sagemcom',
+    baseUrl: 'http://8.8.8.8',
+    username: 'admin',
+    password: 'x',
+  });
+  assert.match(blocked.message, /Tiltott célpont/);
+
+  let logins = 0;
+  const failed = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'rossz' },
+    async () => {
+      logins += 1;
+      return jsonResponse({
+        reply: {
+          error: { description: 'XMO_REQUEST_ACTION_ERR' },
+          actions: [{ callbacks: [{ parameters: {} }] }],
+        },
+      });
+    }
+  );
+  assert.equal(failed.reachable, false);
+  assert.match(failed.message, /bejelentkezés sikertelen/);
+  assert.equal(logins, 1, 'egyetlen kísérlet, zárolás elkerülése');
+  assert.ok(!failed.message.includes('rossz'));
+});
+
+test('router adapter: Sagemcom unsupported firmware (404 / HTML) is honest', async () => {
+  const notFound = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'x' },
+    async () => new Response('not found', { status: 404 })
+  );
+  assert.equal(notFound.reachable, false);
+  assert.match(notFound.message, /nem támogatott modell/);
+
+  const html = await getRouterStatus(
+    { kind: 'sagemcom', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'x' },
+    async () => new Response('<html>login</html>', { status: 200 })
+  );
+  assert.equal(html.reachable, false);
+  assert.match(html.message, /nem JSON/);
+});
+
+test('router fingerprint: Sagemcom/Telekom, OpenWrt, unknown, LAN-only', async () => {
+  const sagem = await detectRouterKind(
+    'http://192.168.1.1',
+    async () => new Response('<html><title>Sagemcom F@st 5670</title></html>', { status: 200 })
+  );
+  assert.equal(sagem.kind, 'sagemcom');
+
+  const openwrt = await detectRouterKind(
+    'http://192.168.1.1',
+    async () => new Response('<html><title>OpenWrt LuCI</title></html>', { status: 200 })
+  );
+  assert.equal(openwrt.kind, 'openwrt');
+
+  const unknown = await detectRouterKind(
+    'http://192.168.1.1',
+    async () => new Response('<html><title>Valami eszköz</title></html>', { status: 200 })
+  );
+  assert.equal(unknown.kind, 'unknown');
+  assert.equal(unknown.reachable, true);
+
+  let called = false;
+  const blocked = await detectRouterKind('http://example.com', async () => {
+    called = true;
+    return new Response('x');
+  });
+  assert.equal(blocked.reachable, false);
+  assert.equal(called, false, 'LAN-on kívüli célra kérés sem megy');
+});
+
+test('router adapter: auto detects Sagemcom then reads status; unknown is honest', async () => {
+  const calls: string[] = [];
+  const mock = sagemcomMock(calls);
+  const st = await getRouterStatus(
+    { kind: 'auto', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'titkos-jelszo' },
+    async (url, init) => {
+      if (url.endsWith('/')) {
+        return new Response('<title>Telekom Sagemcom gateway</title>', { status: 200 });
+      }
+      return mock(url, init);
+    }
+  );
+  assert.equal(st.reachable, true);
+  assert.equal(st.detectedKind, 'sagemcom');
+  assert.match(st.model || '', /5670/);
+
+  const unknown = await getRouterStatus(
+    { kind: 'auto', baseUrl: 'http://192.168.1.1', username: 'admin', password: 'x' },
+    async () => new Response('<title>Ismeretlen</title>', { status: 200 })
+  );
+  assert.equal(unknown.reachable, true);
+  assert.equal(unknown.detectedKind, 'unknown');
+  assert.match(unknown.message, /nem találok ki/);
+});
+
+test('router optimization suggestions: autonomous-within-write-permission wording', () => {
+  const suggestions = buildRouterOptimizationSuggestions({
+    firmware: '1.0',
+    deviceCount: 95,
+    dhcpPoolSize: 100,
+    portMappingCount: 2,
+    wifiRadios: [
+      { band: '2.4GHz', channel: 3, bandwidthMhz: 40, autoChannel: false, enabled: true },
+    ],
+  });
+  const text = suggestions.join('\n');
+  assert.match(text, /DHCP/);
+  assert.match(text, /porttovábbítás/);
+  assert.match(text, /javaslatok/);
+  assert.match(text, /autonóm módon alkalmazhatja/);
 });

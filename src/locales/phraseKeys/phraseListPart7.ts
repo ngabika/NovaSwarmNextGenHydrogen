@@ -267,4 +267,11 @@ export const HU_PHRASE_LIST_PART_7 = [
   'Napi és havi költés szolgáltatónként, 80%-nál figyelmeztetés.',
   'Nincs beállított költségkeret.',
   'Havi költés',
+  'Router-adapter (csak LAN)',
+  '(jelszó beállítva)',
+  'Telekom Sagemcom',
+  'Általános (típusfelismerés)',
+  'Jelszó (csak vaultba)',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)',
 ] as const;

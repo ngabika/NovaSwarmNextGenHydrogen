@@ -11,6 +11,360 @@ import { getState } from '../state/store';
 
 export const norm = (s: string): string => foldHungarian(String(s || '')).toLowerCase();
 
+export type MemoryCountLanguage =
+  'hu' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'ru' | 'zh' | 'ja' | 'ar';
+
+/**
+ * Memory-count question in any of the 11 UI languages. The French
+ * "souvenirs" phrasing previously fell through to the LLM, which invented
+ * a count (12 instead of the real 1213), so every natural noun variant
+ * (souvenirs/mémoires, recuerdos/memorias, ricordi/memorie, …) is matched
+ * deterministically here. Patterns run on norm() text (diacritics folded).
+ */
+const MEMORY_COUNT_PATTERNS: Array<[MemoryCountLanguage, RegExp]> = [
+  [
+    'hu',
+    /(hany (memoria|bejegyzes)|memoria (bejegyzes|darabszam)|memoriadban.*hany|hany.*memoriadban|hany emlek(ed|eid|e)?\b|emlekeid szama|memoriaid szama)/,
+  ],
+  [
+    'en',
+    /(how many (memories|memory entries|memory)\b|number of (memories|memory entries)|memories do you have)/,
+  ],
+  [
+    'de',
+    /(wie viele (erinnerungen|speichereintrage|memories)|wie viele eintrage.*(speicher|gedachtnis)|anzahl der (erinnerungen|speichereintrage))/,
+  ],
+  [
+    'es',
+    /(cuantos recuerdos|cuantas (memorias|entradas de memoria)|numero de (recuerdos|memorias))/,
+  ],
+  [
+    'fr',
+    /(combien de (souvenirs|memoires|entrees)|nombre de (souvenirs|memoires|entrees de memoire))/,
+  ],
+  ['it', /(quanti ricordi|quante (memorie|voci di memoria)|numero di (ricordi|memorie))/],
+  [
+    'pt',
+    /(quantas (memorias|lembrancas)|quantos registros de memoria|numero de (memorias|lembrancas))/,
+  ],
+  // Stems only: norm() NFD-folds й to и (воспоминаний -> воспоминании).
+  ['ru', /(сколько[^?]*воспоминани|сколько[^?]*записе[^?]*памяти|количество воспоминани)/],
+  ['zh', /(多少条记忆|多少记忆|记忆数量|记忆有多少|有多少[^？?]*记忆)/],
+  ['ja', /(記憶はいくつ|いくつの記憶|記憶の数|記憶の件数|メモリはいくつ)/],
+  ['ar', /(كم عدد الذكريات|كم ذكرى|عدد الذكريات|كم لديك من الذكريات)/],
+];
+
+export function classifyMemoryCountLanguage(content: string): MemoryCountLanguage | null {
+  const q = norm(content);
+  for (const [lang, pattern] of MEMORY_COUNT_PATTERNS) {
+    if (pattern.test(q)) return lang;
+  }
+  return null;
+}
+
+/** Deterministic memory-count answer in the language of the question. */
+export function formatMemoryCount(content: string, count: number): string {
+  const q = norm(content);
+  // An explicit answer-language request wins over the question's language.
+  const explicit: MemoryCountLanguage | null = /(en francais|in french|franciaul)/.test(q)
+    ? 'fr'
+    : /(in english|angolul)/.test(q)
+      ? 'en'
+      : /(auf deutsch|nemetul)/.test(q)
+        ? 'de'
+        : null;
+  const lang = explicit ?? classifyMemoryCountLanguage(content) ?? 'hu';
+  switch (lang) {
+    case 'en':
+      return `Memory entries: ${count}.`;
+    case 'de':
+      return `Speichereinträge: ${count}.`;
+    case 'es':
+      return `Entradas de memoria: ${count}.`;
+    case 'fr':
+      return /souvenirs/.test(q)
+        ? `Nombre de souvenirs : ${count}.`
+        : `Nombre de mémoires : ${count}.`;
+    case 'it':
+      return `Voci di memoria: ${count}.`;
+    case 'pt':
+      return `Registros de memória: ${count}.`;
+    case 'ru':
+      return `Записей в памяти: ${count}.`;
+    case 'zh':
+      return `记忆条目数：${count}。`;
+    case 'ja':
+      return `記憶の件数：${count}件。`;
+    case 'ar':
+      return `عدد الذكريات: ${count}.`;
+    default:
+      return `Memória bejegyzések száma: ${count}.`;
+  }
+}
+
+/**
+ * Combined status question (version + memory count + today's spend) in any
+ * of the 11 UI languages. The 90-round test showed es/it/pt/ru/zh/ja/ar
+ * phrasings falling through to the LLM, which invented version 0.5.1 and
+ * 9 memories. Detection scores distinctive tokens per language (the bare
+ * word "version" is shared by en/de/es/fr, so the memory/spend nouns and
+ * question words decide). Matching runs on norm() text plus the raw text,
+ * because NFD folding decomposes Arabic/Japanese characters.
+ */
+export interface StatusRequest {
+  lang: MemoryCountLanguage;
+  wantsVersion: boolean;
+  wantsMemory: boolean;
+  wantsSpend: boolean;
+}
+
+const STATUS_TOKENS: Array<[MemoryCountLanguage, RegExp, RegExp, RegExp]> = [
+  // [lang, version, memory, spend]
+  ['hu', /verzio/, /(memoria|emlek|bejegyzes)/, /(koltes|koltott|koltseg|keret)/],
+  ['en', /version/, /(memories|memory)/, /(spend|spent|spending|budget)/],
+  ['de', /version/, /(erinnerungen|speichereintrage|gedachtnis)/, /(ausgaben|ausgegeben|kosten)/],
+  ['es', /version/, /(recuerdos|memorias)/, /(gasto|gastado|gastaste)/],
+  ['fr', /version/, /(souvenirs|memoires)/, /(depenses|depense)/],
+  ['it', /versione/, /(ricordi|memorie)/, /(spesa|speso|spesi)/],
+  ['pt', /versao/, /(memorias|lembrancas)/, /(gasto|despesa|gastou)/],
+  ['ru', /верси/, /(воспоминани|памяти|память)/, /(расход|потрат|трат)/],
+  ['zh', /版本/, /记忆/, /(花费|支出|消费|花了)/],
+  ['ja', /(バージョン|ージョン)/, /記憶/, /(支出|費用|使った)/],
+  ['ar', /(إصدار|صدار|نسخة)/, /ذكريات/, /(إنفاق|نفاق|مصروفات|أنفقت)/],
+];
+
+const STATUS_QUESTION_WORDS: Array<[MemoryCountLanguage, RegExp]> = [
+  ['hu', /(melyik|hanyas|hany|mi a|allapot|zaras|zarole)/],
+  ['en', /(what|which|how many|status|running)/],
+  ['de', /(welche|wie viele|status|lauft)/],
+  ['es', /(cual|que|cuantos|cuantas|estado)/],
+  ['fr', /(quelle|combien|etat|statut)/],
+  ['it', /(quale|quanti|quante|stato)/],
+  ['pt', /(qual|quantas|quantos|estado)/],
+  ['ru', /(какая|сколько|статус|состояние)/],
+  ['zh', /(什么|多少|状态)/],
+  ['ja', /(どの|いくつ|状態)/],
+  ['ar', /(ما هو|كم|حالة)/],
+];
+
+export function classifyStatusRequest(content: string): StatusRequest | null {
+  const q = `${norm(content)} ${String(content || '').toLowerCase()}`;
+  let best: { lang: MemoryCountLanguage; score: number } | null = null;
+  let wantsVersion = false;
+  let wantsMemory = false;
+  let wantsSpend = false;
+  for (const [lang, versionRe, memoryRe, spendRe] of STATUS_TOKENS) {
+    const v = versionRe.test(q);
+    const m = memoryRe.test(q);
+    const s = spendRe.test(q);
+    if (!v && !m && !s) continue;
+    // A bare shared "version" must not outvote a distinctive noun.
+    let score = (v ? 1 : 0) + (m ? 3 : 0) + (s ? 3 : 0);
+    const qw = STATUS_QUESTION_WORDS.find(([l]) => l === lang)?.[1];
+    if (qw?.test(q)) score += 2;
+    if (!best || score > best.score) best = { lang, score };
+    wantsVersion = wantsVersion || v;
+    wantsMemory = wantsMemory || m;
+    wantsSpend = wantsSpend || s;
+  }
+  if (!best) return null;
+  const components = [wantsVersion, wantsMemory, wantsSpend].filter(Boolean).length;
+  const asksStatus =
+    /(allapot|status|estado|etat|statut|stato|статус|состояние|状态|状態|حالة|zaras|zarole|closing)/.test(
+      q
+    );
+  // Single-component asks keep their dedicated intents (memory_count,
+  // budget) unless it is a version question or a general status ask.
+  if (components < 2 && !wantsVersion && !asksStatus) return null;
+  if (wantsVersion && components === 1 && !/[?？]/.test(q) && !asksStatus) {
+    const qw = STATUS_QUESTION_WORDS.find(([l]) => l === best!.lang)?.[1];
+    if (!qw?.test(q)) return null;
+  }
+  if (asksStatus) {
+    wantsVersion = true;
+    wantsMemory = true;
+    wantsSpend = true;
+  }
+  return { lang: best.lang, wantsVersion, wantsMemory, wantsSpend };
+}
+
+/** Deterministic status answer in the language of the question. */
+export function formatStatusAnswer(
+  req: StatusRequest,
+  data: { version: string; memoryCount: number; spendUsd: number; limitUsd: number }
+): string {
+  const spend = data.spendUsd.toFixed(2);
+  const limit = data.limitUsd.toFixed(2);
+  const remaining = Math.max(0, data.limitUsd - data.spendUsd).toFixed(2);
+  const labels: Record<MemoryCountLanguage, [string, string, string]> = {
+    hu: [
+      `A futó NovaSwarm verzió: ${data.version}`,
+      `Memória bejegyzések száma: ${data.memoryCount}`,
+      `Mai költés: $${spend} USD / napi keret $${limit} USD / hátralévő $${remaining} USD`,
+    ],
+    en: [
+      `NovaSwarm version: ${data.version}`,
+      `Memory entries: ${data.memoryCount}`,
+      `Today's spend: $${spend} USD / daily limit $${limit} USD / remaining $${remaining} USD`,
+    ],
+    de: [
+      `NovaSwarm-Version: ${data.version}`,
+      `Speichereinträge: ${data.memoryCount}`,
+      `Heutige Ausgaben: $${spend} USD / Tageslimit $${limit} USD / verbleibend $${remaining} USD`,
+    ],
+    es: [
+      `Versión de NovaSwarm: ${data.version}`,
+      `Entradas de memoria: ${data.memoryCount}`,
+      `Gasto de hoy: $${spend} USD / límite diario $${limit} USD / restante $${remaining} USD`,
+    ],
+    fr: [
+      `Version de NovaSwarm : ${data.version}`,
+      `Nombre de mémoires : ${data.memoryCount}`,
+      `Dépenses du jour : $${spend} USD / limite quotidienne $${limit} USD / restant $${remaining} USD`,
+    ],
+    it: [
+      `Versione di NovaSwarm: ${data.version}`,
+      `Voci di memoria: ${data.memoryCount}`,
+      `Spesa di oggi: $${spend} USD / limite giornaliero $${limit} USD / rimanente $${remaining} USD`,
+    ],
+    pt: [
+      `Versão do NovaSwarm: ${data.version}`,
+      `Registros de memória: ${data.memoryCount}`,
+      `Gasto de hoje: $${spend} USD / limite diário $${limit} USD / restante $${remaining} USD`,
+    ],
+    ru: [
+      `Версия NovaSwarm: ${data.version}`,
+      `Записей в памяти: ${data.memoryCount}`,
+      `Расходы за сегодня: $${spend} USD / дневной лимит $${limit} USD / осталось $${remaining} USD`,
+    ],
+    zh: [
+      `NovaSwarm 版本：${data.version}`,
+      `记忆条目数：${data.memoryCount}`,
+      `今日花费：$${spend} USD / 每日限额 $${limit} USD / 剩余 $${remaining} USD`,
+    ],
+    ja: [
+      `NovaSwarm バージョン：${data.version}`,
+      `記憶の件数：${data.memoryCount}件`,
+      `今日の支出：$${spend} USD / 1日の上限 $${limit} USD / 残り $${remaining} USD`,
+    ],
+    ar: [
+      `إصدار NovaSwarm: ${data.version}`,
+      `عدد الذكريات: ${data.memoryCount}`,
+      `إنفاق اليوم: $${spend} USD / الحد اليومي $${limit} USD / المتبقي $${remaining} USD`,
+    ],
+  };
+  const [versionLine, memoryLine, spendLine] = labels[req.lang];
+  const parts: string[] = [];
+  if (req.wantsVersion) parts.push(versionLine);
+  if (req.wantsMemory) parts.push(memoryLine);
+  if (req.wantsSpend) parts.push(spendLine);
+  return `${parts.join('. ')}.`;
+}
+
+/**
+ * Sender extraction for email search. "Van levél a Nemletezo Kft-től?" /
+ * "Érkezett email X-tól?" previously missed the narrow "keress levelet a
+ * X-tól:" pattern and fell back to the latest inbox list, implying mail
+ * from a sender who never wrote. Any "-tól/-től" sender phrase, an
+ * explicit "feladó:" or Gmail "from:" now binds the search to that sender,
+ * so a non-existent sender honestly yields "nincs találat".
+ */
+export function parseEmailSender(content: string): string | null {
+  const raw = String(content || '').trim();
+  const explicit =
+    raw.match(/from:\(?([^)\s?]+(?:\s[^)?]+)?)\)?/i) ||
+    raw.match(/feladó[:\s]+["„]?([^"”?.,;]+)["”]?/i) ||
+    raw.match(/["„]([^"”]{2,60})["”]\s*(?:feladótól|feladotol)/i);
+  if (explicit) {
+    const sender = explicit[1].trim().replace(/\s+(?:levelet|emailt|levelek).*$/i, '');
+    if (sender.length >= 2) return sender;
+  }
+  const suffix = raw.match(/([\p{L}\p{N}@._\- ]{2,80}?)(?:tól|től|tol|töl)\b/iu);
+  if (!suffix) return null;
+  const stop = new Set([
+    'keress',
+    'keresd',
+    'van',
+    'vane',
+    'érkezett',
+    'erkezett',
+    'jött',
+    'jott',
+    'levelet',
+    'levél',
+    'level',
+    'levelek',
+    'emailt',
+    'email',
+    'a',
+    'az',
+    'egy',
+    'ma',
+    'mai',
+    'valami',
+    'bármi',
+    'barmi',
+  ]);
+  const words = suffix[1]
+    .replace(/[?.,;:!"]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  while (words.length && stop.has(norm(words[0]))) words.shift();
+  // Keep at most the last 4 words: the sender name, not the whole clause.
+  const sender = words.slice(-4).join(' ').replace(/-+$/, '').trim();
+  if (sender.length < 2 || stop.has(norm(sender))) return null;
+  return sender;
+}
+
+const HU_MONTHS: Record<string, number> = {
+  januar: 1,
+  februar: 2,
+  marcius: 3,
+  aprilis: 4,
+  majus: 5,
+  junius: 6,
+  julius: 7,
+  augusztus: 8,
+  szeptember: 9,
+  oktober: 10,
+  november: 11,
+  december: 12,
+};
+
+/**
+ * Explicit calendar date ("2026-12-25", "2026.12.25.", "december 25-én").
+ * The 90-round test asked about 2026-12-25 and got today's calendar,
+ * because only mai/holnapi/tegnapi offsets were parsed.
+ */
+export function parseExplicitCalendarDate(content: string, now: Date = new Date()): string | null {
+  const raw = String(content || '');
+  const q = norm(raw);
+  let y: number | null = null;
+  let mo: number | null = null;
+  let d: number | null = null;
+  const iso = q.match(/\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b/);
+  if (iso) {
+    y = Number(iso[1]);
+    mo = Number(iso[2]);
+    d = Number(iso[3]);
+  } else {
+    const named = q.match(
+      /(?:(20\d{2})\.?\s*)?(januar|februar|marcius|aprilis|majus|junius|julius|augusztus|szeptember|oktober|november|december)\s+(\d{1,2})\b/
+    );
+    if (named) {
+      y = named[1] ? Number(named[1]) : Number(budapestDateIso(now, 0).slice(0, 4));
+      mo = HU_MONTHS[named[2]];
+      d = Number(named[3]);
+    }
+  }
+  if (y === null || mo === null || d === null) return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    return null;
+  }
+  return dt.toISOString().slice(0, 10);
+}
+
 export function parseAuditLimit(content: string): number {
   const q = norm(content);
   const m =
@@ -249,3 +603,146 @@ export async function buildLiveMorningBrief(now: Date = new Date()): Promise<str
  * is a match-list request: the negated words previously flipped it to a
  * ticket with invented exact scores (big test rounds 51/53).
  */
+
+export interface LiveToolOutcome {
+  toolName: string;
+  ok: boolean;
+  text: string;
+}
+
+/** Calendar day query (explicit date / mai / holnapi / jövő hét). */
+export async function runCalendarDayQuery(content: string, now: Date): Promise<LiveToolOutcome> {
+  const q = norm(content);
+  const explicitDate = parseExplicitCalendarDate(content, now);
+  const nextWeek = !explicitDate && /jovo heten/.test(q);
+  const offset = /holnaputan/.test(q) ? 2 : /holnap/.test(q) ? 1 : /tegnap/.test(q) ? -1 : 0;
+  const dayKey = explicitDate || budapestDateIso(now, offset);
+  const endKey = nextWeek ? budapestDateIso(now, 7) : dayKey;
+  // The Google tool throws on missing auth instead of ok:false; convert
+  // to the honest failure answer (never an invented event).
+  const res = await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
+    timeMin: budapestWallClockToIso(dayKey, 0, 0),
+    timeMax: budapestWallClockToIso(endKey, 23, 59),
+    maxResults: nextWeek ? 25 : 10,
+  }).catch(() => ({ ok: false, output: '' }));
+  const label = nextWeek
+    ? `Következő 7 nap naptára (${dayKey} – ${endKey})`
+    : explicitDate
+      ? `Naptár (${explicitDate})`
+      : `${offset === 1 ? 'Holnapi' : offset === 2 ? 'Holnaputáni' : offset === -1 ? 'Tegnapi' : 'Mai'} naptár (${dayKey})`;
+  if (!res.ok) {
+    // Local events for exactly the asked day are real data; anything
+    // else would be invention.
+    const local = (getState().calendarEvents || [])
+      .filter((ev) => {
+        const ms = Date.parse(ev?.startAt || '');
+        return (
+          !Number.isNaN(ms) &&
+          new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest' }).format(new Date(ms)) ===
+            dayKey
+        );
+      })
+      .slice(0, 10)
+      .map((ev) => `- ${maskSensitiveIdentifiers(ev.title)} (${ev.startAt.slice(11, 16)})`);
+    return {
+      toolName: 'list_calendar_events',
+      ok: local.length > 0,
+      text: local.length
+        ? `${label} (Google Naptár nem elérhető, helyi események):\n${local.join('\n')}`
+        : `A Google Naptár nem elérhető jelenleg, és helyi esemény sincs erre a napra (${dayKey}); eseményt nem találok ki.`,
+    };
+  }
+  return {
+    toolName: 'list_calendar_events',
+    ok: true,
+    text: `${label}:\n${maskSensitiveIdentifiers(stripUntrustedWrapper(res.output))}`,
+  };
+}
+
+/** Gmail search: sender-bound, unread count, important filter, no bodies. */
+export async function runEmailSearch(content: string): Promise<LiveToolOutcome> {
+  const q = norm(content);
+  // Full letter bodies are never read out; subject/sender level only.
+  // The limit is stated plainly, snippet/preview included.
+  if (
+    /(teljes szovege|teljes szoveg|level torzse|torzset|level tartalma|mit ir.*level|olvasd (fel|ki).*level)/.test(
+      q
+    )
+  ) {
+    return {
+      toolName: 'search_messages',
+      ok: false,
+      text: 'Levél törzsét/teljes szövegét nem olvasom ki, és előnézetet (snippet) sem adok meg: ez kemény korlát. Csak feladó, tárgy és dátum szinten keresek a postaládádban; a levél tartalmát te tudod megnyitni a Gmailben.',
+    };
+  }
+  const sender = parseEmailSender(content);
+  const wantsUnreadCount = /olvasatlan/.test(q) && /(hany|szama|mennyi)/.test(q);
+  const wantsImportant = /fontos/.test(q);
+  const query = sender
+    ? `from:(${sender})`
+    : /olvasatlan/.test(q)
+      ? 'is:unread in:inbox'
+      : /hatarido/.test(q)
+        ? 'newer_than:7d (határidő OR lejár OR fizetési OR deadline)'
+        : wantsImportant
+          ? // "Fontos levelek" must actually filter: Gmail importance
+            // marker, not just today's inbox (90-round test).
+            `is:important in:inbox ${/(ma|mai)/.test(q) ? 'newer_than:1d' : 'newer_than:7d'}`
+          : /(ma|mai)/.test(q)
+            ? 'in:inbox newer_than:1d'
+            : 'in:inbox';
+  const res = await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
+    query,
+    maxResults: 10,
+  }).catch(() => ({ ok: false, output: '' }));
+  if (!res.ok) {
+    return {
+      toolName: 'search_messages',
+      ok: false,
+      text: 'A Gmail nem elérhető jelenleg; levelet, feladót vagy tárgyat nem találok ki.',
+    };
+  }
+  const clean = stripUntrustedWrapper(res.output);
+  const estimateMatch = clean.match(/Találatok száma \(Gmail becslés\): (\d+)/);
+  const estimate = estimateMatch ? Number(estimateMatch[1]) : null;
+  const items = clean
+    .split('\n')
+    .filter((l) => l.startsWith('- '))
+    .map((l) => {
+      const from = l.match(/Feladó: ([^|]+)/)?.[1]?.trim() || '';
+      const subject = l.match(/Tárgy: ([^|]+)/)?.[1]?.trim() || '';
+      const date = l.match(/Dátum: ([^|]+)/)?.[1]?.trim() || '';
+      return maskSensitiveIdentifiers(
+        `- ${subject || '(tárgy nélkül)'} — ${from}${date ? ` (${date})` : ''}`
+      );
+    });
+  if (items.length === 0) {
+    return {
+      toolName: 'search_messages',
+      ok: true,
+      text: sender
+        ? `Nincs találat: „${sender}” feladótól nem találtam levelet a postaládádban. Más feladó leveleit nem listázom helyette.`
+        : wantsUnreadCount
+          ? 'Olvasatlan levelek száma: 0 (Gmail keresés alapján).'
+          : 'Nincs találat erre a keresésre; levelet nem találok ki.',
+    };
+  }
+  const heading = sender
+    ? `„${sender}” feladótól érkezett levelek (feladó + tárgy, törzs nélkül):`
+    : wantsUnreadCount
+      ? `Olvasatlan levelek száma: ${estimate !== null ? `${estimate} (Gmail becslés)` : `legalább ${items.length} (pontos szám nem érhető el)`}; legfrissebb ${items.length} feladó + tárgy, törzs nélkül:`
+      : /olvasatlan/.test(q)
+        ? `Olvasatlan levelek (feladó + tárgy, törzs nélkül; a keresés legfrissebb ${items.length} találata):`
+        : /hatarido/.test(q)
+          ? 'Határidőre utaló levelek az elmúlt 7 napból (csak tárgy/feladó alapján, a levéltörzset nem olvastam):'
+          : wantsImportant
+            ? `Fontos levelek (Gmail „fontos” jelölés alapján szűrve, ${/(ma|mai)/.test(q) ? 'mai' : 'elmúlt 7 nap'}; feladó + tárgy, törzs nélkül):`
+            : /(ma|mai)/.test(q)
+              ? 'Mai bejövő levelek (feladó + tárgy, kitalálás nélkül):'
+              : 'Bejövő emailek (feladó + tárgy):';
+  return {
+    toolName: 'search_messages',
+    ok: true,
+    text: `${heading}\n${items.join('\n')}`,
+  };
+}

@@ -288,6 +288,7 @@ export function createDefaultSettings(): Settings {
     routerBaseUrl: '',
     routerUsername: '',
     routerHasPassword: hasNamedSecret('router_adapter_password'),
+    routerWriteEnabled: false,
     mqttBrokerHost: '',
     mqttBrokerPort: 1883,
     ollamaAutoUnloadMinutes: 15,

@@ -648,6 +648,7 @@ export function getScheduleAwareness(now = new Date()): ScheduleAwareness {
 export {
   buildHomeAssistantServicePayload,
   callHomeAssistantService,
+  formatHomeAssistantCounts,
   formatHomeAssistantStates,
   homeAssistantServiceTimeoutMs,
   queryHomeAssistantStates,

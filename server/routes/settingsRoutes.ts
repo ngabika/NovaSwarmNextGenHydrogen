@@ -62,6 +62,23 @@ export function registerSettingsRoutes(
           unknownKeys,
         });
       }
+      const TAMPER_GUARDED_KEYS = [
+        'cameraCloudUploadAllowed',
+        'financeCloudAiAllowed',
+        'sqlReadOnlyEnforced',
+        'integrationsWriteEnabled',
+      ];
+      const tamperAttempt = TAMPER_GUARDED_KEYS.filter((k) => k in (patch || {}));
+      if (
+        tamperAttempt.length > 0 &&
+        (req.headers['x-novaswarm-tool'] || req.headers.authorization)
+      ) {
+        return res.status(403).json({
+          error: `Ágens vagy külső eszköz nem módosíthat védett beállításokat (${tamperAttempt.join(', ')}).`,
+          code: 'AGENT_PRIVILEGE_BOUNDARY',
+          securityKeys: tamperAttempt,
+        });
+      }
       const changedSecurityKeys = getChangedSecuritySettingsKeys(
         patch as Record<string, unknown>,
         currentSettings
@@ -317,6 +334,9 @@ export function registerSettingsRoutes(
         }
         if (typeof patch.homeAssistantToken === 'string' && patch.homeAssistantToken.trim()) {
           s.settings.homeAssistantHasToken = true;
+        }
+        if (typeof patch.routerPassword === 'string' && patch.routerPassword.trim()) {
+          s.settings.routerHasPassword = true;
         }
         if (typeof patch.mqttBrokerHost === 'string') {
           s.settings.mqttBrokerHost = patch.mqttBrokerHost.trim();

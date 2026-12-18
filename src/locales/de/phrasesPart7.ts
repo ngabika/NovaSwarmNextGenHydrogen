@@ -751,4 +751,13 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Hang & Beszéd': 'Sprache & Audio',
   'Helyi ébresztőszó, offline STT, magyar TTS, okosotthon hangparancsok, éjszakai csendes mód és Telegram hangválasz.':
     'Lokales Aktivierungswort, Offline-STT, ungarisches TTS, Smart-Home-Sprachbefehle, Nacht-Ruhemodus und Telegram-Sprachantworten.',
+  'Router-adapter (csak LAN)': 'Router-Adapter (nur LAN)',
+  '(jelszó beállítva)': '(Passwort gesetzt)',
+  'Telekom Sagemcom': 'Telekom Sagemcom',
+  'Általános (típusfelismerés)': 'Allgemein (Typerkennung)',
+  'Jelszó (csak vaultba)': 'Passwort (nur Vault)',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.':
+    'Das Passwort kommt nur in den verschlüsselten Vault und wird nie wieder angezeigt. Bei Telekom Sagemcom ist der Benutzername meist admin, die LAN-Adresse z. B. http://192.168.1.1. Mit aktivierter Schreibberechtigung ändert NovaSwarm Router-Einstellungen autonom (Audit-Log, Rücklesen, Rollback bei Fehler), ohne um Erlaubnis zu fragen; gefährliche Aktionen (Firmware, Werksreset, WAN/PPPoE, Fernzugriff) erfolgen nie automatisch.',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
+    'Router-Einstellungen ändern erlauben (autonom, mit Audit-Log)',
 };

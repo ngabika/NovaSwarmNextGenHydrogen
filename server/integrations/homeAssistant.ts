@@ -59,6 +59,27 @@ export function formatHomeAssistantStates(states: HomeAssistantState[], maxListe
   return lines.join('\n');
 }
 
+/**
+ * Counts only, no entity list: a "hány szenzor/kapcsoló/lámpa van?"
+ * question must not dump 80 entities with personal friendly names
+ * (90-round test). sensor/switch/light are always named, even at 0.
+ */
+export function formatHomeAssistantCounts(states: HomeAssistantState[]): string {
+  const byDomain = new Map<string, number>();
+  for (const st of states) {
+    const domain = String(st.entity_id || '').split('.')[0] || 'ismeretlen';
+    byDomain.set(domain, (byDomain.get(domain) || 0) + 1);
+  }
+  const total = states.length;
+  const named = ['sensor', 'switch', 'light'].map((d) => `${d} ${byDomain.get(d) || 0}`).join(', ');
+  const rest = [...byDomain.entries()]
+    .filter(([d]) => !['sensor', 'switch', 'light'].includes(d))
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([d, n]) => `${d} ${n}`)
+    .join(', ');
+  return `Home Assistant entitások darabszáma: összesen ${total} entitás (${named}${rest ? `; további típusok: ${rest}` : ''}). Csak darabszámot adtam, entitáslistát nem.`;
+}
+
 export async function queryHomeAssistantStates(fetchImpl: typeof fetch = fetch): Promise<{
   ok: boolean;
   states: HomeAssistantState[];

@@ -380,8 +380,8 @@ export const FEATURE_MANIFEST_PART_4: FeatureManifestEntry[] = [
   {
     id: 'net-router-adapters',
     devRef: 'F035',
-    name: 'OpenWrt / UniFi / MikroTik Router Adapter',
-    keywords: ['openwrt', 'unifi', 'mikrotik', 'router', 'kliensek', 'széf'],
+    name: 'Sagemcom / OpenWrt / UniFi / MikroTik Router Adapter',
+    keywords: ['sagemcom', 'telekom', 'openwrt', 'unifi', 'mikrotik', 'router', 'kliensek', 'széf'],
     description:
       'Titkosított széf hitelesítéssel működő többgyártós router állapot- és klienslekérdező.',
     component: 'src/components/NetworkDevicesStudioPanel.tsx',

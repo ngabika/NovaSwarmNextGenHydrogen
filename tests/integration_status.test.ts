@@ -135,8 +135,9 @@ test('integration setup questions point to the NovaSwarm WebUI (v0.4.2)', async 
 
     const router = await runDeterministicToolIntent('Router beállítás: hova írjam a jelszót?');
     assert.ok(router);
-    assert.match(router.text, /Router-adapter \(csak LAN, csak olvasó\)/);
-    assert.match(router.text, /OpenWrt\/UniFi\/MikroTik/);
+    assert.match(router.text, /Router-adapter \(csak LAN\)/);
+    assert.match(router.text, /Telekom Sagemcom/);
+    assert.match(router.text, /autonóm módon módosítom/);
     assert.match(router.text, /vaultba/);
 
     const google = await runDeterministicToolIntent('Google újraengedélyezés hol van?');

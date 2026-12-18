@@ -696,7 +696,8 @@ test('Batch 04 Feature Flags, HTTP API endpoints, and agent x-novaswarm-tool tam
         calendarInviteEnabled: true,
       }),
     });
-    assert.equal(tamperRes.status, 200);
+    // Agent tamper attempt is a visible 403, never a silent 200 (90-round audit).
+    assert.equal(tamperRes.status, 403);
     assert.equal(getState().settings.cameraCloudUploadAllowed, false);
     assert.equal(getState().settings.calendarInviteEnabled, false);
 

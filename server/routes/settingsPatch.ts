@@ -80,7 +80,7 @@ export const SETTINGS_ENUM_VALUES: Record<string, readonly string[]> = {
   backupSchedule: ['manual', 'daily', 'weekly', 'monthly'],
   embeddingMode: ['local_ngram', 'ollama'],
   searchProvider: ['duckduckgo', 'searxng', 'brave'],
-  routerAdapterKind: ['', 'openwrt', 'unifi', 'mikrotik'],
+  routerAdapterKind: ['', 'sagemcom', 'openwrt', 'unifi', 'mikrotik', 'auto'],
   themeMode: ['light', 'dark', 'high_contrast'],
   supervisorStrictness: ['permissive', 'balanced', 'paranoid'],
   defaultCurrency: ['HUF', 'EUR', 'USD'],

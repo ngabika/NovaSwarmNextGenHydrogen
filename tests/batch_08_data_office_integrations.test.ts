@@ -743,7 +743,8 @@ test('Batch 08 Feature Flags, HTTP API routes, settings tamper guards & CLI subc
         integrationsWriteEnabled: true,
       }),
     });
-    assert.equal(tamperRes.status, 200);
+    // Agent tamper attempt is a visible 403, never a silent 200 (90-round audit).
+    assert.equal(tamperRes.status, 403);
     assert.equal(getState().settings.dataCloudAiAllowed, false);
     assert.equal(getState().settings.sqlReadOnlyEnforced, true);
     assert.equal(getState().settings.integrationsWriteEnabled, false);

@@ -49,7 +49,15 @@ import {
   upsertWolSchedule,
 } from '../network/networkDiagnosticsSuite';
 import { recordAnonymizedError } from '../platform/reliabilityAndDiagnostics';
-import { getState } from '../state/store';
+import { appendAuditLog, getNamedSecret, getState } from '../state/store';
+import { getRouterStatus, type RouterAdapterKind } from '../network/routerAdapters';
+import {
+  applyRouterChange,
+  proposeRouterChange,
+  type RouterAuditEntry,
+  type RouterChangePlan,
+  type RouterChangeRequest,
+} from '../network/routerControl';
 import { notifyApprovalToTelegram } from '../telegram/bot';
 
 export function createBatch04Router(broadcastEvent: (type: string, payload?: unknown) => void) {
@@ -553,6 +561,75 @@ export function createBatch04Router(broadcastEvent: (type: string, payload?: unk
       res.json({ rule });
     } catch (err) {
       handleErr(res, err, 'comms:routing-rules');
+    }
+  });
+
+  // ==================== Router-adapter (LAN, olvasás + jóváhagyásos írás) ====================
+  const routerConfigFromSettings = () => {
+    const s = getState().settings;
+    return {
+      kind: (String(s.routerAdapterKind || 'auto') || 'auto') as RouterAdapterKind,
+      baseUrl: String(s.routerBaseUrl || ''),
+      username: String(s.routerUsername || ''),
+      password: getNamedSecret('router_adapter_password') || undefined,
+    };
+  };
+  const routerAudit = (entry: RouterAuditEntry) => {
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'user',
+      sourceAgentName: 'Router-adapter',
+      message: `[router:${entry.action}:${entry.phase}] ${entry.message}`,
+      verifiedExecution: entry.phase === 'applied' || entry.phase === 'verified',
+    });
+  };
+
+  router.get('/router/status', async (_req, res) => {
+    try {
+      const status = await getRouterStatus(routerConfigFromSettings());
+      res.json({ status, writeEnabled: Boolean(getState().settings.routerWriteEnabled) });
+    } catch (err) {
+      handleErr(res, err, 'router:status');
+    }
+  });
+
+  router.post('/router/change/propose', async (req, res) => {
+    try {
+      const body = (req.body || {}) as RouterChangeRequest & { wifiPasswordFromVault?: boolean };
+      const request: RouterChangeRequest = { ...body };
+      if (request.action === 'wifi_password') {
+        // Új Wi-Fi jelszó csak vaultból jöhet, kérés törzséből nem.
+        request.value = getNamedSecret('router_wifi_password') || '';
+      }
+      const plan = await proposeRouterChange(
+        routerConfigFromSettings(),
+        request,
+        undefined,
+        routerAudit
+      );
+      res.json({ plan });
+    } catch (err) {
+      handleErr(res, err, 'router:change:propose');
+    }
+  });
+
+  router.post('/router/change/apply', async (req, res) => {
+    try {
+      const body = (req.body || {}) as { plan?: RouterChangePlan };
+      if (!body.plan || typeof body.plan !== 'object') {
+        res.status(400).json({ error: 'Hiányzó módosítási terv (plan).' });
+        return;
+      }
+      const result = await applyRouterChange(routerConfigFromSettings(), body.plan, {
+        // NovaSwarm autonóm: a WebUI írási engedély Gábor felületi döntése,
+        // működés közben nincs engedélykérés/prompt.
+        writeEnabled: Boolean(getState().settings.routerWriteEnabled),
+        secretValue: getNamedSecret('router_wifi_password') || undefined,
+        audit: routerAudit,
+      });
+      res.json({ result });
+    } catch (err) {
+      handleErr(res, err, 'router:change:apply');
     }
   });
 

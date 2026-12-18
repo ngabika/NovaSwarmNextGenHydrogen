@@ -40,8 +40,14 @@ A `.env.example` a teljes lista; a fontosabbak:
 Ezek nélkül a funkció őszintén „nincs beállítva" állapotot jelez, kulccsal működik:
 
 - Home Assistant: LAN cím + long-lived access token (vaultba).
-- Router-adapterek (OpenWrt/UniFi/MikroTik): LAN cím + felhasználónév/jelszó
-  (csak olvasó lekérdezés; írás jóváhagyásos úton).
+- Router-adapter (Telekom Sagemcom/OpenWrt/UniFi/MikroTik/általános
+  típusfelismerés): LAN cím + felhasználónév/jelszó a WebUI-ban
+  (Rendszer → Beállítások → „Hang, Telegram és integrációk" →
+  „Router-adapter (csak LAN)"), jelszó csak vaultba. Olvasás mindig;
+  beállítás-módosítás autonóm módon csak bekapcsolt WebUI írási
+  engedéllyel (alapból ki), audit naplóval, visszaolvasással és hiba
+  esetén visszaállítással. Veszélyes művelet (firmware, gyári
+  visszaállítás, WAN/PPPoE, távoli elérés) soha nem automatikus.
 - Google újraengedélyezés a bővített scope-okhoz (`drive.readonly`,
   `calendar.events`): MCP panel → „Újraengedélyezés (Google OAuth2)".
 - Képgenerálás: Gemini kulcs és kvóta; TTS: Piper/espeak-ng a gazdagépen.

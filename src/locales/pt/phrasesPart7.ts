@@ -749,4 +749,13 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Személyes Adat Hozzáférési Napló (F245)': 'Log de Acesso a Dados Pessoais (F245)',
   'Még nincs rögzített személyes adat hozzáférés.':
     'Nenhum acesso a dados pessoais registrado ainda.',
+  'Router-adapter (csak LAN)': 'Adaptador de router (só LAN)',
+  '(jelszó beállítva)': '(senha definida)',
+  'Telekom Sagemcom': 'Telekom Sagemcom',
+  'Általános (típusfelismerés)': 'Genérico (deteção de tipo)',
+  'Jelszó (csak vaultba)': 'Senha (só cofre)',
+  'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.':
+    'A senha vai apenas para o cofre encriptado e nunca é mostrada. No Telekom Sagemcom o utilizador é geralmente admin, o endereço LAN ex. http://192.168.1.1. Com a permissão de escrita ativa, o NovaSwarm altera as definições do router autonomamente (auditoria, releitura, reversão em caso de erro), sem pedir permissão; operações perigosas (firmware, reposição, WAN/PPPoE, acesso remoto) nunca são automáticas.',
+  'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
+    'Permitir alterações às definições do router (autónomo, com auditoria)',
 };

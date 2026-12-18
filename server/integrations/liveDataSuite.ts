@@ -440,6 +440,32 @@ function exactScorePick(match: UpcomingMatch): string {
   return deterministicPick(seed, ['1–0', '2–0', '2–1', '1–1', '0–0', '3–1']);
 }
 
+/** Budapest wall-clock label for a match start (never raw UTC). */
+export function budapestMatchTime(startsAt: string): string {
+  const ms = Date.parse(startsAt);
+  if (!Number.isFinite(ms)) return startsAt;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Budapest',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => parts.find((x) => x.type === type)?.value || '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+}
+
+export function budapestMatchDate(startsAt: string): string {
+  return budapestMatchTime(startsAt).slice(0, 10);
+}
+
+function filterMatchesByDate(matches: UpcomingMatch[], dateIso?: string): UpcomingMatch[] {
+  if (!dateIso) return matches;
+  return matches.filter((m) => budapestMatchDate(m.startsAt) === dateIso);
+}
+
 /**
  * Tippmix-szelvény Gábor formátumában: pontos eredmények elemzés nélkül,
  * sportág/bajnokság szerint csoportosítva, 500 Ft tét, min. 10 esemény.
@@ -448,14 +474,23 @@ function exactScorePick(match: UpcomingMatch): string {
  */
 export function formatTippmixTicket(
   matches: UpcomingMatch[],
-  opts: { stakeFt?: number; minEvents?: number; partialError?: string } = {}
+  opts: {
+    stakeFt?: number;
+    minEvents?: number;
+    partialError?: string;
+    dateIso?: string;
+    dateLabel?: string;
+  } = {}
 ): string {
   const stakeFt = opts.stakeFt ?? 500;
   const minEvents = opts.minEvents ?? 10;
-  if (matches.length === 0) {
-    return 'Tippmix: nincs valós jövőbeli meccs a forrásban, szelvény nem készíthető kitalált párosítás nélkül.';
+  const dated = filterMatchesByDate(matches, opts.dateIso);
+  if (dated.length === 0) {
+    return opts.dateIso
+      ? `Tippmix szelvény nem készíthető: ${opts.dateLabel || opts.dateIso} (${opts.dateIso}) nincs meccs az ESPN scoreboard forrásban; párosítást nem találok ki. A forrás nem a Tippmix kínálata.`
+      : 'Tippmix: nincs valós jövőbeli meccs a forrásban, szelvény nem készíthető kitalált párosítás nélkül.';
   }
-  const selected = matches.slice(0, Math.max(minEvents, 12));
+  const selected = dated.slice(0, Math.max(minEvents, 12));
   const groups = new Map<string, UpcomingMatch[]>();
   for (const m of selected) {
     const key = `${m.sport} – ${m.league}`;
@@ -463,11 +498,13 @@ export function formatTippmixTicket(
     arr.push(m);
     groups.set(key, arr);
   }
-  const lines: string[] = [`Tippmix szelvény (tét: ${stakeFt} Ft, ${selected.length} esemény):`];
+  const lines: string[] = [
+    `Tippmix szelvény${opts.dateLabel ? ` (${opts.dateLabel}, ${opts.dateIso})` : ''} (tét: ${stakeFt} Ft, ${selected.length} esemény). A pontos eredmények kitalált jóslatok, nem valós adat és nem garantáltak; a párosítások forrása az ESPN scoreboard, nem a Tippmix kínálata. Időpontok magyar idő (Europe/Budapest) szerint:`,
+  ];
   for (const [group, groupMatches] of groups) {
     lines.push(`${group}:`);
     for (const m of groupMatches) {
-      const when = m.startsAt.slice(0, 16).replace('T', ' ');
+      const when = budapestMatchTime(m.startsAt);
       lines.push(`- ${m.homeTeam} – ${m.awayTeam} (${when}): ${exactScorePick(m)}`);
     }
   }
@@ -483,21 +520,28 @@ export function formatTippmixTicket(
   return lines.join('\n');
 }
 
-/** Valós meccslista tippek nélkül, forrásjelöléssel. */
+/** Valós meccslista tippek nélkül, őszinte forrás- és dátumjelöléssel. */
 export function formatUpcomingMatches(
   matches: UpcomingMatch[],
-  opts: { partialError?: string; limit?: number } = {}
+  opts: { partialError?: string; limit?: number; dateIso?: string; dateLabel?: string } = {}
 ): string {
-  if (matches.length === 0) {
-    return 'Meccslista: nincs valós jövőbeli meccs a forrásban; párosítást nem találok ki.';
+  const dated = filterMatchesByDate(matches, opts.dateIso);
+  if (dated.length === 0) {
+    return opts.dateIso
+      ? `Meccslista (${opts.dateLabel || opts.dateIso}, ${opts.dateIso}): nincs meccs ezen a napon az ESPN scoreboard forrásban; párosítást nem találok ki. A forrás nem a Tippmix kínálata.`
+      : 'Meccslista: nincs valós jövőbeli meccs a forrásban; párosítást nem találok ki.';
   }
-  const selected = matches.slice(0, opts.limit ?? 20);
+  const selected = dated.slice(0, opts.limit ?? 20);
   const lines = [
-    `Közelgő meccsek (forrás: ESPN scoreboard, ${selected.length} esemény, tippek nélkül):`,
+    `Meccsek${opts.dateLabel ? ` ${opts.dateLabel} (${opts.dateIso})` : ''} (forrás: ESPN scoreboard — nem a Tippmix kínálata; ${selected.length} esemény, tippek nélkül; időpontok magyar idő, Europe/Budapest szerint):`,
   ];
   for (const m of selected) {
-    const when = m.startsAt.slice(0, 16).replace('T', ' ');
-    lines.push(`- ${m.sport} – ${m.league}: ${m.homeTeam} – ${m.awayTeam} (${when} UTC)`);
+    lines.push(
+      `- ${m.sport} – ${m.league}: ${m.homeTeam} – ${m.awayTeam} (${budapestMatchTime(m.startsAt)})`
+    );
+  }
+  if (dated.length > selected.length) {
+    lines.push(`…és még ${dated.length - selected.length} esemény ezen a napon a forrásban.`);
   }
   if (opts.partialError) lines.push(opts.partialError);
   return lines.join('\n');

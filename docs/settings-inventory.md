@@ -117,6 +117,7 @@
 | `routerAdapterKind` | `""` | string | **Haladó** | Általános |
 | `routerBaseUrl` | `""` | string | **Haladó** | Általános |
 | `routerHasPassword` | `false` | boolean | **Haladó** | Általános |
+| `routerWriteEnabled` | `false` | boolean | **Haladó** | Általános |
 | `routerUsername` | `""` | string | **Haladó** | Általános |
 | `hostPermissionsGranted` | `false` | boolean | **Haladó** | Általános |
 | `hostTdpWatts` | `45` | number | **Haladó** | Általános |
