@@ -12,13 +12,16 @@ import {
   integrationStatusLines,
   ttsStatusLine,
 } from '../server/integrations/integrationStatus';
-import { resetInMemoryStateForTests } from '../server/state/store';
+import { resetInMemoryStateForTests, updateState } from '../server/state/store';
 
 function inTempDir(fn: () => Promise<void>): Promise<void> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'novaswarm-int-'));
   const prev = process.cwd();
   process.chdir(tmp);
   resetInMemoryStateForTests();
+  updateState((st) => {
+    st.settings.enabledExtensions = ['home-assistant', 'router', 'email', 'calendar'];
+  });
   return fn().finally(() => process.chdir(prev));
 }
 

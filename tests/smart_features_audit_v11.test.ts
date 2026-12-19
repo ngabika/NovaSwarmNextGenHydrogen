@@ -169,10 +169,11 @@ test('4b: Skill Sandbox strictly fails closed with NO_SANDBOX_BACKEND without Do
     assert.equal(failClosed.testPassed, false);
     assert.match(failClosed.sandboxReport || '', /NO_SANDBOX_BACKEND/);
 
-    const execFailClosed = executeSkillInSandbox(failClosed.id, 5, { _testBackendOverride: null });
-    assert.equal(execFailClosed.ok, false);
-    assert.equal(execFailClosed.code, 'NO_SANDBOX_BACKEND');
-    assert.match(execFailClosed.stderr, /Docker vagy Bubblewrap/);
+    // 0.7.0 alaprendszer: elutasított skill egyáltalán nem futtatható (fail-closed).
+    assert.throws(
+      () => executeSkillInSandbox(failClosed.id, 5, { _testBackendOverride: null }),
+      /nincs jóváhagyva/
+    );
 
     // 2. Simulated bwrap harness running the real ESM runner + registerHooks
     const simExecutor: StrictJsSandboxMockExecutor = (ctx) =>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, Brain, Cpu, ListTodo, MessageSquare, Repeat, Shield } from 'lucide-react';
 import { MAIN_MENUS, type MainMenuId } from '../featureManifest';
+import { useLocale } from '../locales/translations';
 
 export const DEFAULT_BOTTOM_BAR_MENUS: MainMenuId[] = [
   'chat',
@@ -33,6 +34,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   visibleOnDesktop = false,
   onSelectMenu,
 }) => {
+  const { tx } = useLocale();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -76,7 +78,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               }`}
             >
               {ICONS[id]}
-              <span className="truncate max-w-full">{def.labelHu}</span>
+              <span className="truncate max-w-full">{tx(def.labelHu as never)}</span>
             </button>
           );
         })}

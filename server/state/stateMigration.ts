@@ -4,11 +4,14 @@ import {
   type DataConnectorConfig,
   type IntegrationEndpointConfig,
   type KanbanCard,
+  type McpServer,
   type MemoryEntry,
   type NovaSwarmState,
   type Settings,
+  type Skill,
 } from '../../shared/types';
 import fs from 'node:fs';
+import { normalizeEnabledExtensions } from '../core/extensions';
 import { createSupervisorAgent } from './defaultStateParts';
 import { createInitialState } from './initialState';
 import { saveState } from './statePersistence';
@@ -25,6 +28,7 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     ...base.settings,
     ...(source.settings || {}),
     schemaVersion: CURRENT_SCHEMA_VERSION,
+    enabledExtensions: normalizeEnabledExtensions(source.settings?.enabledExtensions),
     webAuthHasPassword: hasWebAuthPassword(),
     braveHasKey: hasNamedSecret('brave_search_key'),
     homeAssistantHasToken: hasNamedSecret('home_assistant_token'),
@@ -239,6 +243,14 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     ...base,
     ...source,
     settings: mergedSettings,
+    skills: (Array.isArray(source.skills) ? source.skills : []).map((skill: Skill) => ({
+      ...skill,
+      enabled: skill.enabled !== false,
+      version: typeof skill.version === 'number' && skill.version > 0 ? skill.version : 1,
+    })),
+    mcpServers: (Array.isArray(source.mcpServers) ? source.mcpServers : base.mcpServers).map(
+      (server: McpServer) => ({ ...server, enabled: server.enabled !== false })
+    ),
     agents,
     threads,
     memories,

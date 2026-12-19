@@ -549,6 +549,9 @@ export async function testMcpConnection(mcpId: string): Promise<McpServer> {
   if (!srv) {
     throw new Error(`MCP szerver nem található: ${mcpId}`);
   }
+  if (srv.enabled === false) {
+    throw new Error(`Az MCP szerver ki van kapcsolva: ${srv.name}`);
+  }
 
   const creds = getMcpCredentialSecret(mcpId);
   if (srv.authType === 'oauth2' && !srv.oauthConfigured && !creds?.accessToken) {

@@ -11,6 +11,7 @@ import {
   triggerCustomWebhook,
 } from './server/automation/workflowsAndProductivity';
 import { pollExternalChannels } from './server/channels/connectors';
+import { isExtensionEnabled } from './server/core/extensions';
 import { runDreamingCycle } from './server/dreaming/engine';
 import { createOpenAiProxyRouter } from './server/gateway/openaiProxy';
 import { dispatchWebPushNotification } from './server/channels/webPush';
@@ -497,6 +498,7 @@ export class ErrorOverlay extends HTMLElement {}
     // Nightly scheduled dreaming (default on, 03:00) runs even with no
     // signals: empty run closes without a model call, morning package made.
     const dreamingDue =
+      isExtensionEnabled(s.settings, 'dreaming') &&
       s.settings.dreamingEnabled !== false &&
       (() => {
         const last = s.settings.lastDreamingAt ? Date.parse(s.settings.lastDreamingAt) : 0;
@@ -509,7 +511,8 @@ export class ErrorOverlay extends HTMLElement {}
       })();
     if (
       dreamingDue ||
-      (s.settings.dreamingEnabled !== false &&
+      (isExtensionEnabled(s.settings, 'dreaming') &&
+        s.settings.dreamingEnabled !== false &&
         idleMs >= thresholdMs &&
         s.shortTermSignals.length > 0)
     ) {

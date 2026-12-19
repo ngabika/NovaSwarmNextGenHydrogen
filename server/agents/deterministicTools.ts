@@ -25,7 +25,9 @@ import { collectDurablePreferences, maskSensitiveIdentifiers } from '../memory/p
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import { convertCurrencyLive } from '../power/lifeAndFinanceStudio';
 import { formatReliabilityReport } from '../infra/reliability';
+import { extensionNotInstalledAnswer } from '../core/extensions';
 import { getState } from '../state/store';
+import { missingExtensionForIntent, runCoreStatus } from './coreStatus';
 import { runGuardIntent } from './deterministicAnswers';
 import {
   budapestDateIso,
@@ -98,7 +100,9 @@ export type DeterministicToolIntent =
   | 'audit_status'
   | 'audit_guard'
   | 'ui_guide'
-  | 'live_fact_guard';
+  | 'live_fact_guard'
+  | 'extension_missing'
+  | 'core_status';
 
 /**
  * Integration setup question ("hova írjam a Home Assistant IP-jét és
@@ -179,6 +183,13 @@ export function classifyDeterministicToolIntent(
   }
   // Forgetting a codeword/memory is a real state change, not recall.
   if (/(felejtsd el|felejts el|forget)/.test(q)) return 'memory_forget';
+  if (
+    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming).*(allapot|status|mukodik|reggeli csomag)|reggeli csomag)/.test(
+      q
+    )
+  ) {
+    return 'core_status';
+  }
   // Preference question about the format is memory recall, not a new ticket.
   if (/(hogyan kerem|milyen formatum|hogy kerem).*(tippmix|sporttipp|szelveny)/.test(q)) {
     return 'memory_recall';
@@ -405,7 +416,18 @@ export async function runDeterministicToolIntent(
   const intent = classifyDeterministicToolIntent(content, contextMessages);
   if (!intent) return null;
   const s = getState();
-
+  const missingId = missingExtensionForIntent(intent, content, contextMessages, s.settings);
+  if (missingId) {
+    return {
+      intent: 'extension_missing',
+      toolName: `extension_${missingId}`,
+      ok: false,
+      text: extensionNotInstalledAnswer(missingId),
+    };
+  }
+  if (intent === 'core_status') {
+    return { intent, ...(await runCoreStatus(content, s)) };
+  }
   if (intent === 'tippmix') {
     const result = await fetchUpcomingMatches(deps.fetchImpl, now);
     const q = norm(content);

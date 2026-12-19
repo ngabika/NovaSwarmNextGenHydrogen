@@ -50,6 +50,7 @@ import {
 } from '../network/networkDiagnosticsSuite';
 import { recordAnonymizedError } from '../platform/reliabilityAndDiagnostics';
 import { appendAuditLog, getNamedSecret, getState } from '../state/store';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getRouterStatus, type RouterAdapterKind } from '../network/routerAdapters';
 import {
   applyRouterChange,
@@ -585,6 +586,12 @@ export function createBatch04Router(broadcastEvent: (type: string, payload?: unk
   };
 
   router.get('/router/status', async (_req, res) => {
+    if (!isExtensionEnabled(getState().settings, 'router'))
+      return res.status(404).json({
+        error: extensionNotInstalledAnswer('router'),
+        extension: 'router',
+        installed: false,
+      });
     try {
       const status = await getRouterStatus(routerConfigFromSettings());
       res.json({ status, writeEnabled: Boolean(getState().settings.routerWriteEnabled) });
@@ -594,6 +601,12 @@ export function createBatch04Router(broadcastEvent: (type: string, payload?: unk
   });
 
   router.post('/router/change/propose', async (req, res) => {
+    if (!isExtensionEnabled(getState().settings, 'router'))
+      return res.status(404).json({
+        error: extensionNotInstalledAnswer('router'),
+        extension: 'router',
+        installed: false,
+      });
     try {
       const body = (req.body || {}) as RouterChangeRequest & { wifiPasswordFromVault?: boolean };
       const request: RouterChangeRequest = { ...body };
@@ -614,6 +627,12 @@ export function createBatch04Router(broadcastEvent: (type: string, payload?: unk
   });
 
   router.post('/router/change/apply', async (req, res) => {
+    if (!isExtensionEnabled(getState().settings, 'router'))
+      return res.status(404).json({
+        error: extensionNotInstalledAnswer('router'),
+        extension: 'router',
+        installed: false,
+      });
     try {
       const body = (req.body || {}) as { plan?: RouterChangePlan };
       if (!body.plan || typeof body.plan !== 'object') {

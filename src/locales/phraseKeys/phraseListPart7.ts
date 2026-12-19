@@ -280,4 +280,11 @@ export const HU_PHRASE_LIST_PART_7 = [
   'Álmodás költségplafonja futásonként (USD)',
   'Álmodás tokenplafonja futásonként',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.',
+  'Alaprendszer bővítmények (skill/MCP)',
+  'Router bővítmény',
+  'Home Assistant bővítmény',
+  'Álmodozás bővítmény',
+  'Tippmix bővítmény',
+  'Email bővítmény',
+  'Naptár bővítmény',
 ] as const;

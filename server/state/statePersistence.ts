@@ -153,6 +153,7 @@ export function saveState(state: NovaSwarmState): void {
     dailyCostLimitUsd: state.settings.dailyCostLimitUsd,
     monthlyBudgetAlertUsd: state.settings.monthlyBudgetAlertUsd,
     dreamingIdleMinutes: state.settings.dreamingIdleMinutes,
+    enabledExtensions: state.settings.enabledExtensions || [],
     dreamingEnabled: state.settings.dreamingEnabled,
     dreamingScheduleTime: state.settings.dreamingScheduleTime,
     dreamingTimezone: state.settings.dreamingTimezone,

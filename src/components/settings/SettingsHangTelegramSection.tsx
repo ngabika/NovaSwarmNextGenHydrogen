@@ -148,6 +148,41 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
             />
           </div>
 
+          <div className="sm:col-span-2">
+            <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+              {tx('Alaprendszer bővítmények (skill/MCP)')}
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {(
+                [
+                  ['router', 'Router bővítmény'],
+                  ['home-assistant', 'Home Assistant bővítmény'],
+                  ['dreaming', 'Álmodozás bővítmény'],
+                  ['tippmix', 'Tippmix bővítmény'],
+                  ['email', 'Email bővítmény'],
+                  ['calendar', 'Naptár bővítmény'],
+                ] as const
+              ).map(([id, label]) => (
+                <label key={id} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    id={`set-extension-${id}`}
+                    type="checkbox"
+                    checked={(form.enabledExtensions || []).includes(id)}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        enabledExtensions: e.target.checked
+                          ? [...new Set([...(form.enabledExtensions || []), id])]
+                          : (form.enabledExtensions || []).filter((x) => x !== id),
+                      })
+                    }
+                  />
+                  <span>{tx(label)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-center">
             <label className="flex items-center gap-2.5 text-sm cursor-pointer">
               <input

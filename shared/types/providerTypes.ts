@@ -123,6 +123,8 @@ export interface Settings {
   /** M9: Monthly projected alert threshold */
   monthlyBudgetAlertUsd: number;
   dreamingIdleMinutes: number;
+  /** 0.7.0 core: former built-ins run only as enabled skill/MCP extensions. */
+  enabledExtensions: string[];
   /** 0.6.0 OpenClaw/Marveen-style dreaming */
   dreamingEnabled: boolean;
   dreamingScheduleTime: string;

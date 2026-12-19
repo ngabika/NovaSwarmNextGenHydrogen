@@ -42,6 +42,7 @@ export function createInitialState(): NovaSwarmState {
         oauthConfigured: false,
         isGoogleWorkspace: true,
         googleServices: ['gmail', 'calendar', 'drive', 'photos'],
+        enabled: true,
         status: 'not_configured',
         lastCheckedAt: null,
         lastCheckMessage: 'Nincs bekötve — OAuth2 hitelesítés szükséges',

@@ -33,7 +33,7 @@ export const ModulesPage: React.FC<Props> = ({
   const { tx } = useLocale();
   const hiddenSet = new Set(hiddenModules);
   const visibleCount = MODULE_DEFINITIONS.length - hiddenSet.size;
-  const menuNameMap = new Map(MAIN_MENUS.map((m) => [m.id, m.labelHu]));
+  const menuNameMap = new Map(MAIN_MENUS.map((m) => [m.id, tx(m.labelHu as never)]));
 
   const [budgets, setBudgets] = useState<ModuleResourceBudget[]>([]);
   const [lowRamPiMode, setLowRamPiMode] = useState(false);
@@ -168,7 +168,7 @@ export const ModulesPage: React.FC<Props> = ({
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
                       <Sliders className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span>{mod.nameHu}</span>
+                      <span>{tx(mod.nameHu as never)}</span>
                     </div>
                     <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                       {menuNameMap.get(mod.mainMenu) || mod.mainMenu}
@@ -201,7 +201,7 @@ export const ModulesPage: React.FC<Props> = ({
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {mod.descriptionHu}
+                  {tx(mod.descriptionHu as never)}
                 </p>
                 {budget && (
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">

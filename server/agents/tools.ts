@@ -12,6 +12,11 @@ import { type Agent, type SessionIsolationMode, type ToolExecutionStep } from '.
 import { executeDynamicTool } from '../power/universalSuite';
 import { KillSwitchActiveError } from '../security/permissionGate';
 import { evaluateUntrustedActionGuard, isSystemLockedDown } from '../security/totalAutonomy';
+import {
+  extensionNotInstalledAnswer,
+  isExtensionEnabled,
+  type CoreExtensionId,
+} from '../core/extensions';
 import { getState } from '../state/store';
 import { formatHonestToolError } from './intentResponse';
 import { handleHostFileTool } from './hostFileTools';
@@ -49,6 +54,24 @@ export async function executeAgentTool(params: {
       throw new Error(untrustedCheck.reason || 'Kritikus Felülvizsgáló blokkolta a műveletet.');
     }
 
+    const gatedTool: CoreExtensionId | null =
+      toolName === 'tippmix_ticket'
+        ? 'tippmix'
+        : toolName === 'smart_home'
+          ? 'home-assistant'
+          : toolName === 'mcp_call' &&
+              ['search_messages', 'get_message'].includes(String(args.toolName || ''))
+            ? 'email'
+            : toolName === 'mcp_call' && String(args.toolName || '').includes('calendar')
+              ? 'calendar'
+              : null;
+    if (gatedTool && !isExtensionEnabled(getState().settings, gatedTool)) {
+      const text = extensionNotInstalledAnswer(gatedTool);
+      return {
+        step: { tool: toolName, args, ok: false, sandboxed: isSandboxed, outputPreview: text },
+        observation: text,
+      };
+    }
     const ctx: AgentToolContext = {
       agent,
       toolName,

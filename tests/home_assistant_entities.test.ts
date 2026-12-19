@@ -25,6 +25,9 @@ function inTempDir(fn: () => Promise<void>): Promise<void> {
   const prev = process.cwd();
   process.chdir(tmp);
   resetInMemoryStateForTests();
+  updateState((st) => {
+    st.settings.enabledExtensions = ['home-assistant'];
+  });
   return fn().finally(() => process.chdir(prev));
 }
 

@@ -767,4 +767,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': 'Dreaming token cap per run',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     'Dreaming runs at the set time in the given time zone; the cost and token caps apply to a single run.',
+  'Alaprendszer bővítmények (skill/MCP)': 'Core extensions (skill/MCP)',
+  'Router bővítmény': 'Router extension',
+  'Home Assistant bővítmény': 'Home Assistant extension',
+  'Álmodozás bővítmény': 'Dreaming extension',
+  'Tippmix bővítmény': 'Tippmix extension',
+  'Email bővítmény': 'Email extension',
+  'Naptár bővítmény': 'Calendar extension',
 };

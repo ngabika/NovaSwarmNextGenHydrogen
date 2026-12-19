@@ -767,4 +767,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': 'Лимит токенов сновидения за запуск',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     'Сновидение запускается в заданное время в указанном часовом поясе; лимиты стоимости и токенов действуют на один запуск.',
+  'Alaprendszer bővítmények (skill/MCP)': 'Расширения ядра (skill/MCP)',
+  'Router bővítmény': 'Расширение Router',
+  'Home Assistant bővítmény': 'Расширение Home Assistant',
+  'Álmodozás bővítmény': 'Расширение Сновидение',
+  'Tippmix bővítmény': 'Расширение Tippmix',
+  'Email bővítmény': 'Расширение Email',
+  'Naptár bővítmény': 'Расширение Календарь',
 };

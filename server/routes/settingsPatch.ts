@@ -1,4 +1,5 @@
 import type { Settings } from '../../shared/types';
+import { CORE_EXTENSIONS } from '../core/extensions';
 
 /**
  * Schema-driven settings PATCH handling.
@@ -194,6 +195,16 @@ export function validateSettingsPatch(
     }
     if (SPECIAL_SETTINGS_KEYS.has(key)) continue;
 
+    if (key === 'enabledExtensions') {
+      const valid = new Set(CORE_EXTENSIONS.map((e) => e.id));
+      if (
+        !Array.isArray(value) ||
+        value.some((v) => typeof v !== 'string' || !valid.has(v as never))
+      ) {
+        invalid.add(key);
+      }
+      continue;
+    }
     const enumValues = SETTINGS_ENUM_VALUES[key];
     if (enumValues && (typeof value !== 'string' || !enumValues.includes(value))) {
       invalid.add(key);

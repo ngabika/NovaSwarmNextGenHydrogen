@@ -472,6 +472,12 @@ export function executeSkillInSandbox(
   if (!existing) {
     throw new Error(`Skill nem található: ${skillId}`);
   }
+  if (existing.enabled === false) {
+    throw new Error(`A skill ki van kapcsolva: ${existing.name}`);
+  }
+  if (existing.status !== 'verified') {
+    throw new Error(`A skill nincs jóváhagyva (állapot: ${existing.status}): ${existing.name}`);
+  }
   if (existing.deprecated) {
     throw new Error(`A skill elavultnak (deprecated) van jelölve: ${existing.name}`);
   }

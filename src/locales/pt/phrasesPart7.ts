@@ -765,4 +765,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': 'Limite de tokens do sonho por execução',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     'O sonho é executado à hora definida no fuso horário indicado; os limites de custo e de tokens aplicam-se a uma única execução.',
+  'Alaprendszer bővítmények (skill/MCP)': 'Extensões principais (skill/MCP)',
+  'Router bővítmény': 'Extensão Router',
+  'Home Assistant bővítmény': 'Extensão Home Assistant',
+  'Álmodozás bővítmény': 'Extensão Sonho',
+  'Tippmix bővítmény': 'Extensão Tippmix',
+  'Email bővítmény': 'Extensão Email',
+  'Naptár bővítmény': 'Extensão Calendário',
 };

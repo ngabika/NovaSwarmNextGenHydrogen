@@ -766,4 +766,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': 'حد رموز الحلم لكل تشغيل',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     'يعمل الحلم في الوقت المحدد حسب المنطقة الزمنية المحددة؛ ينطبق حدا التكلفة والرموز على تشغيل واحد.',
+  'Alaprendszer bővítmények (skill/MCP)': 'إضافات النواة (skill/MCP)',
+  'Router bővítmény': 'إضافة Router',
+  'Home Assistant bővítmény': 'إضافة Home Assistant',
+  'Álmodozás bővítmény': 'إضافة الحلم',
+  'Tippmix bővítmény': 'إضافة Tippmix',
+  'Email bővítmény': 'إضافة Email',
+  'Naptár bővítmény': 'إضافة التقويم',
 };

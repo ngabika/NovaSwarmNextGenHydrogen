@@ -10,6 +10,7 @@ import {
 } from '../integrations/ecosystem';
 import { callMcpTool, listMcpTools } from '../mcp/manager';
 import { generateImageArtifactWithGemini } from '../providers/router';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getState } from '../state/store';
 import type { AgentToolContext, AgentToolResult } from './toolContext';
 import { isMcpAllowedForAgent } from './toolInstructionParsing';
@@ -161,6 +162,19 @@ export async function handleMcpMediaSandboxTool(
 
   /** Ú13: Smart Home Tool */
   if (toolName === 'smart_home') {
+    if (!isExtensionEnabled(getState().settings, 'home-assistant')) {
+      const text = extensionNotInstalledAnswer('home-assistant');
+      return {
+        step: {
+          tool: 'smart_home',
+          args: {},
+          ok: false,
+          sandboxed: isSandboxed,
+          outputPreview: text,
+        },
+        observation: text,
+      };
+    }
     const mode = String(args.mode || 'ha_states');
     if (mode === 'ha_states') {
       const res = await queryHomeAssistantStates();

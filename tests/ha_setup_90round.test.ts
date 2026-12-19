@@ -9,6 +9,7 @@ import {
   formatHomeAssistantCounts,
   type HomeAssistantState,
 } from '../server/integrations/homeAssistant';
+import { createInitialState, resetInMemoryStateForTests } from '../server/state/store';
 
 // 90-round test: free-form HA count fell to the LLM / dumped 80 entities
 // with names; Bedrock key guidance pointed at the Telegram token field;
@@ -39,6 +40,9 @@ test('90-round: HA count is counts only, sensor/switch/light named even at 0', (
 });
 
 test('90-round: Bedrock key guidance is the key pool, not Telegram token', async () => {
+  const state = createInitialState();
+  state.settings.enabledExtensions = ['router', 'home-assistant'];
+  resetInMemoryStateForTests(state);
   assert.equal(classifyIntegrationSetupTopic('Hova írjam be a Bedrock kulcsot?'), 'bedrock');
   assert.equal(classifyIntegrationSetupTopic('Hova írjam a Sagemcom router jelszavát?'), 'router');
   const out = await runDeterministicToolIntent('Hova írjam be a Bedrock kulcsot?');

@@ -37,6 +37,11 @@ import {
   verifyAuditJsonlChain,
   verifyAuditLogChain,
 } from '../state/store';
+import {
+  CORE_EXTENSIONS,
+  listCoreExtensions,
+  normalizeEnabledExtensions,
+} from '../core/extensions';
 import { handleApiError } from './routeError';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -57,6 +62,40 @@ export function registerSkillsMcpRoutes(
     const proof = runDestructiveSandboxProof();
     broadcastEvent('state:updated');
     res.json(proof);
+  });
+
+  router.get('/core/status', (_req, res) => {
+    const s = getState();
+    res.json({
+      core: true,
+      language: s.settings.language,
+      primaryProvider: s.settings.primaryProvider,
+      dailySpendUsd: s.settings.dailySpendUsd,
+      dailyCostLimitUsd: s.settings.dailyCostLimitUsd,
+      memoryCount: (s.memories || []).length,
+      extensions: listCoreExtensions(s.settings),
+    });
+  });
+  router.post('/core/extensions/:id', (req, res) => {
+    const id = String(req.params.id || '');
+    if (!CORE_EXTENSIONS.some((e) => e.id === id))
+      return res.status(404).json({ error: 'Ismeretlen bővítmény.' });
+    const enabled = Boolean((req.body || {}).enabled);
+    updateState((st) => {
+      const current = new Set(normalizeEnabledExtensions(st.settings.enabledExtensions));
+      if (enabled) current.add(id as (typeof CORE_EXTENSIONS)[number]['id']);
+      else current.delete(id as (typeof CORE_EXTENSIONS)[number]['id']);
+      st.settings.enabledExtensions = [...current];
+    });
+    appendAuditLog({
+      type: 'security',
+      sourceAgentId: 'user',
+      sourceAgentName: 'Core',
+      message: `Bővítmény ${id} ${enabled ? 'bekapcsolva' : 'kikapcsolva'}.`,
+      verifiedExecution: true,
+    });
+    broadcastEvent('state:updated');
+    res.json({ extensions: listCoreExtensions(getState().settings) });
   });
 
   // Skills Factory & MCP

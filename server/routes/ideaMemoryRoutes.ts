@@ -33,6 +33,7 @@ import {
   listRagDocuments,
   searchOfflineKnowledgePack,
 } from '../rag/documents';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getState, updateState } from '../state/store';
 import { collectHardwareMetrics } from '../system/ops';
 import {
@@ -354,7 +355,17 @@ export function registerIdeaMemoryRoutes(
     }
   });
 
+  const dreamingMissing = (res: express.Response): boolean => {
+    if (isExtensionEnabled(getState().settings, 'dreaming')) return false;
+    res.status(404).json({
+      error: extensionNotInstalledAnswer('dreaming'),
+      extension: 'dreaming',
+      installed: false,
+    });
+    return true;
+  };
   router.post('/dreaming/run', async (_req, res) => {
+    if (dreamingMissing(res)) return;
     try {
       const hardware = collectHardwareMetrics();
       const outcome = await runDreamingCycle({ hardware, forceRun: true });
@@ -366,14 +377,17 @@ export function registerIdeaMemoryRoutes(
   });
 
   router.get('/dreaming/status', (_req, res) => {
+    if (dreamingMissing(res)) return;
     res.json(getDreamingStatus());
   });
 
   router.get('/dreaming/preview', (_req, res) => {
+    if (dreamingMissing(res)) return;
     res.json(previewDreamPromotion());
   });
 
   router.post('/dreaming/restore/:id', (req, res) => {
+    if (dreamingMissing(res)) return;
     try {
       const point = restoreDreamingCycle(req.params.id);
       broadcastEvent('state:updated');
@@ -384,6 +398,7 @@ export function registerIdeaMemoryRoutes(
   });
 
   router.post('/dreaming/drafts/:id/promote', (req, res) => {
+    if (dreamingMissing(res)) return;
     try {
       const skill = promoteDreamSkillDraft(req.params.id);
       broadcastEvent('state:updated');

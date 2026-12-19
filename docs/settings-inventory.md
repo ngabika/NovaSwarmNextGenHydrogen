@@ -53,7 +53,7 @@
 | `currencyAlertThresholdHuf` | `410` | number | **Szakértő** | Általános |
 | `dailyCloudCostFallbackToOllama` | `true` | boolean | **Haladó** | Modell-routing |
 | `dailyCostLimitEnabled` | `true` | boolean | **Haladó** | Modell-routing |
-| `dailyCostLimitUsd` | `1` | number | **Alap** | Modell-routing |
+| `dailyCostLimitUsd` | `50` | number | **Alap** | Modell-routing |
 | `dailySpendDate` | `"2026-12-12"` | string | **Haladó** | Általános |
 | `dailySpendUsd` | `0` | number | **Haladó** | Általános |
 | `dangerousExecAutoApprove` | `false` | boolean | **Haladó** | Általános |
@@ -71,6 +71,7 @@
 | `digitalDetoxMode` | `false` | boolean | **Haladó** | Általános |
 | `dockerAutoHealEnabled` | `true` | boolean | **Szakértő** | Általános |
 | `downloadManagerAllowExternal` | `true` | boolean | **Haladó** | Biztonság |
+| `enabledExtensions` | `[]` | array | **Haladó** | Autonómia |
 | `dreamingIdleMinutes` | `10` | number | **Haladó** | Autonómia |
 | `dreamingEnabled` | `true` | boolean | **Haladó** | Autonómia |
 | `dreamingScheduleTime` | `"03:00"` | string | **Haladó** | Autonómia |

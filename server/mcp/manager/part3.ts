@@ -186,6 +186,7 @@ export async function listMcpTools(
   const state = getState();
   const srv = state.mcpServers.find((m) => m.id === mcpId);
   if (!srv) throw new Error(`MCP szerver nem található: ${mcpId}`);
+  if (srv.enabled === false) throw new Error(`Az MCP szerver ki van kapcsolva: ${srv.name}`);
 
   if (srv.isGoogleWorkspace || srv.id === GOOGLE_WORKSPACE_MCP_ID) {
     return {
@@ -261,6 +262,7 @@ export async function callMcpTool(
   const state = getState();
   const srv = state.mcpServers.find((m) => m.id === mcpId);
   if (!srv) throw new Error(`MCP szerver nem található: ${mcpId}`);
+  if (srv.enabled === false) throw new Error(`Az MCP szerver ki van kapcsolva: ${srv.name}`);
   if (!toolName.trim()) throw new Error('MCP toolName kötelező.');
 
   const creds = getMcpCredentialSecret(mcpId);

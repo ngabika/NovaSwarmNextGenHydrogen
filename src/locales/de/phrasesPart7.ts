@@ -767,4 +767,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': 'Token-Obergrenze pro Traumlauf',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     'Das Träumen läuft zur eingestellten Zeit in der angegebenen Zeitzone; Kosten- und Token-Obergrenze gelten für einen einzelnen Lauf.',
+  'Alaprendszer bővítmények (skill/MCP)': 'Kern-Erweiterungen (Skill/MCP)',
+  'Router bővítmény': 'Router-Erweiterung',
+  'Home Assistant bővítmény': 'Home-Assistant-Erweiterung',
+  'Álmodozás bővítmény': 'Traum-Erweiterung',
+  'Tippmix bővítmény': 'Tippmix-Erweiterung',
+  'Email bővítmény': 'E-Mail-Erweiterung',
+  'Naptár bővítmény': 'Kalender-Erweiterung',
 };

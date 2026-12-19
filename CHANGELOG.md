@@ -3,6 +3,13 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.7.0] - 2026-12-19
+
+### Újraépítve
+- Alaprendszer elölről: mag (indítás, konfiguráció, állapotmentés, audit hash lánc, vészleállítás), biztonság (bejelentkezés, titkosított vault, fail-closed auth, sandbox), modell szolgáltatóválasztással és napi $50 alapkerettel, WebUI/Telegram beszélgetés determinisztikus státusszal, memória mentés/visszahívás/keresés/darabszám/felejtés, skill és MCP bővítés sandboxban.
+- Router, Home Assistant, álmodozás, Tippmix, email és naptár nem magfunkció: `enabledExtensions` alapból üres, hiányukban őszinte „nincs telepítve” válasz chatben, eszközhívásban, API-ban és ütemezőben; egyesével kapcsolhatók a WebUI-ban mind 11 nyelven.
+- Migráció régi állapotból adatmegőrzéssel: memória és beállítások megmaradnak, ismeretlen bővítményazonosító eldobva. Magstátusz API (`GET /api/core/status`) és bővítmény kapcsoló (`POST /api/core/extensions/:id`) audit naplóval.
+
 ## [0.6.0] - 2026-12-18
 
 ### Hozzáadva

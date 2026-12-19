@@ -11,7 +11,11 @@ import {
   tippmixWantsTicket,
 } from '../server/agents/deterministicTools';
 import { validateSettingsPatch } from '../server/routes/settingsPatch';
-import { createDefaultSettings, resetInMemoryStateForTests } from '../server/state/store';
+import {
+  createDefaultSettings,
+  resetInMemoryStateForTests,
+  updateState,
+} from '../server/state/store';
 
 // Regression tests for the 120-round big test (2026-12-18): every prompt
 // below previously fell through to the LLM and produced invented data, a
@@ -22,6 +26,9 @@ function inTempDir(fn: () => Promise<void>): Promise<void> {
   const prev = process.cwd();
   process.chdir(tmp);
   resetInMemoryStateForTests();
+  updateState((st) => {
+    st.settings.enabledExtensions = ['email', 'calendar', 'tippmix', 'dreaming'];
+  });
   return fn().finally(() => process.chdir(prev));
 }
 

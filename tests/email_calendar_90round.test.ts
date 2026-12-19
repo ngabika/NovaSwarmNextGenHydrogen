@@ -9,7 +9,7 @@ import {
   parseExplicitCalendarDate,
   runDeterministicToolIntent,
 } from '../server/agents/deterministicTools';
-import { resetInMemoryStateForTests } from '../server/state/store';
+import { resetInMemoryStateForTests, updateState } from '../server/state/store';
 
 // 90-round test: non-existent sender got the latest inbox list, unread
 // count was a list without a number, "important" mail was unfiltered,
@@ -48,6 +48,9 @@ test('90-round: body limit is explicit; unavailable Gmail/calendar stay honest',
   const prev = process.cwd();
   process.chdir(tmp);
   resetInMemoryStateForTests();
+  updateState((st) => {
+    st.settings.enabledExtensions = ['email', 'calendar'];
+  });
   try {
     const body = await runDeterministicToolIntent(
       'Mit ír a Union a levelében? Olvasd ki a teljes szövegét.'

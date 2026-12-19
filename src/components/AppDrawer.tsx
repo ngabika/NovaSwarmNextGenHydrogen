@@ -12,6 +12,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { useLocale } from '../locales/translations';
 import {
   FEATURE_MANIFEST,
   MAIN_MENUS,
@@ -58,6 +59,7 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
   onOpenSettings,
   onEmergencyStop,
 }) => {
+  const { tx } = useLocale();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     try {
@@ -243,7 +245,7 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
                       : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <span className="truncate">{menu.labelHu}</span>
+                  <span className="truncate">{tx(menu.labelHu as never)}</span>
                   <span className="flex items-center gap-1 shrink-0">
                     <span className="text-[10px] opacity-70">{items.length}</span>
                     {isOpen ? (

@@ -362,6 +362,8 @@ export interface Skill {
   exampleInput?: string;
   exampleOutput?: string;
   version?: number;
+  /** Alaprendszer: kikapcsolt skill nem futtatható. Hiányzó érték = bekapcsolt (régi állapot). */
+  enabled?: boolean;
   successCount?: number;
   failureCount?: number;
   deprecated?: boolean;

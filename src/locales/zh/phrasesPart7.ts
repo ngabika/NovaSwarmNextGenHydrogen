@@ -765,4 +765,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Álmodás tokenplafonja futásonként': '每次梦境运行的 token 上限',
   'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
     '梦境按所设时区在指定时间运行；费用和 token 上限适用于单次运行。',
+  'Alaprendszer bővítmények (skill/MCP)': '核心扩展（skill/MCP）',
+  'Router bővítmény': 'Router 扩展',
+  'Home Assistant bővítmény': 'Home Assistant 扩展',
+  'Álmodozás bővítmény': '梦境扩展',
+  'Tippmix bővítmény': 'Tippmix 扩展',
+  'Email bővítmény': 'Email 扩展',
+  'Naptár bővítmény': '日历扩展',
 };
