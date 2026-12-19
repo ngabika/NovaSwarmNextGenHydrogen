@@ -50,6 +50,7 @@ import {
   upsertIntegrationEndpoint,
   upsertMqttTriggerBinding,
 } from '../integrations/externalIntegrationsSuite';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getState } from '../state/store';
 
 export function createBatch08Router(
@@ -504,6 +505,12 @@ export function createBatch08Router(
   });
 
   router.get('/integrations/ha/entities', async (req, res) => {
+    if (!isExtensionEnabled(getState().settings, 'home-assistant')) {
+      return res.status(403).json({
+        error: extensionNotInstalledAnswer('home-assistant'),
+        code: 'EXTENSION_NOT_INSTALLED',
+      });
+    }
     try {
       const out = await listHomeAssistantEntities({
         endpointId: req.query.endpointId ? String(req.query.endpointId) : undefined,
@@ -517,6 +524,12 @@ export function createBatch08Router(
   });
 
   router.post('/integrations/ha/service', async (req, res) => {
+    if (!isExtensionEnabled(getState().settings, 'home-assistant')) {
+      return res.status(403).json({
+        error: extensionNotInstalledAnswer('home-assistant'),
+        code: 'EXTENSION_NOT_INSTALLED',
+      });
+    }
     try {
       const out = await callHomeAssistantServiceGuarded(req.body || {});
       broadcastEvent('state:updated');

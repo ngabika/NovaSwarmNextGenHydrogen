@@ -215,7 +215,27 @@ export function restoreDreamingCycle(restorePointId: string) {
   return point;
 }
 
+let dreamingRunInFlight = false;
+
+/** Run lock (P9): overlapping scheduler/manual cycles never run twice. */
 export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<DreamCycleOutcome> {
+  if (dreamingRunInFlight) {
+    return {
+      executed: false,
+      skippedReason: 'Álmodás már fut (futás-zár)',
+      lightCount: 0,
+      deepPromotedCount: 0,
+    };
+  }
+  dreamingRunInFlight = true;
+  try {
+    return await runDreamingCycleInner(opts);
+  } finally {
+    dreamingRunInFlight = false;
+  }
+}
+
+async function runDreamingCycleInner(opts: DreamCycleOptions = {}): Promise<DreamCycleOutcome> {
   const state = getState();
 
   if (!opts.forceRun && state.settings.dreamingEnabled === false) {
@@ -379,6 +399,11 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
       const llmRes = await invokeWithFailover(
         {
           complexity: 'simple',
+          // Per-run caps actually reach the provider call (P9): output
+          // tokens are capped at the provider, cost cap is checked on
+          // the result and audited if exceeded.
+          maxOutputTokens: Math.max(64, Math.min(tokenCap, 1024)),
+          maxCostUsd: Math.min(dreamingCap, dailyRemaining),
           prompt: `Készíts egy rövid, 2-3 mondatos, ember számára olvasható álomnapló-összefoglalót az alábbi napi emlékekből, témákból (${themes.join(', ') || 'általános'}) és nyitott Kanban feladatokból (${openTodo.map((c) => c.title).join(', ') || 'nincs'}):\n${lightCandidates
             .slice(0, 6)
             .map((c) => `- ${c.content}`)
@@ -392,6 +417,15 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
         narrative = llmRes.text.trim();
       }
       costUsd = llmRes.costUsd;
+      if (costUsd > Math.min(dreamingCap, dailyRemaining)) {
+        appendAuditLog({
+          type: 'system',
+          sourceAgentId: 'dreaming-engine',
+          sourceAgentName: 'Álmodó Motor',
+          message: `Álmodás LLM költség ($${costUsd.toFixed(4)}) meghaladta a futásonkénti plafont ($${Math.min(dreamingCap, dailyRemaining).toFixed(4)}); determinisztikus összefoglalót tartottam meg.`,
+        });
+        narrative = `REM szintézis: ${lightCandidates.length} jelöltelem átnézve, ${promoted.length} tartós emlék rögzítve.`;
+      }
       usedLocalOllama = llmRes.provider === 'ollama';
     } catch {
       // Deterministic summary kept when no LLM provider configured

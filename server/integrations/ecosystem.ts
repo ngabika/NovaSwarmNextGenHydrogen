@@ -653,6 +653,8 @@ export {
   formatHomeAssistantStates,
   homeAssistantServiceTimeoutMs,
   queryHomeAssistantStates,
+  validateHomeAssistantServiceCall,
+  validateHomeAssistantUrl,
   type HomeAssistantState,
 } from './homeAssistant';
 

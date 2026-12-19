@@ -138,21 +138,21 @@ export async function runGuardIntent(
         text: 'A reggeli összefoglalót a WebUI-ban kapcsolod ki/be: Rendszer → Beállítások → „Okos funkciók, biztonsági mentés és szenzorok" csoport → „Reggeli „Mit csinált az éjjel” jelentés és Telegram brief" kapcsoló, majd Mentés.',
       };
     }
+    // Combined asks (language switch + where spend lives) answer every
+    // part, not just the first match (chat fix 0.7.4).
+    const parts: string[] = [];
     if (/nyelvet|nyelv/.test(q)) {
-      return {
-        intent,
-        toolName: 'ui_guide',
-        ok: true,
-        text: 'Nyelvet a WebUI-ban váltasz: Rendszer → Beállítások → „Alap beállítások" csoport → „Felület és Hangkimenet Nyelve" legördülő, majd Mentés.',
-      };
+      parts.push(
+        'Nyelvet a WebUI-ban váltasz: Rendszer → Beállítások → „Alap beállítások" csoport → „Felület és Hangkimenet Nyelve" legördülő, majd Mentés.'
+      );
     }
-    if (/(koltesemet|napi koltes)/.test(q)) {
-      return {
-        intent,
-        toolName: 'ui_guide',
-        ok: true,
-        text: 'A napi költést a WebUI „Szolgáltatók és költségek" fő szekciójában látod („Napi költés" kártya, szolgáltatónkénti költéssel a „Kulcs-Pool, Projekt-kvóta & Terheléselosztás" panelen).',
-      };
+    if (/(koltesemet|napi koltes|koltes)/.test(q)) {
+      parts.push(
+        'A napi költést a WebUI „Szolgáltatók és költségek" fő szekciójában látod („Napi költés" kártya, szolgáltatónkénti költéssel a „Kulcs-Pool, Projekt-kvóta & Terheléselosztás" panelen).'
+      );
+    }
+    if (parts.length) {
+      return { intent, toolName: 'ui_guide', ok: true, text: parts.join(' ') };
     }
     if (/kanban|memoria/.test(q) && !/7 fo szekcio/.test(q)) {
       return {

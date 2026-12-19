@@ -370,6 +370,7 @@ export async function invokeWithFailoverInternal(
             responseMimeType: req.responseMimeType,
             jsonSchema: req.jsonSchema,
             jsonMode: req.jsonMode,
+            maxOutputTokens: req.maxOutputTokens,
             onChunk,
           })
         );
@@ -493,6 +494,7 @@ export async function invokeWithFailoverInternal(
               responseMimeType: req.responseMimeType,
               jsonSchema: req.jsonSchema,
               jsonMode: req.jsonMode,
+              maxOutputTokens: req.maxOutputTokens,
               onChunk,
             });
 

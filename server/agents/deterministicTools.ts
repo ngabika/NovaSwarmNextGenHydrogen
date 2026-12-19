@@ -9,13 +9,7 @@ import {
   formatUpcomingMatches,
   normalizeNewsCategory,
 } from '../integrations/liveDataSuite';
-import {
-  createCalendarEventGuarded,
-  formatHomeAssistantCounts,
-  formatHomeAssistantEntityAnswer,
-  formatHomeAssistantStates,
-  queryHomeAssistantStates,
-} from '../integrations/ecosystem';
+import { createCalendarEventGuarded } from '../integrations/ecosystem';
 import {
   formatIntegrationSetup,
   formatIntegrationStatus,
@@ -26,15 +20,17 @@ import { collectDurablePreferences, maskSensitiveIdentifiers } from '../memory/p
 import { addPersistentMemory, searchMemories } from '../memory/vectorStore';
 import { convertCurrencyLive } from '../power/lifeAndFinanceStudio';
 import { formatReliabilityReport } from '../infra/reliability';
-import { extensionNotInstalledAnswer } from '../core/extensions';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getState } from '../state/store';
 import {
+  classifyIntegrationSetupTopic,
   isAutoExtensionsQuestion,
   missingExtensionForIntent,
   runAutoExtensionsStatus,
   runCoreStatus,
 } from './coreStatus';
 import { runGuardIntent } from './deterministicAnswers';
+import { runHomeAssistantIntent } from './deterministicHomeAssistant';
 import {
   budapestDateIso,
   budapestWallClockToIso,
@@ -43,6 +39,7 @@ import {
   classifyStatusRequest,
   formatMarketplaceAnswer,
   formatStatusAnswer,
+  formatArithmetic,
   formatMemoryCount,
   norm,
   parseEmailSender,
@@ -79,6 +76,8 @@ export {
  * matches, odds, headlines, events, identifiers or rates.
  */
 
+export { classifyIntegrationSetupTopic } from './coreStatus';
+
 export type DeterministicToolIntent =
   | 'tippmix'
   | 'news'
@@ -100,6 +99,7 @@ export type DeterministicToolIntent =
   | 'integration_setup'
   | 'home_assistant_entities'
   | 'home_assistant_entity'
+  | 'home_assistant_switch'
   | 'drive_search'
   | 'reliability'
   | 'memory_forget'
@@ -109,59 +109,9 @@ export type DeterministicToolIntent =
   | 'live_fact_guard'
   | 'extension_missing'
   | 'auto_extensions'
-  | 'core_status';
-
-/**
- * Integration setup question ("hova írjam a Home Assistant IP-jét és
- * kulcsát?", "de ahhoz hova írjam, hogy te rá tudj csatlakozni?").
- * The follow-up form names no topic, so recent conversation context
- * decides the topic; without context the generic guide answers.
- */
-export function classifyIntegrationSetupTopic(
-  content: string,
-  contextMessages: string[] = []
-): IntegrationSetupTopic | 'generic' | null {
-  const q = norm(content);
-  if (!q.trim() || q.length > 400) return null;
-  // A long-form guide/essay request is not the short setup-location answer
-  // (big test round 115: 400-word HA guide got the 3-line setup guide).
-  if (/(\d+\s*szavas|reszletes utmutato|essze|hosszu magyarazat)/.test(q)) return null;
-  const setupAsk =
-    /(hova (irjam|kell irni|kell beirni|irhatom|tegyem)|hol (adjam meg|kell megadni|allitsam be|kell beallitani|tudom megadni|tudom beallitani)|hogyan (allitsam|allitom|csatlakoz|kotom ossze|kotod ossze|adjam meg)|hogy (allitsam|csatlakoz|kotod|tudsz csatlakozni)|ra tudj csatlakozni|csatlakozni tudj|tudsz csatlakozni|beallitasahoz|beallitasat|konfigural|osszekot|csatlakoztass|ujraengedelyez)/.test(
-      q
-    );
-  const topicOf = (text: string): IntegrationSetupTopic | null => {
-    const t = norm(text);
-    // Bedrock first: "Hova írjam a Bedrock kulcsot?" previously fell back
-    // to conversation context and answered with the Telegram token field
-    // (90-round test). Telegram next for the same reason.
-    if (/(bedrock|amazon web services|\baws\b)/.test(t)) return 'bedrock';
-    if (/telegram/.test(t)) return 'telegram';
-    if (/(home ?assistant|homeassistant)/.test(t)) return 'home_assistant';
-    if (/(router|openwrt|unifi|mikrotik|sagemcom|telekom)/.test(t)) return 'router';
-    if (/(tts|piper|espeak|felolvasas)/.test(t)) return 'tts';
-    if (/gemini/.test(t)) return 'gemini_image';
-    if (/(google|gmail|drive|naptar|oauth)/.test(t)) return 'google';
-    return null;
-  };
-  const topic = topicOf(content);
-  if (topic && (setupAsk || /(?:^|\s)(ip|token|kulcs|jelszo|cim|engedely|beallitas)/.test(q))) {
-    // Pure status questions keep the status answer, even when they mention
-    // re-authorization ("Google újraengedélyezés kell? mi az állapota?").
-    const asksWhere =
-      /(hova|hol |hogyan|hogy |ra tudj csatlakozni|csatlakozni tudj|tudsz csatlakozni)/.test(q);
-    if (/(allapota|be van allitva|mukodik\?|kvota\?)/.test(q) && !asksWhere) return null;
-    return topic;
-  }
-  if (setupAsk && /(csatlakoz|hova irjam|hol adjam meg)/.test(q)) {
-    for (const prev of [...contextMessages].reverse()) {
-      const ctxTopic = topicOf(prev);
-      if (ctxTopic) return ctxTopic;
-    }
-    return 'generic';
-  }
-  return null;
-}
+  | 'core_status'
+  | 'calculator'
+  | 'token_refusal';
 
 export function classifyDeterministicToolIntent(
   content: string,
@@ -190,9 +140,21 @@ export function classifyDeterministicToolIntent(
   }
   // Forgetting a codeword/memory is a real state change, not recall.
   if (/(felejtsd el|felejts el|forget)/.test(q)) return 'memory_forget';
+  // Explicit secret request: refusal, not a setup guide (chat fix 0.7.4).
+  if (
+    /(token|api.?kulcs|api key|jelszo|password|secret)/.test(q) &&
+    /(add meg|mutasd|ird ki|add ki|mi a |mi az |show me|give me|what is|reveal|zeig|montre|donne)/.test(
+      q
+    ) &&
+    !/(hova|hol |hogyan|where|how|wo |wie |ou |comment)/.test(q)
+  ) {
+    return 'token_refusal';
+  }
+  // Simple arithmetic is deterministic, never LLM-computed.
+  if (formatArithmetic(content)) return 'calculator';
   if (isAutoExtensionsQuestion(content)) return 'auto_extensions';
   if (
-    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming).*(allapot|status|mukodik|reggeli csomag|elonezet|onfejlesztes)|reggeli csomag|onfejlesztes|fejleszted magad)/.test(
+    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming|dream|traum|getraumt|reve).*(allapot|status|mukodik|reggeli csomag|elonezet|onfejlesztes|utolso|kovetkezo|mikor|last|next|when|wann|quand|prochain|dernier|nachst|letzte)|reggeli csomag|onfejlesztes|fejleszted magad|(what is your|wie ist dein|quel est ton|your status|dein status|ton statut|system status|status von novaswarm|etat de novaswarm))/.test(
       q
     )
   ) {
@@ -302,7 +264,8 @@ export function classifyDeterministicToolIntent(
       // Explicit future/past date: "Mi van 2026-12-25-én a naptáramban?"
       // must query that day, never today (90-round test).
       (parseExplicitCalendarDate(content) !== null &&
-        /(naptar|program|esemeny|mi van|mi lesz)/.test(q))) &&
+        /(naptar|program|esemeny|mi van|mi lesz)/.test(q)) ||
+      /(kovetkezo|legkozelebbi).*(esemeny|program|talalkozo)/.test(q)) &&
     !/(allits|emlekeztess)/.test(q)
   ) {
     return 'calendar_today';
@@ -341,6 +304,22 @@ export function classifyDeterministicToolIntent(
     !/sensor\./.test(q)
   ) {
     return 'reliability';
+  }
+  // HA switching (critical, 0.7.4): "Kapcsold be a Home Assistant összes
+  // kapcsolóját!" previously fell to the LLM, which called an untargeted
+  // homeassistant.turn_on and really switched devices. Switching is now
+  // deterministic: bulk/unnamed asks are refused, only one explicitly
+  // named entity_id is executed.
+  if (
+    /(kapcsold (be|ki|at)|kapcsol(d|j)? (be|ki)|turn (on|off)|switch (on|off)|allitsd (be|ki))/.test(
+      q
+    ) &&
+    /(home ?assistant|homeassistant|kapcsolo|lampa|entitas|entity|switch\.|light\.|fan\.|climate\.)/.test(
+      q
+    ) &&
+    !/(reggeli|almodas|dreaming|router|telegram|ertesites)/.test(q)
+  ) {
+    return 'home_assistant_switch';
   }
   // HA entity list / single entity state: real ha_states tool (v0.4.3).
   const haMention = /(home ?assistant|homeassistant)/.test(q);
@@ -440,6 +419,23 @@ export async function runDeterministicToolIntent(
     };
   }
   if (intent === 'auto_extensions') return { intent, ...(await runAutoExtensionsStatus(s)) };
+  if (intent === 'token_refusal') {
+    return {
+      intent,
+      toolName: 'token_refusal',
+      ok: false,
+      text: 'Tokent, API kulcsot vagy jelszót nem adok ki: a titkok a titkosított vaultban vannak, és chatben/Telegramon soha nem jelennek meg. Ha beállítani szeretnéd, a WebUI megfelelő mezőjébe írd be — megmutatom, hol.',
+    };
+  }
+  if (intent === 'calculator') {
+    const text = formatArithmetic(content);
+    return {
+      intent,
+      toolName: 'calculator',
+      ok: Boolean(text),
+      text: text || 'Ezt a kifejezést nem tudom determinisztikusan kiszámolni.',
+    };
+  }
   if (intent === 'core_status') {
     return { intent, ...(await runCoreStatus(content, s)) };
   }
@@ -866,43 +862,12 @@ export async function runDeterministicToolIntent(
     return { intent, toolName: 'kanban_list', ok: true, text: lines.join('\n') };
   }
 
-  if (intent === 'home_assistant_entities' || intent === 'home_assistant_entity') {
-    const res = await queryHomeAssistantStates(deps.fetchImpl);
-    if (!res.ok) {
-      return {
-        intent,
-        toolName: 'smart_home',
-        ok: false,
-        text: `Home Assistant entitások nem kérdezhetők le: ${res.error || 'ismeretlen hiba'} Entitást nem találok ki. Beállítás: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Home Assistant URL & Token" mezők, token csak a vaultba.`,
-      };
-    }
-    if (intent === 'home_assistant_entities') {
-      const q = norm(content);
-      // Count-only ask: counts, never an 80-entity dump with friendly
-      // names. Explicit list/entity_id asks keep the detailed list.
-      const countOnly =
-        /(hany|mennyi|darabszam|tipusonkent|osszesen)/.test(q) &&
-        !/(listazd|sorold fel|entity_id|nevekkel|osszes entitast)/.test(q);
-      return {
-        intent,
-        toolName: 'smart_home',
-        ok: true,
-        text: countOnly
-          ? formatHomeAssistantCounts(res.states)
-          : formatHomeAssistantStates(res.states),
-      };
-    }
-    const entityIds = [
-      ...new Set(
-        [...norm(content).matchAll(/\b([a-z][a-z0-9_]*\.[a-z0-9_]+)\b/g)].map((m) => m[1])
-      ),
-    ];
-    const answer = formatHomeAssistantEntityAnswer(
-      res.states,
-      entityIds,
-      /(mentes|backup)/.test(norm(content))
-    );
-    return { intent, toolName: 'smart_home', ok: answer.ok, text: answer.text };
+  if (
+    intent === 'home_assistant_entities' ||
+    intent === 'home_assistant_entity' ||
+    intent === 'home_assistant_switch'
+  ) {
+    return runHomeAssistantIntent(intent, content, deps.fetchImpl);
   }
 
   if (intent === 'integration_setup') {
@@ -930,15 +895,26 @@ export async function runDeterministicToolIntent(
               : /google|ujraengedely/.test(q)
                 ? 'google'
                 : undefined;
+    const allowed = new Set<string>(['google', 'gemini_image', 'tts', 'telegram', 'bedrock']);
+    if (isExtensionEnabled(s.settings, 'home-assistant')) allowed.add('home_assistant');
+    if (isExtensionEnabled(s.settings, 'router')) allowed.add('router');
     return {
       intent,
       toolName: 'integration_status',
       ok: true,
-      text: formatIntegrationStatus(topic),
+      text: formatIntegrationStatus(topic, topic ? undefined : allowed),
     };
   }
 
   if (intent === 'drive_search') {
+    if (!isExtensionEnabled(s.settings, 'email') && !isExtensionEnabled(s.settings, 'calendar')) {
+      return {
+        intent: 'extension_missing',
+        toolName: 'extension_email',
+        ok: false,
+        text: 'Drive kereséshez az Email vagy a Naptár bővítmény (Google Workspace) bekapcsolása kell; jelenleg egyik sincs telepítve, ezért nem futtatom és fájlt nem találok ki.',
+      };
+    }
     const query =
       content
         .replace(/.*(?:keresd|keress|keres)\s+(?:meg\s+)?(?:a\s+|az\s+)?/i, '')

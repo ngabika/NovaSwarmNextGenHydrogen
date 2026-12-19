@@ -39,7 +39,11 @@ import {
   shouldSkipCoordinatorDelegation,
 } from './agentPrompting';
 import { resolveTargetAgent, runAgentWithTools } from './agentTurnRunner';
-import { parseAuditLimit, runDeterministicToolIntent } from './deterministicTools';
+import {
+  classifyDeterministicToolIntent,
+  parseAuditLimit,
+  runDeterministicToolIntent,
+} from './deterministicTools';
 import { auditRecentCycle } from './hostExecution';
 
 export async function handleUserTurn(params: {
@@ -143,8 +147,19 @@ export async function handleUserTurn(params: {
       .filter((m) => m.threadId === params.threadId && m.id !== userMessage.id)
       .slice(-8)
       .map((m) => m.content);
+    // P12: a deterministic intent that throws must answer honestly,
+    // never fall through to the LLM where the answer could be invented.
+    const detIntent = classifyDeterministicToolIntent(params.content, contextMessages);
     const det = await runDeterministicToolIntent(params.content, new Date(), contextMessages).catch(
-      () => null
+      (err: unknown) =>
+        detIntent
+          ? {
+              intent: detIntent,
+              toolName: 'deterministic_error',
+              ok: false,
+              text: `A kért műveletet (${detIntent}) nem tudtam végrehajtani: ${err instanceof Error ? err.message : 'ismeretlen hiba'}. Adatot nem találok ki helyette; próbáld újra később.`,
+            }
+          : null
     );
     if (det) {
       const startedDet = Date.now();

@@ -54,17 +54,26 @@ export async function executeAgentTool(params: {
       throw new Error(untrustedCheck.reason || 'Kritikus Felülvizsgáló blokkolta a műveletet.');
     }
 
+    // Normalized MCP tool name (P4): " search_messages " / case variants
+    // must not slip past the extension gate the handler then trims into.
+    const mcpToolName = String(args.toolName || '')
+      .trim()
+      .toLowerCase();
     const gatedTool: CoreExtensionId | null =
       toolName === 'tippmix_ticket'
         ? 'tippmix'
         : toolName === 'smart_home'
           ? 'home-assistant'
-          : toolName === 'mcp_call' &&
-              ['search_messages', 'get_message'].includes(String(args.toolName || ''))
+          : toolName === 'mcp_call' && ['search_messages', 'get_message'].includes(mcpToolName)
             ? 'email'
-            : toolName === 'mcp_call' && String(args.toolName || '').includes('calendar')
+            : toolName === 'mcp_call' && mcpToolName.includes('calendar')
               ? 'calendar'
-              : null;
+              : toolName === 'mcp_call' &&
+                  mcpToolName === 'search_drive_files' &&
+                  !isExtensionEnabled(getState().settings, 'email') &&
+                  !isExtensionEnabled(getState().settings, 'calendar')
+                ? 'email'
+                : null;
     if (gatedTool && !isExtensionEnabled(getState().settings, gatedTool)) {
       const text = extensionNotInstalledAnswer(gatedTool);
       return {

@@ -90,7 +90,13 @@ function validateBase(cfg: RouterAdapterConfig): { base: string } | { error: Rou
       },
     };
   }
-  return { base: cfg.baseUrl.replace(/\/+$/, '') };
+  // Origin only: a pasted GUI path/query must not break the endpoint
+  // join or smuggle credentials into request URLs (P7).
+  try {
+    return { base: new URL(cfg.baseUrl).origin };
+  } catch {
+    return { base: cfg.baseUrl.replace(/\/+$/, '') };
+  }
 }
 
 async function openWrtStatus(
@@ -272,7 +278,12 @@ export async function detectRouterKind(
       evidence: `Tiltott célpont: ${check.reason || check.host}`,
     };
   }
-  const base = baseUrl.replace(/\/+$/, '');
+  let base = baseUrl.replace(/\/+$/, '');
+  try {
+    base = new URL(baseUrl).origin;
+  } catch {
+    /* keep trimmed base */
+  }
   try {
     const res = await fetchImpl(`${base}/`, { method: 'GET' });
     const headers = [
@@ -340,20 +351,66 @@ interface SagemcomReply {
  * feloldással, különben a helyes válasz is „nem JSON" hibának látszik.
  */
 export function parseSagemcomReplyText(text: string): SagemcomReply {
-  const trimmed = text.trim();
-  try {
-    return JSON.parse(trimmed) as SagemcomReply;
-  } catch {
-    const body = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1];
-    const candidate = (body ?? trimmed)
+  const raw = String(text ?? '');
+  const trimmed = raw.trim();
+  if (!trimmed) throw new Error('üres válasz (0 bájt)');
+  const decodeEntities = (value: string): string =>
+    value
+      .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number(dec)))
       .replace(/&quot;/g, '"')
-      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&apos;/g, "'")
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&')
-      .trim();
-    return JSON.parse(candidate) as SagemcomReply;
+      .replace(/&amp;/g, '&');
+  const candidates: string[] = [trimmed];
+  const cdata = trimmed.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)?.[1];
+  if (cdata) candidates.push(cdata.trim());
+  const body = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1];
+  if (body) candidates.push(body.trim());
+  // JSONP wrapper: callback({...}); / callback({...})
+  const jsonp = trimmed.match(/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*\(([\s\S]*)\)\s*;?$/);
+  if (jsonp) candidates.push(jsonp[1].trim());
+  let lastError: unknown = null;
+  for (const candidate of candidates) {
+    for (const variant of [candidate, decodeEntities(candidate)]) {
+      try {
+        return JSON.parse(variant) as SagemcomReply;
+      } catch (err) {
+        lastError = err;
+      }
+      // CDATA/body may themselves wrap a JSONP payload.
+      const inner = variant.match(/^[A-Za-z_$][\w$]*\s*\(([\s\S]*)\)\s*;?$/);
+      if (inner) {
+        try {
+          return JSON.parse(inner[1].trim()) as SagemcomReply;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error('nem JSON válasz');
+}
+
+/**
+ * Short, secret-masked diagnostic prefix of a non-JSON router reply:
+ * body length + first bytes with token/password/auth-key values and
+ * long hex strings masked, so a login page is distinguishable from an
+ * empty/JSONP reply without leaking credentials into logs (P7).
+ */
+export function sagemcomReplyDiagnostic(text: string): string {
+  const raw = String(text ?? '');
+  const masked = raw
+    .replace(
+      /((?:token|password|passwd|auth-key|authKey|nonce|session-id)["'\s:=]+)["'][^"']*["']/gi,
+      '$1"[maszkolva]"'
+    )
+    .replace(/\b[0-9a-fA-F]{32,}\b/g, '[hex maszkolva]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+  return `törzshossz ${raw.length} bájt, eleje: ${masked || '(üres)'}`;
 }
 
 export function sagemcomActionValue(reply: SagemcomReply, index: number): unknown {
@@ -473,7 +530,7 @@ export async function openSagemcomSession(
     } catch {
       const contentType = res.headers.get('content-type') || 'ismeretlen';
       throw new Error(
-        `A router válasza nem JSON (HTTP ${res.status}, ${contentType}; bejelentkező oldal lehet): nem támogatott modell/firmware vagy rossz LAN-cím.`
+        `A router válasza nem JSON (HTTP ${res.status}, ${contentType}; ${sagemcomReplyDiagnostic(text)}; bejelentkező oldal lehet): nem támogatott modell/firmware vagy rossz LAN-cím.`
       );
     }
     const token = reply.reply?.auth?.token;

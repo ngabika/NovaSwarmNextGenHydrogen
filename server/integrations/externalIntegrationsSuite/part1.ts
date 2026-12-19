@@ -14,6 +14,7 @@ import type {
   ZigbeeDeviceItem,
 } from '../../../shared/types';
 import { maskPersonalDataForExport } from '../../office/documentOfficeSuite';
+import { validateHomeAssistantServiceCall } from '../homeAssistant';
 import { evaluateOutboundAgentUrl } from '../../security/defensiveSuite';
 import { validateSafeOutboundUrlAsync } from '../../security/egressAndCrypto';
 import {
@@ -258,6 +259,8 @@ export async function callHomeAssistantServiceGuarded(
   const entityId = (input.entityId || '').trim();
   if (!domain || !service || !entityId)
     throw new Error('HA domain, service és entityId megadása kötelező.');
+  const invalidCall = validateHomeAssistantServiceCall(domain, service, entityId);
+  if (invalidCall) throw new Error(invalidCall);
 
   const dryRun = input.dryRun !== false;
   const state = getState();

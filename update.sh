@@ -15,11 +15,28 @@ echo "[1/5] Állapot, titkosított kulcstár és memória biztonsági mentése f
 mkdir -p backups memory-vault skills rag-docs
 chmod 700 backups 2>/dev/null || true
 STAMP=$(date -u +"%Y%m%dT%H%M%SZ")
-BACKUP_FILE="backups/pre-update-${STAMP}.tar.gz"
-tar -czf "${BACKUP_FILE}" --ignore-failed-read .state.json .config.json .secrets.vault.json .secrets.key memory-vault skills rag-docs 2>/dev/null || true
+# On re-exec (update.sh changed during pull) the original pre-update
+# backup and commit arrive via the environment; re-deriving them after
+# the pull would point rollback at the NEW code/state.
+BACKUP_FILE="${NOVASWARM_UPDATE_BACKUP_FILE:-backups/pre-update-${STAMP}.tar.gz}"
+if [ -z "${NOVASWARM_UPDATE_BACKUP_FILE:-}" ]; then
+  tar -czf "${BACKUP_FILE}" --ignore-failed-read .state.json .config.json .secrets.vault.json .secrets.key memory-vault skills rag-docs 2>/dev/null || true
+fi
 chmod 600 "${BACKUP_FILE}" .secrets.vault.json .secrets.key .state.json 2>/dev/null || true
 
-PREV_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "")
+PREV_COMMIT="${NOVASWARM_UPDATE_PREV_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo "")}"
+
+rollback_to_prev() {
+  echo "↩️ Visszaállítás az előző állapotra (${PREV_COMMIT:-ismeretlen commit})..." >&2
+  if [[ "${PREV_COMMIT}" =~ ^[0-9a-f]{7,40}$ ]]; then
+    git reset --hard "${PREV_COMMIT}" || true
+  fi
+  if [ -f "${BACKUP_FILE}" ]; then
+    tar -xzf "${BACKUP_FILE}" 2>/dev/null || true
+    chmod 600 .secrets.vault.json .secrets.key .state.json .config.json 2>/dev/null || true
+  fi
+  npm run build >/dev/null 2>&1 || true
+}
 
 echo "[2/5] Forráskód frissítése (fast-forward + GPG aláírás ellenőrzés)..."
 git fetch origin main --tags 2>/dev/null || git fetch --tags 2>/dev/null || true
@@ -36,7 +53,7 @@ git pull --ff-only origin main || git pull --ff-only
 # If update.sh itself changed, bash may execute a mix of old/new script; re-exec once.
 if [ -z "${NOVASWARM_UPDATE_REEXEC:-}" ] && [ -n "${PREV_COMMIT}" ] && ! git diff --quiet "${PREV_COMMIT}" HEAD -- update.sh 2>/dev/null; then
   echo "Az update.sh frissült, újraindítom az új változattal..."
-  NOVASWARM_UPDATE_REEXEC=1 exec bash "${NOVASWARM_DIR}/update.sh"
+  NOVASWARM_UPDATE_REEXEC=1 NOVASWARM_UPDATE_PREV_COMMIT="${PREV_COMMIT}" NOVASWARM_UPDATE_BACKUP_FILE="${BACKUP_FILE}" exec bash "${NOVASWARM_DIR}/update.sh"
 fi
 
 echo "[3/5] Függőségek és típusellenőrzés..."
@@ -56,11 +73,8 @@ if [ ! -x "${TSX_BIN}" ]; then
 fi
 
 if ! npm run lint || ! npm run build; then
-  echo "HIBA: A build vagy a típusellenőrzés sikertelen. Visszaállítás az előző állapotra..."
-  if [[ "${PREV_COMMIT}" =~ ^[0-9a-f]{7,40}$ ]]; then
-    git reset --hard "${PREV_COMMIT}"
-    npm run build || true
-  fi
+  echo "HIBA: A build vagy a típusellenőrzés sikertelen."
+  rollback_to_prev
   exit 1
 fi
 
@@ -91,7 +105,7 @@ async function run() {
   console.log('Migráció kész. Hardverbővítés esetén futtasd: novaswarm ollama-reselect');
 }
 run().catch((err) => { console.error(err); process.exit(1); });
-" || { echo "HIBA: Az adatmigráció sikertelen!" >&2; exit 1; }
+" || { echo "HIBA: Az adatmigráció sikertelen!" >&2; rollback_to_prev; exit 1; }
 
 chmod 600 .secrets.vault.json .secrets.key .state.json .config.json .login-locks.json 2>/dev/null || true
 
@@ -107,11 +121,22 @@ fi
 APP_PORT="${APP_PORT:-3000}"
 
 
+EXPECTED_VERSION=$(grep -m1 '"version"' package.json 2>/dev/null | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || echo "")
+
 wait_for_healthz() {
+  # Healthy means /healthz answers AND reports the version we just
+  # installed; a stale process answering with the old version is a
+  # failed update, not a success. After a rollback the expected
+  # version is re-read from the restored package.json by the caller.
+  local expected="${1:-${EXPECTED_VERSION}}"
   local tries=0
   while [ "${tries}" -lt 30 ]; do
-    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
-      return 0
+    local body
+    if body=$(curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" 2>/dev/null); then
+      if [ -z "${expected}" ] || printf '%s' "${body}" | grep -q "\"version\"[[:space:]]*:[[:space:]]*\"${expected}\""; then
+        return 0
+      fi
+      echo "FIGYELEM: /healthz válaszol, de nem a várt verzióval (várt: ${expected}, kapott: ${body})" >&2
     fi
     tries=$((tries + 1))
     sleep 2
@@ -129,17 +154,11 @@ elif command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${SERVIC
   if wait_for_healthz; then
     echo "✅ /healthz rendben frissítés után (port ${APP_PORT})."
   else
-    echo "❌ HIBA: /healthz nem válaszolt frissítés után (port ${APP_PORT})! Automatikus visszaállítás..." >&2
-    if [[ "${PREV_COMMIT}" =~ ^[0-9a-f]{7,40}$ ]]; then
-      git reset --hard "${PREV_COMMIT}" || true
-    fi
-    if [ -f "${BACKUP_FILE}" ]; then
-      tar -xzf "${BACKUP_FILE}" 2>/dev/null || true
-      chmod 600 .secrets.vault.json .secrets.key .state.json .config.json 2>/dev/null || true
-    fi
-    npm run build >/dev/null 2>&1 || true
+    echo "❌ HIBA: /healthz nem válaszolt a várt verzióval frissítés után (port ${APP_PORT})! Automatikus visszaállítás..." >&2
+    rollback_to_prev
     $SUDO systemctl restart "${SERVICE_NAME}" || true
-    if wait_for_healthz; then
+    ROLLED_BACK_VERSION=$(grep -m1 '"version"' package.json 2>/dev/null | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || echo "")
+    if wait_for_healthz "${ROLLED_BACK_VERSION}"; then
       echo "↩️ Visszaállítás kész: a régi verzió fut, az állapot a frissítés előtti mentésből helyreállt."
     else
       echo "❌ A visszaállítás után sem válaszol a /healthz — kézi beavatkozás kell. Mentés: ${BACKUP_FILE}" >&2

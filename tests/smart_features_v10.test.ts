@@ -738,6 +738,10 @@ test('B11: VAPID Web Push keys, subscription save/remove, disabled gate, and HTT
     assert.equal(vapidRes.status, 200);
     const costRes = await fetch(`${base}/api/analytics/cost-energy`);
     assert.equal(costRes.status, 200);
+    // Calendar API is extension-gated (0.7.4): enable before the smoke check.
+    updateState((s) => {
+      s.settings.enabledExtensions = ['calendar'];
+    });
     const awarenessRes = await fetch(`${base}/api/calendar/awareness`);
     assert.equal(awarenessRes.status, 200);
   } finally {

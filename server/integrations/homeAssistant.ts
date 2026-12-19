@@ -19,6 +19,121 @@ function auditHomeAssistant(mode: string, ok: boolean, detail: string, entityId?
 }
 
 /**
+ * HA base URL must be a private LAN target: the long-lived token is sent
+ * as a Bearer header, so a public/arbitrary URL must never receive it
+ * (P8, 0.7.4 audit). Returns the normalized base or an error message.
+ */
+export function validateHomeAssistantUrl(raw: string): { base: string } | { error: string } {
+  let url: URL;
+  try {
+    url = new URL(String(raw || '').trim());
+  } catch {
+    return { error: 'Home Assistant URL érvénytelen.' };
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { error: 'Home Assistant URL csak http/https lehet.' };
+  }
+  if (url.username || url.password) {
+    return { error: 'Home Assistant URL nem tartalmazhat hitelesítő adatot.' };
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const metadata = [
+    'metadata.google.internal',
+    'metadata.goog',
+    '169.254.169.254',
+    '100.100.100.200',
+  ];
+  let allowed = false;
+  if (metadata.includes(host)) {
+    allowed = false;
+  } else if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    const [a, b] = host.split('.').map(Number);
+    allowed =
+      a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  } else if (host.includes(':')) {
+    const v6 = host.split('%')[0];
+    allowed = v6 === '::1' || /^(fc|fd)[0-9a-f]{2}:/.test(v6) || /^fe[89ab][0-9a-f]:/.test(v6);
+  } else {
+    allowed =
+      host === 'localhost' ||
+      !host.includes('.') ||
+      host.endsWith('.local') ||
+      host.endsWith('.lan') ||
+      host.endsWith('.home') ||
+      host.endsWith('.home.arpa') ||
+      host.endsWith('.internal');
+  }
+  if (!allowed) {
+    return {
+      error: `Home Assistant URL csak privát LAN cím lehet (a token nem megy publikus címre): ${host}`,
+    };
+  }
+  const path = url.pathname.replace(/\/+$/, '');
+  return { base: `${url.origin}${path === '/' ? '' : path}` };
+}
+
+const HA_ENTITY_ID_RE = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
+/** Services that legitimately take no entity target. */
+const HA_NO_ENTITY_SERVICES = new Set([
+  'hassio.backup_full',
+  'hassio.backup_partial',
+  'hassio.host_reboot',
+  'homeassistant.restart',
+  'homeassistant.stop',
+  'persistent_notification.create',
+]);
+
+/**
+ * Executor-level guard (critical, 0.7.4): switching/targeting services
+ * require exactly one named entity_id. Empty/all/list/area/device/label
+ * targeting is refused here even if a caller (LLM tool, route, workflow)
+ * asks for it, so "turn on all switches" can never reach Home Assistant
+ * as an untargeted homeassistant.turn_on again.
+ */
+export function validateHomeAssistantServiceCall(
+  domain: string,
+  service: string,
+  entityId: string,
+  data?: Record<string, unknown>
+): string | null {
+  const d = String(domain || '')
+    .trim()
+    .toLowerCase();
+  const svc = String(service || '')
+    .trim()
+    .toLowerCase();
+  const entity = String(entityId || '')
+    .trim()
+    .toLowerCase();
+  if (!/^[a-z][a-z0-9_]*$/.test(d) || !/^[a-z][a-z0-9_]*$/.test(svc)) {
+    return 'Érvénytelen Home Assistant domain/service név.';
+  }
+  if (data) {
+    for (const key of ['area_id', 'device_id', 'label_id', 'floor_id']) {
+      if (data[key] !== undefined && data[key] !== null && data[key] !== '') {
+        return `Tömeges Home Assistant célzás (${key}) nem engedélyezett; egyetlen megnevezett entity_id kell.`;
+      }
+    }
+    if (data.entity_id !== undefined) {
+      if (typeof data.entity_id !== 'string' || data.entity_id.trim().toLowerCase() !== entity) {
+        return 'A data.entity_id csak ugyanaz az egyetlen megnevezett entitás lehet.';
+      }
+    }
+  }
+  if (HA_NO_ENTITY_SERVICES.has(`${d}.${svc}`)) {
+    if (entity) return `A(z) ${d}.${svc} service nem vesz entitáscélt.`;
+    return null;
+  }
+  if (!entity || entity === 'all' || entity === '*' || entity.includes(',')) {
+    return 'Home Assistant kapcsolás csak egyetlen megnevezett entitásra engedélyezett (entity_id kötelező); tömeges/üres célzást nem hajtok végre.';
+  }
+  if (!HA_ENTITY_ID_RE.test(entity)) {
+    return `Érvénytelen entity_id: ${entity}. Pontos formátum kell, pl. switch.konyha.`;
+  }
+  return null;
+}
+
+/**
  * Full entity list grouped by domain. Domain counts always cover the whole
  * set and sum to the total; only the detailed listing may be capped, and
  * then the truncation is stated honestly ("első X a(z) N entitásból").
@@ -140,8 +255,13 @@ export async function queryHomeAssistantStates(fetchImpl: typeof fetch = fetch):
       error: 'Home Assistant URL vagy Long-Lived Token nincs megadva.',
     };
   }
+  const checked = validateHomeAssistantUrl(s.homeAssistantUrl);
+  if ('error' in checked) {
+    auditHomeAssistant('ha_states', false, checked.error);
+    return { ok: false, states: [], totalCount: 0, error: checked.error };
+  }
   try {
-    const base = s.homeAssistantUrl.trim().replace(/\/+$/, '');
+    const base = checked.base;
     const res = await fetchImpl(`${base}/api/states`, {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(5000),
@@ -195,9 +315,15 @@ export async function callHomeAssistantService(
   fetchImpl: typeof fetch = fetch,
   data?: Record<string, unknown>
 ): Promise<{ ok: boolean; message: string }> {
-  const cleanDomain = String(domain || '').trim();
-  const cleanService = String(service || '').trim();
-  const cleanEntityId = String(entityId || '').trim();
+  const cleanDomain = String(domain || '')
+    .trim()
+    .toLowerCase();
+  const cleanService = String(service || '')
+    .trim()
+    .toLowerCase();
+  const cleanEntityId = String(entityId || '')
+    .trim()
+    .toLowerCase();
   // There is no backup.create service in Home Assistant; suggesting or
   // calling it only produces a confusing failure. Name the real service.
   if (cleanDomain === 'backup' && cleanService === 'create') {
@@ -205,6 +331,11 @@ export async function callHomeAssistantService(
       'A backup.create service nem létezik a Home Assistantban; teljes mentéshez a hassio.backup_full, részlegeshez a hassio.backup_partial service való.';
     auditHomeAssistant('ha_service', false, message, cleanEntityId || undefined);
     return { ok: false, message };
+  }
+  const invalid = validateHomeAssistantServiceCall(cleanDomain, cleanService, cleanEntityId, data);
+  if (invalid) {
+    auditHomeAssistant('ha_service', false, invalid, cleanEntityId || undefined);
+    return { ok: false, message: invalid };
   }
   const s = getState().settings;
   const token = getNamedSecret('home_assistant_token');
@@ -217,8 +348,13 @@ export async function callHomeAssistantService(
     );
     return { ok: false, message: 'Home Assistant nincs konfigurálva.' };
   }
+  const checked = validateHomeAssistantUrl(s.homeAssistantUrl);
+  if ('error' in checked) {
+    auditHomeAssistant('ha_service', false, checked.error, cleanEntityId || undefined);
+    return { ok: false, message: checked.error };
+  }
   try {
-    const base = s.homeAssistantUrl.trim().replace(/\/+$/, '');
+    const base = checked.base;
     const res = await fetchImpl(
       `${base}/api/services/${encodeURIComponent(cleanDomain)}/${encodeURIComponent(cleanService)}`,
       {

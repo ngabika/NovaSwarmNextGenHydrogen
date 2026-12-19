@@ -12,7 +12,7 @@ import {
 } from './server/automation/workflowsAndProductivity';
 import { pollExternalChannels } from './server/channels/connectors';
 import { isExtensionEnabled } from './server/core/extensions';
-import { runDreamingCycle } from './server/dreaming/engine';
+import { isDreamingDue, runDreamingCycle } from './server/dreaming/engine';
 import { createOpenAiProxyRouter } from './server/gateway/openaiProxy';
 import { dispatchWebPushNotification } from './server/channels/webPush';
 import { runExternalEncryptedBackup } from './server/infra/externalBackup';
@@ -497,18 +497,13 @@ export class ErrorOverlay extends HTMLElement {}
     const thresholdMs = Math.max(1, s.settings.dreamingIdleMinutes) * 60_000;
     // Nightly scheduled dreaming (default on, 03:00) runs even with no
     // signals: empty run closes without a model call, morning package made.
+    // Timezone-correct due check (P9): isDreamingDue handles the
+    // configured IANA zone and 00:xx schedules; the old local setHours
+    // math used the host zone and turned 00 into 03.
     const dreamingDue =
       isExtensionEnabled(s.settings, 'dreaming') &&
       s.settings.dreamingEnabled !== false &&
-      (() => {
-        const last = s.settings.lastDreamingAt ? Date.parse(s.settings.lastDreamingAt) : 0;
-        const now = new Date();
-        const [hh, mm] = (s.settings.dreamingScheduleTime || '03:00').split(':').map(Number);
-        const slot = new Date(now);
-        slot.setHours(hh || 3, mm || 0, 0, 0);
-        if (slot.getTime() > now.getTime()) slot.setDate(slot.getDate() - 1);
-        return last < slot.getTime();
-      })();
+      isDreamingDue(s.settings).due;
     if (
       dreamingDue ||
       (isExtensionEnabled(s.settings, 'dreaming') &&

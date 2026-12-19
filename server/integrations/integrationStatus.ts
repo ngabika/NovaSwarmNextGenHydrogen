@@ -185,10 +185,13 @@ export function integrationStatusLines(): IntegrationStatusLine[] {
   ];
 }
 
-export function formatIntegrationStatus(topic?: string): string {
+export function formatIntegrationStatus(topic?: string, allowedIds?: ReadonlySet<string>): string {
   const lines = integrationStatusLines();
-  const wanted = topic ? lines.filter((l) => l.id === topic) : lines;
-  return (wanted.length ? wanted : lines).map((l) => `- ${l.text}`).join('\n');
+  // No-topic status (P4): only core + enabled-extension integrations,
+  // never a dump that implies disabled extensions are live.
+  const pool = allowedIds ? lines.filter((l) => allowedIds.has(l.id)) : lines;
+  const wanted = topic ? pool.filter((l) => l.id === topic) : pool;
+  return (wanted.length ? wanted : pool).map((l) => `- ${l.text}`).join('\n');
 }
 
 export type IntegrationSetupTopic = IntegrationStatusLine['id'];

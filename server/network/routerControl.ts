@@ -227,7 +227,9 @@ export async function proposeRouterChange(
     );
     const previous = writes.map((w, i) => ({
       xpath: w.xpath,
-      value: String(sagemcomActionValue(reply, i) ?? ''),
+      // Secret previous value (current Wi-Fi password) never leaves the
+      // router: the plan is shown/logged, so it stays empty (P2).
+      value: w.secret ? '' : String(sagemcomActionValue(reply, i) ?? ''),
     }));
     const shownNew = writes
       .map((w) => (w.secret ? '[új Wi-Fi jelszó a vaultból]' : w.value))
@@ -250,6 +252,62 @@ export async function proposeRouterChange(
   } finally {
     await session.logout();
   }
+}
+
+/**
+ * Re-validate a plan at apply time (P1): the writes must be exactly the
+ * xpath set xpathFor(action) produces for one uid, values must pass
+ * validateRequest again, and rollback targets must be among the writes.
+ * A hand-crafted plan therefore cannot write an arbitrary xpath or
+ * smuggle a dangerous change past the action gate.
+ */
+export function validateRouterPlan(plan: RouterChangePlan, secretValue?: string): string | null {
+  if (plan.action === 'reboot') {
+    return plan.writes.length === 0 && plan.previous.length === 0
+      ? null
+      : 'Érvénytelen újraindítási terv: írást nem tartalmazhat.';
+  }
+  if (!Array.isArray(plan.writes) || plan.writes.length === 0) {
+    return 'Érvénytelen router terv: nincs írás.';
+  }
+  const uids = new Set<number>();
+  for (const w of plan.writes) {
+    const m = String(w.xpath || '').match(/\[@uid='(\d+)'\]/);
+    if (!m) return `Érvénytelen router terv: uid nélküli xpath (${w.xpath}).`;
+    uids.add(Number(m[1]));
+  }
+  if (uids.size !== 1) return 'Érvénytelen router terv: több uid egy tervben.';
+  const uid = [...uids][0];
+  const req: RouterChangeRequest = {
+    action: plan.action,
+    uid,
+    value: plan.writes[0].secret ? String(secretValue ?? '') : plan.writes[0].value,
+    value2: plan.writes[1]?.value,
+  };
+  const invalid = validateRequest(req);
+  if (invalid) return invalid;
+  const expected = xpathFor(req);
+  if (expected.length !== plan.writes.length) {
+    return 'Érvénytelen router terv: az írások száma nem egyezik a művelettel.';
+  }
+  for (let i = 0; i < expected.length; i++) {
+    if (plan.writes[i].xpath !== expected[i].xpath) {
+      return `Érvénytelen router terv: a(z) ${plan.writes[i].xpath} xpath nem tartozik a(z) ${plan.action} művelethez; nem hajtom végre.`;
+    }
+    if (Boolean(plan.writes[i].secret) !== Boolean(expected[i].secret)) {
+      return 'Érvénytelen router terv: titkos jelölés eltér.';
+    }
+    if (!expected[i].secret && plan.writes[i].value !== expected[i].value) {
+      return 'Érvénytelen router terv: érték eltér.';
+    }
+  }
+  const writeXpaths = new Set(plan.writes.map((w) => w.xpath));
+  for (const prev of plan.previous || []) {
+    if (!writeXpaths.has(prev.xpath)) {
+      return `Érvénytelen router terv: visszaállítási cél (${prev.xpath}) nem tartozik a tervhez.`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -285,6 +343,8 @@ export async function applyRouterChange(
       'Router-írás nincs engedélyezve: kapcsold be a WebUI-ban (Rendszer → Beállítások → „Hang, Telegram és integrációk" → Router-adapter → írási engedély).'
     );
   }
+  const planInvalid = validateRouterPlan(plan, opts.secretValue);
+  if (planInvalid) return reject(planInvalid);
   const writes = plan.writes.map((w) =>
     w.secret ? { ...w, value: String(opts.secretValue ?? '') } : w
   );
@@ -295,16 +355,23 @@ export async function applyRouterChange(
   const session = await openSagemcomSession({ ...cfg, kind: 'sagemcom' }, fetchImpl);
   try {
     if (plan.reboot) {
-      await session.send(
+      const rebootReply = await session.send(
         [{ id: 0, method: 'reboot', xpath: 'Device', parameters: { source: 'GUI' } }],
         false
       );
+      const rebootError = rebootReply.reply?.error?.description;
+      if (rebootError && rebootError !== 'XMO_REQUEST_NO_ERR' && rebootError !== 'Ok') {
+        const message = `Router újraindítás sikertelen: a router hibát jelzett (${rebootError}); újraindítást nem állítok sikeresnek.`;
+        audit?.({ action: plan.action, phase: 'failed', message });
+        return { ok: false, applied: false, rolledBack: false, message };
+      }
       audit?.({ action: plan.action, phase: 'applied', message: plan.description });
       return {
         ok: true,
         applied: true,
         rolledBack: false,
-        message: 'Újraindítás elindítva; a router néhány perc múlva érhető el újra.',
+        message:
+          'Újraindítási parancsot a router elfogadta (hibajelzés nélkül); az újraindulás tényét visszaolvasással nem ellenőriztem, a router néhány perc múlva érhető el újra.',
       };
     }
     const setReply = await session.send(
@@ -334,21 +401,50 @@ export async function applyRouterChange(
         ({ w }, idx) => String(sagemcomActionValue(readReply, idx) ?? '') !== w.value
       );
       if (mismatched.length) {
-        // Visszaállítás az előző értékekre.
-        const rollbackWrites = plan.previous.filter((p) => p.value !== '');
-        if (rollbackWrites.length) {
-          await session.send(
-            rollbackWrites.map((p, id) => ({
-              id,
-              method: 'setValue',
-              xpath: p.xpath,
-              parameters: { value: p.value },
-              options: {},
-            })),
-            false
-          );
+        // Visszaállítás az előző értékekre — őszintén jelentve, ha nem
+        // volt mit visszaállítani vagy a visszaállítás maga hibázott.
+        const rollbackWrites = (plan.previous || []).filter(
+          (prev) => prev.value !== '' && writes.some((w) => w.xpath === prev.xpath && !w.secret)
+        );
+        if (rollbackWrites.length === 0) {
+          const message = `Visszaolvasás eltérést mutatott (${plan.description}); előző érték nem állt rendelkezésre, ezért visszaállítást NEM végeztem — ellenőrizd a router felületén.`;
+          audit?.({ action: plan.action, phase: 'failed', message });
+          return { ok: false, applied: true, rolledBack: false, message };
         }
-        const message = `Visszaolvasás eltérést mutatott (${plan.description}); visszaállítottam az előző értéket.`;
+        const rbReply = await session.send(
+          rollbackWrites.map((prev, id) => ({
+            id,
+            method: 'setValue',
+            xpath: prev.xpath,
+            parameters: { value: prev.value },
+            options: {},
+          })),
+          false
+        );
+        const rbError = rbReply.reply?.error?.description;
+        if (rbError && rbError !== 'XMO_REQUEST_NO_ERR' && rbError !== 'Ok') {
+          const message = `Visszaolvasás eltérést mutatott (${plan.description}), és a visszaállítás is hibázott (${rbError}); a módosítás érvényben maradhat — ellenőrizd a router felületén.`;
+          audit?.({ action: plan.action, phase: 'failed', message });
+          return { ok: false, applied: true, rolledBack: false, message };
+        }
+        const rbRead = await session.send(
+          rollbackWrites.map((prev, id) => ({
+            id,
+            method: 'getValue',
+            xpath: prev.xpath,
+            options: {},
+          })),
+          false
+        );
+        const rbMismatch = rollbackWrites.filter(
+          (prev, idx) => String(sagemcomActionValue(rbRead, idx) ?? '') !== prev.value
+        );
+        if (rbMismatch.length) {
+          const message = `Visszaolvasás eltérést mutatott (${plan.description}); a visszaállítás visszaolvasása sem egyezik az előző értékkel, ezért sikeres visszaállítást nem állítok — ellenőrizd a router felületén.`;
+          audit?.({ action: plan.action, phase: 'failed', message });
+          return { ok: false, applied: true, rolledBack: false, message };
+        }
+        const message = `Visszaolvasás eltérést mutatott (${plan.description}); visszaállítottam az előző értéket, visszaolvasással ellenőrizve.`;
         audit?.({ action: plan.action, phase: 'rolled_back', message });
         return { ok: false, applied: false, rolledBack: true, message };
       }

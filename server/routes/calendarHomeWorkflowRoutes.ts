@@ -26,6 +26,11 @@ import {
   syncWatchedGithubRepo,
   updateEmailConfig,
 } from '../integrations/ecosystem';
+import {
+  extensionNotInstalledAnswer,
+  isExtensionEnabled,
+  type CoreExtensionId,
+} from '../core/extensions';
 import { appendAuditLog, getState, updateState } from '../state/store';
 import { notifyApprovalToTelegram } from '../telegram/bot';
 import { handleApiError } from './routeError';
@@ -37,20 +42,33 @@ export function registerCalendarHomeWorkflowRoutes(
   broadcastEvent: (type: string, payload?: unknown) => void,
   handleErr: typeof handleApiError
 ): void {
+  // Extension gates (P4): email/calendar/HA APIs do not run while their
+  // extension is off, whatever the caller is.
+  const gate = (res: express.Response, id: CoreExtensionId): boolean => {
+    if (isExtensionEnabled(getState().settings, id)) return false;
+    res.status(403).json({
+      error: extensionNotInstalledAnswer(id),
+      code: 'EXTENSION_NOT_INSTALLED',
+    });
+    return true;
+  };
   // Ú7: IMAP/SMTP Email Client
   router.patch('/email/config', (req, res) => {
+    if (gate(res, 'email')) return;
     const config = updateEmailConfig(req.body || {});
     broadcastEvent('state:updated');
     res.json({ emailConfig: config });
   });
 
   router.post('/email/sync', async (_req, res) => {
+    if (gate(res, 'email')) return;
     const outcome = await syncRecentEmailsViaImap();
     broadcastEvent('state:updated');
     res.json(outcome);
   });
 
   router.get('/email/body/:uid', async (req, res) => {
+    if (gate(res, 'email')) return;
     const uid = Number(req.params.uid);
     if (!Number.isFinite(uid) || uid <= 0)
       return res.status(400).json({ error: 'Érvénytelen levél UID.' });
@@ -58,6 +76,7 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.post('/email/send', async (req, res) => {
+    if (gate(res, 'email')) return;
     try {
       const { to, subject, text, inReplyTo, requireApproval } = req.body as {
         to: string;
@@ -88,10 +107,12 @@ export function registerCalendarHomeWorkflowRoutes(
 
   // Ú8 + B9: Calendar, Schedule Awareness & Guarded Writes
   router.get('/calendar/awareness', (_req, res) => {
+    if (gate(res, 'calendar')) return;
     res.json(getScheduleAwareness());
   });
 
   router.post('/calendar/events', (req, res) => {
+    if (gate(res, 'calendar')) return;
     const { title, startAt, endAt, location, notes, reminderMinutes } = req.body as {
       title: string;
       startAt: string;
@@ -120,6 +141,7 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.post('/calendar/import-ics', (req, res) => {
+    if (gate(res, 'calendar')) return;
     const { icsText } = req.body as { icsText: string };
     if (!icsText?.trim()) return res.status(400).json({ error: 'ICS szöveg kötelező.' });
     const settings = getState().settings;
@@ -165,6 +187,7 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.delete('/calendar/events/:id', (req, res) => {
+    if (gate(res, 'calendar')) return;
     const out = deleteCalendarEventGuarded(req.params.id);
     if (!out.ok) {
       return res
@@ -177,10 +200,12 @@ export function registerCalendarHomeWorkflowRoutes(
 
   // Ú13: Smart Home (Home Assistant + MQTT)
   router.get('/smarthome/ha/states', async (_req, res) => {
+    if (gate(res, 'home-assistant')) return;
     res.json(await queryHomeAssistantStates());
   });
 
   router.post('/smarthome/ha/call', async (req, res) => {
+    if (gate(res, 'home-assistant')) return;
     const { domain, service, entityId } = req.body as {
       domain: string;
       service: string;
@@ -195,12 +220,14 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.post('/smarthome/ha/evaluate', async (_req, res) => {
+    if (gate(res, 'home-assistant')) return;
     const triggered = await evaluateHomeAssistantWorkflowTriggers();
     if (triggered > 0) broadcastEvent('state:updated');
     res.json({ triggered });
   });
 
   router.post('/smarthome/mqtt/publish', async (req, res) => {
+    if (gate(res, 'home-assistant')) return;
     const { topic, message } = req.body as { topic: string; message: string };
     if (!topic?.trim()) return res.status(400).json({ error: 'MQTT topic kötelező.' });
     const s = getState().settings;
@@ -215,6 +242,7 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.post('/smarthome/devices', (req, res) => {
+    if (gate(res, 'home-assistant')) return;
     const { name, kind, entityOrTopic } = req.body as {
       name: string;
       kind: 'home_assistant' | 'mqtt';
@@ -236,6 +264,7 @@ export function registerCalendarHomeWorkflowRoutes(
   });
 
   router.delete('/smarthome/devices/:id', (req, res) => {
+    if (gate(res, 'home-assistant')) return;
     updateState((s) => {
       s.smartHomeDevices = s.smartHomeDevices.filter((d) => d.id !== req.params.id);
     });

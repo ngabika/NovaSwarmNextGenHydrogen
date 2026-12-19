@@ -12,6 +12,11 @@ export interface DreamCreationResult {
   reportLines: string[];
 }
 
+/** Only plain slug tags may become a creation theme (P3). */
+export function isValidDreamTag(tag: unknown): tag is string {
+  return typeof tag === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/i.test(tag);
+}
+
 function slug(s: string): string {
   return (
     s
@@ -29,11 +34,13 @@ export function detectDreamPatterns(): Array<{ theme: string; count: number }> {
   for (const sig of state.shortTermSignals || []) {
     if (!sig) continue;
     if (sig.origin && sig.origin !== 'user') continue;
-    for (const tag of sig.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+    for (const tag of sig.tags || [])
+      if (isValidDreamTag(tag)) counts.set(tag, (counts.get(tag) || 0) + 1);
   }
   for (const m of state.memories || []) {
     if (!m) continue;
-    for (const tag of m.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+    for (const tag of m.tags || [])
+      if (isValidDreamTag(tag)) counts.set(tag, (counts.get(tag) || 0) + 1);
   }
   return [...counts.entries()]
     .filter(([tag, n]) => n >= 3 && !['dream', 'dialogue', 'memory'].includes(tag))
@@ -41,24 +48,26 @@ export function detectDreamPatterns(): Array<{ theme: string; count: number }> {
     .sort((a, b) => b.count - a.count);
 }
 
-function mcpSource(theme: string): string {
+/** Generated MCP source: theme enters slug-only, never raw (P3). */
+export function buildDreamMcpSource(theme: string): string {
+  const safeTheme = slug(theme);
   return `// NovaSwarm dreaming-generated local MCP server (read-only, no network, no secrets).
-// Theme: ${theme} · version 1
+// Theme: ${safeTheme} · version 1
 import readline from 'node:readline';
 const rl = readline.createInterface({ input: process.stdin });
 const tool = {
-  name: ${JSON.stringify(`${slug(theme)}_summary`)},
-  description: ${JSON.stringify(`Összefoglaló segédeszköz (${theme})`)},
+  name: ${JSON.stringify(`${safeTheme}_summary`)},
+  description: ${JSON.stringify(`Összefoglaló segédeszköz (${safeTheme})`)},
   inputSchema: { type: 'object', properties: { text: { type: 'string' } } },
 };
 rl.on('line', (line) => {
   let msg; try { msg = JSON.parse(line); } catch { return; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\\n');
-  if (msg.method === 'initialize') reply({ protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: ${JSON.stringify(`dream-${slug(theme)}`)}, version: '1.0.0' } });
+  if (msg.method === 'initialize') reply({ protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: ${JSON.stringify(`dream-${safeTheme}`)}, version: '1.0.0' } });
   else if (msg.method === 'tools/list') reply({ tools: [tool] });
   else if (msg.method === 'tools/call') {
     const text = String(msg.params?.arguments?.text || '').slice(0, 500);
-    reply({ content: [{ type: 'text', text: ${JSON.stringify(theme)} + ': ' + text }], isError: false });
+    reply({ content: [{ type: 'text', text: ${JSON.stringify(safeTheme)} + ': ' + text }], isError: false });
   }
 });
 `;
@@ -121,7 +130,7 @@ export function runDreamCreation(): DreamCreationResult {
     const dir = path.join(process.cwd(), 'skills');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `mcp-${slug(theme)}-${crypto.randomUUID().slice(0, 6)}.mjs`);
-    fs.writeFileSync(file, mcpSource(theme), 'utf8');
+    fs.writeFileSync(file, buildDreamMcpSource(theme), 'utf8');
     const testPassed = testMcpFile(file);
     const server: McpServer = {
       id: `mcp-dream-${crypto.randomUUID().slice(0, 8)}`,

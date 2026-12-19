@@ -457,6 +457,22 @@ export const SECURITY_CRITICAL_SETTINGS_KEYS = [
   'financeCloudAiAllowed',
   'sqlReadOnlyEnforced',
   'integrationsWriteEnabled',
+  // Extension/autonomy/cost/endpoint switches and secret fields (P5,
+  // 0.7.4): flipping these changes what runs, what it may spend, or
+  // where credentials are sent, so they need a human session too.
+  'enabledExtensions',
+  'autoExtensionCreationEnabled',
+  'dreamingEnabled',
+  'dailyCostLimitUsd',
+  'routerBaseUrl',
+  'routerUsername',
+  'homeAssistantUrl',
+  'telegramToken',
+  'braveSearchKey',
+  'homeAssistantToken',
+  'routerPassword',
+  'externalBackupPassword',
+  'externalBackupS3Token',
 ] as const;
 
 export function getChangedSecuritySettingsKeys(

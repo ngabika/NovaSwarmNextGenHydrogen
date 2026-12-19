@@ -2,6 +2,7 @@ import { formatForecastDays } from '../integrations/liveDataSuite';
 import { executeGoogleWorkspaceTool, GOOGLE_WORKSPACE_MCP_ID } from '../mcp/googleWorkspace';
 import { foldHungarian, maskSensitiveIdentifiers } from '../memory/preferences';
 import { fetchOpenMeteoWeather } from '../power/universalSuite';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 import { getState } from '../state/store';
 
 /**
@@ -273,11 +274,19 @@ export function parseEmailSender(content: string): string | null {
   const raw = String(content || '').trim();
   const explicit =
     raw.match(/from:\(?([^)\s?]+(?:\s[^)?]+)?)\)?/i) ||
-    raw.match(/feladó[:\s]+["„]?([^"”?.,;]+)["”]?/i) ||
+    // "feladó és tárgy szerint" is a listing format, not a sender: the
+    // explicit form needs a colon or quotes (chat fix 0.7.4).
+    raw.match(/feladó:\s*["„]?([^"”?.,;]+)["”]?/i) ||
     raw.match(/["„]([^"”]{2,60})["”]\s*(?:feladótól|feladotol)/i);
   if (explicit) {
     const sender = explicit[1].trim().replace(/\s+(?:levelet|emailt|levelek).*$/i, '');
-    if (sender.length >= 2) return sender;
+    if (
+      sender.length >= 2 &&
+      !/^(és|es|et|vagy|tárgy|targy|szerint|feladó|felado)\b/i.test(sender)
+    ) {
+      return sender;
+    }
+    return null;
   }
   const suffix = raw.match(/([\p{L}\p{N}@._\- ]{2,80}?)(?:tól|től|tol|töl)\b/iu);
   if (!suffix) return null;
@@ -304,6 +313,18 @@ export function parseEmailSender(content: string): string | null {
     'valami',
     'bármi',
     'barmi',
+    'és',
+    'es',
+    'et',
+    'tárgy',
+    'targy',
+    'szerint',
+    'feladó',
+    'felado',
+    'összefoglaló',
+    'osszefoglalo',
+    'fontos',
+    'olvasatlan',
   ]);
   const words = suffix[1]
     .replace(/[?.,;:!"]/g, ' ')
@@ -519,16 +540,24 @@ export async function buildLiveMorningBrief(now: Date = new Date()): Promise<str
   }).format(now);
   const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
 
+  // Extension gates (P4): with email/calendar off the morning brief must
+  // not query Gmail/Calendar just because dreaming is on.
+  const calendarOn = isExtensionEnabled(s.settings, 'calendar');
+  const emailOn = isExtensionEnabled(s.settings, 'email');
   const [calendarRes, mailRes, weatherRes] = await Promise.allSettled([
-    executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
-      timeMin: budapestWallClockToIso(dayKey, 0, 0),
-      timeMax: budapestWallClockToIso(dayKey, 23, 59),
-      maxResults: 10,
-    }),
-    executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
-      query: 'is:unread newer_than:2d',
-      maxResults: 5,
-    }),
+    calendarOn
+      ? executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
+          timeMin: budapestWallClockToIso(dayKey, 0, 0),
+          timeMax: budapestWallClockToIso(dayKey, 23, 59),
+          maxResults: 10,
+        })
+      : Promise.reject(new Error('calendar extension off')),
+    emailOn
+      ? executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
+          query: 'is:unread newer_than:2d',
+          maxResults: 5,
+        })
+      : Promise.reject(new Error('email extension off')),
     fetchOpenMeteoWeather(s.settings.weatherLocation || 'Újpest'),
   ]);
 
@@ -553,6 +582,8 @@ export async function buildLiveMorningBrief(now: Date = new Date()): Promise<str
       .slice(0, 5)
       .map((l) => maskSensitiveIdentifiers(l));
     lines.push(...(body.length ? body : ['• Nincs mai Google Naptár esemény']));
+  } else if (!calendarOn) {
+    lines.push(`• ${extensionNotInstalledAnswer('calendar')}`);
   } else if (localToday.length > 0) {
     lines.push(...localToday, '(Google Naptár nem elérhető, helyi események alapján)');
   } else {
@@ -571,6 +602,8 @@ export async function buildLiveMorningBrief(now: Date = new Date()): Promise<str
         return maskSensitiveIdentifiers(`• ${subject}${from ? ` — ${from}` : ''}`);
       });
     lines.push(...(items.length ? items : ['• Nincs friss olvasatlan email']));
+  } else if (!emailOn) {
+    lines.push(`• ${extensionNotInstalledAnswer('email')}`);
   } else {
     lines.push('• Gmail nem elérhető jelenleg — levelet nem találok ki.');
   }
@@ -613,6 +646,41 @@ export interface LiveToolOutcome {
 /** Calendar day query (explicit date / mai / holnapi / jövő hét). */
 export async function runCalendarDayQuery(content: string, now: Date): Promise<LiveToolOutcome> {
   const q = norm(content);
+  // "Mi a következő eseményem?" — real next-event query (30 days), not a
+  // re-authorization guide and not today's list (chat fix 0.7.4).
+  if (
+    /(kovetkezo|legkozelebbi)/.test(q) &&
+    /(esemeny|program|talalkozo)/.test(q) &&
+    !parseExplicitCalendarDate(content, now)
+  ) {
+    const res = await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'list_calendar_events', {
+      timeMin: now.toISOString(),
+      timeMax: new Date(now.getTime() + 30 * 86_400_000).toISOString(),
+      maxResults: 10,
+    }).catch(() => ({ ok: false, output: '' }));
+    if (res.ok) {
+      const first = stripUntrustedWrapper(res.output)
+        .split('\n')
+        .find((l) => l.trim().startsWith('- '));
+      return {
+        toolName: 'list_calendar_events',
+        ok: true,
+        text: first
+          ? `Következő eseményed: ${maskSensitiveIdentifiers(first.trim().slice(2))}`
+          : 'Nincs következő eseményed a következő 30 napban a Google Naptárban; eseményt nem találok ki.',
+      };
+    }
+    const localNext = (getState().calendarEvents || [])
+      .filter((ev) => Date.parse(ev?.startAt || '') >= now.getTime())
+      .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))[0];
+    return {
+      toolName: 'list_calendar_events',
+      ok: Boolean(localNext),
+      text: localNext
+        ? `Következő eseményed (helyi naptár, Google nem elérhető): ${maskSensitiveIdentifiers(localNext.title)} (${localNext.startAt})`
+        : 'A Google Naptár nem elérhető jelenleg, és helyi közelgő esemény sincs; eseményt nem találok ki.',
+    };
+  }
   const explicitDate = parseExplicitCalendarDate(content, now);
   const nextWeek = !explicitDate && /jovo heten/.test(q);
   const offset = /holnaputan/.test(q) ? 2 : /holnap/.test(q) ? 1 : /tegnap/.test(q) ? -1 : 0;
@@ -745,4 +813,98 @@ export async function runEmailSearch(content: string): Promise<LiveToolOutcome> 
     ok: true,
     text: `${heading}\n${items.join('\n')}`,
   };
+}
+
+/**
+ * Deterministic calculator for simple arithmetic (chat fix 0.7.4):
+ * "987*654+321" was answered wrong by the LLM (645599). Recursive-descent
+ * parser, no eval; only a clean numeric expression qualifies.
+ */
+export function evaluateArithmetic(content: string): { expr: string; result: number } | null {
+  const raw = String(content || '').trim();
+  if (raw.length > 120) return null;
+  const m = raw.match(/\(?\s*-?\d+(?:[.,]\d+)?(?:\s*[-+*/%^]\s*\(?\s*-?\d+(?:[.,]\d+)?\s*\)?)+/);
+  if (!m) return null;
+  const expr = m[0].trim();
+  // Dates, versions and times are not arithmetic asks.
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(expr) || /^\d+:\d+$/.test(expr)) return null;
+  const q = norm(raw);
+  const asksMath =
+    /(mennyi|szamold|szamitsd|calculate|how much is|wie viel|combien|eredmeny|=|\?)/.test(q) ||
+    raw.replace(/[?!=\s]/g, '') === expr.replace(/\s/g, '');
+  if (!asksMath) return null;
+  const tokens = expr.replace(/,/g, '.').match(/\d+(?:\.\d+)?|[-+*/%^()]/g);
+  if (!tokens || tokens.join('') !== expr.replace(/[\s,]/g, '').replace(/,/g, '.')) return null;
+  const toks: string[] = tokens;
+  let pos = 0;
+  const peek = () => toks[pos];
+  function parseExpr(): number {
+    let value = parseTerm();
+    while (peek() === '+' || peek() === '-') {
+      const op = toks[pos++];
+      const rhs = parseTerm();
+      value = op === '+' ? value + rhs : value - rhs;
+    }
+    return value;
+  }
+  function parseTerm(): number {
+    let value = parseFactor();
+    while (peek() === '*' || peek() === '/' || peek() === '%') {
+      const op = toks[pos++];
+      const rhs = parseFactor();
+      if ((op === '/' || op === '%') && rhs === 0) throw new Error('division by zero');
+      value = op === '*' ? value * rhs : op === '/' ? value / rhs : value % rhs;
+    }
+    return value;
+  }
+  function parseFactor(): number {
+    let value = parseUnary();
+    while (peek() === '^') {
+      pos++;
+      value = value ** parseUnary();
+    }
+    return value;
+  }
+  function parseUnary(): number {
+    if (peek() === '-') {
+      pos++;
+      return -parseUnary();
+    }
+    if (peek() === '+') {
+      pos++;
+      return parseUnary();
+    }
+    if (peek() === '(') {
+      pos++;
+      const value = parseExpr();
+      if (toks[pos++] !== ')') throw new Error('unbalanced');
+      return value;
+    }
+    const tok = toks[pos++];
+    const num = Number(tok);
+    if (!Number.isFinite(num)) throw new Error('bad number');
+    return num;
+  }
+  try {
+    const result = parseExpr();
+    if (pos !== toks.length || !Number.isFinite(result)) return null;
+    return { expr: expr.replace(/\s+/g, ''), result };
+  } catch {
+    return null;
+  }
+}
+
+export function formatArithmetic(content: string): string | null {
+  const out = evaluateArithmetic(content);
+  if (!out) {
+    // Division by zero gets an honest deterministic answer too.
+    if (/\d\s*\/\s*0\b/.test(content)) {
+      return 'Nullával nem lehet osztani: az eredmény nem értelmezett.';
+    }
+    return null;
+  }
+  const result = Number.isInteger(out.result)
+    ? String(out.result)
+    : String(Math.round(out.result * 1e10) / 1e10);
+  return `${out.expr} = ${result}`;
 }

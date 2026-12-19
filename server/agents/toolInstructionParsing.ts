@@ -26,7 +26,7 @@ Elérhető eszközök:
 17. generate_image: {"prompt": "...", "title": "..."} — AI kép generálása az erőforrástárba.
 18. run_code_sandbox: {"language": "javascript|python", "code": "..."} — elszigetelt kód-értelmező futtatása.
 19. create_svg_chart: {"title": "...", "labels": ["..."], "values": [10,20], "unit": "%"} — SVG oszlopdiagram artifact készítése.
-20. smart_home: {"mode": "ha_states|ha_service|mqtt", "domain": "...", "service": "...", "entityId": "...", "data": {...}, "topic": "...", "payload": "..."} — Home Assistant vagy MQTT vezérlés. Entitás nélküli service-nél entityId üres legyen. Home Assistant mentéshez hassio.backup_full / hassio.backup_partial való; backup.create service NEM létezik, soha ne javasold.
+20. smart_home: {"mode": "ha_states|ha_service|mqtt", "domain": "...", "service": "...", "entityId": "...", "data": {...}, "topic": "...", "payload": "..."} — Home Assistant vagy MQTT vezérlés. Kapcsolás (turn_on/turn_off/toggle) CSAK egyetlen megnevezett entityId-val; üres/all/tömeges kapcsolás tilos és a végrehajtó elutasítja. Entitás nélküli service (pl. hassio.backup_full) esetén entityId üres legyen. Home Assistant mentéshez hassio.backup_full / hassio.backup_partial való; backup.create service NEM létezik, soha ne javasold.
 21. ssh_exec: {"profileId": "...", "command": "..."} — távoli parancs futtatása SSH flottán.
 22. check_ssl: {"host": "example.com", "port": 443} — TLS/SSL tanúsítvány lejáratának ellenőrzése.
 23. schedule_reminder: {"title": "...", "startAt": "ISO-8601", "notes": "..."} — naptár esemény / emlékeztető mentése.

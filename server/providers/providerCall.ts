@@ -54,6 +54,10 @@ export interface LlmInvokeRequest {
   responseMimeType?: string;
   jsonSchema?: Record<string, unknown>;
   jsonMode?: boolean;
+  /** Per-call output token cap (dreaming run cap, P9). */
+  maxOutputTokens?: number;
+  /** Per-call cost cap in USD, checked by the caller on the result. */
+  maxCostUsd?: number;
 }
 
 export interface LlmInvokeResult {
@@ -101,6 +105,7 @@ export interface ProviderCallParams {
   responseMimeType?: string;
   jsonSchema?: Record<string, unknown>;
   jsonMode?: boolean;
+  maxOutputTokens?: number;
   onChunk?: (delta: string) => void;
 }
 
@@ -482,7 +487,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
         },
       ],
       inferenceConfig: {
-        maxTokens: 2048,
+        maxTokens: params.maxOutputTokens ?? 2048,
         temperature,
       },
     };
@@ -541,7 +546,7 @@ export async function defaultCallProvider(params: ProviderCallParams): Promise<P
 
   const anthropicPayload: Record<string, unknown> = {
     model: params.model,
-    max_tokens: 2048,
+    max_tokens: params.maxOutputTokens ?? 2048,
     temperature,
     system: params.systemInstruction,
     messages: [{ role: 'user', content: anthropicContent }],

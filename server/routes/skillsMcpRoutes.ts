@@ -17,6 +17,7 @@ import {
   updateMcpCredentials,
 } from '../mcp/manager';
 import { runDestructiveSandboxProof } from '../sandbox/supervisorSandbox';
+import { hasValidHumanSessionCookie } from '../security/auth';
 import { redactLeakedSecrets } from '../security/egressAndCrypto';
 import {
   addSkillPitfall,
@@ -33,6 +34,7 @@ import {
   appendAuditLog,
   createApprovalRequest,
   getState,
+  hasWebAuthPassword,
   updateState,
   verifyAuditJsonlChain,
   verifyAuditLogChain,
@@ -78,6 +80,24 @@ export function registerSkillsMcpRoutes(
     });
   });
   router.post('/core/extensions/:id', (req, res) => {
+    // Extension toggles are security-critical (P5): agent/tool callers
+    // never, humans only with a valid WebUI session when a password
+    // exists (loopback first-setup exception mirrors settings PATCH).
+    if (req.headers['x-novaswarm-tool'] || req.headers.authorization) {
+      return res.status(403).json({
+        error: 'Ágens vagy külső eszköz nem módosíthatja a bővítményeket.',
+        code: 'AGENT_PRIVILEGE_BOUNDARY',
+      });
+    }
+    const loopbackSetup =
+      !hasWebAuthPassword() &&
+      /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket?.remoteAddress || '');
+    if (!loopbackSetup && hasWebAuthPassword() && !hasValidHumanSessionCookie(req.headers)) {
+      return res.status(403).json({
+        error: 'Bővítmény csak érvényes emberi Web UI munkamenettel módosítható.',
+        code: 'HUMAN_SESSION_REQUIRED',
+      });
+    }
     const id = String(req.params.id || '');
     if (!CORE_EXTENSIONS.some((e) => e.id === id))
       return res.status(404).json({ error: 'Ismeretlen bővítmény.' });

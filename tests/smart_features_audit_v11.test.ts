@@ -303,6 +303,8 @@ test('4d: Email & Calendar read-only mode blocks ICS import route and schedule_r
     updateState((s) => {
       s.settings.calendarEmailIntegrationEnabled = true;
       s.settings.emailCalendarWriteEnabled = false;
+      // Calendar API is extension-gated (0.7.4).
+      s.settings.enabledExtensions = ['calendar'];
     });
     const app = express();
     app.use(express.json());

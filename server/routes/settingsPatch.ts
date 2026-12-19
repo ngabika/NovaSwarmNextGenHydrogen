@@ -193,7 +193,28 @@ export function validateSettingsPatch(
       if (JSON.stringify(value) !== JSON.stringify(currentRecord[key])) readonly.add(key);
       continue;
     }
-    if (SPECIAL_SETTINGS_KEYS.has(key)) continue;
+    if (SPECIAL_SETTINGS_KEYS.has(key)) {
+      // SPECIAL keys skip the generic applier, not validation (P11):
+      // bool switches must be booleans, secrets strings, enums in range.
+      const SECRET_KEYS = new Set([
+        'telegramToken',
+        'braveSearchKey',
+        'homeAssistantToken',
+        'routerPassword',
+        'externalBackupPassword',
+        'externalBackupS3Token',
+      ]);
+      if (SECRET_KEYS.has(key)) {
+        if (typeof value !== 'string') invalid.add(key);
+      } else if (SETTINGS_ENUM_VALUES[key]) {
+        if (typeof value !== 'string' || !SETTINGS_ENUM_VALUES[key].includes(value)) {
+          invalid.add(key);
+        }
+      } else if (typeof value !== 'boolean') {
+        invalid.add(key);
+      }
+      continue;
+    }
 
     if (key === 'enabledExtensions') {
       const valid = new Set(CORE_EXTENSIONS.map((e) => e.id));
@@ -246,6 +267,10 @@ export function validateSettingsPatch(
           continue;
         }
         if (SETTINGS_NONNEGATIVE_KEYS.has(key) && num < 0) invalid.add(key);
+        if (/Port$/.test(key) && (!Number.isInteger(num) || num < 1 || num > 65535)) {
+          invalid.add(key);
+        }
+        if (/Percent(age)?$/.test(key) && (num < 0 || num > 100)) invalid.add(key);
         const min = SETTINGS_MINIMUM_VALUES[key];
         if (min !== undefined && num < min) invalid.add(key);
       }

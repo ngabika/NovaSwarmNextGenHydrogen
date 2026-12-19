@@ -3,6 +3,16 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.7.4] - 2026-12-19
+
+### Javítva
+- KRITIKUS: tömeges/meg nem nevezett Home Assistant kapcsolás („kapcsold be az összes kapcsolót”) determinisztikusan és végrehajtó szinten is elutasítva; kapcsolás csak egyetlen megnevezett entity_id-ra, explicit kérésre. HA URL csak privát LAN lehet, a token nem megy publikus címre.
+- Router: terv végrehajtáskor újravalidálva (xpath csak a művelethez tartozó lehet, érték újra ellenőrizve, visszaállítási cél csak a terven belül), Wi-Fi jelszó előző értéke nem kerül a tervbe, Sagemcom válasz CDATA/numerikus entitás/JSONP/üres esetek kezelve diagnosztikával, baseUrl originre vágva, rollback/reboot eredmény őszintén jelentve.
+- Álmodozás: generált MCP-be a téma csak slug formában kerül, tag validáció, futás-zár, időzóna-helyes ütemezés (00:xx is), token/költségplafon átadva a modellhívásnak.
+- Bővítménykapuk email/naptár/HA API-kon, reggeli összefoglalóban, önfejlesztés/drive kérdéseken és MCP eszközhívásban (trim/kisbetű megkerülés zárva); biztonsági-kritikus beállításkulcsok bővítve, bővítménykapcsoló emberi munkamenethez kötve, SPECIAL beállításkulcsok validálva.
+- Chat: angol/német/francia státusz- és álmodozáskérdés a kérdés nyelvén, valós utolsó/következő futással; determinisztikus számológép; tokenkérésre explicit elutasítás; setup útmutatás témánként, kontextus-szennyeződés nélkül; email feladó-parser; következő naptáresemény valós lekérdezéssel; nyelvváltás+költés együtt válaszolva; determinisztikus eszköz hibája őszinte hibaválasz, nem LLM-visszaesés.
+- update.sh: rollback commit/mentés átadva re-execnél, migrációs hibára rollback, healthz verzióellenőrzés.
+
 ## [0.7.3] - 2026-12-19
 
 ### Javítva
