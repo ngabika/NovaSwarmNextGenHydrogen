@@ -34,13 +34,15 @@ export async function runCoreStatus(
   } catch {
     /* honest unknown below */
   }
+  const { listAutoExtensions } = await import('../core/autoExtensions');
+  const auto = listAutoExtensions(s);
   const ext = listCoreExtensions(s.settings)
     .map((e) => `${e.name}: ${e.enabled ? 'be' : 'ki'} (${e.kind} ${e.version})`)
     .join(', ');
   return {
     toolName: 'core_status',
     ok: version !== 'unknown',
-    text: `NovaSwarm alaprendszer ${version}. Nyelv: ${s.settings.language}. Elsődleges szolgáltató: ${s.settings.primaryProvider}. Mai költés: $${Number(s.settings.dailySpendUsd || 0).toFixed(2)} / napi keret $${Number(s.settings.dailyCostLimitUsd || 0).toFixed(2)}. Memória bejegyzések száma: ${(s.memories || []).length}. Bővítmények: ${ext}.`,
+    text: `NovaSwarm alaprendszer ${version}. Nyelv: ${s.settings.language}. Elsődleges szolgáltató: ${s.settings.primaryProvider}. Mai költés: $${Number(s.settings.dailySpendUsd || 0).toFixed(2)} / napi keret $${Number(s.settings.dailyCostLimitUsd || 0).toFixed(2)}. Memória bejegyzések száma: ${(s.memories || []).length}. Bővítmények: ${ext}. Automatikusan készült skill/MCP: ${auto.length} (${auto.filter((r) => r.enabled).length} bekapcsolva).`,
   };
 }
 
@@ -85,4 +87,16 @@ export function missingExtensionForIntent(
     }
   }
   return null;
+}
+
+/** Auto-created skill/MCP list question (deterministic, real state). */
+export function isAutoExtensionsQuestion(content: string): boolean {
+  return /(milyen|melyik|hany).*(skill|mcp).*(keszult|letrehoz|automatikus)|automatikus(an)? (keszult|letrehozott|csinalt).*(skill|mcp)|(skill|mcp).*(lista|listaja|allapota)/.test(
+    norm(content)
+  );
+}
+
+export async function runAutoExtensionsStatus(s: NovaSwarmState): Promise<CoreStatusOutcome> {
+  const { formatAutoExtensionsAnswer } = await import('../core/autoExtensions');
+  return { toolName: 'auto_extensions', ok: true, text: formatAutoExtensionsAnswer(s) };
 }

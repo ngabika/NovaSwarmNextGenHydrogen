@@ -183,6 +183,25 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
             </div>
           </div>
 
+          <div className="sm:col-span-2">
+            <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input
+                id="set-auto-extension-creation"
+                type="checkbox"
+                checked={form.autoExtensionCreationEnabled !== false}
+                onChange={(e) =>
+                  setForm({ ...form, autoExtensionCreationEnabled: e.target.checked })
+                }
+              />
+              <span>{tx('Automatikus skill/MCP létrehozás')}</span>
+            </label>
+            <p className="text-xs text-slate-500 mt-1">
+              {tx(
+                'Ismétlődő feladatból skill, bekötési kérésből MCP készül automatikusan, sandbox teszttel és audit naplóval.'
+              )}
+            </p>
+          </div>
+
           <div className="flex items-center">
             <label className="flex items-center gap-2.5 text-sm cursor-pointer">
               <input

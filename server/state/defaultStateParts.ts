@@ -397,6 +397,7 @@ export function createDefaultSettings(): Settings {
     ollamaPendingPullModels: [],
     ollamaCleanupSuggestions: [],
     skillAutoImproveEnabled: true,
+    autoExtensionCreationEnabled: true,
     weeklyBenchmarkEnabled: true,
     mcpAutoDiscoverEnabled: false,
     mcpCatalogPath: 'config/mcp-catalog.json',

@@ -133,7 +133,14 @@ export function McpSkillsViewSection1(props: { ctx: Record<string, any> }) {
                 <div key={srv.id} className="border border-slate-200 rounded-lg p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900">{srv.name}</div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {srv.name}
+                        {srv.sourceOrigin === 'auto-extension' && (
+                          <span className="ml-2 px-1.5 py-0.5 text-[10px] font-mono bg-emerald-100 text-emerald-800 rounded">
+                            {tx('Automatikus')}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-slate-500 font-mono truncate">
                         {srv.transport === 'stdio'
                           ? `stdio: ${srv.command} ${(srv.args || []).join(' ')}`
@@ -765,6 +772,11 @@ export function McpSkillsViewSection1(props: { ctx: Record<string, any> }) {
                       <span className="font-mono text-[10px] text-slate-500">
                         v{sk.version ?? 1}
                       </span>
+                      {sk.createdByAgentId === 'auto-extension' && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-emerald-100 text-emerald-800 rounded">
+                          {tx('Automatikus')}
+                        </span>
+                      )}
                       {sk.deprecated && (
                         <span className="px-1.5 py-0.5 text-[10px] font-mono bg-red-100 text-red-800 rounded">
                           {tx('ELAVULT')}

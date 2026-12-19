@@ -773,4 +773,8 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
   'Tippmix bővítmény': 'إضافة Tippmix',
   'Email bővítmény': 'إضافة Email',
   'Naptár bővítmény': 'إضافة التقويم',
+  'Automatikus skill/MCP létrehozás': 'إنشاء skill/MCP تلقائيًا',
+  'Ismétlődő feladatból skill, bekötési kérésből MCP készül automatikusan, sandbox teszttel és audit naplóval.':
+    'تتحول المهمة المتكررة إلى skill وطلب الربط إلى MCP تلقائيًا، مع اختبار sandbox وسجل تدقيق.',
+  Automatikus: 'تلقائي',
 };

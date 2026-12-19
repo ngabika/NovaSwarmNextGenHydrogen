@@ -42,6 +42,7 @@ import {
   listCoreExtensions,
   normalizeEnabledExtensions,
 } from '../core/extensions';
+import { listAutoExtensions } from '../core/autoExtensions';
 import { handleApiError } from './routeError';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -96,6 +97,10 @@ export function registerSkillsMcpRoutes(
     });
     broadcastEvent('state:updated');
     res.json({ extensions: listCoreExtensions(getState().settings) });
+  });
+
+  router.get('/core/auto-extensions', (_req, res) => {
+    res.json({ autoExtensions: listAutoExtensions(getState()) });
   });
 
   // Skills Factory & MCP

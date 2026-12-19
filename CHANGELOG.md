@@ -3,6 +3,12 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.7.1] - 2026-12-19
+
+### Hozzáadva
+- Automatikus skill/MCP létrehozás: legalább háromszor ismétlődő, megbízható felhasználói feladatból skill készül sandboxban, egységteszttel, verzióval, audit naplóval, bekapcsolva és használva; bekötési kérésből (pl. „Kösd be a Spotify-t”) helyi MCP készül initialize/tools-list teszttel, pontos parancs-hash allowlist kapuval, bekapcsolva és használva. NovaSwarm teljesen autonóm, működés közben soha nem kér engedélyt; vészleállítás, napi költségplafon és kikapcsolt kapcsoló esetén nem készül bővítmény, sikertelen teszt esetén kikapcsolva marad (fail-closed). Generált kód felhasználói szöveget és titkot nem tartalmaz; valódi hitelesítés csak a vaultból történhet. Determinisztikus chat válasz a készült skill/MCP listájáról (név, időpont, teszt, hely, kikapcsolás), API (`GET /api/core/auto-extensions`), WebUI kapcsoló és „Automatikus” jelölés mind 11 nyelven.
+- Álmodozás önfejlesztés: bekapcsolt álmodozás bővítmény mellett az éjszakai ciklus méri a válaszidőt, audit hibaarányt, memória duplikátumokat, skill hibákat és költést, javaslatokat ír a reggeli jelentésbe, és csak biztonságos, visszafordítható optimalizálást alkalmaz (válasz-cache bekapcsolása lassú válaszoknál, hibás skill sandbox öntesztje és fail-closed elavultnak jelölése). Minden alkalmazott változtatás a ciklus visszaállítási pontjában rögzül és audit naplóba kerül; modellhívás nélkül, költségplafonon belül. Veszélyes művelet, külső közzététel és router módosítás autonóm módon nem történik.
+
 ## [0.7.0] - 2026-12-19
 
 ### Újraépítve

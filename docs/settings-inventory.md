@@ -25,6 +25,7 @@
 | `attackSimScheduleHours` | `24` | number | **Haladó** | Általános |
 | `auditLogMaxEntries` | `2000` | number | **Haladó** | Biztonság |
 | `autoExtractActionItems` | `true` | boolean | **Haladó** | Általános |
+| `autoExtensionCreationEnabled` | `true` | boolean | **Haladó** | Általános |
 | `autoInjectFactVault` | `true` | boolean | **Haladó** | Általános |
 | `autoPhoenixSnapshotInFullAutonomy` | `true` | boolean | **Szakértő** | Autonómia |
 | `autoSecurityUpdatesEnabled` | `false` | boolean | **Haladó** | Biztonság |

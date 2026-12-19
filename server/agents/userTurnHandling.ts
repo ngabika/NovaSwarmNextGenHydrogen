@@ -89,6 +89,17 @@ export async function handleUserTurn(params: {
     });
   });
 
+  // 0.7.1 autonomous extension creation: repeated task -> skill,
+  // integration request -> MCP. Never asks permission, never blocks the turn.
+  let autoExtensionNote = '';
+  try {
+    const { observeUserRequest } = await import('../core/autoExtensions');
+    const auto = await observeUserRequest(params.content, undefined, true);
+    if (auto.reportLine) autoExtensionNote = `\n\n${auto.reportLine}`;
+  } catch {
+    autoExtensionNote = '';
+  }
+
   const targetAgent = resolveTargetAgent(params.content, params.targetAgentId);
   if (!targetAgent) {
     const sysReply = appendUnifiedMessage({
@@ -143,7 +154,7 @@ export async function handleUserTurn(params: {
         senderId: targetAgent.id,
         senderName: targetAgent.name,
         channel: params.channel,
-        content: det.text,
+        content: det.text + autoExtensionNote,
         modelUsed: 'deterministic-tool-injection',
         providerUsed: targetAgent.providerId,
         latencyMs: Date.now() - startedDet,
@@ -249,7 +260,7 @@ export async function handleUserTurn(params: {
         senderId: targetAgent.id,
         senderName: targetAgent.name,
         channel: params.channel,
-        content: fastText,
+        content: fastText + autoExtensionNote,
         modelUsed: 'deterministic-fast-path',
         providerUsed: targetAgent.providerId,
         latencyMs: Date.now() - startedFast,
@@ -371,7 +382,7 @@ export async function handleUserTurn(params: {
     senderId: targetAgent.id,
     senderName: targetAgent.name,
     channel: params.channel,
-    content: replyText,
+    content: replyText + autoExtensionNote,
     modelUsed,
     providerUsed,
     inputTokens,

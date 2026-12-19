@@ -287,4 +287,7 @@ export const HU_PHRASE_LIST_PART_7 = [
   'Tippmix bővítmény',
   'Email bővítmény',
   'Naptár bővítmény',
+  'Automatikus skill/MCP létrehozás',
+  'Ismétlődő feladatból skill, bekötési kérésből MCP készül automatikusan, sandbox teszttel és audit naplóval.',
+  'Automatikus',
 ] as const;

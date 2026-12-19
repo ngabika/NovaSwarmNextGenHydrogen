@@ -88,9 +88,9 @@ test('settings patch rejects unknown extension ids', () => {
   );
 });
 
-test('version is 0.7.0 and healthz exposes it', () => {
+test('version is 0.7.1 and healthz exposes it', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.7.0');
+  assert.equal(pkg.version, '0.7.1');
   const server = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
   assert.match(server, /app\.get\('\/healthz'.*version: APP_VERSION/s);
 });

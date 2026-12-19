@@ -27,7 +27,12 @@ import { convertCurrencyLive } from '../power/lifeAndFinanceStudio';
 import { formatReliabilityReport } from '../infra/reliability';
 import { extensionNotInstalledAnswer } from '../core/extensions';
 import { getState } from '../state/store';
-import { missingExtensionForIntent, runCoreStatus } from './coreStatus';
+import {
+  isAutoExtensionsQuestion,
+  missingExtensionForIntent,
+  runAutoExtensionsStatus,
+  runCoreStatus,
+} from './coreStatus';
 import { runGuardIntent } from './deterministicAnswers';
 import {
   budapestDateIso,
@@ -102,6 +107,7 @@ export type DeterministicToolIntent =
   | 'ui_guide'
   | 'live_fact_guard'
   | 'extension_missing'
+  | 'auto_extensions'
   | 'core_status';
 
 /**
@@ -183,6 +189,7 @@ export function classifyDeterministicToolIntent(
   }
   // Forgetting a codeword/memory is a real state change, not recall.
   if (/(felejtsd el|felejts el|forget)/.test(q)) return 'memory_forget';
+  if (isAutoExtensionsQuestion(content)) return 'auto_extensions';
   if (
     /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming).*(allapot|status|mukodik|reggeli csomag)|reggeli csomag)/.test(
       q
@@ -425,6 +432,7 @@ export async function runDeterministicToolIntent(
       text: extensionNotInstalledAnswer(missingId),
     };
   }
+  if (intent === 'auto_extensions') return { intent, ...(await runAutoExtensionsStatus(s)) };
   if (intent === 'core_status') {
     return { intent, ...(await runCoreStatus(content, s)) };
   }

@@ -309,6 +309,8 @@ export interface Settings {
   ollamaCleanupSuggestions?: string[];
   /** A2–A4 & B5–B11 Smart Feature Toggles & Configuration */
   skillAutoImproveEnabled?: boolean;
+  /** 0.7.1: repeated task -> skill, integration request -> MCP, autonomously. */
+  autoExtensionCreationEnabled?: boolean;
   weeklyBenchmarkEnabled?: boolean;
   mcpAutoDiscoverEnabled?: boolean;
   mcpCatalogPath?: string;

@@ -418,6 +418,16 @@ export interface DreamRestorePoint {
   promotedMemoryIds: string[];
   signalSnapshot: ShortTermSignal[];
   restoredAt?: string;
+  /** 0.7.1 self-improvement snapshot reverted together with the cycle. */
+  selfImproveSnapshot?: {
+    responseCacheEnabled?: boolean;
+    skillStates?: Array<{
+      id: string;
+      status: string;
+      deprecated?: boolean;
+      testPassed?: boolean;
+    }>;
+  };
 }
 export interface DreamSkillDraft {
   id: string;

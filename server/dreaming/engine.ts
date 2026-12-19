@@ -20,6 +20,7 @@ import {
   type DreamExcerpt,
 } from './gates';
 import { buildDreamMorningPackage } from './morningPackage';
+import { restoreSelfImproveSnapshot, runDreamSelfImprove } from './selfImprove';
 
 export type { DreamCandidate } from './gates';
 export { isDreamingDue, nextDreamingRun } from './gates';
@@ -197,6 +198,7 @@ export function restoreDreamingCycle(restorePointId: string) {
   const point = (getState().dreamRestorePoints || []).find((r) => r.id === restorePointId);
   if (!point) throw new Error('Álmodás visszaállítási pont nem található.');
   if (point.restoredAt) throw new Error('Ez a visszaállítási pont már fel lett használva.');
+  restoreSelfImproveSnapshot(point.selfImproveSnapshot);
   updateState((s) => {
     s.memories = s.memories.filter((m) => !point.promotedMemoryIds.includes(m.id));
     s.shortTermSignals = point.signalSnapshot;
@@ -332,6 +334,14 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   let skillDraftsCreated = 0;
   const creation = runDreamCreation();
   skillDraftsCreated = creation.skillsCreated.length;
+  // 0.7.1: nightly self-improvement (measure, propose, safe optimizations).
+  const selfImprove = runDreamSelfImprove();
+  if (restorePointId) {
+    updateState((s) => {
+      const point = (s.dreamRestorePoints || []).find((r) => r.id === restorePointId);
+      if (point) point.selfImproveSnapshot = selfImprove.snapshot;
+    });
+  }
 
   // Ú22: Reflexion prompt check for agents with supervisor discrepancies or tool failures
   const recentFailures = state.auditLogs
@@ -392,6 +402,7 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   const morningDigest = [
     morningPackage.text,
     ...creation.reportLines,
+    ...selfImprove.reportLines,
     `Mit tanultam éjjel (${new Date().toLocaleDateString('hu-HU')}):`,
     promoted.length > 0
       ? `• ${promoted.length} új tartós emlék elmentve (${promoted
