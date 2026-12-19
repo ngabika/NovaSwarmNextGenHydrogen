@@ -80,6 +80,49 @@ export function formatHomeAssistantCounts(states: HomeAssistantState[]): string 
   return `Home Assistant entitások darabszáma: összesen ${total} entitás (${named}${rest ? `; további típusok: ${rest}` : ''}). Csak darabszámot adtam, entitáslistát nem.`;
 }
 
+/**
+ * Named entity answer: only the requested entity_ids (found or honestly
+ * missing), plus real backup sensors for a combined backup ask. Never
+ * dumps the full list and never invents a state (v0.7.3).
+ */
+export function formatHomeAssistantEntityAnswer(
+  states: HomeAssistantState[],
+  entityIds: string[],
+  includeBackup: boolean
+): { ok: boolean; text: string } {
+  const lines: string[] = [];
+  let allFound = entityIds.length > 0;
+  for (const entityId of entityIds) {
+    const found = states.find((st) => st.entity_id.toLowerCase() === entityId);
+    if (!found) {
+      allFound = false;
+      lines.push(
+        `A(z) ${entityId} entitás nem található a Home Assistant ${states.length} entitása között; állapotot nem találok ki hozzá. Kérd az entitáslistát a pontos entity_id-ért.`
+      );
+      continue;
+    }
+    const friendly = String(found.attributes?.friendly_name || '').trim();
+    const unit = String(found.attributes?.unit_of_measurement || '').trim();
+    lines.push(
+      `${found.entity_id}${friendly ? ` (${friendly})` : ''}: ${found.state}${unit ? ` ${unit}` : ''}`
+    );
+  }
+  if (includeBackup) {
+    const backupSensors = states.filter((st) =>
+      /^sensor\.backup_/.test(st.entity_id.toLowerCase())
+    );
+    if (backupSensors.length === 0) {
+      lines.push('Home Assistant mentés szenzor nem található, mentési állapotot nem találok ki.');
+    } else {
+      for (const st of backupSensors) {
+        const friendly = String(st.attributes?.friendly_name || '').trim();
+        lines.push(`Mentés: ${st.entity_id}${friendly ? ` (${friendly})` : ''}: ${st.state}`);
+      }
+    }
+  }
+  return { ok: allFound, text: lines.join('\n') };
+}
+
 export async function queryHomeAssistantStates(fetchImpl: typeof fetch = fetch): Promise<{
   ok: boolean;
   states: HomeAssistantState[];

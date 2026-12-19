@@ -649,6 +649,7 @@ export {
   buildHomeAssistantServicePayload,
   callHomeAssistantService,
   formatHomeAssistantCounts,
+  formatHomeAssistantEntityAnswer,
   formatHomeAssistantStates,
   homeAssistantServiceTimeoutMs,
   queryHomeAssistantStates,

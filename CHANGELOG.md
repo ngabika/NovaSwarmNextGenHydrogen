@@ -3,6 +3,11 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.7.3] - 2026-12-19
+
+### Javítva
+- Home Assistant konkrét entitáskérdés (pl. person és zone együtt, mentés állapottal) determinisztikusan csak a megnevezett entitásokat és a valós mentés szenzorokat adja vissza, a korábbi teljes entitáslista helyett.
+
 ## [0.7.2] - 2026-12-19
 
 ### Javítva

@@ -12,6 +12,7 @@ import {
 import {
   createCalendarEventGuarded,
   formatHomeAssistantCounts,
+  formatHomeAssistantEntityAnswer,
   formatHomeAssistantStates,
   queryHomeAssistantStates,
 } from '../integrations/ecosystem';
@@ -341,10 +342,7 @@ export function classifyDeterministicToolIntent(
   ) {
     return 'reliability';
   }
-  // Home Assistant entity list / single entity state (v0.4.3): these run
-  // the real smart_home ha_states tool. They win over setup/status wording
-  // ("típusonként, entity_id-val, be van állítva?" is a list request, and
-  // the "ip" inside "típusonként" must not read as a setup question).
+  // HA entity list / single entity state: real ha_states tool (v0.4.3).
   const haMention = /(home ?assistant|homeassistant)/.test(q);
   const entityIdMatch = q.match(/\b([a-z][a-z0-9_]*)\.([a-z0-9_]+)\b/);
   const knownHaDomain =
@@ -352,6 +350,15 @@ export function classifyDeterministicToolIntent(
     /^(sensor|binary_sensor|light|switch|climate|media_player|person|zone|update|automation|script|scene|cover|fan|lock|alarm_control_panel|camera|weather|sun|input_boolean|input_number|input_select|device_tracker|vacuum|humidifier|water_heater|button|number|select|text|todo|calendar|event|image|tts|stt|conversation|assist_satellite|wake_word|notify|remote|siren|valve|lawn_mower)$/.test(
       entityIdMatch[1]
     );
+  // Named entity_id state ask wins over generic list intent (v0.7.3).
+  if (
+    knownHaDomain &&
+    /(allapot|state|milyen|mutasd|kerdezd|nezd|ertek)/.test(q) &&
+    !/(list|sorold|osszes entitas|tipusonkent|darabszam|hany)/.test(q) &&
+    !/(kapcsold|kapcsol|allitsd|inditsd|turn )/.test(q)
+  ) {
+    return 'home_assistant_entity';
+  }
   if (
     (haMention || /(entitas|entity)/.test(q)) &&
     /(entitas|entity)/.test(q) &&
@@ -885,24 +892,17 @@ export async function runDeterministicToolIntent(
           : formatHomeAssistantStates(res.states),
       };
     }
-    const entityId = (norm(content).match(/\b([a-z][a-z0-9_]*\.[a-z0-9_]+)\b/) || [])[1] || '';
-    const found = res.states.find((st) => st.entity_id.toLowerCase() === entityId);
-    if (!found) {
-      return {
-        intent,
-        toolName: 'smart_home',
-        ok: false,
-        text: `A(z) ${entityId} entitás nem található a Home Assistant ${res.totalCount} entitása között; állapotot nem találok ki hozzá. Kérd az entitáslistát a pontos entity_id-ért.`,
-      };
-    }
-    const friendly = String(found.attributes?.friendly_name || '').trim();
-    const unit = String(found.attributes?.unit_of_measurement || '').trim();
-    return {
-      intent,
-      toolName: 'smart_home',
-      ok: true,
-      text: `${found.entity_id}${friendly ? ` (${friendly})` : ''}: ${found.state}${unit ? ` ${unit}` : ''}`,
-    };
+    const entityIds = [
+      ...new Set(
+        [...norm(content).matchAll(/\b([a-z][a-z0-9_]*\.[a-z0-9_]+)\b/g)].map((m) => m[1])
+      ),
+    ];
+    const answer = formatHomeAssistantEntityAnswer(
+      res.states,
+      entityIds,
+      /(mentes|backup)/.test(norm(content))
+    );
+    return { intent, toolName: 'smart_home', ok: answer.ok, text: answer.text };
   }
 
   if (intent === 'integration_setup') {
