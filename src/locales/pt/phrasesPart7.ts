@@ -758,4 +758,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     'A senha vai apenas para o cofre encriptado e nunca é mostrada. No Telekom Sagemcom o utilizador é geralmente admin, o endereço LAN ex. http://192.168.1.1. Com a permissão de escrita ativa, o NovaSwarm altera as definições do router autonomamente (auditoria, releitura, reversão em caso de erro), sem pedir permissão; operações perigosas (firmware, reposição, WAN/PPPoE, acesso remoto) nunca são automáticas.',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     'Permitir alterações às definições do router (autónomo, com auditoria)',
+  'Éjszakai álmodás engedélyezése': 'Ativar o sonho noturno',
+  'Álmodás ütemezett időpontja': 'Hora agendada do sonho',
+  'Álmodás időzónája (pl. Europe/Budapest)': 'Fuso horário do sonho (p. ex. Europe/Budapest)',
+  'Álmodás költségplafonja futásonként (USD)': 'Limite de custo do sonho por execução (USD)',
+  'Álmodás tokenplafonja futásonként': 'Limite de tokens do sonho por execução',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    'O sonho é executado à hora definida no fuso horário indicado; os limites de custo e de tokens aplicam-se a uma única execução.',
 };

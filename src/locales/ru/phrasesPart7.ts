@@ -760,4 +760,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     'Пароль попадает только в зашифрованное хранилище и никогда не показывается. У Telekom Sagemcom имя пользователя обычно admin, LAN-адрес напр. http://192.168.1.1. При включённом разрешении записи NovaSwarm автономно меняет настройки роутера (журнал аудита, обратное чтение, откат при ошибке), не спрашивая разрешения; опасные операции (прошивка, сброс, WAN/PPPoE, удалённый доступ) никогда не выполняются автоматически.',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     'Разрешить изменение настроек роутера (автономно, с журналом аудита)',
+  'Éjszakai álmodás engedélyezése': 'Включить ночное сновидение',
+  'Álmodás ütemezett időpontja': 'Запланированное время сновидения',
+  'Álmodás időzónája (pl. Europe/Budapest)': 'Часовой пояс сновидения (напр. Europe/Budapest)',
+  'Álmodás költségplafonja futásonként (USD)': 'Лимит стоимости сновидения за запуск (USD)',
+  'Álmodás tokenplafonja futásonként': 'Лимит токенов сновидения за запуск',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    'Сновидение запускается в заданное время в указанном часовом поясе; лимиты стоимости и токенов действуют на один запуск.',
 };

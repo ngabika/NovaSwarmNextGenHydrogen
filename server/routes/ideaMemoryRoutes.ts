@@ -7,7 +7,10 @@ import {
 import { breakdownKanbanCardWithAi } from '../agents/engine';
 import {
   applyReflexionSuggestion,
+  getDreamingStatus,
+  previewDreamPromotion,
   promoteDreamSkillDraft,
+  restoreDreamingCycle,
   runDreamingCycle,
 } from '../dreaming/engine';
 import {
@@ -357,6 +360,24 @@ export function registerIdeaMemoryRoutes(
       const outcome = await runDreamingCycle({ hardware, forceRun: true });
       broadcastEvent('state:updated');
       res.json(outcome);
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.get('/dreaming/status', (_req, res) => {
+    res.json(getDreamingStatus());
+  });
+
+  router.get('/dreaming/preview', (_req, res) => {
+    res.json(previewDreamPromotion());
+  });
+
+  router.post('/dreaming/restore/:id', (req, res) => {
+    try {
+      const point = restoreDreamingCycle(req.params.id);
+      broadcastEvent('state:updated');
+      res.json({ restored: point.id, removedMemories: point.promotedMemoryIds.length });
     } catch (err) {
       handleErr(res, err);
     }

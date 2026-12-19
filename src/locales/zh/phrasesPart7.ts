@@ -758,4 +758,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     '密码只存入加密保险库，永不回显。Telekom Sagemcom 的用户名通常是 admin，LAN 地址如 http://192.168.1.1。启用写入权限后，NovaSwarm 会自主修改路由器设置（审计日志、回读验证、出错回滚），无需请求许可；危险操作（固件、恢复出厂、WAN/PPPoE、远程访问）永不自动执行。',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     '允许修改路由器设置（自主，带审计日志）',
+  'Éjszakai álmodás engedélyezése': '启用夜间梦境',
+  'Álmodás ütemezett időpontja': '梦境计划时间',
+  'Álmodás időzónája (pl. Europe/Budapest)': '梦境时区（例如 Europe/Budapest）',
+  'Álmodás költségplafonja futásonként (USD)': '每次梦境运行的费用上限 (USD)',
+  'Álmodás tokenplafonja futásonként': '每次梦境运行的 token 上限',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    '梦境按所设时区在指定时间运行；费用和 token 上限适用于单次运行。',
 };

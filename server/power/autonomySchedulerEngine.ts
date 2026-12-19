@@ -629,7 +629,15 @@ export async function buildProactiveBrief(period: 'morning' | 'evening'): Promis
       ? `• Éjszakai műszak ("Mit csinált az éjjel"): ${latestNight.reportSummary}`
       : '';
 
+  const latestDream = s.dreamJournal?.[0];
+  const dreamPackageLine =
+    period === 'morning' &&
+    latestDream?.morningPackage &&
+    Date.now() - Date.parse(latestDream.timestamp) < 36 * 3_600_000
+      ? latestDream.morningDigest || latestDream.morningPackage
+      : '';
   const textLines = [
+    ...(dreamPackageLine ? [dreamPackageLine] : []),
     ...lines,
     period === 'morning' ? `• Napi időbeosztás: ${schedule.morningAgendaSummary}` : '',
     nightSummaryLine,

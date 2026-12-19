@@ -72,6 +72,14 @@
 | `dockerAutoHealEnabled` | `true` | boolean | **Szakértő** | Általános |
 | `downloadManagerAllowExternal` | `true` | boolean | **Haladó** | Biztonság |
 | `dreamingIdleMinutes` | `10` | number | **Haladó** | Autonómia |
+| `dreamingEnabled` | `true` | boolean | **Haladó** | Autonómia |
+| `dreamingScheduleTime` | `"03:00"` | string | **Haladó** | Autonómia |
+| `dreamingTimezone` | `"Europe/Budapest"` | string | **Haladó** | Autonómia |
+| `dreamingCostLimitUsd` | `0.5` | number | **Haladó** | Autonómia |
+| `dreamingTokenLimit` | `4000` | number | **Haladó** | Autonómia |
+| `lastDreamingAt` | `null` | string | **Haladó** | Autonómia |
+| `dreamingLastCandidateCount` | `0` | number | **Haladó** | Autonómia |
+| `dreamingLastPromotedCount` | `0` | number | **Haladó** | Autonómia |
 | `electricityCurrency` | `"USD"` | string | **Haladó** | Általános |
 | `electricityPricePerKwh` | `0.11` | number | **Haladó** | Általános |
 | `emailCalendarWriteEnabled` | `false` | boolean | **Haladó** | Értesítések |

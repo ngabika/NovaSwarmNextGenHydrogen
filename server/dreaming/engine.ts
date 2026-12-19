@@ -11,115 +11,24 @@ import { addPersistentMemory, runSalienceDecayAndTiering } from '../memory/vecto
 import { invokeWithFailover, type RouterDependencies } from '../providers/router';
 import { createAndValidateSkill } from '../skills/loader';
 import { appendAuditLog, getState, updateState } from '../state/store';
+import { runDreamCreation } from './creator';
+import {
+  buildDreamCandidates,
+  isDreamingDue,
+  nextDreamingRun,
+  type DreamCandidate,
+  type DreamExcerpt,
+} from './gates';
+import { buildDreamMorningPackage } from './morningPackage';
 
-export interface DreamCandidate {
-  id: string;
-  content: string;
-  source: string;
-  tags: string[];
-  score: number;
-  frequency: number;
-  relevance: number;
-  queryDiversity: number;
-  recency: number;
-  recurrence: number;
-  conceptualRichness: number;
-}
+export type { DreamCandidate } from './gates';
+export { isDreamingDue, nextDreamingRun } from './gates';
 
 export function runLightDreamPhase(
   signals: ShortTermSignal[],
-  recentChatExcerpts: string[]
+  recentChatExcerpts: Array<string | DreamExcerpt>
 ): DreamCandidate[] {
-  const seen = new Set<string>();
-  const combined: Array<{
-    content: string;
-    source: string;
-    tags: string[];
-    queryCount: number;
-    createdAt: string;
-  }> = [];
-
-  for (const sig of signals || []) {
-    if (!sig || typeof sig !== 'object' || typeof sig.content !== 'string') continue;
-    combined.push({
-      content: sig.content,
-      source: typeof sig.source === 'string' && sig.source ? sig.source : 'signal',
-      tags: Array.isArray(sig.tags)
-        ? sig.tags.filter((t): t is string => typeof t === 'string')
-        : [],
-      queryCount: typeof sig.queryCount === 'number' ? sig.queryCount : 1,
-      createdAt:
-        typeof sig.createdAt === 'string' && sig.createdAt
-          ? sig.createdAt
-          : new Date().toISOString(),
-    });
-  }
-
-  for (const excerpt of recentChatExcerpts || []) {
-    if (typeof excerpt !== 'string') continue;
-    combined.push({
-      content: excerpt,
-      source: 'conversation_excerpt',
-      tags: ['memory', 'dialogue'],
-      queryCount: 1,
-      createdAt: new Date().toISOString(),
-    });
-  }
-
-  const deduped: DreamCandidate[] = [];
-  const freqMap = new Map<string, number>();
-
-  for (const item of combined) {
-    const key = item.content.toLowerCase().replace(/\s+/g, ' ').trim();
-    if (key.length < 8) continue;
-    freqMap.set(key, (freqMap.get(key) ?? 0) + 1);
-  }
-
-  for (const item of combined) {
-    const key = item.content.toLowerCase().replace(/\s+/g, ' ').trim();
-    if (key.length < 8 || seen.has(key)) continue;
-    seen.add(key);
-
-    const freqCount = freqMap.get(key) ?? 1;
-    const ageHours = Math.max(
-      0,
-      (Date.now() - Date.parse(item.createdAt || new Date().toISOString())) / 3_600_000
-    );
-    const recency = Math.max(0.1, 1 - ageHours / 72);
-    const frequency = Math.min(1, freqCount / 3);
-    const queryDiversity = Math.min(1, (item.queryCount || 1) / 4);
-    const words = new Set(key.split(' ').filter((w) => w.length > 3));
-    const conceptualRichness = Math.min(1, words.size / 15);
-    const relevance = item.source === 'user_profile' ? 1.0 : 0.75;
-    const recurrence = freqCount > 1 ? 0.9 : 0.4;
-
-    const score = Number(
-      (
-        frequency * 0.2 +
-        relevance * 0.2 +
-        queryDiversity * 0.15 +
-        recency * 0.2 +
-        recurrence * 0.1 +
-        conceptualRichness * 0.15
-      ).toFixed(4)
-    );
-
-    deduped.push({
-      id: crypto.randomUUID(),
-      content: item.content.trim(),
-      source: item.source,
-      tags: item.tags,
-      score,
-      frequency,
-      relevance,
-      queryDiversity,
-      recency,
-      recurrence,
-      conceptualRichness,
-    });
-  }
-
-  return deduped.sort((a, b) => b.score - a.score);
+  return buildDreamCandidates(signals, recentChatExcerpts);
 }
 
 export function runDeepDreamPhase(
@@ -135,9 +44,16 @@ export function runDeepDreamPhase(
       .map((m) => m.content.toLowerCase().trim())
   );
 
+  const liveRefs = new Set<string>([
+    ...(state.shortTermSignals || []).flatMap((s) => [`signal:${s.id}`, s.sourceRef || '']),
+    ...(state.messages || []).map((m) => `message:${m.id}`),
+  ]);
   for (const c of candidates || []) {
     if (!c || typeof c !== 'object' || typeof c.content !== 'string') continue;
-    if (c.score < threshold) continue;
+    // Only Deep writes durable memory, and only when every gate passed and
+    // a live source reference still exists (journal/external never source).
+    if (!c.eligible || c.score < threshold) continue;
+    if (!c.sourceRefs?.some((r) => liveRefs.has(r))) continue;
     if (existingContents.has(c.content.toLowerCase().trim())) continue;
 
     try {
@@ -149,7 +65,7 @@ export function runDeepDreamPhase(
         entity:
           c.source === 'conversation_excerpt' ? 'Beszélgetés Konszolidáció' : c.source || 'dream',
         tags: Array.from(new Set([...safeTags, 'dream'])),
-        links: ['Álmodási Ciklus', 'Rendszer Tudásbázis'],
+        links: ['Álmodási Ciklus', ...(c.sourceRefs || [])],
         importanceScore: c.score,
         tier: c.score >= 0.72 ? 'hot' : 'warm',
         vaultBaseDir,
@@ -232,9 +148,82 @@ export function applyReflexionSuggestion(suggestionId: string) {
   return getState().agents.find((a) => a.id === sug.agentId);
 }
 
+export function getDreamingStatus() {
+  const s = getState();
+  const due = isDreamingDue(s.settings);
+  return {
+    enabled: s.settings.dreamingEnabled !== false,
+    scheduleTime: s.settings.dreamingScheduleTime || '03:00',
+    timezone: s.settings.dreamingTimezone || 'Europe/Budapest',
+    costLimitUsd: s.settings.dreamingCostLimitUsd ?? 0.5,
+    tokenLimit: s.settings.dreamingTokenLimit ?? 4000,
+    lastRunAt: s.settings.lastDreamingAt || s.dreamJournal[0]?.timestamp || null,
+    nextRunAt: due.nextRunAt,
+    due: due.due,
+    lastCandidateCount: s.settings.dreamingLastCandidateCount ?? 0,
+    lastPromotedCount: s.settings.dreamingLastPromotedCount ?? 0,
+    pendingSignals: (s.shortTermSignals || []).length,
+  };
+}
+
+/** Preview only: what Deep would promote and why. Writes nothing. */
+export function previewDreamPromotion() {
+  const s = getState();
+  const candidates = buildDreamCandidates(s.shortTermSignals || [], userExcerpts(s));
+  return {
+    candidates,
+    wouldPromote: candidates.filter((c) => c.eligible),
+    rejected: candidates.filter((c) => !c.eligible),
+  };
+}
+
+function userExcerpts(s: ReturnType<typeof getState>): DreamExcerpt[] {
+  return (s.messages || [])
+    .filter(
+      (m) =>
+        m.senderType === 'user' && typeof m.content === 'string' && m.content.trim().length > 12
+    )
+    .slice(-16)
+    .map((m) => ({
+      content: m.content.slice(0, 280),
+      sourceRef: `message:${m.id}`,
+      createdAt: m.timestamp,
+      origin: 'user' as const,
+    }));
+}
+
+/** Restore a dreaming cycle: remove its promoted memories, restore signals. */
+export function restoreDreamingCycle(restorePointId: string) {
+  const point = (getState().dreamRestorePoints || []).find((r) => r.id === restorePointId);
+  if (!point) throw new Error('Álmodás visszaállítási pont nem található.');
+  if (point.restoredAt) throw new Error('Ez a visszaállítási pont már fel lett használva.');
+  updateState((s) => {
+    s.memories = s.memories.filter((m) => !point.promotedMemoryIds.includes(m.id));
+    s.shortTermSignals = point.signalSnapshot;
+    const ref = (s.dreamRestorePoints || []).find((r) => r.id === restorePointId);
+    if (ref) ref.restoredAt = new Date().toISOString();
+  });
+  appendAuditLog({
+    type: 'memory',
+    sourceAgentId: 'dreaming-engine',
+    sourceAgentName: 'Álmodó Motor',
+    message: `Álmodás visszaállítva (${point.promotedMemoryIds.length} tartós emlék eltávolítva).`,
+    verifiedExecution: true,
+  });
+  return point;
+}
+
 export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<DreamCycleOutcome> {
   const state = getState();
 
+  if (!opts.forceRun && state.settings.dreamingEnabled === false) {
+    return {
+      executed: false,
+      skippedReason: 'Álmodás kikapcsolva',
+      lightCount: 0,
+      deepPromotedCount: 0,
+    };
+  }
   if (state.settings.killSwitchActive) {
     return {
       executed: false,
@@ -292,16 +281,26 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   let lightCandidates: DreamCandidate[] = [];
   let promoted: MemoryEntry[] = [];
   let decayStats = { decayed: 0, cooledToCold: 0, warmedToWarm: 0 };
+  let restorePointId: string | undefined;
   try {
-    const recentExcerpts = (state.messages || [])
-      .slice(-16)
-      .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 12)
-      .map((m) => `${m.senderName || 'user'}: ${m.content.slice(0, 280)}`);
+    lightCandidates = runLightDreamPhase(state.shortTermSignals || [], userExcerpts(state));
 
-    lightCandidates = runLightDreamPhase(state.shortTermSignals || [], recentExcerpts);
-
-    // 2. Deep Phase
-    promoted = runDeepDreamPhase(lightCandidates, 0.45, opts.vaultBaseDir);
+    // Restore point before any durable write (audit hash chain covers it).
+    restorePointId = crypto.randomUUID();
+    const snapshot = [...(state.shortTermSignals || [])];
+    // 2. Deep Phase: only Deep writes, only gate-passing live-sourced items.
+    promoted = runDeepDreamPhase(lightCandidates, 0.55, opts.vaultBaseDir);
+    updateState((s) => {
+      s.dreamRestorePoints = [
+        {
+          id: restorePointId!,
+          createdAt: new Date().toISOString(),
+          promotedMemoryIds: promoted.map((m) => m.id),
+          signalSnapshot: snapshot,
+        },
+        ...(s.dreamRestorePoints || []),
+      ].slice(0, 10);
+    });
 
     // Decay & Tiering
     decayStats = runSalienceDecayAndTiering();
@@ -315,8 +314,13 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   }
   const contradictionsResolved = promoted.filter((m) => Boolean(m.supersedesId)).length;
 
+  const promotedContents = new Set(promoted.map((m) => m.content.toLowerCase().trim()));
   updateState((s) => {
-    s.shortTermSignals = [];
+    s.shortTermSignals = (s.shortTermSignals || []).filter(
+      (sig) =>
+        !promotedContents.has(sig.content.toLowerCase().trim()) &&
+        Date.now() - Date.parse(sig.createdAt) < 14 * 86_400_000
+    );
   });
 
   // 3. REM Phase + M13 Skill Draft + Ú22 Reflexion
@@ -326,27 +330,8 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
   let costUsd = 0;
   let usedLocalOllama = false;
   let skillDraftsCreated = 0;
-
-  if (lightCandidates.length >= 2) {
-    const topTheme = themes.find((t) => t !== 'dialogue' && t !== 'memory') || 'general-helper';
-    const safeName = `${topTheme.replace(/[^a-z0-9_-]/gi, '') || 'auto'}-helper`;
-    if (!getState().dreamSkillDrafts.some((d) => d.name === safeName)) {
-      const draft: DreamSkillDraft = {
-        id: `draft-${crypto.randomUUID().slice(0, 6)}`,
-        name: safeName,
-        description: `Álmodási REM ciklus által javasolt segéd-skill (${themes.join(', ') || 'általános'}).`,
-        theme: topTheme,
-        suggestedCode: `export function run(input) {\n  const text = String(input || '').trim();\n  return { ok: true, theme: ${JSON.stringify(topTheme)}, summary: text.slice(0, 240) };\n}\nconsole.log(JSON.stringify(run('healthcheck')));`,
-        testCode: `const res = run('dream-verify');\nif (!res || res.ok !== true || res.theme !== ${JSON.stringify(topTheme)}) {\n  throw new Error('Álom skill önellenőrző teszt elbukott');\n}\nconsole.log('DREAM_SKILL_TEST_OK');`,
-        createdAt: new Date().toISOString(),
-      };
-      updateState((s) => {
-        s.dreamSkillDrafts.unshift(draft);
-        s.dreamSkillDrafts = s.dreamSkillDrafts.slice(0, 20);
-      });
-      skillDraftsCreated = 1;
-    }
-  }
+  const creation = runDreamCreation();
+  skillDraftsCreated = creation.skillsCreated.length;
 
   // Ú22: Reflexion prompt check for agents with supervisor discrepancies or tool failures
   const recentFailures = state.auditLogs
@@ -374,7 +359,12 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     }
   }
 
-  if (lightCandidates.length > 0 || openTodo.length > 0) {
+  const dreamingCap = state.settings.dreamingCostLimitUsd ?? 0.5;
+  const tokenCap = state.settings.dreamingTokenLimit ?? 4000;
+  const dailyRemaining = state.settings.dailyCostLimitEnabled
+    ? state.settings.dailyCostLimitUsd - state.settings.dailySpendUsd
+    : Number.POSITIVE_INFINITY;
+  if (lightCandidates.length > 0 && dreamingCap > 0 && tokenCap > 0 && dailyRemaining > 0) {
     try {
       const llmRes = await invokeWithFailover(
         {
@@ -398,7 +388,10 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     }
   }
 
+  const morningPackage = buildDreamMorningPackage(getState());
   const morningDigest = [
+    morningPackage.text,
+    ...creation.reportLines,
     `Mit tanultam éjjel (${new Date().toLocaleDateString('hu-HU')}):`,
     promoted.length > 0
       ? `• ${promoted.length} új tartós emlék elmentve (${promoted
@@ -409,9 +402,7 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
     contradictionsResolved > 0
       ? `• ${contradictionsResolved} elavult információ felülírva frissebb ténnyel`
       : null,
-    skillDraftsCreated > 0
-      ? `• ${skillDraftsCreated} új skill-tervezet javasolva a Skillek műhelyben`
-      : null,
+    null,
     themes.length > 0 ? `• Fő témák: ${themes.join(', ')}` : null,
   ]
     .filter(Boolean)
@@ -426,7 +417,10 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
       remThemes: themes,
       contradictionsResolved,
       skillDraftsCreated,
+      rejectedCandidates: lightCandidates.filter((c) => !c.eligible).length,
+      restorePointId,
     },
+    morningPackage: morningPackage.text,
     narrative,
     morningDigest,
     costUsd,
@@ -435,6 +429,9 @@ export async function runDreamingCycle(opts: DreamCycleOptions = {}): Promise<Dr
 
   updateState((s) => {
     s.dreamJournal.unshift(journalEntry);
+    s.settings.lastDreamingAt = journalEntry.timestamp;
+    s.settings.dreamingLastCandidateCount = lightCandidates.length;
+    s.settings.dreamingLastPromotedCount = promoted.length;
   });
 
   appendAuditLog({

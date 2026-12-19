@@ -759,4 +759,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     'Le mot de passe va uniquement dans le coffre chiffré et ne réapparaît jamais. Sur Telekom Sagemcom, le nom d’utilisateur est généralement admin, l’adresse LAN par ex. http://192.168.1.1. Avec l’autorisation d’écriture activée, NovaSwarm modifie les réglages du routeur de façon autonome (journal d’audit, relecture, retour arrière en cas d’erreur), sans demander la permission ; les opérations dangereuses (firmware, réinitialisation, WAN/PPPoE, accès distant) ne sont jamais automatiques.',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     'Autoriser la modification des réglages du routeur (autonome, journal d’audit)',
+  'Éjszakai álmodás engedélyezése': 'Activer le rêve nocturne',
+  'Álmodás ütemezett időpontja': 'Heure programmée du rêve',
+  'Álmodás időzónája (pl. Europe/Budapest)': 'Fuseau horaire du rêve (p. ex. Europe/Budapest)',
+  'Álmodás költségplafonja futásonként (USD)': 'Plafond de coût du rêve par exécution (USD)',
+  'Álmodás tokenplafonja futásonként': 'Plafond de jetons du rêve par exécution',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    'Le rêve a lieu à l’heure définie dans le fuseau horaire indiqué ; les plafonds de coût et de jetons s’appliquent à une seule exécution.',
 };

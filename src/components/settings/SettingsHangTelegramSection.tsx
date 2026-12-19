@@ -148,6 +148,35 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
             />
           </div>
 
+          <div className="flex items-center">
+            <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input
+                id="set-dream-enabled"
+                type="checkbox"
+                checked={form.dreamingEnabled ?? true}
+                onChange={(e) => setForm({ ...form, dreamingEnabled: e.target.checked })}
+              />
+              <span>{tx('Éjszakai álmodás engedélyezése')}</span>
+            </label>
+          </div>
+
+          <div>
+            <label
+              htmlFor="set-dream-time"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              {tx('Álmodás ütemezett időpontja')}
+            </label>
+            <input
+              id="set-dream-time"
+              type="time"
+              value={form.dreamingScheduleTime || '03:00'}
+              disabled={!(form.dreamingEnabled ?? true)}
+              onChange={(e) => setForm({ ...form, dreamingScheduleTime: e.target.value })}
+              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg disabled:opacity-50"
+            />
+          </div>
+
           <div>
             <label
               htmlFor="set-dream-idle"
@@ -164,6 +193,68 @@ export const SettingsHangTelegramSection: React.FC<Props> = ({
               className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
             />
           </div>
+
+          <div>
+            <label
+              htmlFor="set-dream-timezone"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              {tx('Álmodás időzónája (pl. Europe/Budapest)')}
+            </label>
+            <input
+              id="set-dream-timezone"
+              type="text"
+              value={form.dreamingTimezone || 'Europe/Budapest'}
+              disabled={!(form.dreamingEnabled ?? true)}
+              onChange={(e) => setForm({ ...form, dreamingTimezone: e.target.value })}
+              placeholder="Europe/Budapest"
+              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="set-dream-cost-limit"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              {tx('Álmodás költségplafonja futásonként (USD)')}
+            </label>
+            <input
+              id="set-dream-cost-limit"
+              type="number"
+              step="0.01"
+              min="0"
+              value={form.dreamingCostLimitUsd ?? 0.5}
+              disabled={!(form.dreamingEnabled ?? true)}
+              onChange={(e) => setForm({ ...form, dreamingCostLimitUsd: Number(e.target.value) })}
+              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="set-dream-token-limit"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              {tx('Álmodás tokenplafonja futásonként')}
+            </label>
+            <input
+              id="set-dream-token-limit"
+              type="number"
+              step="100"
+              min="0"
+              value={form.dreamingTokenLimit ?? 4000}
+              disabled={!(form.dreamingEnabled ?? true)}
+              onChange={(e) => setForm({ ...form, dreamingTokenLimit: Number(e.target.value) })}
+              className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg disabled:opacity-50"
+            />
+          </div>
+
+          <p className="sm:col-span-2 -mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+            {tx(
+              'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.'
+            )}
+          </p>
 
           <div>
             <label

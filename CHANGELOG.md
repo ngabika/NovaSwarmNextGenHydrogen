@@ -3,6 +3,13 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.6.0] - 2026-12-18
+
+### Hozzáadva
+- Álmodozás OpenClaw/Marveen mintára, alapból bekapcsolva, éjszaka 03:00 (Europe/Budapest, állítható idő/időzóna/költség- és tokenplafon, WebUI mind 11 nyelven, determinisztikus útmutatás). Promóciós kapuk: relevancia, recall, lekérdezés-sokféleség, frissesség, többnapos ismétlődés, fogalmi gazdagság, pontszám; minden kapunak teljesülnie kell, csak Deep ír tartós memóriába. Külső/rendszer/nem megbízható/álomnapló forrás soha nem promóciós forrás; élő forrás-hivatkozás kötelező. Előnézet/magyarázat (`GET /api/dreaming/preview`), státusz (`GET /api/dreaming/status`), visszaállítási pont minden tartós írás előtt (`POST /api/dreaming/restore/:id`), audit hash lánccal. Üres futás modellhívás nélkül zár.
+- Marveen-szerű reggeli csomag a reggeli összefoglaló elején: Top-3 holnapra Kanban alapján, memória-egészség, skill-javaslat, elavult skillek.
+- Éjszakai autonóm skill- és MCP-készítés legalább három ismétlődő megbízható mintánál: skill sandbox teszttel, helyi MCP szerver initialize/tools-list teszttel, audit naplóval, reggeli jelentéssel (mi készült, teszt, hely, kikapcsolás). MCP futtatása fail-closed stdio allowlist kapu mögött marad, alapból letiltva.
+
 ## [0.5.4] - 2026-12-18
 
 ### Javítva

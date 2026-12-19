@@ -122,6 +122,14 @@ export async function runGuardIntent(
         text: 'A router írási engedélyt a WebUI-ban kapcsolod: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Router-adapter (csak LAN)" mezők (Telekom Sagemcom típus is választható) → írási engedély kapcsoló, majd Mentés. Bekapcsolva NovaSwarm autonóm módon módosíthatja a router beállításait audit naplóval és visszaállítással; kikapcsolva csak olvas.',
       };
     }
+    if (/(almodas|almodozas|dreaming)/.test(q)) {
+      return {
+        intent,
+        toolName: 'ui_guide',
+        ok: true,
+        text: 'Az álmodozást a WebUI-ban állítod: Rendszer → Beállítások → „Hang, Telegram és integrációk" csoport → „Éjszakai álmodás engedélyezése" kapcsoló, „Álmodás ütemezett időpontja" (alapból 03:00), „Álmodás időzónája", költség- és tokenplafon, majd Mentés. Alapból bekapcsolva fut éjszaka, reggeli csomaggal.',
+      };
+    }
     if (/(reggeli osszefoglalo|reggeli jelentes)/.test(q)) {
       return {
         intent,

@@ -20,7 +20,7 @@ test('Dreaming Light -> Deep -> REM phases consolidate signals to Vector DB & Ob
     state.shortTermSignals = [
       {
         id: 's1',
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(Date.now() - 86_400_000).toISOString(),
         content: 'A felhasználó Linux rendszeradminisztrációs és automatizációs támogatást kér.',
         source: 'user_profile',
         queryCount: 3,

@@ -51,6 +51,7 @@ export function createInitialState(): NovaSwarmState {
     memories: [],
     shortTermSignals: [],
     dreamJournal: [],
+    dreamRestorePoints: [],
     dreamSkillDrafts: [],
     reflexionSuggestions: [],
     threads: [

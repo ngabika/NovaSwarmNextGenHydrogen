@@ -494,7 +494,25 @@ export class ErrorOverlay extends HTMLElement {}
     if (s.activeExplicitTaskAgentId) return;
     const idleMs = Date.now() - Date.parse(s.lastActivityAt);
     const thresholdMs = Math.max(1, s.settings.dreamingIdleMinutes) * 60_000;
-    if (idleMs >= thresholdMs && s.shortTermSignals.length > 0) {
+    // Nightly scheduled dreaming (default on, 03:00) runs even with no
+    // signals: empty run closes without a model call, morning package made.
+    const dreamingDue =
+      s.settings.dreamingEnabled !== false &&
+      (() => {
+        const last = s.settings.lastDreamingAt ? Date.parse(s.settings.lastDreamingAt) : 0;
+        const now = new Date();
+        const [hh, mm] = (s.settings.dreamingScheduleTime || '03:00').split(':').map(Number);
+        const slot = new Date(now);
+        slot.setHours(hh || 3, mm || 0, 0, 0);
+        if (slot.getTime() > now.getTime()) slot.setDate(slot.getDate() - 1);
+        return last < slot.getTime();
+      })();
+    if (
+      dreamingDue ||
+      (s.settings.dreamingEnabled !== false &&
+        idleMs >= thresholdMs &&
+        s.shortTermSignals.length > 0)
+    ) {
       const hw = collectHardwareMetrics();
       void runDreamingCycle({ hardware: hw }).then(() => broadcastEvent('state:updated'));
       return;

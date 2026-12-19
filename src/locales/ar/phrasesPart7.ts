@@ -759,4 +759,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     'تذهب كلمة المرور إلى الخزنة المشفرة فقط ولا تظهر أبدًا. في Telekom Sagemcom اسم المستخدم عادة admin، وعنوان LAN مثل http://192.168.1.1. مع تفعيل إذن الكتابة يغيّر NovaSwarm إعدادات الراوتر بشكل مستقل (سجل تدقيق، تحقق بالقراءة، تراجع عند الخطأ) دون طلب إذن؛ العمليات الخطيرة (البرنامج الثابت، إعادة المصنع، WAN/PPPoE، الوصول عن بُعد) لا تتم تلقائيًا أبدًا.',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     'السماح بتغيير إعدادات الراوتر (مستقل، مع سجل تدقيق)',
+  'Éjszakai álmodás engedélyezése': 'تفعيل الحلم الليلي',
+  'Álmodás ütemezett időpontja': 'وقت الحلم المجدول',
+  'Álmodás időzónája (pl. Europe/Budapest)': 'المنطقة الزمنية للحلم (مثل Europe/Budapest)',
+  'Álmodás költségplafonja futásonként (USD)': 'حد تكلفة الحلم لكل تشغيل (USD)',
+  'Álmodás tokenplafonja futásonként': 'حد رموز الحلم لكل تشغيل',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    'يعمل الحلم في الوقت المحدد حسب المنطقة الزمنية المحددة؛ ينطبق حدا التكلفة والرموز على تشغيل واحد.',
 };

@@ -27,6 +27,9 @@ export const READONLY_SETTINGS_KEYS = new Set([
   'healthDietProfileConfigured',
   'dailySpendUsd',
   'dailySpendDate',
+  'lastDreamingAt',
+  'dreamingLastCandidateCount',
+  'dreamingLastPromotedCount',
   'providerKeys',
   'providerOrder',
   'modelBlocklist',
@@ -100,6 +103,7 @@ export const SETTINGS_TIME_KEYS = new Set([
   'eveningBriefTime',
   'telegramDigestTime',
   'quietHoursStart',
+  'dreamingScheduleTime',
   'quietHoursEnd',
   'voiceNightQuietStart',
   'voiceNightQuietEnd',
@@ -125,6 +129,8 @@ export const SETTINGS_NONNEGATIVE_KEYS = new Set([
   'execTimeoutSeconds',
   'longExecTimeoutSeconds',
   'dreamingIdleMinutes',
+  'dreamingCostLimitUsd',
+  'dreamingTokenLimit',
   'auditLogMaxEntries',
   'retentionDays',
   'kanbanWipLimit',
@@ -199,7 +205,7 @@ export function validateSettingsPatch(
       }
       continue;
     }
-    if (key === 'timezone') {
+    if (key === 'timezone' || key === 'dreamingTimezone') {
       // IANA zone names only: an invalid zone (e.g. Mars/Olympus) must be a
       // visible 400, never silently saved (big test 2026-12-18).
       let valid = typeof value === 'string' && value.trim().length > 0;

@@ -8,6 +8,7 @@ import type {
   ChatThread,
   CronTask,
   DreamJournalEntry,
+  DreamRestorePoint,
   DreamSkillDraft,
   EmailConfig,
   FederationPeer,
@@ -317,6 +318,7 @@ export interface NovaSwarmState {
   memories: MemoryEntry[];
   shortTermSignals: ShortTermSignal[];
   dreamJournal: DreamJournalEntry[];
+  dreamRestorePoints?: DreamRestorePoint[];
   dreamSkillDrafts: DreamSkillDraft[];
   reflexionSuggestions: ReflexionSuggestion[];
   threads: ChatThread[];

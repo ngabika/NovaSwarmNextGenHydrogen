@@ -208,7 +208,7 @@ export function classifyDeterministicToolIntent(
     // Real-location asks that previously got invented menus (90-round):
     // backup password, morning brief switch, daily spend, router write.
     (/(hol|hova|melyik menupont|beallitas)/.test(q) &&
-      /(backup jelszo|titkositott mentes|mentes jelszo|reggeli osszefoglalo|reggeli jelentes|napi koltes|router irasi engedely)/.test(
+      /(backup jelszo|titkositott mentes|mentes jelszo|reggeli osszefoglalo|reggeli jelentes|napi koltes|router irasi engedely|almodas|almodozas|dreaming)/.test(
         q
       ))
   ) {

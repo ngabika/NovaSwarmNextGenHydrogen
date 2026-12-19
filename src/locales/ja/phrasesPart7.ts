@@ -759,4 +759,11 @@ export const phrasesPart7: Partial<Record<PhraseKey, string>> = {
     'パスワードは暗号化ボールトにのみ保存され、再表示されません。Telekom Sagemcom のユーザー名は通常 admin、LAN アドレスは例 http://192.168.1.1。書き込み許可が有効な場合、NovaSwarm は許可を求めずに自律的にルーター設定を変更します（監査ログ、読み戻し確認、エラー時ロールバック）。危険な操作（ファームウェア、工場出荷リセット、WAN/PPPoE、リモートアクセス）は自動実行されません。',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)':
     'ルーター設定の変更を許可（自律、監査ログ付き）',
+  'Éjszakai álmodás engedélyezése': '夜間の夢を有効化',
+  'Álmodás ütemezett időpontja': '夢の予定時刻',
+  'Álmodás időzónája (pl. Europe/Budapest)': '夢のタイムゾーン（例: Europe/Budapest）',
+  'Álmodás költségplafonja futásonként (USD)': '夢の実行ごとのコスト上限 (USD)',
+  'Álmodás tokenplafonja futásonként': '夢の実行ごとのトークン上限',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.':
+    '夢は指定したタイムゾーンの時刻に実行されます。コストとトークンの上限は1回の実行に適用されます。',
 };

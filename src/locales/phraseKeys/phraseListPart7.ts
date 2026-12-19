@@ -274,4 +274,10 @@ export const HU_PHRASE_LIST_PART_7 = [
   'Jelszó (csak vaultba)',
   'A jelszó csak a titkosított vaultba kerül, vissza nem jelenik meg. Telekom Sagemcomnál a felhasználónév jellemzően admin, a LAN-cím pl. http://192.168.1.1. Bekapcsolt írási engedéllyel a NovaSwarm autonóm módon módosítja a router-beállításokat (audit naplóval, visszaolvasással, hiba esetén visszaállítással), engedélykérés nélkül; veszélyes műveletet (firmware, gyári visszaállítás, WAN/PPPoE, távoli elérés) soha nem végez automatikusan.',
   'Router-beállítás módosítás engedélyezése (autonóm, audit naplóval)',
+  'Éjszakai álmodás engedélyezése',
+  'Álmodás ütemezett időpontja',
+  'Álmodás időzónája (pl. Europe/Budapest)',
+  'Álmodás költségplafonja futásonként (USD)',
+  'Álmodás tokenplafonja futásonként',
+  'Az álmodás a megadott időpontban, az időzóna szerint fut; a költség- és tokenplafon egyetlen futásra vonatkozik.',
 ] as const;

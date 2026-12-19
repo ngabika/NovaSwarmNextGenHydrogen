@@ -123,6 +123,15 @@ export interface Settings {
   /** M9: Monthly projected alert threshold */
   monthlyBudgetAlertUsd: number;
   dreamingIdleMinutes: number;
+  /** 0.6.0 OpenClaw/Marveen-style dreaming */
+  dreamingEnabled: boolean;
+  dreamingScheduleTime: string;
+  dreamingTimezone: string;
+  dreamingCostLimitUsd: number;
+  dreamingTokenLimit: number;
+  lastDreamingAt?: string | null;
+  dreamingLastCandidateCount?: number;
+  dreamingLastPromotedCount?: number;
   thermalThrottleCelsius: number;
   batteryThrottlePercent: number;
   auditLogMaxEntries: number;

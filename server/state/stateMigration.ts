@@ -250,6 +250,7 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     federationPeers: Array.isArray(source.federationPeers) ? source.federationPeers : [],
     uptimeTargets: Array.isArray(source.uptimeTargets) ? source.uptimeTargets : [],
     dreamSkillDrafts: Array.isArray(source.dreamSkillDrafts) ? source.dreamSkillDrafts : [],
+    dreamRestorePoints: Array.isArray(source.dreamRestorePoints) ? source.dreamRestorePoints : [],
     reflexionSuggestions: Array.isArray(source.reflexionSuggestions)
       ? source.reflexionSuggestions
       : [],

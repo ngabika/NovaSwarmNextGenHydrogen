@@ -397,6 +397,8 @@ export interface MemoryEntry {
   /** M12: Auto-extracted entity relations */
   relations?: MemoryRelation[];
 }
+export type DreamSignalOrigin =
+  'user' | 'agent' | 'external' | 'system' | 'untrusted' | 'dream_journal';
 export interface ShortTermSignal {
   id: string;
   createdAt: string;
@@ -404,6 +406,16 @@ export interface ShortTermSignal {
   source: string;
   queryCount: number;
   tags: string[];
+  origin?: DreamSignalOrigin;
+  sourceRef?: string;
+  queryTexts?: string[];
+}
+export interface DreamRestorePoint {
+  id: string;
+  createdAt: string;
+  promotedMemoryIds: string[];
+  signalSnapshot: ShortTermSignal[];
+  restoredAt?: string;
 }
 export interface DreamSkillDraft {
   id: string;
@@ -426,7 +438,10 @@ export interface DreamJournalEntry {
     remThemes: string[];
     contradictionsResolved?: number;
     skillDraftsCreated?: number;
+    rejectedCandidates?: number;
+    restorePointId?: string;
   };
+  morningPackage?: string;
   narrative: string;
   /** M46: Plain-language morning summary */
   morningDigest?: string;
