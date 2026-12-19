@@ -16,6 +16,34 @@ export async function runCoreStatus(
   content: string,
   s: NovaSwarmState
 ): Promise<CoreStatusOutcome> {
+  if (
+    /(almodas|almodozas|dreaming).*(elonezet|preview)|elonezet.*(almodas|almodozas|dreaming)/.test(
+      norm(content)
+    )
+  ) {
+    const { previewDreamPromotion } = await import('../dreaming/engine');
+    const preview = previewDreamPromotion();
+    const lines = preview.candidates
+      .slice(0, 5)
+      .map(
+        (c) =>
+          `• ${c.eligible ? 'Átemelhető' : 'Nem emelhető át'}: „${c.content.slice(0, 90)}” (pont ${c.score.toFixed(2)}, recall ${c.recallCount}, ${c.distinctQueries} lekérdezés, ${c.distinctDays} nap${c.rejectionReasons.length ? `, hiányzó kapuk: ${c.rejectionReasons.join(', ')}` : ''})`
+      );
+    return {
+      toolName: 'dreaming_preview',
+      ok: true,
+      text: `Álmodozás előnézet (írás nélkül, valós jelöltek): ${preview.candidates.length} jelölt, ${preview.wouldPromote.length} átemelhető, ${preview.rejected.length} elutasított.\n${lines.join('\n') || '• Nincs jelölt.'}`,
+    };
+  }
+  if (/(onfejlesztes|fejleszted magad|self.?improv)/.test(norm(content))) {
+    const { measureSelfImprove } = await import('../dreaming/selfImprove');
+    const m = measureSelfImprove(s);
+    return {
+      toolName: 'dreaming_self_improve',
+      ok: true,
+      text: `Önfejlesztés álmodozás közben (valós mérés, most nem alkalmaztam változtatást): átlagos válaszidő ${m.avgLatencyMs === null ? 'nincs minta' : `${m.avgLatencyMs} ms`} (${m.latencySamples} minta), audit hibák ${m.auditFailures}/${m.auditChecked}, memória ${m.memoryCount} (duplikátum ${m.duplicateMemories}), ellenőrzött skill ${m.skillsVerified} (hibával ${m.skillsWithFailures}), költés $${m.dailySpendUsd.toFixed(3)} / $${m.dailyCostLimitUsd}, magsebesség ${m.coreStatusMs} ms. Éjszaka csak biztonságos, visszafordítható optimalizálást alkalmazok visszaállítási ponttal és audit naplóval.`,
+    };
+  }
   if (/(almodas|almodozas|dreaming|reggeli csomag)/.test(norm(content))) {
     const { getDreamingStatus } = await import('../dreaming/engine');
     const { buildDreamMorningPackage } = await import('../dreaming/morningPackage');

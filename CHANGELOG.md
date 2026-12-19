@@ -3,6 +3,11 @@
 Minden lényeges változás ebben a fájlban kerül rögzítésre.
 A formátum a [Keep a Changelog](https://keepachangelog.com/hu/1.1.0/) elveit követi, a verziózás pedig a [Semantic Versioning](https://semver.org/) szerint működik.
 
+## [0.7.2] - 2026-12-19
+
+### Javítva
+- Álmodozás előnézet és önfejlesztés chatkérdés determinisztikus, valós adatból válaszol (jelöltek pontszámmal/kapukkal írás nélkül; önfejlesztési mérések), a korábbi kitalált modellmagyarázat és státusz-ismétlés helyett.
+
 ## [0.7.1] - 2026-12-19
 
 ### Hozzáadva

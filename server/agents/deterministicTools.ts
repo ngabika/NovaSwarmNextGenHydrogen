@@ -191,7 +191,7 @@ export function classifyDeterministicToolIntent(
   if (/(felejtsd el|felejts el|forget)/.test(q)) return 'memory_forget';
   if (isAutoExtensionsQuestion(content)) return 'auto_extensions';
   if (
-    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming).*(allapot|status|mukodik|reggeli csomag)|reggeli csomag)/.test(
+    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming).*(allapot|status|mukodik|reggeli csomag|elonezet|onfejlesztes)|reggeli csomag|onfejlesztes|fejleszted magad)/.test(
       q
     )
   ) {
