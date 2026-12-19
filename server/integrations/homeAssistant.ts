@@ -1,4 +1,5 @@
 import { appendAuditLog, getNamedSecret, getState } from '../state/store';
+import { extensionNotInstalledAnswer, isExtensionEnabled } from '../core/extensions';
 
 /** Ú13: Home Assistant REST + Pure-Node TCP MQTT Publish */
 export interface HomeAssistantState {
@@ -245,6 +246,11 @@ export async function queryHomeAssistantStates(fetchImpl: typeof fetch = fetch):
   error?: string;
 }> {
   const s = getState().settings;
+  if (!isExtensionEnabled(s, 'home-assistant')) {
+    const error = extensionNotInstalledAnswer('home-assistant');
+    auditHomeAssistant('ha_states', false, error);
+    return { ok: false, states: [], totalCount: 0, error };
+  }
   const token = getNamedSecret('home_assistant_token');
   if (!s.homeAssistantUrl?.trim() || !token) {
     auditHomeAssistant('ha_states', false, 'Home Assistant URL vagy token nincs megadva');
@@ -338,6 +344,11 @@ export async function callHomeAssistantService(
     return { ok: false, message: invalid };
   }
   const s = getState().settings;
+  if (!isExtensionEnabled(s, 'home-assistant')) {
+    const message = extensionNotInstalledAnswer('home-assistant');
+    auditHomeAssistant('ha_service', false, message, cleanEntityId || undefined);
+    return { ok: false, message };
+  }
   const token = getNamedSecret('home_assistant_token');
   if (!s.homeAssistantUrl?.trim() || !token) {
     auditHomeAssistant(

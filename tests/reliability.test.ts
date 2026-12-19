@@ -160,6 +160,7 @@ test('HA service payload omits empty entity_id and long operations get long time
 
   await inTempDir(async () => {
     updateState((s) => {
+      s.settings.enabledExtensions = ['home-assistant'];
       s.settings.homeAssistantUrl = 'http://192.168.1.88:8123';
     });
     setNamedSecret('home_assistant_token', 'teszt-token-nem-valodi');

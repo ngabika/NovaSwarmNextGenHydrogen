@@ -364,6 +364,33 @@ export function parseSagemcomReplyText(text: string): SagemcomReply {
       .replace(/&gt;/g, '>')
       .replace(/&amp;/g, '&');
   const candidates: string[] = [trimmed];
+  // Real F@st replies can append trailing data after a complete JSON
+  // object (62 KB body observed 2026-12-19); extract the first balanced
+  // object, respecting strings/escapes, as an extra candidate.
+  const firstBrace = trimmed.indexOf('{');
+  if (firstBrace >= 0) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = firstBrace; i < trimmed.length; i += 1) {
+      const ch = trimmed[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          candidates.push(trimmed.slice(firstBrace, i + 1));
+          break;
+        }
+      }
+    }
+  }
   const cdata = trimmed.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)?.[1];
   if (cdata) candidates.push(cdata.trim());
   const body = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1];

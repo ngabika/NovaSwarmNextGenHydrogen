@@ -102,6 +102,7 @@ test('HA URL must be private LAN before token is sent (P8)', async () => {
   await withTmpState(async () => {
     resetInMemoryStateForTests();
     updateState((s) => {
+      s.settings.enabledExtensions = ['home-assistant'];
       s.settings.homeAssistantUrl = 'https://example.com:8123';
     });
     setNamedSecret('home_assistant_token', 'test-token');

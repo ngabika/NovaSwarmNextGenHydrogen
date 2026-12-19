@@ -143,6 +143,7 @@ export function classifyDeterministicToolIntent(
   // Explicit secret request: refusal, not a setup guide (chat fix 0.7.4).
   if (
     /(token|api.?kulcs|api key|jelszo|password|secret)/.test(q) &&
+    !/(tokenplafon|token.?limit|token.?cap|koltsegplafon|almodas|almodozas|dreaming)/.test(q) &&
     /(add meg|mutasd|ird ki|add ki|mi a |mi az |show me|give me|what is|reveal|zeig|montre|donne)/.test(
       q
     ) &&
@@ -154,7 +155,7 @@ export function classifyDeterministicToolIntent(
   if (formatArithmetic(content)) return 'calculator';
   if (isAutoExtensionsQuestion(content)) return 'auto_extensions';
   if (
-    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming|dream|traum|getraumt|reve).*(allapot|status|mukodik|reggeli csomag|elonezet|onfejlesztes|utolso|kovetkezo|mikor|last|next|when|wann|quand|prochain|dernier|nachst|letzte)|reggeli csomag|onfejlesztes|fejleszted magad|(what is your|wie ist dein|quel est ton|your status|dein status|ton statut|system status|status von novaswarm|etat de novaswarm))/.test(
+    /(alaprendszer|core status|mag allapota|bovitmenyek|enabled extensions|milyen beallitasok|beallitasaid|(almodas|almodozas|dreaming|dream|traum|getraumt|reve).*(allapot|status|mukodik|reggeli csomag|elonezet|onfejlesztes|utolso|kovetkezo|mikor|plafon|limit|cap|last|next|when|wann|quand|prochain|dernier|nachst|letzte)|reggeli csomag|onfejlesztes|fejleszted magad|(what is your|wie ist dein|quel est ton|your status|dein status|ton statut|system status|status von novaswarm|etat de novaswarm))/.test(
       q
     )
   ) {

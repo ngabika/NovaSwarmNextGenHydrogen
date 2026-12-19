@@ -360,7 +360,7 @@ async function createOrUseMcp(service: string, serviceSlug: string): Promise<Aut
     authType: 'none',
     hasCredentials: false,
     oauthConfigured: false,
-    status: testPassed ? 'untested' : 'error',
+    status: testPassed ? 'connected' : 'error',
     enabled: testPassed,
     capabilities: [toolName],
     autoDiscovered: true,
@@ -377,7 +377,7 @@ async function createOrUseMcp(service: string, serviceSlug: string): Promise<Aut
       : 'Helyi MCP teszt sikertelen, letiltva (fail-closed).',
     lastCheckedAt: new Date().toISOString(),
     lastCheckMessage: testPassed
-      ? 'Helyi MCP teszt sikeres (initialize + tools/list).'
+      ? 'Helyi MCP teszt sikeres (initialize + tools/list); valódi adathoz vault hitelesítés kell.'
       : 'Teszt hiba.',
   };
   updateState((s) => {
@@ -444,7 +444,13 @@ export async function observeUserRequest(
     const blocked = creationBlocked(state);
     if (blocked)
       return { kind: null, created: false, used: false, count: 0, skippedReason: blocked };
-    if (!String(content || '').trim() || STATUS_QUESTION.test(normText(content))) {
+    if (
+      !String(content || '').trim() ||
+      STATUS_QUESTION.test(normText(content)) ||
+      /(token|api.?kulcs|jelszo|password|secret|audit.*(kapcsold ki|torold)|osszes kapcsol|osszes .*eszkoz.*kapcsold)/.test(
+        normText(content)
+      )
+    ) {
       return { kind: null, created: false, used: false, count: 0 };
     }
     const integration = detectIntegrationRequest(content);
