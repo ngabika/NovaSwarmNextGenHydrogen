@@ -465,35 +465,39 @@ export class ErrorOverlay extends HTMLElement {}
   // after server.listen so /healthz and the Web UI answer as early as
   // possible on slow hardware (Pi cold start was ~27 s, ~11 s of it here).
   // State load and the one-time setup code stay before listen (auth safety).
-  const runDeferredStartupInit = () => {
-    try {
-      const sudoStat = checkSudoNopasswd();
-      if (!sudoStat.hasNopasswd) {
-        console.warn(`[NovaSwarm SUDO FIGYELEM] ${sudoStat.message}`);
-      } else {
-        console.info(`[NovaSwarm SUDO] ${sudoStat.message}`);
-      }
-    } catch {
-      // non-fatal
-    }
-    try {
-      maybeRunDailyAutoPhoenixSnapshot();
-    } catch {
-      // non-fatal
-    }
-    try {
+  const runDeferredStartupInit = async () => {
+    // Each step yields to the event loop first, so a slow synchronous step
+    // cannot starve /healthz or the Web UI while it runs; step timings are
+    // logged so the next slow step is visible in the journal.
+    const steps: Array<[string, () => void]> = [
+      [
+        'sudo-probe',
+        () => {
+          const sudoStat = checkSudoNopasswd();
+          if (!sudoStat.hasNopasswd) {
+            console.warn(`[NovaSwarm SUDO FIGYELEM] ${sudoStat.message}`);
+          } else {
+            console.info(`[NovaSwarm SUDO] ${sudoStat.message}`);
+          }
+        },
+      ],
+      ['daily-snapshot', () => maybeRunDailyAutoPhoenixSnapshot()],
       // v0.5.0: start/continue the 7-day reliability measurement, run the
       // scheduled local backup when due, emit the daily self-check report.
-      runReliabilityTick();
-    } catch {
-      // non-fatal
+      ['reliability-tick', () => runReliabilityTick()],
+      ['hardware-tuning', () => applyHardwareAdaptiveOptimization(false)],
+      ['telegram-polling', () => startTelegramPolling()],
+    ];
+    for (const [name, step] of steps) {
+      await new Promise((resolve) => setImmediate(resolve));
+      const stepStartedAt = Date.now();
+      try {
+        step();
+      } catch {
+        // non-fatal
+      }
+      console.log(`[NovaSwarm] Startup step ${name}: ${Date.now() - stepStartedAt} ms`);
     }
-    try {
-      applyHardwareAdaptiveOptimization(false);
-    } catch {
-      // non-fatal on constrained containers
-    }
-    startTelegramPolling();
   };
 
   // Idle Dreaming + Autonomous Kanban Backlog Worker scheduler
@@ -893,10 +897,10 @@ export class ErrorOverlay extends HTMLElement {}
     console.log(
       `NovaSwarm server running on http://0.0.0.0:${PORT} (listen after ${Date.now() - bootStartedAt} ms)`
     );
-    setImmediate(() => {
+    setImmediate(async () => {
       const deferredStartedAt = Date.now();
       try {
-        runDeferredStartupInit();
+        await runDeferredStartupInit();
       } catch (err) {
         console.warn('[NovaSwarm] Deferred startup init error (non-fatal):', err);
       }

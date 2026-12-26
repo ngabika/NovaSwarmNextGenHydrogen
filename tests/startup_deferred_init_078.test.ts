@@ -10,10 +10,14 @@ const serverTs = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
 
 test('deferred startup init is defined and only invoked after listen', () => {
   const listenIdx = serverTs.indexOf('server.listen(');
-  const invokeIdx = serverTs.indexOf('runDeferredStartupInit();');
+  const invokeIdx = serverTs.indexOf('await runDeferredStartupInit();');
   assert.ok(listenIdx > 0, 'server.listen present');
   assert.ok(invokeIdx > listenIdx, 'deferred init invoked after listen');
-  assert.ok(serverTs.includes('setImmediate(() => {'), 'deferred via setImmediate');
+  assert.ok(serverTs.includes('setImmediate(async () => {'), 'deferred via setImmediate');
+  assert.ok(
+    serverTs.includes('await new Promise((resolve) => setImmediate(resolve))'),
+    'steps yield to event loop'
+  );
 });
 
 test('sudo probe, snapshot, reliability, hardware tuning, telegram are deferred', () => {
