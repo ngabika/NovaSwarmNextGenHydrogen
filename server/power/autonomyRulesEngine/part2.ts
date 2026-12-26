@@ -91,6 +91,40 @@ export async function runDockerWatchtowerHeal(opts?: { autoRestartExited?: boole
 // 5. Proactive LAN Sentinel & Live Speedtest Monitor
 // ============================================================================
 
+
+const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
+
+/** One entry per MAC (IPv4 preferred over IPv6), trusted MACs removed. */
+export function dedupeUnknownLanMacs(
+  devices: Array<{ ip: string; mac: string }>,
+  knownMacs: string[]
+): Array<{ ip: string; mac: string }> {
+  const known = new Set(knownMacs.map((m) => m.toLowerCase()));
+  const byMac = new Map<string, { ip: string; mac: string }>();
+  for (const d of devices) {
+    if (!MAC_RE.test(d.mac)) continue;
+    const mac = d.mac.toLowerCase();
+    if (known.has(mac)) continue;
+    const prev = byMac.get(mac);
+    if (!prev || (prev.ip.includes(':') && !d.ip.includes(':'))) byMac.set(mac, { ip: d.ip, mac });
+  }
+  return [...byMac.values()];
+}
+
+/** Unknown MACs that have not been alerted about yet. */
+export function selectNewLanAlerts(
+  unknownMacs: Array<{ ip: string; mac: string }>,
+  alertedMacs: string[]
+): Array<{ ip: string; mac: string }> {
+  const alerted = new Set(alertedMacs.map((m) => m.toLowerCase()));
+  return unknownMacs.filter((u) => !alerted.has(u.mac.toLowerCase()));
+}
+
+/** Parse one or more MACs from a /trustmac argument (space/comma separated). */
+export function parseTrustMacs(arg: string): string[] {
+  return [...new Set(arg.toLowerCase().split(/[\s,;]+/).filter((m) => MAC_RE.test(m)))];
+}
+
 export async function runLanSentinelAndSpeedtest(
   opts?: { runSpeedtest?: boolean; notifyUnknown?: boolean },
   fetchImpl: typeof fetch = fetch
@@ -100,11 +134,11 @@ export async function runLanSentinelAndSpeedtest(
 }> {
   const scan = scanLanDevices();
   const s = getState();
-  const knownSet = new Set((s.knownLanMacs || []).map((k) => k.mac.toLowerCase()));
-  const validDevices = scan.devices.filter((d) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(d.mac));
-  const unknownMacs = validDevices
-    .filter((d) => !knownSet.has(d.mac.toLowerCase()))
-    .map((d) => ({ ip: d.ip, mac: d.mac }));
+  const validDevices = scan.devices.filter((d) => MAC_RE.test(d.mac));
+  const unknownMacs = dedupeUnknownLanMacs(
+    validDevices,
+    (s.knownLanMacs || []).map((k) => k.mac)
+  );
 
   let pingMs: number | null = null;
   let downloadMbps: number | null = null;
@@ -153,10 +187,16 @@ export async function runLanSentinelAndSpeedtest(
     draft.networkSpeeds = draft.networkSpeeds.slice(0, 48);
   });
 
-  if (unknownMacs.length > 0 && (opts?.notifyUnknown ?? s.settings.lanSentinelAutoAlert)) {
+  const newAlerts = selectNewLanAlerts(unknownMacs, s.lanSentinelAlertedMacs || []);
+  if (newAlerts.length > 0 && (opts?.notifyUnknown ?? s.settings.lanSentinelAutoAlert)) {
     await notifyTelegramSafe(
-      `🛡️ LAN Őrszem Riasztás:\n${unknownMacs.map((u) => `• ${u.ip} — ${u.mac}`).join('\n')}\nElfogadás: /trustmac ${unknownMacs[0].mac}`
+      `🛡️ LAN Őrszem Riasztás:\n${newAlerts.map((u) => `• ${u.ip} — ${u.mac}`).join('\n')}\nElfogadás (mind): /trustmac ${newAlerts.map((u) => u.mac).join(' ')}`
     );
+    updateState((draft) => {
+      const alerted = new Set((draft.lanSentinelAlertedMacs || []).map((m) => m.toLowerCase()));
+      for (const u of newAlerts) alerted.add(u.mac.toLowerCase());
+      draft.lanSentinelAlertedMacs = [...alerted];
+    });
   }
 
   return { record, unknownMacs };
@@ -184,6 +224,9 @@ export function trustLanMacAddress(
       lastSeenAt: now,
     });
     s.knownLanMacs = rest;
+    s.lanSentinelAlertedMacs = (s.lanSentinelAlertedMacs || []).filter(
+      (m) => m.toLowerCase() !== cleanMac
+    );
   });
 
   return {

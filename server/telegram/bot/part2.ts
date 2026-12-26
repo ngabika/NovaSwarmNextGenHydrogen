@@ -81,6 +81,7 @@ import {
   runForensicSystemSnapshot,
   runLanSentinelAndSpeedtest,
   trustLanMacAddress,
+  parseTrustMacs,
 } from '../../power/autonomyRulesEngine';
 import {
   detectJournalAnomalies,
@@ -728,10 +729,11 @@ export async function processTelegramInput(
   }
 
   if (text.startsWith('/trustmac ')) {
-    const mac = text.replace(/^\/trustmac\s+/i, '').trim();
+    const macs = parseTrustMacs(text.replace(/^\/trustmac\s+/i, ''));
     try {
-      const out = trustLanMacAddress(mac);
-      return `✅ ${out.message}`;
+      if (macs.length === 0) throw new Error('Érvénytelen MAC-cím formátum (pl. aa:bb:cc:dd:ee:ff).');
+      const outs = macs.map((mac) => trustLanMacAddress(mac));
+      return `✅ ${outs.map((o) => o.message).join('\n✅ ')}`;
     } catch (err) {
       return `MAC hiba: ${err instanceof Error ? err.message : String(err)}`;
     }

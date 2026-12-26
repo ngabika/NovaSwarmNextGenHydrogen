@@ -166,6 +166,7 @@ export function createInitialState(): NovaSwarmState {
     backgroundJobs: [],
     telegramOutbox: [],
     knownLanMacs: [],
+    lanSentinelAlertedMacs: [],
     postMortems: [],
     hardwareProfile: null,
     visualWatchItems: [],

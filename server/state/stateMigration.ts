@@ -363,6 +363,9 @@ export function migrateStateNonDestructive(existing?: Partial<NovaSwarmState>): 
     backgroundJobs: Array.isArray(source.backgroundJobs) ? source.backgroundJobs : [],
     telegramOutbox: Array.isArray(source.telegramOutbox) ? source.telegramOutbox : [],
     knownLanMacs: Array.isArray(source.knownLanMacs) ? source.knownLanMacs : [],
+    lanSentinelAlertedMacs: Array.isArray(source.lanSentinelAlertedMacs)
+      ? source.lanSentinelAlertedMacs.filter((m: unknown) => typeof m === 'string')
+      : [],
     postMortems: Array.isArray(source.postMortems) ? source.postMortems : [],
     hardwareProfile: source.hardwareProfile ?? null,
     visualWatchItems: Array.isArray(source.visualWatchItems) ? source.visualWatchItems : [],

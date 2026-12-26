@@ -394,6 +394,8 @@ export interface NovaSwarmState {
   backgroundJobs: BackgroundWorkerJob[];
   telegramOutbox: TelegramOutboxItem[];
   knownLanMacs: KnownLanMac[];
+  /** MACs the LAN sentinel already alerted about; prevents hourly repeats. */
+  lanSentinelAlertedMacs?: string[];
   postMortems: PostMortemReport[];
   /** Batch 5: Hardware profile snapshot, Visual Page Change Watch & Proactive Rule Events */
   hardwareProfile?: HardwareAdaptiveProfile | null;
