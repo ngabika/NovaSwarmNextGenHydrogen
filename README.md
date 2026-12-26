@@ -1,10 +1,11 @@
-# NovaSwarm 0.8.0
+# NovaSwarm 0.8.1
 
 Sima chatbot, semmi más.
 
 - Webes chat: `http://<pi>:3000/`
 - Telegram bot ugyanazzal a chatbottal
-- Beállítások csak: teljes root hozzáférés igen/nem, API kulcs hozzáadása (Bedrock és Gemini)
+- Beállítások csak: teljes root hozzáférés igen/nem, API kulcs hozzáadása (Bedrock és Gemini), MCP szerver hozzáadása/törlése (név + parancs)
+- MCP: stdio szerverek eszközeit a modell hívhatja chatben és Telegramon. Csak a beállításokban hozzáadott szerver indul el, a szolgáltatás saját felhasználójával, nem rootként; a root kapcsoló továbbra is csak a shell-parancsot engedi/tiltja
 
 Indítás: `node server.js` (Node 18+, nincs függőség).
 

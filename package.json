@@ -1,1 +1,1 @@
-{"description":"Sima chatbot + Telegram. Beállítás: root kapcsoló és API kulcs (Bedrock, Gemini).","license":"MIT","name":"novaswarm","private":true,"scripts":{"start":"node server.js","test":"node --test"},"type":"module","version":"0.8.0"}
+{"description": "Sima chatbot + Telegram + MCP. Beállítás: root kapcsoló, API kulcs (Bedrock, Gemini), MCP szerver.", "license": "MIT", "name": "novaswarm", "private": true, "scripts": {"start": "node server.js", "test": "node --test"}, "type": "module", "version": "0.8.1"}
