@@ -82,9 +82,9 @@ test("failover részletes hiba csatornánként + exponenciális backoff", async 
       providers: ["gemini", "openrouter", "ollama"],
       models: { gemini: "gemini-2.5-flash", openrouter: "x/y:free", ollama: "llama3.1:8b" } }),
     (e) => {
-      assert.match(e.message, /\[gemini\]: HTTP 429: túl sok kérés/);
-      assert.match(e.message, /\[openrouter\]: HTTP 401: érvénytelen kulcs/);
-      assert.match(e.message, /\[ollama\]: időtúllépés/);
+      assert.match(e.message, /\[gemini\/gemini-2\.5-flash kulcs#0\]: HTTP 429: túl sok kérés/);
+      assert.match(e.message, /\[openrouter\/x\/y:free kulcs#0\]: HTTP 401: érvénytelen kulcs/);
+      assert.match(e.message, /\[ollama\/llama3\.1:8b kulcs#-\]: időtúllépés/);
       assert.ok(!e.message.includes("TESTKEY"));
       assert.equal(e.attempts.length, 3);
       return true;
@@ -104,8 +104,8 @@ test("failover siker a második csatornán, előzmény részletezve", async () =
     providers: ["gemini", "openrouter"],
     models: { gemini: "gemini-2.5-flash", openrouter: "x/y:free" } });
   assert.equal(r.provider, "openrouter");
-  assert.match(r.detail, /\[gemini\]: HTTP 429/);
-  assert.match(r.detail, /\[openrouter\]: ok/);
+  assert.match(r.detail, /\[gemini\/gemini-2\.5-flash kulcs#0\]: HTTP 429/);
+  assert.match(r.detail, /\[openrouter\/x\/y:free kulcs#0\]: ok/);
   // valós kvóta fejlécből
   assert.equal(r.quota.source, "header");
   assert.equal(r.quota.remaining, 17);
@@ -317,7 +317,7 @@ test("deterministic parancsok + server bekötés (státusz sor, help)", async ()
   assert.match(await p4.phase4bDeterministic("/terminal"), /host kapu KI/);
   assert.equal(await p4.phase4bDeterministic("sima üzenet"), null);
   // server.js minimális bekötés bizonyítéka
-  assert.match(srv.statusText(), /Modellek \(0\.9\.3-B\)/);
+  assert.match(srv.statusText(), /Modellek \(0\.9\.6\)/);
   assert.match(srv.statusText(), /Terminál: host kapu/);
   assert.equal(typeof srv.phase4bStatus, "function");
   assert.ok(!JSON.stringify(srv.phase4bStatus()).includes("TESTKEY"));

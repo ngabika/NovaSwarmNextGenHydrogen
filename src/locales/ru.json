@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "ID чата / группы",
   "wizard.telegramOptional": "Telegram (можно пропустить)",
   "wizard.telegramToken": "Токен бота (только в vault)",
-  "wizard.title": "Мастер настройки"
+  "wizard.title": "Мастер настройки",
+  "settings.backupOtaCron": "Резервная копия, OTA, Cron",
+  "settings.backupNow": "Создать копию",
+  "settings.lastBackup": "Последняя копия",
+  "settings.otaCheck": "Проверить обновление",
+  "settings.cronName": "Имя задачи cron",
+  "settings.cronAction": "Действие (напр. /status)",
+  "settings.cronAdd": "Добавить задачу cron (ежедневно 08:00)",
+  "settings.mcpApproved": "Явно одобрить ручной MCP (без хэша только так)",
+  "settings.mcpTools": "Инструменты MCP"
 }

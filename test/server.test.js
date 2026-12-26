@@ -18,8 +18,8 @@ const { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage,
   vaultDecrypt, hashPassword, verifyPassword, server } = await import("../dist/server/index.js");
 after(() => { mcpStopAll(); server.close?.(); });
 
-test("verzió 0.9.5, root alap KI, lockdown alap KI", () => {
-  assert.equal(VERSION, "0.9.5");
+test("verzió 0.9.6, root alap KI, lockdown alap KI", () => {
+  assert.equal(VERSION, "0.9.6");
   assert.equal(cfg.rootAccess, false);
   assert.equal(cfg.lockdown, false);
 });
@@ -52,7 +52,7 @@ test("memória mentés, keresés, törlés", () => {
   assert.ok(!memorySearch("kék").some((m) => m.id === id));
 });
 test("deterministic parancsok modell nélkül", async () => {
-  assert.match(await handleMessage("státusz", "web"), /NovaSwarm 0\.9\.5 státusz/);
+  assert.match(await handleMessage("státusz", "web"), /NovaSwarm 0\.9\.6 státusz/);
   assert.match(await handleMessage("jegyezd meg: teszt emlék alma", "telegram"),
     /Elmentettem a tartós memóriába \(#\d+\)/);
   assert.match(await handleMessage("memória keresés: alma", "web"), /teszt emlék alma/);
@@ -113,7 +113,7 @@ test("auth fail-closed: setup előtt api zárva, setup+login után nyitva", asyn
     return [r, await r.json().catch(() => ({}))];
   };
   let [r, d] = await j("/healthz");
-  assert.equal(r.status, 200); assert.equal(d.version, "0.9.5");
+  assert.equal(r.status, 200); assert.equal(d.version, "0.9.6");
   [r, d] = await j("/api/settings");
   assert.equal(r.status, 401); assert.equal(d.setupRequired, true);
   [r] = await j("/api/chat", { text: "státusz" });
@@ -156,7 +156,7 @@ test("MCP eszköz listázás és hívás fixture szerverrel", async () => {
       else if (m.method === "tools/call") send({ jsonrpc: "2.0", id: m.id, result: {
         content: [{ type: "text", text: String(m.params.arguments.a + m.params.arguments.b) }] } });
     });`);
-  cfg.mcpServers = [{ name: "teszt", command: `node ${fixture}` }];
+  cfg.mcpServers = [{ name: "teszt", command: `node ${fixture}`, approved: true }]; // kézi MCP explicit jóváhagyással
   try {
     const tools = await mcpTools();
     assert.deepEqual(tools.map((t) => t.name), ["teszt__osszead"]);

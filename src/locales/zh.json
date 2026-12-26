@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "聊天 / 群组 ID",
   "wizard.telegramOptional": "Telegram（可跳过）",
   "wizard.telegramToken": "机器人令牌（仅进入 vault）",
-  "wizard.title": "设置向导"
+  "wizard.title": "设置向导",
+  "settings.backupOtaCron": "备份、OTA、Cron",
+  "settings.backupNow": "立即备份",
+  "settings.lastBackup": "上次备份",
+  "settings.otaCheck": "检查更新",
+  "settings.cronName": "Cron 任务名称",
+  "settings.cronAction": "动作（例如 /status）",
+  "settings.cronAdd": "添加 Cron 任务（每日 08:00）",
+  "settings.mcpApproved": "明确批准手动 MCP（无哈希时仅如此运行）",
+  "settings.mcpTools": "MCP 工具"
 }

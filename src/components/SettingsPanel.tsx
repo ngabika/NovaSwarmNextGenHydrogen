@@ -41,6 +41,10 @@ export default function SettingsPanel({
   });
   const [mcpName, setMcpName] = useState("");
   const [mcpCommand, setMcpCommand] = useState("");
+  const [mcpApproved, setMcpApproved] = useState(false);
+  const [opsOut, setOpsOut] = useState("");
+  const [cronName, setCronName] = useState("");
+  const [cronAction, setCronAction] = useState("/status");
   const [mcpSecretName, setMcpSecretName] = useState("");
   const [mcpSecretValue, setMcpSecretValue] = useState("");
 
@@ -278,7 +282,11 @@ export default function SettingsPanel({
                 if (!mcpName.trim() || !mcpCommand.trim())
                   throw new Error(t("errors.requiredFields"));
                 await apiPost("/api/settings", {
-                  mcpAdd: { name: mcpName.trim(), command: mcpCommand.trim() },
+                  mcpAdd: {
+                    name: mcpName.trim(),
+                    command: mcpCommand.trim(),
+                    approved: mcpApproved,
+                  },
                 });
                 setMcpName("");
                 setMcpCommand("");
@@ -288,6 +296,28 @@ export default function SettingsPanel({
             }
           >
             {t("settings.mcpAdd")}
+          </button>
+          <Toggle
+            label={t("settings.mcpApproved")}
+            checked={mcpApproved}
+            onChange={setMcpApproved}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                const d = await apiGet<{ tools: Array<{ name: string }>; limit: string }>(
+                  "/api/mcp/tools",
+                );
+                setOpsOut(
+                  `${t("settings.mcpTools")}: ${d.tools.map((x) => x.name).join(", ") || "—"} · ${d.limit}`,
+                );
+                return "";
+              })
+            }
+          >
+            {t("settings.mcpTools")}
           </button>
           <label className="label">
             {t("settings.mcpSecretName")}
@@ -512,6 +542,110 @@ export default function SettingsPanel({
           <button type="button" className="btn-primary mt-2" onClick={() => void save()}>
             {t("common.save")}
           </button>
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.backupOtaCron")}</h3>
+          <p className="note">
+            {t("settings.lastBackup")}:{" "}
+            {String((settings as Record<string, unknown>).lastBackupAt || "—")}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-2">
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void run(async () => {
+                  const d = await apiPost<Record<string, unknown>>("/api/backup", {});
+                  await reload();
+                  return `${t("settings.lastBackup")}: ${String(d.lastBackupAt || "")} :)`;
+                })
+              }
+            >
+              {t("settings.backupNow")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void run(async () => {
+                  const d = await apiPost<Record<string, unknown>>("/api/ota/check", {});
+                  setOpsOut(JSON.stringify(d));
+                  return "";
+                })
+              }
+            >
+              {t("settings.otaCheck")}
+            </button>
+          </div>
+          <label className="label">
+            {t("settings.cronName")}
+            <input
+              className="input"
+              value={cronName}
+              onChange={(e) => setCronName(e.target.value)}
+            />
+          </label>
+          <label className="label">
+            {t("settings.cronAction")}
+            <input
+              className="input"
+              dir="ltr"
+              value={cronAction}
+              onChange={(e) => setCronAction(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                if (!cronName.trim()) throw new Error(t("errors.requiredFields"));
+                await apiPost("/api/cron", {
+                  job: {
+                    name: cronName.trim(),
+                    action: cronAction.trim(),
+                    enabled: true,
+                    schedule: { type: "daily", hour: 8, minute: 0 },
+                  },
+                });
+                setCronName("");
+                await reload();
+                return `${t("common.saved")} :)`;
+              })
+            }
+          >
+            {t("settings.cronAdd")}
+          </button>
+          <div>
+            {(
+              (settings as Record<string, unknown>).cronJobs as
+                Array<Record<string, unknown>> | undefined
+            )?.map((j) => (
+              <div
+                key={String(j.id)}
+                className="flex items-center justify-between gap-2 py-2 border-b border-line/50"
+              >
+                <span className="text-sm break-words">
+                  <b>{String(j.name)}</b> {String(j.action)} · {String(j.label)}
+                </span>
+                <button
+                  type="button"
+                  className="btn-danger shrink-0 !min-h-[38px]"
+                  onClick={() =>
+                    void run(async () => {
+                      await apiPost("/api/cron", { action: "delete", id: j.id });
+                      await reload();
+                      return `${t("common.saved")} :)`;
+                    })
+                  }
+                >
+                  {t("common.delete")}
+                </button>
+              </div>
+            ))}
+          </div>
+          {opsOut && <p className="note mt-2 break-words">{opsOut}</p>}
         </section>
       </div>
     </div>

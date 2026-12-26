@@ -1,4 +1,4 @@
-// 0.9.5 backend új tesztek: host kapu (API + WebSocket), Ollama probe
+// 0.9.6 backend új tesztek: host kapu (API + WebSocket), Ollama probe
 // őszintesége, Google auto-refresh + OAuth route-ok, frontend kiszolgálás.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -40,7 +40,7 @@ async function api(p, body, method) {
 test("Express: healthz/me nyilvános, API auth nélkül 401, setup+login", async () => {
   const [rh, health] = await api("/healthz");
   assert.equal(rh.status, 200);
-  assert.equal(health.version, "0.9.5");
+  assert.equal(health.version, "0.9.6");
   const [r401] = await api("/api/settings");
   assert.equal(r401.status, 401); // fail-closed
   const [rs] = await api("/api/setup", { password: "teszt-jelszo-123" });

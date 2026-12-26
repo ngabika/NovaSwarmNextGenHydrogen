@@ -308,7 +308,7 @@ test("telegram parancsok: mind a hat, élő (változó) adatból", async () => {
     setLockdown: (on) => { locked = on; } };
   assert.match(await p4.handleTelegramCommand("/statusz", deps), /STÁTUSZ-ÉLŐ/);
   assert.match(await p4.handleTelegramCommand("/kanban", deps), /üres/);
-  deps.cfg.kanbanCards = [{ title: "Új kártya", status: "done" }];
+  deps.kanbanCards = [{ title: "Új kártya", status: "done" }]; // DB kanban injektálva
   assert.match(await p4.handleTelegramCommand("/kanban", deps), /Új kártya/);
   assert.match(await p4.handleTelegramCommand("/memoria", deps), /#7 emlék alma/);
   const modell = await p4.handleTelegramCommand("/modell", deps);

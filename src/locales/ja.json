@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "チャット / グループID",
   "wizard.telegramOptional": "Telegram（スキップ可能）",
   "wizard.telegramToken": "ボットトークン（vaultのみ）",
-  "wizard.title": "セットアップウィザード"
+  "wizard.title": "セットアップウィザード",
+  "settings.backupOtaCron": "バックアップ・OTA・Cron",
+  "settings.backupNow": "今すぐバックアップ",
+  "settings.lastBackup": "前回バックアップ",
+  "settings.otaCheck": "更新を確認",
+  "settings.cronName": "Cronタスク名",
+  "settings.cronAction": "アクション（例 /status）",
+  "settings.cronAdd": "Cronタスク追加（毎日08:00）",
+  "settings.mcpApproved": "手動MCPを明示的に承認（ハッシュなしはその場合のみ実行）",
+  "settings.mcpTools": "MCPツール"
 }

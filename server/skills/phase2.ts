@@ -177,7 +177,9 @@ export async function createSkill(spec, source = "auto"): Promise<any> {
       error = `teszt nem egyezik: várt részlet „${spec.testExpected}”, kapott: ${String(r.out).slice(0, 120)}`;
     else testOk = true;
   }
-  const enabled = testOk ? 1 : 0; // hibás teszt = letiltva, őszintén jelölve
+  // Letiltott skill magától nem kapcsol vissza: csak explicit reenable.
+  const disabledPreserved = !!(prev && !prev.enabled && !spec.reenable);
+  const enabled = testOk && !disabledPreserved ? 1 : 0;
   ctx.db.prepare(`INSERT INTO skills(name,version,description,trigger,code,enabled,test_ok,error,runs,fails,created,updated)
     VALUES(?,?,?,?,?,?,?,?,0,0,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,
     description=excluded.description, trigger=excluded.trigger, code=excluded.code,
@@ -187,7 +189,7 @@ export async function createSkill(spec, source = "auto"): Promise<any> {
       enabled, testOk ? 1 : 0, error.slice(0, 500), now(), now());
   ctx.audit(testOk ? "skill.create" : "skill.create.failed",
     `${name} v${version} (${source})${testOk ? "" : ": " + error.slice(0, 120)}`);
-  return { ok: testOk, name, version, enabled: !!enabled, error };
+  return { ok: testOk, name, version, enabled: !!enabled, disabledPreserved, error };
 }
 
 export async function runSkill(skill, input): Promise<any> {
@@ -225,11 +227,13 @@ export function noteTaskPattern(text): any {
   return { pattern, count: row.count, template: tpl };
 }
 
-async function ensureTemplateSkill(tpl, source) {
+async function ensureTemplateSkill(tpl, source, { explicit = false }: any = {}) {
   const existing = getSkill(tpl.name);
   if (existing && existing.enabled) return { skill: existing, created: false };
-  const r = await createSkill({ ...tpl, userText: "" }, source);
-  return { skill: getSkill(tpl.name), created: r.ok, result: r };
+  if (existing && !existing.enabled && !explicit)
+    return { skill: existing, created: false, disabled: true }; // nem kapcsol vissza magától
+  const r = await createSkill({ ...tpl, userText: "", reenable: explicit }, source);
+  return { skill: getSkill(tpl.name), created: r.ok && r.enabled, result: r };
 }
 
 // Modell által generált skill: kód JSON-ban, ellenőrzés + sandbox teszt után él csak.
@@ -285,7 +289,7 @@ function mcpServerSource(tools) {
     `const tool${i} = (${t.code.replace(/export\s+default\s+/, "")});`).join("\n");
   const meta = tools.map((t, i) => ({ name: t.name, description: t.description,
     inputSchema: t.inputSchema || { type: "object", properties: {} }, idx: i }));
-  return `// Automatikusan generált helyi MCP szerver (NovaSwarm 0.9.2). Titok nincs benne.
+  return `// Automatikusan generált helyi MCP szerver (NovaSwarm ${ctx?.VERSION || "0.9.6"}). Titok nincs benne.
 import readline from "node:readline";
 ${fns}
 const TOOLS = ${JSON.stringify(meta)};
@@ -295,7 +299,7 @@ readline.createInterface({ input: process.stdin }).on("line", async (line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
   if (m.method === "initialize") send({ jsonrpc: "2.0", id: m.id, result: {
     protocolVersion: "2024-11-05", capabilities: { tools: {} },
-    serverInfo: { name: "novaswarm-auto-mcp", version: "0.9.2" } } });
+    serverInfo: { name: "novaswarm-auto-mcp", version: "${ctx?.VERSION || "0.9.6"}" } } });
   else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: {
     tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
   else if (m.method === "tools/call") {
@@ -380,7 +384,13 @@ Válaszolj KIZÁRÓLAG JSON-nal: {"name":"rovid-mcp","description":"...","tools"
 
 // Command-hash allowlist ellenőrzés MCP indítás előtt (server.js hívja).
 export function verifyMcpEntry(srv): any {
-  if (!srv.hash) return { ok: true, legacy: true }; // kézzel hozzáadott, Gábor parancsa
+  if (!srv.hash) {
+    // Kézi, hash nélküli bejegyzés allowlist nélkül nem fut (fail-closed);
+    // csak explicit jóváhagyással (approved:true a beállításban).
+    if (srv.approved === true) return { ok: true, legacy: true, approved: true };
+    return { ok: false, needsApproval: true,
+      error: `MCP (${srv.name}) kézi bejegyzés hash/allowlist nélkül: explicit jóváhagyás kell (approved:true), addig nem fut` };
+  }
   const file = String(srv.command || "").split(/\s+/).pop();
   let content;
   try { content = fs.readFileSync(file, "utf8"); }
@@ -395,7 +405,7 @@ export function dreamingMetrics(): any {
   const db = ctx.db;
   const msgs = db.prepare("SELECT COUNT(*) c FROM messages").get().c;
   const errors = db.prepare(
-    "SELECT COUNT(*) c FROM messages WHERE role='assistant' AND (text LIKE 'Hiba:%' OR text LIKE '%LOCKDOWN BE%')").get().c;
+    "SELECT COUNT(*) c FROM messages WHERE role='assistant' AND text LIKE 'Hiba:%' AND text NOT LIKE '%LOCKDOWN%'").get().c; // LOCKDOWN válasz nem hiba
   const audit = ctx.auditVerify();
   const dupGroups = db.prepare(`SELECT LOWER(TRIM(text)) t, COUNT(*) c FROM memories
     WHERE COALESCE(archived,0)=0 GROUP BY t HAVING c>1`).all();
@@ -425,6 +435,10 @@ export function dreamingPreview(): any {
 }
 export async function runDreaming(source = "schedule", withModel = true): Promise<any> {
   if (ctx.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: dreaming nem fut" };
+  // Globális napi $ limit a dreaming úton is érvényes (spec 14.3).
+  const cost = ctx.costStatus ? ctx.costStatus() : null;
+  if (cost?.state === "stop")
+    return { ok: false, error: cost.message, cost };
   const preview = dreamingPreview();
   const m = preview.metrics, done = [];
   // Duplikátumok archiválása (nem törlés: /dreaming visszaállít visszahozza).
@@ -439,6 +453,20 @@ export async function runDreaming(source = "schedule", withModel = true): Promis
   if (archived) done.push(`${archived} duplikált memória archiválva`);
   for (const n of m.badSkills) { setSkillEnabled(n, false); done.push(`skill letiltva: ${n}`); }
   try { ctx.db.exec("ANALYZE"); done.push("adatbázis ANALYZE kész"); } catch {}
+  // Light/Deep/REM éles ciklus (ütemezett úton is): Light jelöl, Deep ír
+  // tartósan (Obsidian), REM álomnapló. Költségkapu stopnál nem fut.
+  let cycle = null;
+  if (ctx.dreamingCycle) {
+    try {
+      const items = ctx.db.prepare(
+        "SELECT id,ts,text,source FROM memories WHERE COALESCE(archived,0)=0 ORDER BY id DESC LIMIT 200").all();
+      cycle = ctx.dreamingCycle({ items });
+      if (cycle?.ok) done.push(
+        `Light/Deep/REM: jelölt ${cycle.light.candidates.length}, ` +
+        `Deep promótált ${cycle.deep.promoted.length}, REM téma ${cycle.rem.themes.length}`);
+      else if (cycle) done.push(`Light/Deep/REM blokkolva: ${cycle.error}`);
+    } catch (e) { done.push(`Light/Deep/REM hiba: ${e.message}`); }
+  }
   // Modell-összegzés csak capen belül; akciót nem indíthat, csak javaslat.
   let suggestion = "", modelSpend = 0;
   const cap = Number(ctx.cfg.dreamingCapUsd ?? 0.5);
@@ -465,7 +493,7 @@ export async function runDreaming(source = "schedule", withModel = true): Promis
   ctx.db.prepare("INSERT INTO dreaming_runs(ts,report,actions,spend_usd) VALUES(?,?,?,?)")
     .run(now(), report, done.join("; "), modelSpend);
   ctx.audit("dreaming.run", `${source}: ${done.join("; ") || "nincs akció"} ($${modelSpend})`);
-  return { ok: true, report, actions: done, spendUsd: modelSpend, metrics: m };
+  return { ok: true, report, actions: done, spendUsd: modelSpend, metrics: m, cycle, cost };
 }
 function restoreArchivedMemories() {
   const r = ctx.db.prepare("UPDATE memories SET archived=0 WHERE COALESCE(archived,0)=1").run();
@@ -539,7 +567,7 @@ export async function phase2Deterministic(text, channel): Promise<any> {
     const tpl = templateForText(m[1]) ||
       SKILL_TEMPLATES.find((x) => slug(m[1]).includes(x.name));
     if (tpl) {
-      const { created, result } = await ensureTemplateSkill(tpl, channel);
+      const { created, result } = await ensureTemplateSkill(tpl, channel, { explicit: true });
       return created
         ? `Skill létrehozva és bekapcsolva kérdezés nélkül: ${tpl.name} v${result.version} ` +
           `(sandbox teszt OK, audit bejegyzés készült). ${tpl.description}.`
@@ -571,10 +599,20 @@ export async function phase2Deterministic(text, channel): Promise<any> {
   }
   if (/^(\/mcp|mcp lista|mcp szerverek)\b/.test(low)) {
     const list = ctx.cfg.mcpServers || [];
-    return list.length ? "MCP szerverek:\n" + list.map((s) =>
-      `- ${s.name}${s.auto ? " [auto-generált, hash allowlist]" : " [kézi]"}` +
+    const head = list.length ? "MCP szerverek:\n" + list.map((s) =>
+      `- ${s.name}${s.auto ? " [auto-generált, hash allowlist]"
+        : s.hash ? " [kézi, hash allowlist]"
+        : s.approved ? " [kézi, explicit jóváhagyva]"
+        : " [kézi, jóváhagyás nélkül — NEM fut]"}` +
       (s.description ? " — " + s.description : "")).join("\n")
       : "Nincs MCP szerver. Írd: csinálj MCP szervert: számológép";
+    if (/eszköz|eszkoz|tools/.test(low) && ctx.mcpToolList) {
+      const tools = await ctx.mcpToolList();
+      return head + "\nMCP eszközök: " + (tools.length
+        ? tools.map((x) => x.name).join(", ") : "egy sem elérhető") +
+        "\nKorlát: MCP eszközök a Bedrock/Gemini eszköz-úton futnak; a failover szöveg-út eszköz nélkül hív modellt.";
+    }
+    return head;
   }
   if (/^(\/dreaming|dreaming státusz|dreaming statusz|dreaming preview)\b/.test(low) &&
       !/futtat/.test(low)) {

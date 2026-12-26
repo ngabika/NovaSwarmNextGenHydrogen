@@ -22,7 +22,9 @@ export const PHASE4C_HELP = `/statusz — státusz + költséglimit + hardver (�
 /memoria [keresés] — memóriák listája / szemantikai keresés
 /modell — aktuális modell-beállítások
 /keres <kérdés> — szemantikai keresés a memóriában (TF-IDF)
-/veszleallito — vészleállító (LOCKDOWN BE)`;
+/veszleallito — vészleállító (LOCKDOWN BE)
+/backup — biztonsági mentés állapota (/backup most = azonnali mentés)
+/ota — frissítés-ellenőrzés a konfigurált GitHub forrásból`;
 
 export function initPhase4c(c): any {
   ctx = c;
@@ -35,9 +37,11 @@ export function initPhase4c(c): any {
   if (cfg.backupSchedule === undefined) cfg.backupSchedule = "daily";
   if (cfg.backupHour === undefined) cfg.backupHour = 2;
   if (cfg.lastBackupAt === undefined) cfg.lastBackupAt = null;
-  if (!Array.isArray(cfg.kanbanCards)) cfg.kanbanCards = [];
   if (!Array.isArray(cfg.cronJobs)) cfg.cronJobs = [];
   if (cfg.otaCache === undefined) cfg.otaCache = null;
+  // OTA konfigurált GitHub forrás (felülírható otaUrl beállítással).
+  if (!cfg.otaUrl) cfg.otaUrl =
+    "https://api.github.com/repos/ngabika/NovaSwarmNextGenHydrogen/releases/latest";
   return ctx;
 }
 
@@ -332,9 +336,15 @@ export function scanSecrets(text): any {
   const s = String(text || "");
   return SECRET_PATTERNS.filter((p) => p.re.test(s)).map((p) => p.name);
 }
-function defaultGit(repoDir, args) {
-  return execFileSync("git", args, { cwd: repoDir, encoding: "utf8",
-    env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+export function defaultGit(repoDir, args) {
+  // Git identity mindig adott: Pi-n nincs globális user.name/email beállítva.
+  return execFileSync("git",
+    ["-c", "user.name=NovaSwarm", "-c", "user.email=novaswarm@localhost", ...args],
+    { cwd: repoDir, encoding: "utf8",
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "NovaSwarm", GIT_AUTHOR_EMAIL: "novaswarm@localhost",
+        GIT_COMMITTER_NAME: "NovaSwarm",
+        GIT_COMMITTER_EMAIL: "novaswarm@localhost" } }).trim();
 }
 // Önmódosítás: (1) tiltott zóna + kulcs-scan a tervezett tartalmon,
 // (2) git snapshot commit MÓDOSÍTÁS ELŐTT (staged kulcs-scan után),
@@ -542,6 +552,66 @@ export function restoreBackup({ backupDir, targetDir }: any = {}): any {
   return { ok: true, restored, note: "nem-roncsoló: meglévő extra fájl nem törlődött" };
 }
 
+// Ütemezett backup végrehajtó + lista (API/UI/Telegram ezt hívja).
+export function backupFiles(): any {
+  const files = [ctx?.configPath, ctx?.DATA && path.join(ctx.DATA, "novaswarm.db"),
+    ctx?.DATA && path.join(ctx.DATA, "audit.jsonl")].filter(Boolean)
+    .filter((f) => fs.existsSync(f));
+  return files;
+}
+export function listBackups(backupRoot = ctx?.DATA && path.join(ctx.DATA, "backups")): any {
+  if (!backupRoot) return [];
+  try {
+    return fs.readdirSync(backupRoot).filter((n) => n.startsWith("backup-"))
+      .sort().reverse().map((name) => {
+        let manifest = null;
+        try { manifest = JSON.parse(fs.readFileSync(
+          path.join(backupRoot, name, "manifest.json"), "utf8")); } catch {}
+        return { name, createdAt: manifest?.createdAt || null,
+          files: manifest?.files?.map((f) => f.name) || [] };
+      });
+  } catch { return []; }
+}
+export function runBackupNow({ now = new Date() }: any = {}): any {
+  const cfg = ctx?.cfg || {};
+  const files = backupFiles();
+  if (!files.length) return { ok: false, error: "nincs mentendő fájl (config/db/audit)" };
+  const r = createBackup({ files, backupRoot: path.join(ctx.DATA, "backups"), now });
+  if (r.ok) {
+    cfg.lastBackupAt = now.toISOString();
+    ctx.saveCfg?.();
+  }
+  return { ...r, lastBackupAt: cfg.lastBackupAt || null };
+}
+let backupTimer = null;
+export function startBackupScheduler(checkMs = 60000): any {
+  if (backupTimer) return backupTimer;
+  const tick = () => {
+    try {
+      const cfg = ctx?.cfg || {};
+      if (cfg.lockdown) return;
+      const due = backupDue({ schedule: cfg.backupSchedule || "daily",
+        hour: cfg.backupHour ?? 2, lastBackupAt: cfg.lastBackupAt });
+      // Csak az ütemezett órában fut, nem azonnal induláskor minden alkalommal.
+      const hourBudapest = Number(new Intl.DateTimeFormat("en-GB",
+        { timeZone: "Europe/Budapest", hour: "2-digit", hour12: false })
+        .format(new Date()));
+      if (due.due && hourBudapest === (cfg.backupHour ?? 2)) runBackupNow();
+    } catch (e) { console.error("backup", e.message); }
+  };
+  backupTimer = setInterval(tick, checkMs);
+  backupTimer.unref?.();
+  return backupTimer;
+}
+export function backupStatus(): any {
+  const cfg = ctx?.cfg || {};
+  return { schedule: cfg.backupSchedule || "daily", hour: cfg.backupHour ?? 2,
+    lastBackupAt: cfg.lastBackupAt || null,
+    due: backupDue({ schedule: cfg.backupSchedule || "daily",
+      hour: cfg.backupHour ?? 2, lastBackupAt: cfg.lastBackupAt }),
+    backups: listBackups() };
+}
+
 // ================= 18 OTA: valós verzió-összehasonlítás + ETag cache =================
 export function parseVersion(v): any {
   const m = String(v || "").trim().replace(/^v/i, "")
@@ -580,8 +650,9 @@ export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
   if (!r.ok) return { ok: false, currentVersion, updateAvailable: null,
     error: `OTA forrás hiba: HTTP ${r.status}` };
   const data = await r.json().catch(() => ({}));
-  const latest = String(data.tag_name || data.version || data.latest || "")
-    .replace(/^v/i, "");
+  const first = Array.isArray(data) ? data[0] : data;
+  const latest = String(first?.tag_name || first?.name || first?.version ||
+    first?.latest || "").replace(/^v/i, "").replace(/^release\/v/i, "");
   if (!parseVersion(latest))
     return { ok: false, currentVersion, updateAvailable: null,
       error: "OTA válaszban nincs érvényes verziószám" };
@@ -592,8 +663,19 @@ export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
     cache: { etag, latestVersion: latest, checkedAt: new Date().toISOString() },
     note: "frissítés csak forráskódot érinthet, memóriát/skilleket nem törölhet" };
 }
+export async function otaCheckConfigured({ fetchImpl }: any = {}): Promise<any> {
+  const cfg = ctx?.cfg || {};
+  const r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.6",
+    url: cfg.otaUrl, cache: cfg.otaCache, fetchImpl });
+  if (r.ok && r.cache) { // ETag cache perzisztálás
+    cfg.otaCache = r.cache;
+    ctx.saveCfg?.();
+  }
+  return { ...r, source: cfg.otaUrl || null };
+}
 export function selfDocumentation(): any {
-  return { version: ctx?.VERSION || "0.9.2", module: "phase4c (0.9.3-C)",
+  return { version: ctx?.VERSION || "0.9.6",
+    module: `NovaSwarm ${ctx?.VERSION || "0.9.6"} (phase4c)`,
     sections: [
       { id: "memory", title: "Vektor-memória és Obsidian",
         body: `${VECTOR_METHOD}; Obsidian Markdown tagekkel és [[hivatkozásokkal]].` },
@@ -798,7 +880,7 @@ export function hardwareText(snap = hardwareSnapshot()): any {
 // ================= 16.3 Telegram parancskészlet élő adatból =================
 export function parseTelegramCommand(text): any {
   const m = String(text || "").trim()
-    .match(/^\/(statusz|státusz|kanban|memoria|memória|modell|keres|veszleallito|vészleállító)\b\s*(.*)$/is);
+    .match(/^\/(statusz|státusz|kanban|memoria|memória|modell|keres|veszleallito|vészleállító|backup|ota)\b\s*(.*)$/is);
   if (!m) return null;
   const cmd = m[1].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   return { cmd, args: (m[2] || "").trim() };
@@ -816,7 +898,30 @@ export async function handleTelegramCommand(text, deps: any = {}): Promise<any> 
     return [base, `Napi költséglimit: ${cost.message}`,
       hardwareText(deps.hardware || hardwareSnapshot())].join("\n");
   }
-  if (cmd === "kanban") return kanbanText(deps.kanbanCards ?? cfg.kanbanCards ?? []);
+  if (cmd === "kanban") {
+    // Egyetlen igazság-forrás: DB kanban_cards (phase4a), ctx.kanbanCards().
+    const cards = deps.kanbanCards ?? ctx?.kanbanCards?.() ?? [];
+    return kanbanText(cards.map((c) => ({ ...c, assignee: c.assignee ?? c.agent })));
+  }
+  if (cmd === "backup") {
+    if (/most|now/.test(args)) {
+      const r = runBackupNow();
+      return r.ok ? `Biztonsági mentés kész: ${path.basename(r.dir)} (${r.manifest.files.length} fájl, lokális). Utolsó mentés: ${r.lastBackupAt}`
+        : `Mentés hiba: ${r.error}`;
+    }
+    const s = backupStatus();
+    return `Backup: ${s.schedule} ${s.hour} óra, utolsó=${s.lastBackupAt || "még nem volt"}, ` +
+      `esedékes=${s.due.due ? "igen" : "nem"}, mentések: ${s.backups.length}` +
+      (s.backups[0] ? ` (legutóbbi: ${s.backups[0].name})` : "");
+  }
+  if (cmd === "ota") {
+    const r = await otaCheckConfigured({});
+    return r.ok
+      ? `OTA: jelenlegi ${r.currentVersion}, legújabb ${r.latestVersion} — ` +
+        (r.updateAvailable ? "frissítés elérhető" : "nincs újabb verzió") +
+        ` (forrás: ${r.source}${r.fromCache ? ", ETag cache" : ""})`
+      : `OTA ellenőrzés sikertelen: ${r.error} (forrás: ${r.source || "nincs"})`;
+  }
   if (cmd === "memoria") {
     if (args) {
       const r = deps.semanticSearch?.(args) ?? semanticMemorySearch(args);
@@ -881,7 +986,7 @@ export function phase4cStatusLines(): any {
     `Backup: ${cfg.backupSchedule || "daily"} ${cfg.backupHour ?? 2} óra, ` +
       `utolsó=${cfg.lastBackupAt || "még nem volt"}, esedékes=${backup.due ? "igen" : "nem"}` +
       (backup.next ? `, következő=${backup.next.toISOString()}` : ""),
-    `Kanban: ${kanbanSummary(cfg.kanbanCards || []).total} kártya | ` +
+    `Kanban: ${kanbanSummary(ctx?.kanbanCards?.() || []).total} kártya | ` +
       `Cron feladatok: ${(cfg.cronJobs || []).length}`,
   ];
 }
@@ -892,7 +997,9 @@ export function phase4cSettingsView(): any {
     ollamaUrl: cfg.ollamaUrl || "", ollamaModel: cfg.ollamaModel || "",
     backupSchedule: cfg.backupSchedule || "daily",
     backupHour: cfg.backupHour ?? 2, lastBackupAt: cfg.lastBackupAt || null,
-    kanban: kanbanSummary(cfg.kanbanCards || []),
+    kanban: kanbanSummary(ctx?.kanbanCards?.() || []),
+    otaUrl: cfg.otaUrl || "", otaCache: cfg.otaCache || null,
+    backup: backupStatus(),
     cronJobs: (cfg.cronJobs || []).map((j) => cronJobView(j)),
     cost: dailyCostStatus() };
 }
@@ -924,8 +1031,18 @@ export function applyPhase4cSettings(data: any = {}): any {
     cfg.backupHour = data.backupHour; changed.push("backupHour=" + data.backupHour);
   }
   if (Array.isArray(data.kanbanCards)) {
-    cfg.kanbanCards = data.kanbanCards.map(normalizeKanbanCard);
-    changed.push("kanbanCards=" + cfg.kanbanCards.length);
+    // Egyetlen igazság-forrás a DB: cfg.kanbanCards nem tárolunk külön.
+    if (ctx?.replaceKanbanCards) {
+      ctx.replaceKanbanCards(data.kanbanCards.map(normalizeKanbanCard));
+      changed.push("kanbanCards=" + data.kanbanCards.length);
+    } else return { error: "kanban DB nincs bekötve", changed };
+  }
+  if (typeof data.otaUrl === "string" && data.otaUrl.trim() !== (cfg.otaUrl || "")) {
+    if (!/^https:\/\//i.test(data.otaUrl.trim()))
+      return { error: "otaUrl https URL kell legyen", changed };
+    cfg.otaUrl = data.otaUrl.trim().slice(0, 500);
+    cfg.otaCache = null;
+    changed.push("otaUrl");
   }
   if (Array.isArray(data.cronJobs)) {
     for (const j of data.cronJobs) {

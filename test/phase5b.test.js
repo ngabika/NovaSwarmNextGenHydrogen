@@ -29,7 +29,7 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.5");
+  assert.equal(srv.VERSION, "0.9.6");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),
@@ -340,7 +340,7 @@ test("cron: esedékes fut mock runnerrel, audit + következő futás", async () 
 });
 test("cron: runner nélkül nem fut és nem jelölődik lefutottnak", async () => {
   const job = cronJob();
-  const r = await p5.runDueCronJobs({ jobs: [job], now: NOW });
+  const r = await p5.runDueCronJobs({ jobs: [job], now: NOW, runner: null });
   assert.equal(r.ran, 0);
   assert.equal(r.results[0].status, "skipped_no_runner");
   assert.equal(job.lastRunAt, undefined);

@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "Chat / csoport azonosító",
   "wizard.telegramOptional": "Telegram (kihagyás lehetséges)",
   "wizard.telegramToken": "Bot token (csak vaultba kerül)",
-  "wizard.title": "Setup Wizard"
+  "wizard.title": "Setup Wizard",
+  "settings.backupOtaCron": "Biztonsági mentés, OTA, Cron",
+  "settings.backupNow": "Mentés most",
+  "settings.lastBackup": "Utolsó mentés",
+  "settings.otaCheck": "Frissítés ellenőrzése",
+  "settings.cronName": "Cron feladat neve",
+  "settings.cronAction": "Akció (pl. /status)",
+  "settings.cronAdd": "Cron feladat hozzáadása (naponta 8:00)",
+  "settings.mcpApproved": "Kézi MCP explicit jóváhagyása (hash nélkül csak így fut)",
+  "settings.mcpTools": "MCP eszközök"
 }

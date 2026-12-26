@@ -616,7 +616,7 @@ async function executeCronJob(job, { runner, now, auditFn }) {
 export async function runDueCronJobs({ jobs, cfg, now = new Date(),
   runner, auditFn }: any = {}): Promise<any> {
   const list = jobs || cfgOf(cfg).cronJobs || [];
-  const run = runner || ctx?.cronRunner;
+  const run = runner === undefined ? ctx?.cronRunner : runner;
   const results = [];
   for (const job of list) {
     const v = validateCronJob(job);
@@ -638,7 +638,7 @@ export async function runCronJobNow(job, { now = new Date(), runner,
   auditFn }: any = {}): Promise<any> {
   const v = validateCronJob(job || {});
   if (!v.ok) return { ok: false, status: "invalid", errors: v.errors };
-  const run = runner || ctx?.cronRunner;
+  const run = runner === undefined ? ctx?.cronRunner : runner;
   if (typeof run !== "function")
     return { ok: false, status: "skipped_no_runner",
       error: "nincs cron runner bekötve, a feladat nem futott le" };

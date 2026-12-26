@@ -1,6 +1,15 @@
-# NovaSwarm 0.9.5 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.6 — TypeScript + Express + React/Vite/Tailwind
 
-A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű UI i18n-nel (246 kulcs × 11 nyelv).
+A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű UI i18n-nel (255 kulcs × 11 nyelv).
+0.9.6 hibajavító kör: audit fájlzár + szegmens-jelölés törött történelmi
+láncra, napi $1 költséglimit chat/dreaming úton, Light/Deep/REM ütemezett
+dreaming Obsidian írással, destruktív kapu run_command úton (rm -rf /,
+shutdown stb.), router ECONNREFUSED retry, LAN zero-MAC szűrés, backup/
+restore + OTA (GitHub, ETag) + cron API/UI/ütemező, letiltott skill nem
+kapcsol vissza, kézi MCP hash nélkül fail-closed, koordinátor gyökér
+ágens + név szerinti delegálás feldolgozással, kanban egyetlen (DB)
+forrás, UI chat pool-rotáció + failover Ollama fallbackkal, terminál
+REST kimenet-olvasó.
 Config/vault formátum kompatibilis a 0.9.4-gyel (`config.json` + `data/`
 vault, titkok csak AES-256-GCM vaultban), root (`rootAccess`) alap KI.
 
@@ -22,8 +31,8 @@ server/
   selfmod/        önmódosítás/tiltott zónák/rollback (barrel)
   routes/         frontend kiszolgálás + legacy UI fallback
 src/              React frontend (App, Settings/Overview/Wizard/Terminal/Docs panelek)
-src/locales/      11 nyelv × 246 kulcs (hu en de es fr it pt ru zh ja ar, RTL arab)
-test/             119 átemelt + 9 új teszt (node --test, dist/ ellen) + i18n paritás
+src/locales/      11 nyelv × 255 kulcs (hu en de es fr it pt ru zh ja ar, RTL arab)
+test/             128 átemelt + 14 új 0.9.6 regressziós teszt (node --test, dist/ ellen) + i18n paritás
 ```
 
 A phase-modulok dinamikus alakjai `any` annotációt kaptak ott, ahol a
@@ -34,7 +43,7 @@ teljesen típusozottak. `tsc --noEmit` és `npm run build` zöld kell legyen.
 
 - `npm run build` — `tsc` (kimenet `dist/server/*.js`) + frontend `tsc --noEmit` + Vite build (`dist/index.html` + `dist/assets/`, gzip ~93 kB fő bundle + ~75 kB lazy xterm chunk)
 - `npm start` — `node dist/server/index.js` (PORT env, alap 3000)
-- `npm test` — build + `node --test` (128 teszt)
+- `npm test` — build + `node --test` (142 teszt)
 - `npm run lint` — `tsc --noEmit`
 - `npm run lint:eslint` — ESLint (hatókör/szintaxis hibaminták)
 - `npm run format:check` — Prettier az új fájlokon (a 0.9.4-ből átemelt

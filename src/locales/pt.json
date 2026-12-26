@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "ID de conversa / grupo",
   "wizard.telegramOptional": "Telegram (ignorar é possível)",
   "wizard.telegramToken": "Token do bot (apenas vault)",
-  "wizard.title": "Assistente de configuração"
+  "wizard.title": "Assistente de configuração",
+  "settings.backupOtaCron": "Backup, OTA, Cron",
+  "settings.backupNow": "Backup agora",
+  "settings.lastBackup": "Último backup",
+  "settings.otaCheck": "Verificar atualização",
+  "settings.cronName": "Nome da tarefa cron",
+  "settings.cronAction": "Ação (ex. /status)",
+  "settings.cronAdd": "Adicionar tarefa cron (diário 08:00)",
+  "settings.mcpApproved": "Aprovar MCP manual explicitamente (sem hash só assim)",
+  "settings.mcpTools": "Ferramentas MCP"
 }

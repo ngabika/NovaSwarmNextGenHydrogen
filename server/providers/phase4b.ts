@@ -12,7 +12,7 @@ import { ollamaStatus, probeOllama, recordOllamaProbe,
   recommendOllamaModel } from "./ollama.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.3-B";
+export const PHASE4B_VERSION = "0.9.6";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
 export const PHASE4B_HELP = `/modell — szolgáltatók, kulcs-pool darabszám, kvóta (kulcsérték nélkül)
@@ -304,6 +304,10 @@ export function allocateTask({ complexity = "simple", providerOrder }: any = {})
     let pick;
     if (manual.length && pool.some((m) => m.id === manual[0]))
       pick = pool.find((m) => m.id === manual[0]); // manuális felülírás
+    else if (configured)
+      // Konfigurált modell tisztelete: allokáció nem cseréli olcsóbbra/erősebbre.
+      pick = pool.find((m) => m.id === configured) ||
+        { id: configured, ...categorizeModel(p, configured) };
     else if (complexity === "complex")
       pick = [...pool].sort((a, b) =>
         (TIER_RANK[b.tier] ?? 2) - (TIER_RANK[a.tier] ?? 2))[0];
@@ -312,7 +316,8 @@ export function allocateTask({ complexity = "simple", providerOrder }: any = {})
         (TIER_RANK[a.tier] ?? 2) - (TIER_RANK[b.tier] ?? 2))[0];
     const cand = { provider: p, model: pick.id, tier: pick.tier,
       reason: manual.length && pick.id === manual[0]
-        ? "manuális prioritás" : complexity === "complex"
+        ? "manuális prioritás" : configured && pick.id === configured
+        ? "konfigurált modell" : complexity === "complex"
         ? "összetett feladat → legerősebb elérhető" : "egyszerű feladat → legolcsóbb elérhető" };
     if (!best) best = cand;
     // egyszerűnél az ingyenes/olcsó bárhol jobb; összetettnél az erős.
@@ -345,6 +350,10 @@ function noteQuota(provider, headers) {
   return q;
 }
 export function quotaStatus(provider): any {
+  if (provider === "ollama")
+    return { provider, source: "local", estimated: false,
+      label: "lokális modell — nincs API-kvóta, csak hardverkorlát",
+      remaining: null, limit: null, localCallsThisRun: localCalls[provider] || 0 };
   if (lastQuota[provider])
     return { provider, source: "header", estimated: false, ...lastQuota[provider] };
   return { provider, source: "estimated", estimated: true,
@@ -382,7 +391,8 @@ function chatRequest(provider, key, model, prompt, system): any {
     case "ollama": return [
       `${String(cfg().ollamaUrl).replace(/\/+$/, "")}/api/chat`,
       { method: "POST", headers: json,
-        body: JSON.stringify({ model, stream: false, messages: [
+        body: JSON.stringify({ model, stream: false, keep_alive: "5m",
+          options: { num_ctx: 512, num_thread: 2 }, messages: [
           ...(system ? [{ role: "system", content: system }] : []),
           { role: "user", content: prompt }] }) },
       (d) => d.message?.content || ""];
@@ -441,7 +451,9 @@ export async function callWithFailover({ prompt, system = "", complexity,
         const data = await r.json().catch(() => ({}));
         noteQuota(provider, r.headers);
         if (!r.ok) throw new Error(scrubSecrets(
-          `HTTP ${r.status}: ${data.error?.message || data.message || "ismeretlen hiba"}`));
+          `HTTP ${r.status}: ${data.error?.message ||
+            (typeof data.error === "string" ? data.error : "") ||
+            data.message || "ismeretlen hiba"}`));
         const text = String(parse(data) || "").trim();
         if (!text) throw new Error("üres válasz");
         if (provider === "ollama") recordOllamaProbe({ ok: true,
@@ -454,7 +466,8 @@ export async function callWithFailover({ prompt, system = "", complexity,
         audit("model.call", `${provider}/${model} kulcs#${pool.index ?? "-"}`);
         return { ok: true, text, provider, model, keyIndex: pool.index,
           attempts, quota: quotaStatus(provider),
-          detail: attempts.map((a) => `[${a.provider}]: ${a.ok ? "ok" : a.error}`).join(" | ") };
+          detail: attempts.map((a) =>
+            `[${a.provider}/${a.model || "?"} kulcs#${a.keyIndex ?? "-"}]: ${a.ok ? "ok" : a.error}`).join(" | ") };
       } catch (e) {
         const error = scrubSecrets(e.name === "TimeoutError" ? "időtúllépés" : e.message);
         attempts.push({ provider, ok: false, model, keyIndex: pool.index, error });
@@ -463,7 +476,8 @@ export async function callWithFailover({ prompt, system = "", complexity,
       }
     }
   }
-  const detail = attempts.map((a) => `[${a.provider}]: ${a.error}`).join(" | ") ||
+  const detail = attempts.map((a) =>
+    `[${a.provider}/${a.model || "?"} kulcs#${a.keyIndex ?? "-"}]: ${a.error}`).join(" | ") ||
     "nincs konfigurált szolgáltató";
   const err: any = new Error(`Minden csatorna hibázott — ${detail}`);
   err.attempts = attempts; err.detail = detail;
@@ -496,7 +510,18 @@ const sessions = new Map();
 let sessionSeq = 0;
 export function listTerminalSessions(): any {
   return [...sessions.values()].map((s) => ({ id: s.id, owner: s.owner,
-    mode: s.mode, startedAt: s.startedAt, cols: s.cols, rows: s.rows }));
+    mode: s.mode, startedAt: s.startedAt, cols: s.cols, rows: s.rows,
+    outputBytes: (s.outputOffset || 0) + (s.output || "").length }));
+}
+// REST kimenet-olvasó: since offsettől adja a pufferelt kimenetet.
+export function readTerminalOutput(id, { since = 0 }: any = {}): any {
+  const s = sessions.get(id);
+  if (!s) return { ok: false, error: "nincs ilyen terminál session" };
+  const base = s.outputOffset || 0;
+  const start = Math.max(0, Math.min(Number(since) || 0, base + s.output.length));
+  const output = start <= base ? s.output : s.output.slice(start - base);
+  return { ok: true, id: s.id, output, offset: start,
+    nextOffset: base + s.output.length, truncated: start < base };
 }
 export async function createTerminalSession({ owner = "user", cols = 80, rows = 24,
     shell, cwd }: any = {}): Promise<any> {
@@ -512,8 +537,16 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
   const pty = await probePty();
   const session: any = { id, owner, cols, rows, startedAt: new Date(nowMs()).toISOString(),
     mode: pty ? "node-pty" : "script-fallback", buffer: "", listeners: new Set(),
-    proc: null, ptyProc: null };
-  const emit = (data) => { for (const fn of session.listeners) fn(String(data)); };
+    proc: null, ptyProc: null, output: "", outputOffset: 0 };
+  const emit = (data) => {
+    session.output += String(data);
+    if (session.output.length > 65536) { // gyűrűpuffer, offset követéssel
+      const drop = session.output.length - 65536;
+      session.output = session.output.slice(drop);
+      session.outputOffset += drop;
+    }
+    for (const fn of session.listeners) fn(String(data));
+  };
   if (pty) {
     session.ptyProc = pty.spawn(sh, [], { name: "xterm-256color", cols, rows,
       cwd: cwd || process.env.HOME || "/", env: { ...process.env, TERM: "xterm-256color" } });
@@ -651,6 +684,16 @@ export const DESTRUCTIVE_OPS = [
     re: /\b(fdisk|parted|gdisk|mkfs(\.\w+)?|wipefs)\b|\bdd\b[^|]*\bof=\/dev\//i },
   { id: "firewall", label: "tűzfalszabály-módosítás",
     re: /\b(iptables|ip6tables|nft\s+(add|delete|flush)|ufw\s+(allow|deny|delete|enable|disable|reset)|firewall-cmd\b[^|]*--(add|remove))/i },
+  { id: "root-delete", label: "gyökér/rendszer rekurzív törlés (rm -rf /)",
+    re: /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|--recursive[^|]*--force|--force[^|]*--recursive)\s+(\/|\/\*|~|\$HOME)(\s|$|;|\|)/i },
+  { id: "shutdown", label: "leállítás/újraindítás (shutdown/reboot/poweroff)",
+    re: /\b(shutdown|reboot|poweroff|halt)\b|\bsystemctl\s+(poweroff|reboot|halt)\b|\binit\s+[06]\b/i },
+  { id: "disk-wipe", label: "lemez törlés/felülírás (shred/blkdiscard/wipe)",
+    re: /\b(shred|blkdiscard|sgdisk\s+--zap-all)\b|\bchmod\s+(-R\s+)?777\s+\/(\s|$)/i },
+  { id: "download-exec", label: "letöltés pipe shellbe (curl|sh)",
+    re: /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba)?sh\b/i },
+  { id: "user-delete", label: "felhasználó törlése (userdel/deluser)",
+    re: /\b(userdel|deluser|groupdel)\b/i },
   { id: "full-restore", label: "teljes rendszer-visszaállítás biztonsági mentésből",
     re: /\b(restore|visszaállítás|visszaallitas)\b[^|]*\b(full|teljes|system|rendszer|backup|mentés|mentes)\b|\b(full|teljes)\b[^|]*\b(restore|visszaállítás|visszaallitas)\b|\brsync\b[^|]*\s\/\s*$/i },
 ];
@@ -798,7 +841,7 @@ export async function phase4bDeterministic(text, channel = "web"): Promise<any> 
     return ["Szolgáltatók (kulcsérték nélkül):",
       ...PROVIDERS.map((p) => `- ${p}: ${p === "ollama" ? cfg().ollamaUrl :
         s.providers[p].poolSize + " kulcs a poolban"}, kvóta: ` +
-        (s.quota[p].estimated ? "becsült érték" :
+        (s.quota[p].label ? s.quota[p].label : s.quota[p].estimated ? "becsült érték" :
           `${s.quota[p].remaining}/${s.quota[p].limit ?? "?"} (valós fejlécből)`)),
       `Failover sorrend: ${s.providerOrder.join(" → ")}`,
       `Modell-frissítés: utolsó ${s.modelRefresh.lastAt || "soha"}, következő ${s.modelRefresh.nextAt || "most esedékes"} (heti)`].join("\n");

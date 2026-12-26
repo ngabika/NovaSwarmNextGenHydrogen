@@ -244,5 +244,14 @@
   "wizard.telegramChatId": "معرف المحادثة / المجموعة",
   "wizard.telegramOptional": "Telegram (يمكن التخطي)",
   "wizard.telegramToken": "رمز البوت (إلى vault فقط)",
-  "wizard.title": "معالج الإعداد"
+  "wizard.title": "معالج الإعداد",
+  "settings.backupOtaCron": "النسخ الاحتياطي وOTA وCron",
+  "settings.backupNow": "انسخ الآن",
+  "settings.lastBackup": "آخر نسخة",
+  "settings.otaCheck": "تحقق من التحديث",
+  "settings.cronName": "اسم مهمة cron",
+  "settings.cronAction": "الإجراء (مثل /status)",
+  "settings.cronAdd": "أضف مهمة cron (يوميًا 08:00)",
+  "settings.mcpApproved": "وافق صراحة على MCP اليدوي (يعمل بدون تجزئة عندها فقط)",
+  "settings.mcpTools": "أدوات MCP"
 }

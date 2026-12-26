@@ -279,8 +279,13 @@ export function phase4aHostToolAllowed(): any {
   const user = listAgents().filter((a) => !a.technical);
   return !user.length || user.some((a) => a.active && a.hostAllowed);
 }
-export const coordinatorAgent = () =>
-  listAgents().find((a) => !a.technical && a.active) || null;
+// Koordinátor = gyökér ágens (nincs felettese), közülük a legkorábbi;
+// ha nincs gyökér, a legkorábbi aktív felhasználói ágens.
+export const coordinatorAgent = () => {
+  const user = listAgents().filter((a) => !a.technical && a.active)
+    .sort((a, b) => a.id - b.id);
+  return user.find((a) => a.supervisorId == null) || user[0] || null;
+};
 
 // ---------- ágens-ágens delegálás (spec 10.2) ----------
 const msgRow = (r) => r && ({ id: r.id, ts: r.ts, fromId: r.from_agent_id,
@@ -459,7 +464,10 @@ export function runAuditorCheck({ limit = 100 }: any = {}): any {
   const chain = ctx?.auditVerify ? ctx.auditVerify() : null;
   if (chain && !chain.ok)
     findings.push({ type: "audit-chain-broken", severity: "error",
-      detail: `audit hash-lánc hibás a(z) ${chain.at}. bejegyzésnél` });
+      detail: `audit hash-lánc lezáratlan törés a(z) ${(chain.brokenAt || [chain.at]).join(",")}. sornál` });
+  else if (chain?.historicalBrokenAt?.length)
+    findings.push({ type: "audit-chain-sealed-break", severity: "warning",
+      detail: `audit lánc új szegmensben ép; lezárt történelmi törés: ${chain.historicalBrokenAt.join(",")}. sor (történelem változatlan)` });
   const auditEntries = ctx?.auditEntries ? ctx.auditEntries() : null;
   const evidenceFor = (ts) => {
     if (!auditEntries || !ts) return [];
@@ -512,7 +520,7 @@ export function runAuditorCheck({ limit = 100 }: any = {}): any {
   }
   const checked = { messages: messages.length, agentMessages: agentMsgs.length,
     memories: memories.length, agents: agents.length,
-    auditChain: chain ? (chain.ok ? `OK (${chain.count})` : "HIBÁS") : "nem ellenőrizve" };
+    auditChain: chain ? `${chain.label || (chain.ok ? "OK" : "HIBÁS")} (${chain.count})` : "nem ellenőrizve" };
   const result = { ok: findings.every((f) => f.severity === "info"),
     checkedAt: now(), checked, findings };
   db().prepare("INSERT INTO auditor_checks(ts,ok,checked,findings) VALUES(?,?,?,?)")
@@ -717,6 +725,27 @@ export async function phase4aDeterministic(text, channel?: any): Promise<any> {
   }
   if (/^\/(delegálások|delegalasok|delegations)\b/.test(low))
     return coordinatorSummary().text;
+  // Név szerinti megszólítás: "@Név: szöveg" vagy "Név: szöveg" ->
+  // delegálás + a címzett dolgozza fel (ctx.processDelegation).
+  const named = s.match(/^@?([^:\n]{1,80}):\s*(.+)$/is);
+  if (named && !/^delegálás$/i.test(named[1].trim())) {
+    const target = getAgent(named[1].trim());
+    if (target && !target.technical && target.active) {
+      const r = delegateMessage({ to: target.name, text: named[2].trim() });
+      if (!r.ok) return `Delegálás hiba: ${r.error}`;
+      if (ctx?.processDelegation) {
+        try {
+          const result = await ctx.processDelegation(target, named[2].trim());
+          completeDelegation(r.message.id,
+            { by: target.name, result, evidence: "processDelegation" });
+          return `[${target.name}] ${result}`;
+        } catch (e) {
+          return `[${target.name}] delegálva (#${r.message.id}), feldolgozás hiba: ${e.message}`;
+        }
+      }
+      return `Delegálva: #${r.message.id} -> ${target.name} (állapot: ${r.message.status}). Feldolgozó nincs bekötve, őszintén jelölve.`;
+    }
+  }
   const m = s.match(/^delegálás\s+@(.+?):\s*(.+)$/is);
   if (m) {
     const r = delegateMessage({ to: m[1].trim(), text: m[2].trim() });

@@ -31,6 +31,26 @@ export function initPhase3(c): any {
 }
 const cfg = () => ctx.cfg;
 const audit = (e, d) => ctx?.audit(e, d);
+// ECONNREFUSED/RESET/ETIMEDOUT: retry exponenciális backoff-fal (router
+// ébredés/újraindulás alatt nem azonnali végleges hiba).
+export async function fetchWithRetry(url, opts: any = {}, { retries = 3,
+  baseMs = 500, sleep, fetchImpl }: any = {}): Promise<any> {
+  const doFetch = fetchImpl || ctx?.fetchImpl || fetch;
+  const wait = sleep || ctx?.sleep ||
+    ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let lastErr;
+  for (let i = 0; i <= retries; i++) {
+    try { return await doFetch(url, opts); }
+    catch (e) {
+      lastErr = e;
+      const code = e.cause?.code || e.code || "";
+      if (!/ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(code) || i === retries)
+        throw e;
+      await wait(baseMs * 2 ** i);
+    }
+  }
+  throw lastErr;
+}
 
 // ---- LAN-only ellenőrzés (token/jelszó sosem megy publikus címre) ----
 export function isLanHost(host): any {
@@ -219,12 +239,14 @@ export async function sagemcomSession(host, username, password, actions, opts: a
       actions: acts, cnonce,
       "auth-key": authToken || sha512(`${credential}:${requestId}:${cnonce}:JSON:/cgi/json-req`) } };
     let r;
-    try { r = await (ctx?.fetchImpl || fetch)(base, { method: "POST",
+    try { r = await fetchWithRetry(base, { method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
         accept: "application/json", "x-requested-with": "XMLHttpRequest",
         referer: `http://${host}/2.1/gui/login/` },
       body: `req=${encodeURIComponent(JSON.stringify(payload))}`,
-      signal: AbortSignal.timeout(opts.timeoutMs || 10000) }); }
+      signal: AbortSignal.timeout(opts.timeoutMs || 10000) },
+      { retries: opts.retries ?? 3, baseMs: opts.retryBaseMs ?? 500,
+        sleep: opts.sleep, fetchImpl: opts.fetchImpl }); }
     catch (e) { throw new Error(`Sagemcom kapcsolat hiba: ${e.cause?.code || e.message}`); }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`Sagemcom HTTP ${r.status}`);
@@ -266,7 +288,7 @@ export async function routerReadStatus(): Promise<any> {
   let type = cfg().routerType || "auto";
   if (type === "auto") {
     try {
-      const r = await (ctx?.fetchImpl || fetch)(`http://${host}/`,
+      const r = await fetchWithRetry(`http://${host}/`,
         { signal: AbortSignal.timeout(5000), redirect: "manual" });
       const text = await r.text().catch(() => "");
       type = detectRouterType(text.slice(0, 4000),
@@ -313,13 +335,14 @@ export async function guardedRouterWrite(action, apply, readback, restore): Prom
 // ================= LAN Őrszem =================
 export function normalizeMac(mac): any {
   const m = String(mac || "").trim().toLowerCase().replace(/-/g, ":");
+  if (m === "00:00:00:00:00:00" || m === "ff:ff:ff:ff:ff:ff") return null;
   return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) ? m : null;
 }
 export function parseArp(text): any {
   const out = [];
   for (const line of String(text).split("\n")) {
     const m = line.match(/(\d+\.\d+\.\d+\.\d+)\s+.*?\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b/i);
-    if (m && m[2].toLowerCase() !== "ff:ff:ff:ff:ff:ff")
+    if (m && normalizeMac(m[2])) // zero/broadcast MAC kiszűrve
       out.push({ ip: m[1], mac: m[2].toLowerCase() });
   }
   return out;
@@ -337,9 +360,11 @@ export function lanNewDevices(devices, trusted = [], alerted = []): any {
 export function trustMacs(macs): any {
   const valid = [], invalid = [];
   for (const m of macs) { const n = normalizeMac(m); (n ? valid : invalid).push(n || m); }
+  const beforeT = JSON.stringify([cfg().lanTrusted || [], cfg().lanAlerted || []]);
   cfg().lanTrusted = [...new Set([...(cfg().lanTrusted || []), ...valid])];
   cfg().lanAlerted = (cfg().lanAlerted || []).filter((x) => !valid.includes(x));
-  ctx.saveCfg();
+  if (JSON.stringify([cfg().lanTrusted, cfg().lanAlerted]) !== beforeT)
+    ctx.saveCfg(); // csak változáskor
   audit("lan.trust", valid.join(","));
   return { valid, invalid };
 }
@@ -351,17 +376,22 @@ export function lanAlertText(fresh): any {
 // Egy ellenőrző kör: új MAC-enként egyszer riaszt (Telegram), tartósan emlékszik.
 export async function lanCheck(devices?: any): Promise<any> {
   if (cfg().lanWatchEnabled === false) return { fresh: [], disabled: true };
-  const list = devices || await readLanDevices();
-  cfg().lanDevices = list.map((d) => ({ ip: d.ip || "", mac: normalizeMac(d.mac) || d.mac,
-    name: d.name || "", lastSeen: new Date().toISOString() }));
+  const raw = devices || await readLanDevices();
+  const list = raw.filter((d) => normalizeMac(d.mac)); // zero-MAC nem eszköz
+  const seen = list.map((d) => ({ ip: d.ip || "", mac: normalizeMac(d.mac),
+    name: d.name || "" }));
+  const prevKey = JSON.stringify((cfg().lanDevices || [])
+    .map(({ ip, mac, name }) => ({ ip, mac, name })));
+  const changed = prevKey !== JSON.stringify(seen);
+  cfg().lanDevices = seen.map((d) => ({ ...d, lastSeen: new Date().toISOString() }));
   const fresh = lanNewDevices(list, cfg().lanTrusted, cfg().lanAlerted);
   if (fresh.length) {
     cfg().lanAlerted = [...new Set([...(cfg().lanAlerted || []), ...fresh.map((d) => d.mac)])];
     ctx.saveCfg();
     audit("lan.alert", fresh.map((d) => d.mac).join(","));
     if (ctx.telegramSend) await ctx.telegramSend(lanAlertText(fresh)).catch(() => {});
-  } else ctx.saveCfg();
-  return { fresh, total: list.length };
+  } else if (changed) ctx.saveCfg(); // saveCfg csak változáskor
+  return { fresh, total: list.length, changed };
 }
 async function readLanDevices() {
   for (const f of ["/proc/net/arp"]) {
