@@ -1,4 +1,4 @@
-// NovaSwarm 0.9.0 — chatbot + Telegram + MCP + tartós memória + biztonsági alapok.
+// NovaSwarm 0.9.1 — chatbot + Telegram + MCP + memória + skill/auto-MCP/dreaming (phase2.js).
 // Nulla függőség (Node 22+ node:sqlite). Külső tartalom = adat, nem utasítás.
 import http from "node:http";
 import fs from "node:fs";
@@ -7,9 +7,12 @@ import crypto from "node:crypto";
 import { exec, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { initPhase2, phase2Deterministic, phase2ChatHook,
+  phase2Tools, statusLines, verifyMcpEntry, listSkills, setSkillEnabled,
+  dreamingPreview, runDreaming, startDreamingScheduler, PHASE2_HELP } from "./phase2.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = "0.9.0";
+const VERSION = "0.9.1";
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.NOVASWARM_DATA_DIR || path.join(DIR, "data");
 const CONFIG = process.env.NOVASWARM_CONFIG || path.join(DIR, "config.json");
@@ -45,6 +48,8 @@ const SECRETS = ["bedrockKey", "geminiKey", "telegramToken"];
 let cfg = { rootAccess: false, lockdown: false, mcpServers: [],
   bedrockRegion: "us-east-1", bedrockModel: "us.anthropic.claude-haiku-4-5-20251001-v1:0",
   geminiModel: "gemini-2.5-flash", spendCapUsd: 50,
+  skillsEnabled: true, autoMcpEnabled: true, dreamingEnabled: true,
+  dreamingHour: 3, dreamingCapUsd: 0.5, mcpSecrets: {},
   bedrockKey: "", geminiKey: "", telegramToken: "", telegramChatId: "",
   authHash: "", apiTokenHash: "" };
 let migrated = false;
@@ -56,11 +61,16 @@ try {
     if (vault?.[k]) cfg[k] = vaultDecrypt(vault[k]);
     else if (raw[k]) { cfg[k] = String(raw[k]); migrated = true; }
   }
+  cfg.mcpSecrets = {};
+  for (const [k, v] of Object.entries(vault?.mcpSecrets || {}))
+    cfg.mcpSecrets[k] = vaultDecrypt(v);
 } catch (e) { if (e.code !== "ENOENT") throw e; }
 function saveCfg() {
-  const { bedrockKey, geminiKey, telegramToken, ...rest } = cfg;
+  const { bedrockKey, geminiKey, telegramToken, mcpSecrets, ...rest } = cfg;
   const out = { ...rest, vault: { bedrockKey: vaultEncrypt(bedrockKey),
-    geminiKey: vaultEncrypt(geminiKey), telegramToken: vaultEncrypt(telegramToken) } };
+    geminiKey: vaultEncrypt(geminiKey), telegramToken: vaultEncrypt(telegramToken),
+    mcpSecrets: Object.fromEntries(Object.entries(mcpSecrets || {})
+      .map(([k, v]) => [k, vaultEncrypt(v)])) } };
   fs.writeFileSync(CONFIG, JSON.stringify(out, null, 2), { mode: 0o600 });
   fs.chmodSync(CONFIG, 0o600);
 }
@@ -101,6 +111,7 @@ const db = new DatabaseSync(path.join(DATA, "novaswarm.db"));
 db.exec(`CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, ts TEXT, channel TEXT, role TEXT, text TEXT);
 CREATE TABLE IF NOT EXISTS memories(id INTEGER PRIMARY KEY, ts TEXT, text TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS spend(day TEXT PRIMARY KEY, usd REAL, calls INTEGER, inTok INTEGER, outTok INTEGER);`);
+try { db.exec("ALTER TABLE memories ADD COLUMN archived INTEGER DEFAULT 0"); } catch {}
 try { fs.chmodSync(path.join(DATA, "novaswarm.db"), 0o600); } catch {}
 const now = () => new Date().toISOString();
 const today = () => new Intl.DateTimeFormat("en-CA",
@@ -124,7 +135,7 @@ function memorySave(text, source = "chat") {
 function memorySearch(query, limit = 10) {
   const words = String(query).toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
     .filter((w) => w.length > 2);
-  const all = db.prepare("SELECT id,ts,text FROM memories ORDER BY id DESC").all();
+  const all = db.prepare("SELECT id,ts,text FROM memories WHERE COALESCE(archived,0)=0 ORDER BY id DESC").all();
   if (!words.length) return all.slice(0, limit);
   return all.map((m) => ({ ...m,
       score: words.filter((w) => m.text.toLowerCase().includes(w)).length }))
@@ -132,7 +143,7 @@ function memorySearch(query, limit = 10) {
     .slice(0, limit);
 }
 const memoryCount = () =>
-  db.prepare("SELECT COUNT(*) c FROM memories").get().c;
+  db.prepare("SELECT COUNT(*) c FROM memories WHERE COALESCE(archived,0)=0").get().c;
 const messageCount = () =>
   db.prepare("SELECT COUNT(*) c FROM messages").get().c;
 function memoryForget(id) {
@@ -182,6 +193,7 @@ function statusText() {
     `Költés ma (becslés): $${s.usd.toFixed(4)} / $${capUsd()} cap, ${s.calls} modellhívás`,
     `MCP szerver: ${(cfg.mcpServers || []).map((x) => x.name).join(", ") || "nincs"}`,
     `Audit lánc: ${a.ok ? "OK" : "HIBÁS"} (${a.count} bejegyzés) | Futás: ${mins} perc`,
+    ...statusLines(),
   ].join("\n");
 }
 const HELP = `Parancsok (modellhívás nélkül):
@@ -192,7 +204,7 @@ memória keresés: <szó> — keresés a memóriában
 felejtsd el #<id> — memória törlése
 /lockdown — emergency stop (chat+eszközök leállnak)
 /unlock — lockdown feloldása
-/help — ez a lista`;
+/help — ez a lista\n${PHASE2_HELP}`;
 function deterministic(text, channel) {
   const t = text.trim(), low = t.toLowerCase();
   if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
@@ -263,7 +275,14 @@ function mcpRequest(c, method, params) {
   });
 }
 async function mcpStart(srv) {
-  const proc = spawn("/bin/bash", ["-lc", srv.command], { stdio: ["pipe", "pipe", "ignore"], detached: true });
+  const check = verifyMcpEntry(srv); // command-hash allowlist, fail-closed
+  if (!check.ok) { audit("mcp.rejected", check.error); throw new Error(check.error); }
+  const env = { PATH: process.env.PATH || "/usr/bin:/bin", HOME: process.env.HOME || "",
+    LANG: "C.UTF-8", TZ: "Europe/Budapest" };
+  if (srv.secretEnv && cfg.mcpSecrets?.[srv.secretEnv])
+    env[srv.secretEnv] = cfg.mcpSecrets[srv.secretEnv]; // valódi auth csak vaultból
+  const proc = spawn("/bin/bash", ["-lc", srv.command],
+    { stdio: ["pipe", "pipe", "ignore"], detached: true, env });
   const c = { proc, nextId: 1, pending: new Map(), tools: [] };
   let buf = "";
   proc.stdout.setEncoding("utf8");
@@ -320,7 +339,7 @@ function mcpStopAll() {
 }
 async function allTools() {
   if (cfg.lockdown) return [];
-  const tools = [...MEMORY_TOOLS, ...await mcpTools()];
+  const tools = [...MEMORY_TOOLS, ...phase2Tools(), ...await mcpTools()];
   if (cfg.rootAccess) tools.push({ ...TOOL, call: (a) => runRoot(String(a?.command || "")) });
   return tools;
 }
@@ -404,6 +423,44 @@ const capText = () =>
   `Elértem a napi $${capUsd()} költési capet (ma becslés: $${spendToday().usd.toFixed(4)}), ` +
   `ezért nem hívok modellt. Deterministic parancsok (/status, memória) továbbra is mennek.`;
 
+// Egyszeri modellhívás eszközök nélkül (skill/MCP generálás, dreaming javaslat).
+// Spend cap érvényes, költés mérve, külső tartalom itt sem utasítás.
+async function rawModel(prompt) {
+  if (cfg.lockdown) throw new Error("LOCKDOWN BE");
+  if (capReached()) throw new Error(capText());
+  if (cfg.bedrockKey) {
+    const body = { system: [{ text: "Csak a kért formátumban válaszolj." }],
+      messages: [{ role: "user", content: [{ text: prompt }] }],
+      inferenceConfig: { maxTokens: 2048 } };
+    const r = await fetch(
+      `https://bedrock-runtime.${cfg.bedrockRegion}.amazonaws.com/model/${encodeURIComponent(cfg.bedrockModel)}/converse`,
+      { method: "POST", headers: { "content-type": "application/json",
+          authorization: `Bearer ${cfg.bedrockKey}` }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Bedrock hiba ${r.status}: ${data.message || ""}`.trim());
+    addSpend("bedrock", data.usage?.inputTokens || Math.ceil(prompt.length / 4),
+      data.usage?.outputTokens || 0);
+    return (data.output?.message?.content || []).filter((b) => b.text)
+      .map((b) => b.text).join("\n").trim();
+  }
+  if (cfg.geminiKey) {
+    const body = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${cfg.geminiModel}:generateContent`,
+      { method: "POST", headers: { "content-type": "application/json",
+          "x-goog-api-key": cfg.geminiKey }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Gemini hiba ${r.status}: ${data.error?.message || ""}`.trim());
+    addSpend("gemini", data.usageMetadata?.promptTokenCount || Math.ceil(prompt.length / 4),
+      data.usageMetadata?.candidatesTokenCount || 0);
+    return (data.candidates?.[0]?.content?.parts || []).filter((x) => x.text)
+      .map((x) => x.text).join("\n").trim();
+  }
+  throw new Error("Nincs modell API kulcs megadva a beállításokban.");
+}
+initPhase2({ cfg, db, audit, saveCfg, DATA, spendToday, capUsd, capReached,
+  rawModel, mcpStopAll, auditVerify, VERSION });
+
 async function chat(history, provider) {
   if (cfg.lockdown) throw new Error("LOCKDOWN BE: a chat le van állítva. Feloldás: /unlock");
   if (capReached()) { audit("spend.cap", `$${spendToday().usd.toFixed(4)}`); throw new Error(capText()); }
@@ -424,6 +481,8 @@ async function handleMessage(text, channel = "web", provider) {
   if (!clean) throw new Error("üres üzenet");
   saveMessage(channel, "user", clean);
   let reply = deterministic(clean, channel);
+  if (reply === null) reply = await phase2Deterministic(clean, channel);
+  if (reply === null) reply = await phase2ChatHook(clean, channel);
   if (reply === null) {
     if (cfg.lockdown) reply = "LOCKDOWN BE: nem hívok modellt és eszközt sem. Feloldás: /unlock";
     else {
@@ -499,63 +558,199 @@ function authed(req) {
 
 // ---- Web felület ----
 const PAGE = `<!doctype html><html lang="hu"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
 <title>NovaSwarm</title><style>
-body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee;display:flex;flex-direction:column;height:100dvh}
-header{padding:10px 14px;background:#1c1c1c;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.badge{font-weight:700;padding:2px 10px;border-radius:99px;background:#234d2a}
-.badge.on{background:#7a1f1f}
-#log{flex:1;overflow:auto;padding:14px;white-space:pre-wrap}
-.me{color:#9cf}.msg{margin:0 0 12px}
-form{display:flex;gap:8px;padding:10px;background:#1c1c1c}
-input,select,button{font-size:16px;padding:9px;border-radius:8px;border:1px solid #444;background:#222;color:#eee}
-#text{flex:1}details{padding:10px 14px;background:#181818}
-details label{display:block;margin:8px 0}
-#authBox{padding:20px;background:#181818}
+*{box-sizing:border-box}
+:root{--bg:#0b0f14;--panel:#121922;--panel2:#182231;--line:#243144;--text:#e8eef6;
+--muted:#93a4b8;--accent:#4da3ff;--accent2:#2f7fe0;--ok:#2ea36b;--danger:#c0392b;
+--radius:16px;--shadow:0 10px 30px rgba(0,0,0,.35)}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;color:var(--text);
+background:radial-gradient(900px 500px at 80% -10%,#16324f 0,transparent 60%),
+radial-gradient(700px 420px at -10% 110%,#123524 0,transparent 55%),var(--bg);
+display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 16px;background:rgba(18,25,34,.88);backdrop-filter:blur(10px);
+border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+position:sticky;top:0;z-index:5}
+.logo{font-weight:800;font-size:19px;letter-spacing:.3px;display:flex;align-items:center;gap:9px}
+.logo .dot{width:11px;height:11px;border-radius:50%;background:var(--ok);
+box-shadow:0 0 0 4px rgba(46,163,107,.18);animation:pulse 2.6s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(46,163,107,.22)}50%{box-shadow:0 0 0 7px rgba(46,163,107,.05)}}
+.chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.chip{font-size:12.5px;font-weight:650;padding:4px 11px;border-radius:99px;
+background:var(--panel2);border:1px solid var(--line);color:var(--muted);white-space:nowrap;
+transition:background .25s,color .25s}
+.chip b{color:var(--text);font-weight:750}
+.chip.ok{color:#bfe9d2;border-color:#1f5c3d;background:#123324}
+.chip.warn{color:#ffd9d4;border-color:#7a2d24;background:#3a1712}
+.spacer{flex:1}
+button,select,input{font:inherit;font-size:15px;padding:9px 13px;border-radius:11px;
+border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;
+transition:border-color .2s,background .2s,transform .12s}
+button{cursor:pointer;font-weight:650}
+button:hover{border-color:var(--accent);background:#1d2c40}
+button:active{transform:scale(.97)}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+button.danger{border-color:#7a2d24;color:#ffb4a8}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,163,255,.18)}
+#log{flex:1;overflow-y:auto;padding:18px 14px 8px;display:flex;flex-direction:column;gap:10px;
+max-width:880px;width:100%;margin:0 auto;scroll-behavior:smooth}
+.msg{max-width:min(78%,640px);padding:11px 15px;border-radius:18px;line-height:1.5;
+white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow);
+animation:in .28s ease both;font-size:15.5px}
+@keyframes in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--accent2),#2568b8);
+color:#fff;border-bottom-right-radius:6px}
+.msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);
+border-bottom-left-radius:6px}
+.msg .who{display:block;font-size:11.5px;font-weight:750;letter-spacing:.6px;
+text-transform:uppercase;opacity:.65;margin-bottom:3px}
+.hint{align-self:center;color:var(--muted);font-size:13.5px;text-align:center;
+padding:14px;max-width:520px;line-height:1.6}
+.hint b{color:var(--text)}
+form#composer{display:flex;gap:9px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+background:rgba(18,25,34,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+#composer .inner{display:flex;gap:9px;max-width:880px;width:100%;margin:0 auto}
+#text{flex:1;border-radius:99px;padding:12px 18px;font-size:16px}
+#composer button{border-radius:99px;padding:12px 20px}
+details#settings{background:rgba(18,25,34,.94);border-bottom:1px solid var(--line)}
+details#settings summary{cursor:pointer;padding:11px 16px;font-weight:700;color:var(--muted);
+list-style:none;max-width:880px;margin:0 auto}
+details#settings summary::-webkit-details-marker{display:none}
+details#settings summary:hover{color:var(--text)}
+.settings-grid{max-width:880px;margin:0 auto;padding:4px 16px 18px;display:grid;
+grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:13px;animation:in .3s ease both}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px}
+.card h3{margin:0 0 11px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.card label{display:block;margin:9px 0;font-size:14.5px;color:var(--muted)}
+.card label input[type=password],.card label input[type=number],.card label input:not([type]){width:100%;margin-top:5px}
+.card input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:-3px;margin-right:7px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.item{display:flex;gap:8px;align-items:center;justify-content:space-between;
+padding:8px 10px;background:var(--panel2);border:1px solid var(--line);
+border-radius:11px;margin:7px 0;font-size:14px}
+.item button{padding:5px 11px;font-size:13px}
+.note{color:var(--muted);font-size:13px;line-height:1.55}
+#saved,#dreamOut{color:#bfe9d2;font-size:13.5px;word-break:break-all}
+#authBox{max-width:430px;margin:8dvh auto;padding:26px;background:var(--panel);
+border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+animation:in .35s ease both;width:calc(100% - 32px)}
+#authBox h2{margin:0 0 8px;font-size:21px}
+#authBox p{color:var(--muted);line-height:1.55}
+#authBox label{display:block;margin:14px 0;color:var(--muted)}
+#authBox input{width:100%;margin-top:6px}
+#authErr{color:#ffb4a8;font-size:14px}
+@media(max-width:640px){.msg{max-width:90%}header{padding:10px 12px}
+.logo{font-size:17px}.chip{font-size:11.5px;padding:3px 9px}
+#composer button{padding:12px 15px}.settings-grid{grid-template-columns:1fr}}
 </style></head><body>
-<header><b>NovaSwarm ${VERSION}</b>
-<span id="rootBadge" class="badge">ROOT: KI</span>
-<span id="lockBadge" class="badge" hidden>LOCKDOWN</span>
-<select id="provider"><option value="bedrock">Bedrock</option><option value="gemini">Gemini</option></select>
-<button id="lockBtn" type="button">LOCKDOWN</button>
+<header>
+<span class="logo"><span class="dot"></span>NovaSwarm ${VERSION}</span>
+<span class="chips">
+<span id="rootBadge" class="chip ok">ROOT <b>KI</b></span>
+<span id="lockBadge" class="chip warn" hidden>LOCKDOWN <b>BE</b></span>
+<span id="modelBadge" class="chip">Modell <b>–</b></span>
+<span id="mcpBadge" class="chip">MCP <b>0</b></span>
+<span id="skillBadge" class="chip">Skill <b>0</b></span>
+<span id="dreamBadge" class="chip">Dreaming <b>–</b></span>
+</span>
+<span class="spacer"></span>
+<select id="provider" title="Modell szolgáltató"><option value="bedrock">Bedrock</option><option value="gemini">Gemini</option></select>
+<button id="lockBtn" type="button" class="danger">LOCKDOWN</button>
 <button id="logout" type="button">Kilépés</button>
 </header>
 <div id="authBox" hidden>
+<h2>NovaSwarm</h2>
 <p id="authText"></p>
-<label>Jelszó <input type="password" id="authPw"></label>
-<button id="authBtn" type="button">OK</button> <span id="authErr"></span>
+<label>Jelszó <input type="password" id="authPw" autocomplete="current-password"></label>
+<div class="row"><button id="authBtn" type="button" class="primary">OK</button>
+<span id="authErr"></span></div>
 </div>
-<details id="settings"><summary>Beállítások</summary>
+<details id="settings"><summary>⚙ Beállítások — root, kulcsok, skill, MCP, dreaming</summary>
+<div class="settings-grid">
+<section class="card"><h3>Hozzáférés és kulcsok</h3>
 <label><input type="checkbox" id="rootAccess"> Teljes root hozzáférés</label>
 <label>Bedrock API kulcs <input type="password" id="bedrockKey" placeholder="megadva / üres"></label>
 <label>Gemini API kulcs <input type="password" id="geminiKey" placeholder="megadva / üres"></label>
 <label>Új web jelszó (üres = marad) <input type="password" id="newPw"></label>
-<button id="save" type="button">Mentés</button>
-<button id="tokenBtn" type="button">API token generálása</button> <span id="saved"></span>
+<div class="row"><button id="save" type="button" class="primary">Mentés</button>
+<button id="tokenBtn" type="button">API token generálása</button></div>
+<p><span id="saved"></span></p>
+</section>
+<section class="card"><h3>Skill rendszer</h3>
+<label><input type="checkbox" id="skillsEnabled"> Auto skill ismétlődő feladatra (sandbox teszt, audit)</label>
+<div id="skillList"></div>
+<p class="note">Parancs: <b>csinálj skillt: …</b> · <b>/skills</b> · <b>skill be/ki &lt;név&gt;</b></p>
+</section>
+<section class="card"><h3>MCP szerverek</h3>
+<label><input type="checkbox" id="autoMcpEnabled"> Automatikus MCP létrehozás kérésre</label>
 <div id="mcpList"></div>
 <label>MCP szerver neve <input id="mcpName" placeholder="pl. fajlok"></label>
 <label>MCP parancs <input id="mcpCommand" placeholder="pl. npx -y @modelcontextprotocol/server-filesystem /home/ngabika"></label>
-<button id="mcpAdd" type="button">MCP szerver hozzáadása</button>
-<p>Parancsok: státusz · jegyezd meg: … · mire emlékszel? · /lockdown · /unlock · /help</p>
+<div class="row"><button id="mcpAdd" type="button">MCP hozzáadása</button></div>
+<label>MCP kulcs neve (vault) <input id="mcpSecretName" placeholder="pl. INTEGRATION_KEY"></label>
+<label>MCP kulcs értéke (csak vaultba) <input type="password" id="mcpSecretValue"></label>
+<div class="row"><button id="mcpSecretBtn" type="button">Kulcs mentése vaultba</button></div>
+<p class="note">Parancs: <b>csinálj MCP szervert: …</b> · <b>/mcp</b></p>
+</section>
+<section class="card"><h3>Dreaming</h3>
+<label><input type="checkbox" id="dreamingEnabled"> Ütemezett önfejlesztés</label>
+<label>Óra (0–23, Budapest) <input type="number" id="dreamingHour" min="0" max="23"></label>
+<label>Cap USD / futás <input type="number" id="dreamingCapUsd" min="0" max="5" step="0.1"></label>
+<div class="row"><button id="dreamBtn" type="button">Dreaming preview</button></div>
+<p><span id="dreamOut"></span></p>
+<p class="note">Csak biztonságos, reverzibilis akciók. Parancs: <b>/dreaming</b></p>
+</section>
+</div>
+<p class="note" style="max-width:880px;margin:0 auto;padding:0 16px 16px">Parancsok: státusz · jegyezd meg: … · mire emlékszel? · /skills · csinálj skillt: … · csinálj MCP szervert: … · /dreaming · /lockdown · /unlock · /help</p>
 </details>
-<div id="log"></div>
-<form id="f"><input id="text" autocomplete="off" placeholder="Írj üzenetet…"><button>Küldés</button></form>
+<div id="log"><div class="hint"><b>Szia! NovaSwarm vagyok.</b><br>
+Írj üzenetet, vagy próbáld: <b>státusz</b> · <b>jegyezd meg: …</b> ·
+<b>csinálj MCP szervert: számológép</b> · <b>/dreaming</b></div></div>
+<form id="composer"><div class="inner">
+<input id="text" autocomplete="off" placeholder="Írj üzenetet…">
+<button class="primary">Küldés</button></div></form>
 <script>
 const log=document.getElementById('log');
-function add(cls,text){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;log.append(d);log.scrollTop=log.scrollHeight;return d}
+function add(cls,who,text){const d=document.createElement('div');d.className='msg '+cls;
+ const w=document.createElement('span');w.className='who';w.textContent=who;
+ d.append(w,document.createTextNode(text));log.append(d);log.scrollTop=log.scrollHeight;return d}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return[r,await r.json().catch(()=>({}))]}
+function chip(id,label,value,cls){const el=document.getElementById(id);
+ el.className='chip'+(cls?' '+cls:'');el.textContent='';
+ el.append(document.createTextNode(label+' '));
+ const b=document.createElement('b');b.textContent=value;el.append(b);}
 async function loadSettings(){const s=await(await fetch('/api/settings')).json();
  document.getElementById('rootAccess').checked=s.rootAccess;
- const b=document.getElementById('rootBadge');b.textContent='ROOT: '+(s.rootAccess?'BE':'KI');b.className='badge'+(s.rootAccess?' on':'');
+ chip('rootBadge','ROOT',s.rootAccess?'BE':'KI',s.rootAccess?'warn':'ok');
  document.getElementById('lockBadge').hidden=!s.lockdown;
  document.getElementById('lockBtn').textContent=s.lockdown?'LOCKDOWN feloldása':'LOCKDOWN';
+ chip('modelBadge','Modell',(s.hasBedrockKey?'Bedrock':'')+(s.hasBedrockKey&&s.hasGeminiKey?' + ':'')+(s.hasGeminiKey?'Gemini':'')||'nincs kulcs');
+ chip('mcpBadge','MCP',String((s.mcpServers||[]).length));
+ const onSkills=(s.skills||[]).filter(x=>x.enabled).length;
+ chip('skillBadge','Skill',onSkills+'/'+(s.skills||[]).length);
+ chip('dreamBadge','Dreaming',s.dreamingEnabled?('BE '+s.dreamingHour+'h'):'KI',s.dreamingEnabled?'ok':'');
  document.getElementById('bedrockKey').placeholder=s.hasBedrockKey?'megadva (új kulcs felülírja)':'nincs megadva';
  document.getElementById('geminiKey').placeholder=s.hasGeminiKey?'megadva (új kulcs felülírja)':'nincs megadva';
  const ml=document.getElementById('mcpList');ml.textContent='';
- for(const name of s.mcpServers||[]){const d=document.createElement('div');
-  d.textContent='MCP: '+name+' ';const btn=document.createElement('button');btn.type='button';btn.textContent='Törlés';
+ for(const name of s.mcpServers||[]){const d=document.createElement('div');d.className='item';
+  const t=document.createElement('span');t.textContent='MCP: '+name;
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Törlés';
   btn.onclick=async()=>{await post('/api/settings',{mcpRemove:name});loadSettings();};
-  d.append(btn);ml.append(d);}}
+  d.append(t,btn);ml.append(d);}
+ document.getElementById('skillsEnabled').checked=s.skillsEnabled;
+ document.getElementById('autoMcpEnabled').checked=s.autoMcpEnabled;
+ document.getElementById('dreamingEnabled').checked=s.dreamingEnabled;
+ document.getElementById('dreamingHour').value=s.dreamingHour;
+ document.getElementById('dreamingCapUsd').value=s.dreamingCapUsd;
+ const sl=document.getElementById('skillList');sl.textContent='';
+ for(const sk of s.skills||[]){const d=document.createElement('div');d.className='item';
+  const t=document.createElement('span');
+  t.textContent=sk.name+' v'+sk.version+' ['+(sk.enabled?'BE':'KI')+'] '+sk.description+(sk.error?' — '+sk.error:'');
+  const btn=document.createElement('button');btn.type='button';btn.textContent=sk.enabled?'Kikapcsolás':'Bekapcsolás';
+  btn.onclick=async()=>{await post('/api/settings',{skillToggle:{name:sk.name,on:!sk.enabled}});loadSettings();};
+  d.append(t,btn);sl.append(d);}}
 async function boot(){const me=await(await fetch('/api/me')).json();
  const box=document.getElementById('authBox');
  if(me.authenticated){box.hidden=true;loadSettings();return;}
@@ -572,7 +767,12 @@ document.getElementById('lockBtn').onclick=async()=>{
  const s=await(await fetch('/api/settings')).json();
  await post('/api/lockdown',{on:!s.lockdown});loadSettings();};
 document.getElementById('save').onclick=async()=>{
- const body={rootAccess:document.getElementById('rootAccess').checked};
+ const body={rootAccess:document.getElementById('rootAccess').checked,
+  skillsEnabled:document.getElementById('skillsEnabled').checked,
+  autoMcpEnabled:document.getElementById('autoMcpEnabled').checked,
+  dreamingEnabled:document.getElementById('dreamingEnabled').checked,
+  dreamingHour:Number(document.getElementById('dreamingHour').value),
+  dreamingCapUsd:Number(document.getElementById('dreamingCapUsd').value)};
  const bk=document.getElementById('bedrockKey').value.trim();if(bk)body.bedrockKey=bk;
  const gk=document.getElementById('geminiKey').value.trim();if(gk)body.geminiKey=gk;
  const pw=document.getElementById('newPw').value;if(pw)body.newPassword=pw;
@@ -584,6 +784,18 @@ document.getElementById('tokenBtn').onclick=async()=>{
  const[r,d]=await post('/api/settings',{generateApiToken:true});
  document.getElementById('saved').textContent=r.ok?
   'API token (csak most látszik): '+d.apiToken:('Hiba: '+(d.error||r.status));};
+document.getElementById('dreamBtn').onclick=async()=>{
+ const d=await(await fetch('/api/dreaming')).json();
+ document.getElementById('dreamOut').textContent=
+  'Dreaming '+(d.enabled?'BE':'KI')+', '+d.hour+' óra, cap $'+d.capUsd+
+  ', tervezett: '+d.plannedActions.join('; ');};
+document.getElementById('mcpSecretBtn').onclick=async()=>{
+ const name=document.getElementById('mcpSecretName').value.trim();
+ const value=document.getElementById('mcpSecretValue').value;
+ if(!name||!value)return;
+ await post('/api/settings',{mcpSecret:{name,value}});
+ document.getElementById('mcpSecretValue').value='';
+ document.getElementById('saved').textContent='MCP kulcs vaultba mentve :)';};
 document.getElementById('mcpAdd').onclick=async()=>{
  const name=document.getElementById('mcpName').value.trim();
  const command=document.getElementById('mcpCommand').value.trim();
@@ -591,13 +803,14 @@ document.getElementById('mcpAdd').onclick=async()=>{
  await post('/api/settings',{mcpAdd:{name,command}});
  document.getElementById('mcpName').value='';document.getElementById('mcpCommand').value='';
  document.getElementById('saved').textContent='MCP mentve :)';loadSettings();};
-document.getElementById('f').onsubmit=async(e)=>{e.preventDefault();
+document.getElementById('composer').onsubmit=async(e)=>{e.preventDefault();
  const t=document.getElementById('text'),text=t.value.trim();if(!text)return;t.value='';
- add('me','Te: '+text);
- const wait=add('bot','NovaSwarm: …');
+ add('me','Te',text);
+ const wait=add('bot','NovaSwarm','…');
  try{const[r,d]=await post('/api/chat',{text,provider:document.getElementById('provider').value});
-  wait.textContent='NovaSwarm: '+(d.reply||('Hiba: '+(d.error||r.status)));}
- catch(err){wait.textContent='Hiba: '+err.message}};
+  wait.lastChild.textContent=d.reply||('Hiba: '+(d.error||r.status));loadSettings();}
+ catch(err){wait.lastChild.textContent='Hiba: '+err.message}
+ log.scrollTop=log.scrollHeight;};
 boot();
 </script></body></html>`;
 
@@ -608,6 +821,13 @@ function sendJson(res, code, obj) {
 const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lockdown,
   hasBedrockKey: !!cfg.bedrockKey, hasGeminiKey: !!cfg.geminiKey,
   hasApiToken: !!cfg.apiTokenHash, spendCapUsd: capUsd(),
+  skillsEnabled: cfg.skillsEnabled !== false,
+  autoMcpEnabled: cfg.autoMcpEnabled !== false,
+  dreamingEnabled: cfg.dreamingEnabled !== false,
+  dreamingHour: cfg.dreamingHour ?? 3, dreamingCapUsd: cfg.dreamingCapUsd ?? 0.5,
+  mcpSecretNames: Object.keys(cfg.mcpSecrets || {}),
+  skills: listSkills().map((s) => ({ name: s.name, version: s.version,
+    description: s.description, enabled: !!s.enabled, error: s.error || "" })),
   mcpServers: (cfg.mcpServers || []).map((x) => x.name) });
 
 const server = http.createServer(async (req, res) => {
@@ -686,6 +906,21 @@ const server = http.createServer(async (req, res) => {
         cfg.mcpServers = [...(cfg.mcpServers || []).filter((x) => x.name !== name), { name, command }];
         mcpStopAll(); changed.push("mcpAdd:" + name);
       }
+      for (const k of ["skillsEnabled", "autoMcpEnabled", "dreamingEnabled"])
+        if (typeof data[k] === "boolean" && data[k] !== cfg[k]) {
+          cfg[k] = data[k]; changed.push(k + "=" + (data[k] ? "BE" : "KI")); }
+      if (Number.isInteger(data.dreamingHour) && data.dreamingHour >= 0 && data.dreamingHour <= 23) {
+        cfg.dreamingHour = data.dreamingHour; changed.push("dreamingHour=" + data.dreamingHour); }
+      if (typeof data.dreamingCapUsd === "number" && data.dreamingCapUsd >= 0 && data.dreamingCapUsd <= 5) {
+        cfg.dreamingCapUsd = data.dreamingCapUsd; changed.push("dreamingCapUsd=" + data.dreamingCapUsd); }
+      if (data.mcpSecret?.name && data.mcpSecret?.value) {
+        const sname = String(data.mcpSecret.name).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+        cfg.mcpSecrets = { ...(cfg.mcpSecrets || {}), [sname]: String(data.mcpSecret.value) };
+        changed.push("mcpSecret:" + sname); } // érték csak vaultba, auditba nem
+      if (data.skillToggle?.name) {
+        const r = setSkillEnabled(data.skillToggle.name, !!data.skillToggle.on);
+        if (!r?.ok) return sendJson(res, 400, { error: r?.error || "nincs ilyen skill" });
+        changed.push("skill:" + r.name + "=" + (r.enabled ? "BE" : "KI")); }
       if (data.mcpRemove) {
         cfg.mcpServers = (cfg.mcpServers || []).filter((x) => x.name !== String(data.mcpRemove));
         mcpStopAll(); changed.push("mcpRemove:" + data.mcpRemove);
@@ -701,6 +936,14 @@ const server = http.createServer(async (req, res) => {
       if (!String(text).trim()) return sendJson(res, 400, { error: "üres üzenet" });
       return sendJson(res, 200, { reply: await handleMessage(text, "web", data.provider) });
     }
+    if (req.url === "/api/skills" && req.method === "GET")
+      return sendJson(res, 200, { skills: listSkills() });
+    if (req.url === "/api/dreaming" && req.method === "GET")
+      return sendJson(res, 200, dreamingPreview());
+    if (req.url === "/api/dreaming" && req.method === "POST") {
+      const r = await runDreaming("web", data.withModel !== false);
+      return sendJson(res, r.ok ? 200 : 409, r);
+    }
     if (req.url === "/api/status" && req.method === "GET")
       return sendJson(res, 200, { status: statusText(), spend: spendToday(),
         capUsd: capUsd(), memories: memoryCount(), audit: auditVerify() });
@@ -713,9 +956,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     `NovaSwarm ${VERSION} http://0.0.0.0:${PORT} root=${cfg.rootAccess ? "BE" : "KI"} ` +
     `lockdown=${cfg.lockdown ? "BE" : "KI"} auth=${cfg.authHash ? "beállítva" : "BEÁLLÍTÁS KELL"}`));
   audit("start", `v${VERSION} root=${cfg.rootAccess ? "BE" : "KI"}`);
+  startDreamingScheduler();
   telegramLoop();
 }
-export { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage,
+export { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage, rawModel,
   deterministic, statusText, memorySave, memorySearch, memoryCount, memoryForget,
   auditVerify, spendToday, addSpend, capReached, setLockdown, isPrivateIp,
   vaultEncrypt, vaultDecrypt, hashPassword, verifyPassword, saveCfg, server };

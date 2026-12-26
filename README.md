@@ -1,33 +1,36 @@
-# NovaSwarm 0.9.0
+# NovaSwarm 0.9.1
 
-Chatbot + Telegram + MCP + tartós memória + biztonsági alapok (1. fázis).
-Nulla függőség, Node 22+ (`node:sqlite`).
+Chatbot + Telegram + MCP + tartós memória + biztonsági alapok (0.9.0),
+plusz 2. fázis: skill rendszer, automatikus MCP, dreaming (`phase2.js`).
 
-- Webes chat: `http://<pi>:3000/` — első belépéskor web jelszót kell
-  beállítani (helyi hálózatról); addig a chat és a beállítások zárva
-  vannak (fail-closed). Utána jelszóval vagy API tokennel (Bearer) megy.
-- Telegram bot ugyanazzal a chatbottal, csak a beállított chatről
-  (chatId nélkül senkitől nem fogad üzenetet).
-- Közös tartós beszélgetési kontextus web + Telegram között (SQLite,
-  `data/novaswarm.db`), kereshető memória: `jegyezd meg: …`,
-  `mire emlékszel?`, `memória keresés: …`, `felejtsd el #id`.
-  Csak az mentődik memóriába, amit így kérsz (vagy a modell
-  `save_memory` eszközzel, visszaigazolással).
-- Deterministic parancsok modellhívás nélkül: `státusz` / `/status`,
-  `/help`, `/lockdown`, `/unlock`.
-- LOCKDOWN (emergency stop): web gomb + Telegram `/lockdown`; chat és
-  eszközök leállnak, újraindítás után is megmarad, `/unlock` oldja.
-- Biztonság: append-only hash-lánc audit log (`data/audit.jsonl`,
-  tartalom és titok nélkül), titkosított vault a kulcsoknak
-  (AES-256-GCM, `data/vault.key` + `config.json` mode 600; régi plain
-  kulcs automatikusan migrál), kulcs jelszó/token sosem olvasható vissza.
-  Külső tartalom (eszközkimenet, MCP, memória) adat, nem utasítás.
-- Költés: napi $50 cap (becslés a szolgáltatói usage alapján),
-  elérésekor őszinte elutasítás; `státusz` mutatja.
-- Beállítások: teljes root hozzáférés igen/nem (alap KI), API kulcs
-  (Bedrock és Gemini), MCP szerver hozzáadása/törlése (név + parancs),
-  web jelszó, API token generálása (csak egyszer látszik).
-- MCP: stdio szerverek eszközeit a modell hívhatja chatben és
-  Telegramon, a szolgáltatás saját felhasználójával, nem rootként.
+- Webes chat: `http://<pi>:3000/`, Telegram bot ugyanazzal a chatbottal
+- Beállítások: root kapcsoló (alap KI), Bedrock/Gemini kulcs (vaultban),
+  MCP szerver, web jelszó (első belépéskor, fail-closed auth),
+  skill/auto-MCP/dreaming kapcsolók, skill lista ki/be kapcsolással
+- Memória: SQLite, közös web+Telegram kontextus, `jegyezd meg: …`
+- Biztonság: hash-lánc audit, LOCKDOWN (`/lockdown`, `/unlock`),
+  napi spend cap (alap $50), deterministic `/status`
+- **Skill rendszer**: ismétlődő feladat (3. alkalom) felismerése,
+  automatikus skill létrehozás kérdezés nélkül, sandbox teszttel,
+  verzióval és audit bejegyzéssel. Hibás teszt = letiltva, őszintén jelölve.
+  Parancsok: `/skills`, `skill be/ki <név>`, `csinálj skillt: <feladat>`
+- **Automatikus MCP**: `csinálj MCP szervert: <integráció>` helyi MCP
+  szervert generál, command-hash allowlisttel, sandbox teszttel, azonnal
+  használható chatben/Telegramon. Valódi kulcs csak vaultból
+  (beállításokban adható meg), hiányában fail-closed nem készül el.
+- **Dreaming**: ütemezett önfejlesztés (alap éjjel 3 óra, beállítható/ki-be),
+  méri válaszhibákat, auditot, memória-duplikátumokat, skill hibákat,
+  spend-et és sebességet. Csak biztonságos, reverzibilis akciók
+  (duplikátum archiválás, hibás skill letiltás), modellhívás cap-pel
+  (alap $0.50/futás). Veszélyes/külső/router/HA akció dreamingből soha.
+  Parancsok: `/dreaming` (preview), `/dreaming futtatás`, `dreaming be/ki`
+- **Sandbox**: generált kód csak tiszta függvény lehet (import/hálózat/
+  fájl/child process tiltva), külön gyerekfolyamatban, Node permission
+  modellel, timeouttal, scrubbed környezettel, sosem rootként —
+  root KI mellett sem kap rootot. Generált kódba felhasználói
+  szöveg/titok nem kerülhet.
 
-Indítás: `node server.js` (Node 22+).
+Indítás: `node server.js` (Node 22+, nincs függőség). Teszt: `npm test`.
+
+A kulcsok titkosított vaultban vannak (`config.json` mode 600 + `data/`,
+nem kerül gitbe). Külső tartalom = adat, nem utasítás. MIT licenc.
