@@ -18,16 +18,26 @@ for (const lang of LANGS) {
   const missing = reference.filter((k) => !(k in data[lang]));
   const extra = keys.filter((k) => !(k in data.hu));
   const empty = keys.filter((k) => !String(data[lang][k]).trim());
+  // Placeholder-paritás: a {név} készlet minden nyelven egyezzen a hu-val,
+  // különben a szerver/UI helyettesítés csendben hiányos szöveget adna.
+  const placeholders = (v) =>
+    [...String(v).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  const badPlaceholders = keys.filter((k) => k in data.hu &&
+    placeholders(data[lang][k]) !== placeholders(data.hu[k]));
   console.log(`${lang}: ${keys.length} keys`);
-  if (missing.length || extra.length || empty.length) {
+  if (missing.length || extra.length || empty.length || badPlaceholders.length) {
     failed = true;
     if (missing.length) console.error(`  ${lang} missing: ${missing.join(", ")}`);
     if (extra.length) console.error(`  ${lang} extra: ${extra.join(", ")}`);
     if (empty.length) console.error(`  ${lang} empty: ${empty.join(", ")}`);
+    if (badPlaceholders.length)
+      console.error(`  ${lang} placeholder mismatch: ${badPlaceholders.join(", ")}`);
   }
 }
 if (failed) {
   console.error("i18n parity FAILED");
   process.exit(1);
 }
-console.log(`i18n parity OK: ${reference.length} keys x ${LANGS.length} languages`);
+const srvKeys = reference.filter((k) => k.startsWith("srv."));
+console.log(`i18n parity OK: ${reference.length} keys x ${LANGS.length} languages ` +
+  `(incl. ${srvKeys.length} server srv.* keys, placeholders checked)`);

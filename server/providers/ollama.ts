@@ -2,6 +2,7 @@
 // sikeres GET /api/tags probe után állítható. URL nélkül "nincs bekötve",
 // probe nélkül "nincs ellenőrizve", hibás probe után "elérhetetlen".
 import os from "node:os";
+import { st } from "../i18n.js";
 
 export type OllamaState = "not_configured" | "unchecked" | "unreachable" | "connected";
 
@@ -29,12 +30,13 @@ type FetchLike = (
   json: () => Promise<unknown>;
 }>;
 
-const LABELS: Record<OllamaState, string> = {
-  not_configured: "Ollama: nincs bekötve (nincs URL beállítva)",
-  unchecked: "Ollama: nincs ellenőrizve (probe még nem futott)",
-  unreachable: "Ollama: elérhetetlen (a probe hibázott)",
-  connected: "Ollama: csatlakozva (sikeres /api/tags probe)",
+const LABEL_KEYS: Record<OllamaState, string> = {
+  not_configured: "srv.ollama.notConfigured",
+  unchecked: "srv.ollama.unchecked",
+  unreachable: "srv.ollama.unreachable",
+  connected: "srv.ollama.connected",
 };
+const labelFor = (state: OllamaState, language?: unknown) => st(language, LABEL_KEYS[state]);
 
 export const normalizeOllamaUrl = (url: unknown): string =>
   String(url || "")
@@ -53,10 +55,10 @@ export function resetOllamaProbe(): void {
   lastProbe = null;
 }
 
-function base(url: string, model: string): OllamaStatus {
+function base(url: string, model: string, language?: unknown): OllamaStatus {
   return {
     state: "not_configured",
-    label: LABELS.not_configured,
+    label: labelFor("not_configured", language),
     configured: false,
     url,
     model,
@@ -68,21 +70,21 @@ function base(url: string, model: string): OllamaStatus {
 
 /** Őszinte állapot probe nélkül: soha nem állít "csatlakozva"-t. */
 export function ollamaStatus(
-  cfg: { ollamaUrl?: unknown; ollamaModel?: unknown },
+  cfg: { ollamaUrl?: unknown; ollamaModel?: unknown; language?: unknown },
   probe: OllamaProbeResult | null = lastProbe,
 ): OllamaStatus {
   const url = normalizeOllamaUrl(cfg?.ollamaUrl);
   const model = String(cfg?.ollamaModel || "");
-  if (!url) return base(url, model);
+  if (!url) return base(url, model, cfg?.language);
   if (!probe || probe.url !== url) {
     return {
-      ...base(url, model),
+      ...base(url, model, cfg?.language),
       state: "unchecked",
-      label: LABELS.unchecked,
+      label: labelFor("unchecked", cfg?.language),
       configured: true,
     };
   }
-  return { ...probe, model };
+  return { ...probe, model, label: labelFor(probe.state, cfg?.language) };
 }
 
 /** Valós probe: GET {url}/api/tags. Nem dob, állapotot ad vissza. */
@@ -92,12 +94,13 @@ export async function probeOllama(
     model?: unknown;
     fetchImpl?: FetchLike;
     timeoutMs?: number;
+    language?: unknown;
   } = {},
 ): Promise<OllamaProbeResult> {
   const url = normalizeOllamaUrl(opts.url);
   const model = String(opts.model || "");
   const checkedAt = new Date().toISOString();
-  if (!url) return recordOllamaProbe({ ...base(url, model), ok: false });
+  if (!url) return recordOllamaProbe({ ...base(url, model, opts.language), ok: false });
   const fetchImpl = opts.fetchImpl || (fetch as unknown as FetchLike);
   try {
     const r = await fetchImpl(`${url}/api/tags`, {
@@ -112,7 +115,7 @@ export async function probeOllama(
     return recordOllamaProbe({
       ok: true,
       state: "connected",
-      label: LABELS.connected,
+      label: labelFor("connected", opts.language),
       configured: true,
       url,
       model,
@@ -125,7 +128,7 @@ export async function probeOllama(
     return recordOllamaProbe({
       ok: false,
       state: "unreachable",
-      label: LABELS.unreachable,
+      label: labelFor("unreachable", opts.language),
       configured: true,
       url,
       model,
@@ -166,7 +169,7 @@ const TIERS = ["llama3.2:1b", "llama3.2:3b", "llama3.1:8b", "qwen2.5:14b"];
 export function recommendOllamaModel(hw: HardwareInfo = measureHardware()): OllamaRecommendation {
   let tier = hw.totalRamGb < 6 ? 0 : hw.totalRamGb < 12 ? 1 : hw.totalRamGb < 24 ? 2 : 3;
   if (hw.cpuCores < 4 && tier > 0) tier -= 1; // gyenge CPU: egy szinttel lejjebb
-  const model = TIERS[tier];
+  const model = TIERS[tier] ?? "llama3.2:1b";
   return {
     model,
     hardware: hw,

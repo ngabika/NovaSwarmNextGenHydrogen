@@ -11,24 +11,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { errMsg } from "../state/index.js";
+import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
+import { st, serverT } from "../i18n.js";
+import { runSandboxed, SANDBOX_NOTE } from "../system/sandbox.js";
+export { SANDBOX_NOTE };
 
-let ctx: any = null; // {cfg,audit,saveCfg,DATA,DIR,VERSION,db,memorySearch,memoryCount,
+let ctx: PhaseContext | null = null; // {cfg,audit,saveCfg,DATA,DIR,VERSION,db,memorySearch,memoryCount,
                 //  spendToday,statusText,setLockdown,telegramSend,fetchImpl}
-const audit = (e, d) => { try { ctx?.audit?.(e, d); } catch {} };
-const clamp01 = (x) => Math.max(0, Math.min(1, Number(x) || 0));
-export const PHASE4C_HELP = `/statusz — státusz + költséglimit + hardver (élő adat)
-/kanban — kanban tábla állapota
-/memoria [keresés] — memóriák listája / szemantikai keresés
-/modell — aktuális modell-beállítások
-/keres <kérdés> — szemantikai keresés a memóriában (TF-IDF)
-/veszleallito — vészleállító (LOCKDOWN BE)
-/backup — biztonsági mentés állapota (/backup most = azonnali mentés)
-/ota — frissítés-ellenőrzés a konfigurált GitHub forrásból`;
+const audit = (e: string, d?: string) => { try { ctx?.audit?.(e, d); } catch {} };
+const clamp01 = (x: number) => Math.max(0, Math.min(1, Number(x) || 0));
+export const phase4cHelp = (cfg?: NovaConfig) =>
+  st(cfg?.language ?? ctx?.cfg?.language, "srv.help.phase4c");
+export const PHASE4C_HELP = st("hu", "srv.help.phase4c");
 
-export function initPhase4c(c): any {
+export function initPhase4c(c: PhaseContext) {
   ctx = c;
-  const cfg = ctx.cfg;
+  const cfg = ctx!.cfg;
   // Globális napi költséglimit: alapból BE, 1 USD/nap (spec 14.3).
   if (cfg.dailyCostLimitEnabled === undefined) cfg.dailyCostLimitEnabled = true;
   if (cfg.dailyCostLimitUsd === undefined) cfg.dailyCostLimitUsd = 1;
@@ -53,56 +53,56 @@ export const VECTOR_METHOD =
   "saját TF-IDF + koszinusz és hash embedding (lexikális, nem neurális)";
 const STOP = new Set(("a az és is hogy nem van volt el meg le fel ki be át rá " +
   "the and for with this that from are was were").split(" "));
-export function tokenize(text): any {
+export function tokenize(text: string) {
   return String(text || "").toLowerCase()
     .normalize("NFD").replace(/[̀-ͯ]/g, "")
     .split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
 }
-export function hashEmbedding(text, dim = 128): any {
-  const v = new Array(dim).fill(0);
+export function hashEmbedding(text: string, dim = 128) {
+  const v: number[] = new Array(dim).fill(0);
   for (const tok of tokenize(text)) {
     const h = crypto.createHash("sha256").update(tok).digest();
     const idx = h.readUInt32BE(0) % dim;
-    v[idx] += (h[4] & 1) ? 1 : -1; // előjeles hashing: ütközés kevésbé torzít
+    v[idx] = (v[idx] ?? 0) + (((h[4] ?? 0) & 1) ? 1 : -1); // előjeles hashing: ütközés kevésbé torzít
   }
   const norm = Math.hypot(...v) || 1;
   return v.map((x) => x / norm);
 }
-export function cosine(a, b): any {
+export function cosine(a: number[], b: number[]) {
   if (!a?.length || a.length !== b?.length) return 0;
   let dot = 0, na = 0, nb = 0;
-  for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] ** 2; nb += b[i] ** 2; }
+  for (let i = 0; i < a.length; i++) { const ai = a[i] ?? 0, bi = b[i] ?? 0; dot += ai * bi; na += ai ** 2; nb += bi ** 2; }
   return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
 }
 export class VectorMemory {
-  docs: any; method: any;
+  docs: Map<string, DynamicRecord>; method: string;
   constructor() { this.docs = new Map(); this.method = VECTOR_METHOD; }
-  add(id, text, meta: any = {}) {
+  add(id: string | number, text: string, meta: DynamicRecord = {}) {
     this.docs.set(String(id), { id, text: String(text), meta,
       tokens: tokenize(text), embedding: hashEmbedding(text) });
     return this;
   }
-  remove(id) { return this.docs.delete(String(id)); }
+  remove(id: string | number) { return this.docs.delete(String(id)); }
   get size() { return this.docs.size; }
   #idf() {
-    const df = new Map();
+    const df = new Map<string, number>();
     for (const d of this.docs.values())
-      for (const t of new Set(d.tokens)) df.set(t, (df.get(t) || 0) + 1);
+      for (const t of new Set(d.tokens as string[])) df.set(t, (df.get(t) || 0) + 1);
     const n = this.docs.size;
-    return (t) => Math.log(1 + n / (1 + (df.get(t) || 0)));
+    return (t: string) => Math.log(1 + n / (1 + (df.get(t) || 0)));
   }
-  search(query, limit = 10) {
+  search(query: string, limit = 10) {
     const qTokens = tokenize(query);
     if (!qTokens.length || !this.docs.size) return [];
     const idf = this.#idf();
-    const vec = (tokens) => {
-      const tf = new Map();
+    const vec = (tokens: string[]) => {
+      const tf = new Map<string, number>();
       for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
       return new Map([...tf].map(([t, c]) => [t, (1 + Math.log(c)) * idf(t)]));
     };
     const qv = vec(qTokens), qEmb = hashEmbedding(query);
     const qNorm = Math.hypot(...qv.values()) || 1;
-    const hits = [];
+    const hits: DynamicRecord[] = [];
     for (const d of this.docs.values()) {
       const dv = vec(d.tokens);
       let dot = 0;
@@ -119,7 +119,7 @@ export class VectorMemory {
 }
 // Élő szemantikai keresés a server.js SQLite memóriáin (minden híváskor friss
 // index — kis méretnél ez őszinte és mindig aktuális, nincs elavult cache).
-export function semanticMemorySearch(query, limit = 10, db = ctx?.db): any {
+export function semanticMemorySearch(query: string, limit = 10, db = ctx?.db) {
   if (!db) return { hits: [], method: VECTOR_METHOD,
     note: "nincs bekötött memória-adatbázis" };
   const rows = db.prepare(
@@ -131,16 +131,16 @@ export function semanticMemorySearch(query, limit = 10, db = ctx?.db): any {
 }
 
 // ================= 14.1 Obsidian vault író =================
-export const slugify = (s) => String(s || "jegyzet").toLowerCase()
+export const slugify = (s: string) => String(s || "jegyzet").toLowerCase()
   .normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "jegyzet";
 export function obsidianNote({ title, body = "", tags = [], links = [],
-  created = new Date().toISOString(), source = "novaswarm" }: any = {}): any {
-  const cleanTags = [...new Set(tags.map((t) =>
+  created = new Date().toISOString(), source = "novaswarm" }: DynamicRecord = {}) {
+  const cleanTags = [...new Set(tags.map((t: string) =>
     String(t).replace(/^#/, "").trim().toLowerCase()
       .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9/_-]+/g, "-"))
     .filter(Boolean))];
-  const cleanLinks = [...new Set(links.map((l) =>
+  const cleanLinks = [...new Set(links.map((l: string) =>
     String(l).replace(/[\[\]|]/g, "").trim()).filter(Boolean))];
   const lines = ["---", `title: ${JSON.stringify(String(title || "Jegyzet"))}`,
     `created: ${created}`, `source: ${source}`,
@@ -152,7 +152,7 @@ export function obsidianNote({ title, body = "", tags = [], links = [],
   }
   return lines.join("\n");
 }
-export function writeObsidianNote(vaultDir, note): any {
+export function writeObsidianNote(vaultDir: string, note: DynamicRecord) {
   fs.mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
   const file = path.join(vaultDir, slugify(note.title) + ".md"); // slug: nincs traversal
   atomicWriteFile(file, obsidianNote(note));
@@ -161,7 +161,7 @@ export function writeObsidianNote(vaultDir, note): any {
 }
 
 // ================= 17.3 Atomikus írás (tmp + rename) =================
-export function atomicWriteFile(file, content, mode = 0o600): any {
+export function atomicWriteFile(file: string, content: string | Buffer, mode = 0o600) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
   fs.writeFileSync(tmp, content, { mode });
@@ -174,40 +174,41 @@ export function atomicWriteFile(file, content, mode = 0o600): any {
 // ================= 14.3 Globális napi költséglimit =================
 export const DEFAULT_DAILY_COST_LIMIT_USD = 1;
 export function costGate({ spentUsd = 0, limitUsd = DEFAULT_DAILY_COST_LIMIT_USD,
-  enabled = true, ollamaAvailable = false, warnRatio = 0.8 }: any = {}): any {
+  enabled = true, ollamaAvailable = false, warnRatio = 0.8,
+  language }: DynamicRecord = {}) {
+  const tr = (key: string, params: Record<string, unknown> = {}) =>
+    st(language ?? ctx?.cfg?.language, key, params);
   const spent = Math.max(0, Number(spentUsd) || 0);
   const limit = Number(limitUsd);
   if (!enabled || !(limit > 0))
     return { state: "ok", provider: "cloud", notify: false, enabled: !!enabled,
       spentUsd: spent, limitUsd: limit, remainingUsd: null,
-      message: "Napi költséglimit kikapcsolva." };
+      message: tr("srv.cost.off") };
   const base = { enabled: true, spentUsd: spent, limitUsd: limit,
     remainingUsd: +Math.max(0, limit - spent).toFixed(6) };
   if (spent < limit * warnRatio)
     return { ...base, state: "ok", provider: "cloud", notify: false,
-      message: `Költés ma $${spent.toFixed(4)} / $${limit} napi limit.` };
+      message: tr("srv.cost.spent", { spent: spent.toFixed(4), limit }) };
   if (spent < limit)
     return { ...base, state: "ollama", provider: "ollama", notify: false,
       ollamaSwitch: true,
-      message: `Közeledik a napi $${limit} limit ($${spent.toFixed(4)}): ` +
-        "átváltás jelölve lokális Ollama modellre." };
+      message: tr("srv.cost.near", { limit, spent: spent.toFixed(4) }) };
   if (ollamaAvailable)
     return { ...base, state: "ollama", provider: "ollama", notify: true,
       ollamaSwitch: true,
       notification: { channels: ["web", "telegram"], kind: "cost-limit-ollama",
-        text: `Napi költséglimit elérve ($${spent.toFixed(4)} / $${limit}): ` +
-          "csak lokális Ollama fut tovább." },
-      message: `Napi limit elérve ($${spent.toFixed(4)} / $${limit}): Ollama mód.` };
+        text: tr("srv.cost.reachedOllamaNote",
+          { spent: spent.toFixed(4), limit }) },
+      message: tr("srv.cost.reachedOllama", { spent: spent.toFixed(4), limit }) };
   return { ...base, state: "stop", provider: null, notify: true,
     ollamaSwitch: false,
     notification: { channels: ["web", "telegram"], kind: "cost-limit-stop",
-      text: `Napi költséglimit elérve ($${spent.toFixed(4)} / $${limit}), ` +
-        "Ollama nem elérhető: modellhívások leállítva holnapig." },
-    message: `Napi limit elérve ($${spent.toFixed(4)} / $${limit}), Ollama ` +
-      "nem elérhető: leállás + értesítés." };
+      text: tr("srv.cost.reachedStopNote",
+        { spent: spent.toFixed(4), limit }) },
+    message: tr("srv.cost.reachedStop", { spent: spent.toFixed(4), limit }) };
 }
-export function dailyCostStatus(over: any = {}): any {
-  const cfg = ctx?.cfg || {};
+export function dailyCostStatus(over: DynamicRecord = {}) {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   return costGate({
     spentUsd: over.spentUsd ?? ctx?.spendToday?.().usd ?? 0,
     limitUsd: over.limitUsd ?? cfg.dailyCostLimitUsd ?? DEFAULT_DAILY_COST_LIMIT_USD,
@@ -219,13 +220,13 @@ export function dailyCostStatus(over: any = {}): any {
 // ================= 14.2 Dreaming Light / Deep / REM =================
 // Szabály: Light nem ír tartósan, CSAK Deep ír (súlyozott pontozás alapján),
 // REM álomnapló nem promóciós forrás.
-export const DREAM_WEIGHTS = { frequency: 0.25, relevance: 0.25,
+export const DREAM_WEIGHTS: Record<string, number> = { frequency: 0.25, relevance: 0.25,
   diversity: 0.15, recency: 0.15, recurrence: 0.10, richness: 0.10 };
-export function scoreCandidate(c, now = Date.now()): any {
+export function scoreCandidate(c: DynamicRecord, now = Date.now()) {
   const ageDays = c.ts ? Math.max(0, (now - new Date(c.ts).getTime()) / 864e5)
     : (c.ageDays ?? 0);
   const unique = new Set(tokenize(c.text || "")).size;
-  const parts = {
+  const parts: Record<string, number> = {
     frequency: clamp01((c.frequency ?? c.count ?? 1) / 5),
     relevance: clamp01(c.relevance ?? 0.5),
     diversity: clamp01(c.diversity ?? (c.queryCount ? c.queryCount / 4 : 0.25)),
@@ -234,10 +235,10 @@ export function scoreCandidate(c, now = Date.now()): any {
     richness: clamp01(c.richness ?? unique / 20),
   };
   const score = Object.entries(DREAM_WEIGHTS)
-    .reduce((a, [k, w]) => a + w * parts[k], 0);
+    .reduce((a, [k, w]) => a + w * (parts[k] ?? 0), 0);
   return { score: +score.toFixed(6), parts };
 }
-export function dreamingLight(items = []): any {
+export function dreamingLight(items: DynamicRecord[] = []) {
   const seen = new Map();
   for (const it of items) {
     const key = tokenize(it.text || "").join(" ") ||
@@ -253,11 +254,11 @@ export function dreamingLight(items = []): any {
     candidates: [...seen.values()],
     duplicatesRemoved: items.length - seen.size };
 }
-export function dreamingDeep(candidates = [], { threshold = 0.5, persist,
-  now = Date.now() }: any = {}): any {
+export function dreamingDeep(candidates: DynamicRecord[] = [], { threshold = 0.5, persist,
+  now = Date.now() }: DynamicRecord = {}) {
   if (typeof persist !== "function")
     throw new Error("Deep fázishoz persist függvény kell (csak ez ír tartósan)");
-  const promoted = [], rejected = [];
+  const promoted: DynamicRecord[] = [], rejected = [];
   for (const c of candidates) {
     const { score, parts } = scoreCandidate(c, now);
     const row = { ...c, score, parts };
@@ -266,7 +267,7 @@ export function dreamingDeep(candidates = [], { threshold = 0.5, persist,
   }
   return { phase: "deep", persisted: true, threshold, promoted, rejected };
 }
-export function dreamingRem(items = [], { writeDiary }: any = {}): any {
+export function dreamingRem(items: DynamicRecord[] = [], { writeDiary }: DynamicRecord = {}) {
   const freq = new Map();
   for (const it of items)
     for (const t of new Set(tokenize(it.text || "")))
@@ -284,7 +285,7 @@ export function dreamingRem(items = [], { writeDiary }: any = {}): any {
   return { phase: "rem", persisted: false, promoted: [], themes, diary };
 }
 export function runDreamingCycle({ items = [], persist, writeDiary,
-  threshold = 0.5, cost = dailyCostStatus(), now = Date.now() }: any = {}): any {
+  threshold = 0.5, cost = dailyCostStatus(), now = Date.now() }: DynamicRecord = {}) {
   if (cost.state === "stop")
     return { ok: false, phase: "blocked", cost,
       error: cost.message, notification: cost.notification };
@@ -308,7 +309,7 @@ export const FORBIDDEN_ZONES = [
   { name: ".gitignore", re: /(^|\/)\.gitignore$/i },
   { name: "kulcsfájl", re: /(^|\/)(vault\.key|id_rsa[^/]*|id_ed25519[^/]*|credentials[^/]*)$|\.(key|pem|p12|pfx)$/i },
 ];
-export function forbiddenZone(relPath): any {
+export function forbiddenZone(relPath: string) {
   const rel = String(relPath || "").replace(/\\/g, "/");
   if (!rel || rel.startsWith("/") || rel.split("/").includes(".."))
     return "repo-n kívüli/abszolút útvonal";
@@ -332,11 +333,11 @@ export const SECRET_PATTERNS = [
   { name: "generic-secret-assignment",
     re: /(api[_-]?key|secret|password|passwd|token)\s*[:=]\s*["'][^"'\s]{8,}["']/i },
 ];
-export function scanSecrets(text): any {
+export function scanSecrets(text: string) {
   const s = String(text || "");
   return SECRET_PATTERNS.filter((p) => p.re.test(s)).map((p) => p.name);
 }
-export function defaultGit(repoDir, args) {
+export function defaultGit(repoDir: string, args: string[]) {
   // Git identity mindig adott: Pi-n nincs globális user.name/email beállítva.
   return execFileSync("git",
     ["-c", "user.name=NovaSwarm", "-c", "user.email=novaswarm@localhost", ...args],
@@ -351,7 +352,7 @@ export function defaultGit(repoDir, args) {
 // (3) atomikus írás, (4) verify, hiba esetén rollback a snapshotra,
 // (5) siker esetén commit. runGit/verify injektálható (teszt, $0).
 export function selfModify({ repoDir, files, message = "önmódosítás",
-  runGit = defaultGit, verify = () => true }: any = {}): any {
+  runGit = defaultGit, verify = () => true }: DynamicRecord = {}): DynamicRecord {
   const rels = Object.keys(files || {});
   if (!repoDir || !rels.length)
     return { ok: false, error: "repoDir és legalább egy fájl kell" };
@@ -366,7 +367,7 @@ export function selfModify({ repoDir, files, message = "önmódosítás",
         `Kulcsminta a tervezett tartalomban (${found.join(", ")}): ${rel} — ` +
         "commit és írás blokkolva, érték nem került logba." }; }
   }
-  const git = (args) => runGit(repoDir, args);
+  const git = (args: unknown[]) => runGit(repoDir, args);
   let before;
   try {
     git(["rev-parse", "--git-dir"]);
@@ -383,11 +384,11 @@ export function selfModify({ repoDir, files, message = "önmódosítás",
     git(["commit", "--allow-empty", "-m", "selfmod: snapshot módosítás előtt"]);
     before = git(["rev-parse", "HEAD"]);
   } catch (e) {
-    return { ok: false, error: `Git snapshot nem készült, nem módosítottam: ${e.message}` };
+    return { ok: false, error: `Git snapshot nem készült, nem módosítottam: ${errMsg(e)}` };
   }
   const existed = new Map(rels.map((rel) =>
     [rel, fs.existsSync(path.join(repoDir, rel))]));
-  const rollback = (why) => {
+  const rollback = (why: string) => {
     for (const rel of rels)
       if (!existed.get(rel)) fs.rmSync(path.join(repoDir, rel), { force: true });
     git(["reset", "--hard", before]);
@@ -414,12 +415,12 @@ export function selfModify({ repoDir, files, message = "önmódosítás",
         text: `Érzékeny core fájl módosult önmódosítással: ${sensitive.join(", ")} ` +
           `(commit ${after.slice(0, 8)}, rollback: ${before.slice(0, 8)})` } } : {}) };
   } catch (e) {
-    try { return rollback(e.message); }
+    try { return rollback(errMsg(e)); }
     catch (e2) { return { ok: false, before,
-      error: `Hiba és rollback-hiba is: ${e.message} / ${e2.message}` }; }
+      error: `Hiba és rollback-hiba is: ${errMsg(e)} / ${errMsg(e2)}` }; }
   }
 }
-export function rollbackTo(repoDir, hash, runGit = defaultGit): any {
+export function rollbackTo(repoDir: string, hash: string, runGit = defaultGit) {
   if (!/^[0-9a-f]{7,64}$/i.test(String(hash || "")))
     return { ok: false, error: "érvénytelen commit hash" };
   runGit(repoDir, ["reset", "--hard", String(hash)]);
@@ -428,51 +429,63 @@ export function rollbackTo(repoDir, hash, runGit = defaultGit): any {
 }
 
 // ================= 13.3 Sandbox dry-run izolált tmp másolaton =================
-// Őszinte határ: tmp másolat + scrubbed env + timeout + cwd a másolatban.
-// Ez NEM Docker/hálózat-izoláció; abszolút útvonalra író parancsot nem fog meg.
-// A destruktív teszt azt bizonyítja, hogy relatív törlés csak a másolatot éri.
-export const SANDBOX_NOTE =
-  "izolált tmp másolat + scrubbed env + timeout (nem konténer, hálózat nincs tiltva)";
-export function sandboxDryRun({ sourceDir, command, args = [],
-  timeoutMs = 10000, keepSandbox = false, exclude = [".git", "node_modules"] }: any = {}): any {
-  if (!sourceDir || !command) return Promise.resolve(
-    { ok: false, error: "sourceDir és command kell" });
+// A parancs a runSandboxed()-on át fut: systemd-run+bwrap, ha elérhető,
+// különben őszintén jelölt bwrap-only / izoláció nélküli fallback.
+// Csak a tmp másolat írható, hálózat alapból tiltva (namespace módban).
+// Titokfájlok (config.json, data/, .env, vault) sosem kerülnek a másolatba.
+export async function sandboxDryRun({ sourceDir, command, args = [],
+  timeoutMs = 10000, keepSandbox = false, network = false,
+  exclude = [".git", "node_modules", "config.json", "data", ".env",
+    "memory-vault"] }: DynamicRecord = {}): Promise<DynamicRecord> {
+  if (!sourceDir || !command)
+    return { ok: false, error: "sourceDir és command kell" };
   const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "novaswarm-sandbox-"));
   fs.cpSync(sourceDir, sandboxDir, { recursive: true,
     filter: (src) => !exclude.includes(path.basename(src)) });
-  return new Promise((resolve) => {
-    let out = "", err = "", done = false;
-    const proc = execFile(command, args, { cwd: sandboxDir, timeout: timeoutMs,
-      env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TZ: "Europe/Budapest",
-        HOME: sandboxDir }, maxBuffer: 1 << 20 },
-      (e) => {
-        if (done) return; done = true;
-        const filesAfter = [];
-        const walk = (d, rel = "") => {
-          for (const name of fs.readdirSync(d)) {
-            const r = rel ? rel + "/" + name : name;
-            if (fs.statSync(path.join(d, name)).isDirectory()) walk(path.join(d, name), r);
-            else filesAfter.push(r);
-          }
-        };
-        try { walk(sandboxDir); } catch {}
-        const result = { ok: !e, exitCode: e ? (e.code ?? null) : 0,
-          stdout: out.slice(0, 4000), stderr: err.slice(0, 4000),
-          sandboxDir, filesAfter, isolation: SANDBOX_NOTE,
-          cleaned: !keepSandbox };
-        if (!keepSandbox) fs.rmSync(sandboxDir, { recursive: true, force: true });
-        audit("sandbox.dryrun", `ok=${result.ok} exit=${result.exitCode}`);
-        resolve(result);
-      });
-    proc.stdout?.on("data", (d) => { out += d; });
-    proc.stderr?.on("data", (d) => { err += d; });
-  });
+  // A dedikált sandbox usernek is hozzá kell férnie a throwaway
+  // másolathoz (titok nincs benne, lásd exclude).
+  const chmodTree = (d: string) => {
+    try { fs.chmodSync(d, 0o777); } catch {}
+    for (const name of fs.readdirSync(d)) {
+      const p = path.join(d, name);
+      try {
+        if (fs.statSync(p).isDirectory()) chmodTree(p);
+        else fs.chmodSync(p, 0o666);
+      } catch {}
+    }
+  };
+  try { chmodTree(sandboxDir); } catch {}
+  const r = await runSandboxed({ command, args, cwd: sandboxDir,
+    timeoutMs, network });
+  const filesAfter: string[] = [];
+  const walk = (d: string, rel = "") => {
+    for (const name of fs.readdirSync(d)) {
+      const relPath = rel ? rel + "/" + name : name;
+      if (fs.statSync(path.join(d, name)).isDirectory())
+        walk(path.join(d, name), relPath);
+      else filesAfter.push(relPath);
+    }
+  };
+  try { walk(sandboxDir); } catch {}
+  const result = { ok: r.ok, exitCode: r.exitCode,
+    stdout: String(r.stdout ?? "").slice(0, 4000),
+    stderr: String(r.stderr ?? "").slice(0, 4000),
+    sandboxDir, filesAfter, isolation: r.isolation, mode: r.mode,
+    networkIsolated: r.networkIsolated,
+    ...(r.fallbackReason ? { fallbackReason: r.fallbackReason } : {}),
+    cleaned: !keepSandbox };
+  if (!keepSandbox) {
+    try { fs.rmSync(sandboxDir, { recursive: true, force: true }); } catch {}
+  }
+  audit("sandbox.dryrun",
+    `ok=${result.ok} exit=${result.exitCode} mode=${r.mode}`);
+  return result;
 }
 
 // ================= 17 Backup/restore ütemezés + manifest =================
 export const BACKUP_SCHEDULES = ["daily", "weekly", "monthly", "manual"];
 export function nextBackupAt({ schedule = "daily", hour = 2, weekday = 1,
-  dayOfMonth = 1, now = new Date() }: any = {}): any {
+  dayOfMonth = 1, now = new Date() }: DynamicRecord = {}) {
   if (schedule === "manual") return null;
   const d = new Date(now); d.setMinutes(0, 0, 0); d.setHours(hour);
   if (schedule === "daily") {
@@ -493,7 +506,7 @@ export function nextBackupAt({ schedule = "daily", hour = 2, weekday = 1,
   return null;
 }
 export function backupDue({ schedule, hour, weekday, dayOfMonth,
-  lastBackupAt = null, now = new Date() }: any = {}): any {
+  lastBackupAt = null, now = new Date() }: DynamicRecord = {}) {
   if (schedule === "manual") return { due: false, next: null, reason: "manuális" };
   const next = nextBackupAt({ schedule, hour, weekday, dayOfMonth, now });
   if (!lastBackupAt) return { due: true, next, reason: "még nem volt mentés" };
@@ -506,16 +519,16 @@ export function backupDue({ schedule, hour, weekday, dayOfMonth,
       : now.getTime() - new Date(lastBackupAt).getTime() >= 28 * 24 * 3600e3);
   return { due, next, prevPoint, reason: due ? "ütemezés szerint esedékes" : "nem esedékes" };
 }
-const sha256File = (f) => crypto.createHash("sha256")
+const sha256File = (f: string) => crypto.createHash("sha256")
   .update(fs.readFileSync(f)).digest("hex");
 export function createBackup({ files = [], backupRoot, now = new Date(),
-  label = "backup" }: any = {}): any {
+  label = "backup" }: DynamicRecord = {}) {
   if (!backupRoot || !files.length)
     return { ok: false, error: "backupRoot és legalább egy fájl kell" };
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const dir = path.join(backupRoot, `${label}-${stamp}`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const entries = [];
+  const entries: DynamicRecord[] = [];
   for (const f of files) {
     if (!fs.existsSync(f)) return { ok: false, error: `mentendő fájl hiányzik: ${f}` };
     const name = path.basename(f);
@@ -530,7 +543,7 @@ export function createBackup({ files = [], backupRoot, now = new Date(),
   audit("backup.create", `${path.basename(dir)} (${entries.length} fájl, lokális)`);
   return { ok: true, dir, manifest };
 }
-export function restoreBackup({ backupDir, targetDir }: any = {}): any {
+export function restoreBackup({ backupDir, targetDir }: DynamicRecord = {}) {
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(path.join(backupDir, "manifest.json"), "utf8")); }
   catch { return { ok: false, error: "manifest nem olvasható" }; }
@@ -541,7 +554,7 @@ export function restoreBackup({ backupDir, targetDir }: any = {}): any {
       return { ok: false, error: `hash eltérés/hiány: ${e.name} — nem írtam semmit` };
   }
   fs.mkdirSync(targetDir, { recursive: true });
-  const restored = [];
+  const restored: string[] = [];
   for (const e of manifest.files) {
     const name = path.basename(e.name);
     atomicWriteFile(path.join(targetDir, name),
@@ -553,13 +566,13 @@ export function restoreBackup({ backupDir, targetDir }: any = {}): any {
 }
 
 // Ütemezett backup végrehajtó + lista (API/UI/Telegram ezt hívja).
-export function backupFiles(): any {
-  const files = [ctx?.configPath, ctx?.DATA && path.join(ctx.DATA, "novaswarm.db"),
-    ctx?.DATA && path.join(ctx.DATA, "audit.jsonl")].filter(Boolean)
-    .filter((f) => fs.existsSync(f));
+export function backupFiles() {
+  const files = [ctx?.configPath, ctx?.DATA && path.join(ctx!.DATA, "novaswarm.db"),
+    ctx?.DATA && path.join(ctx!.DATA, "audit.jsonl")]
+    .filter((f): f is string => !!f && fs.existsSync(f));
   return files;
 }
-export function listBackups(backupRoot = ctx?.DATA && path.join(ctx.DATA, "backups")): any {
+export function listBackups(backupRoot = ctx?.DATA && path.join(ctx!.DATA, "backups")) {
   if (!backupRoot) return [];
   try {
     return fs.readdirSync(backupRoot).filter((n) => n.startsWith("backup-"))
@@ -568,27 +581,27 @@ export function listBackups(backupRoot = ctx?.DATA && path.join(ctx.DATA, "backu
         try { manifest = JSON.parse(fs.readFileSync(
           path.join(backupRoot, name, "manifest.json"), "utf8")); } catch {}
         return { name, createdAt: manifest?.createdAt || null,
-          files: manifest?.files?.map((f) => f.name) || [] };
+          files: manifest?.files?.map((f: DynamicRecord) => f.name) || [] };
       });
   } catch { return []; }
 }
-export function runBackupNow({ now = new Date() }: any = {}): any {
-  const cfg = ctx?.cfg || {};
+export function runBackupNow({ now = new Date() }: DynamicRecord = {}): DynamicRecord {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   const files = backupFiles();
   if (!files.length) return { ok: false, error: "nincs mentendő fájl (config/db/audit)" };
-  const r = createBackup({ files, backupRoot: path.join(ctx.DATA, "backups"), now });
+  const r = createBackup({ files, backupRoot: path.join(ctx!.DATA!, "backups"), now });
   if (r.ok) {
     cfg.lastBackupAt = now.toISOString();
-    ctx.saveCfg?.();
+    ctx!.saveCfg?.();
   }
   return { ...r, lastBackupAt: cfg.lastBackupAt || null };
 }
-let backupTimer = null;
-export function startBackupScheduler(checkMs = 60000): any {
+let backupTimer: ReturnType<typeof setInterval> | null = null;
+export function startBackupScheduler(checkMs = 60000) {
   if (backupTimer) return backupTimer;
   const tick = () => {
     try {
-      const cfg = ctx?.cfg || {};
+      const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
       if (cfg.lockdown) return;
       const due = backupDue({ schedule: cfg.backupSchedule || "daily",
         hour: cfg.backupHour ?? 2, lastBackupAt: cfg.lastBackupAt });
@@ -597,14 +610,14 @@ export function startBackupScheduler(checkMs = 60000): any {
         { timeZone: "Europe/Budapest", hour: "2-digit", hour12: false })
         .format(new Date()));
       if (due.due && hourBudapest === (cfg.backupHour ?? 2)) runBackupNow();
-    } catch (e) { console.error("backup", e.message); }
+    } catch (e) { console.error("backup", errMsg(e)); }
   };
   backupTimer = setInterval(tick, checkMs);
   backupTimer.unref?.();
   return backupTimer;
 }
-export function backupStatus(): any {
-  const cfg = ctx?.cfg || {};
+export function backupStatus(): DynamicRecord {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   return { schedule: cfg.backupSchedule || "daily", hour: cfg.backupHour ?? 2,
     lastBackupAt: cfg.lastBackupAt || null,
     due: backupDue({ schedule: cfg.backupSchedule || "daily",
@@ -613,15 +626,15 @@ export function backupStatus(): any {
 }
 
 // ================= 18 OTA: valós verzió-összehasonlítás + ETag cache =================
-export function parseVersion(v): any {
+export function parseVersion(v: string) {
   const m = String(v || "").trim().replace(/^v/i, "")
     .match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
-  return m ? { major: +m[1], minor: +m[2], patch: +m[3], pre: m[4] || "" } : null;
+  return m ? { major: +(m[1] ?? 0), minor: +(m[2] ?? 0), patch: +(m[3] ?? 0), pre: m[4] || "" } : null;
 }
-export function compareVersions(a, b): any {
+export function compareVersions(a: string, b: string) {
   const x = parseVersion(a), y = parseVersion(b);
   if (!x || !y) return null;
-  for (const k of ["major", "minor", "patch"])
+  for (const k of ["major", "minor", "patch"] as const)
     if (x[k] !== y[k]) return x[k] < y[k] ? -1 : 1;
   if (x.pre === y.pre) return 0;
   if (!x.pre) return 1; if (!y.pre) return -1;
@@ -629,27 +642,27 @@ export function compareVersions(a, b): any {
 }
 // fetchImpl injektálható; token csak fejlécben megy, sosem logba/válaszba.
 export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
-  token = "" }: any = {}): Promise<any> {
+  token = "" }: DynamicRecord = {}) {
   if (!parseVersion(currentVersion))
     return { ok: false, error: `érvénytelen lokális verzió: ${currentVersion}` };
   if (!url) return { ok: false, currentVersion, updateAvailable: null,
     error: "OTA forrás URL nincs konfigurálva (nincs ellenőrizve)" };
-  const headers: any = { accept: "application/json" };
+  const headers: Record<string, string> = { accept: "application/json" };
   if (cache?.etag) headers["if-none-match"] = cache.etag;
   if (token) headers.authorization = `Bearer ${token}`;
   let r;
   try { r = await (fetchImpl || ctx?.fetchImpl || fetch)(url, { headers }); }
   catch (e) { return { ok: false, currentVersion, updateAvailable: null,
-    error: `OTA lekérdezés sikertelen: ${e.message}` }; }
+    error: `OTA lekérdezés sikertelen: ${errMsg(e)}` }; }
   if (r.status === 304 && cache?.latestVersion) {
     const cmp = compareVersions(cache.latestVersion, currentVersion);
     return { ok: true, currentVersion, latestVersion: cache.latestVersion,
-      updateAvailable: cmp > 0, fromCache: true, etag: cache.etag,
+      updateAvailable: (cmp ?? 0) > 0, fromCache: true, etag: cache.etag,
       note: "304: ETag cache alapján, nincs új lekérdezett adat" };
   }
   if (!r.ok) return { ok: false, currentVersion, updateAvailable: null,
     error: `OTA forrás hiba: HTTP ${r.status}` };
-  const data = await r.json().catch(() => ({}));
+  const data = (await r.json().catch(() => ({}))) as DynamicRecord;
   const first = Array.isArray(data) ? data[0] : data;
   const latest = String(first?.tag_name || first?.name || first?.version ||
     first?.latest || "").replace(/^v/i, "").replace(/^release\/v/i, "");
@@ -659,53 +672,46 @@ export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
   const etag = r.headers?.get?.("etag") || null;
   const cmp = compareVersions(latest, currentVersion);
   return { ok: true, currentVersion, latestVersion: latest,
-    updateAvailable: cmp > 0, fromCache: false, etag,
+    updateAvailable: (cmp ?? 0) > 0, fromCache: false, etag,
     cache: { etag, latestVersion: latest, checkedAt: new Date().toISOString() },
     note: "frissítés csak forráskódot érinthet, memóriát/skilleket nem törölhet" };
 }
-export async function otaCheckConfigured({ fetchImpl }: any = {}): Promise<any> {
-  const cfg = ctx?.cfg || {};
-  const r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.6",
+export async function otaCheckConfigured({ fetchImpl }: DynamicRecord = {}) {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
+  const r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.7",
     url: cfg.otaUrl, cache: cfg.otaCache, fetchImpl });
   if (r.ok && r.cache) { // ETag cache perzisztálás
     cfg.otaCache = r.cache;
-    ctx.saveCfg?.();
+    ctx!.saveCfg?.();
   }
   return { ...r, source: cfg.otaUrl || null };
 }
-export function selfDocumentation(): any {
-  return { version: ctx?.VERSION || "0.9.6",
-    module: `NovaSwarm ${ctx?.VERSION || "0.9.6"} (phase4c)`,
+export function selfDocumentation(lang?: unknown) {
+  const tr = (key: string, params: Record<string, unknown> = {}) =>
+    st(lang ?? ctx?.cfg?.language, key, params);
+  return { version: ctx?.VERSION || "0.9.7",
+    module: `NovaSwarm ${ctx?.VERSION || "0.9.7"} (phase4c)`,
     sections: [
-      { id: "memory", title: "Vektor-memória és Obsidian",
-        body: `${VECTOR_METHOD}; Obsidian Markdown tagekkel és [[hivatkozásokkal]].` },
-      { id: "dreaming", title: "Dreaming Light/Deep/REM",
-        body: "Light csak jelölteket gyűjt, csak Deep ír tartósan súlyozott " +
-          "pontozással, REM álomnapló nem promóciós. Globális napi " +
-          "költséglimit alapból BE (1 USD), limitnél Ollama-jelölés, " +
-          "Ollama nélkül leállás + értesítés-adat." },
-      { id: "selfmod", title: "Önmódosítás és rollback",
-        body: "Git snapshot commit módosítás előtt, tiltott zónák " +
-          "(rollback kód, .env/.config.json, systemd unit, .gitignore, " +
-          "kulcsfájlok), commit előtti kulcsminta-blokk, verify-hibánál " +
-          "automatikus rollback. Sandbox dry-run: " + SANDBOX_NOTE + "." },
-      { id: "backup-ota", title: "Backup/restore és OTA",
-        body: "Ütemezett (napi/heti/havi/manuális) lokális mentés manifesttel " +
-          "és hash-ellenőrzéssel, atomikus írás (tmp+rename), OTA valós " +
-          "verzió-összehasonlítással és ETag cache-sel. Felhőmentést csak " +
-          "bekötött OAuth után állítunk." },
-      { id: "telegram", title: "Telegram parancsok",
-        body: PHASE4C_HELP },
-      { id: "hardware", title: "Hardver-monitor",
-        body: "CPU/RAM/tárhely valós mérésből; hőmérséklet/akku csak ha " +
-          "olvasható, különben őszinte 'nem olvasható' jelölés. Hő/akku " +
-          "küszöbnél háttérfolyamat-lassítási logika." },
+      { id: "memory", title: tr("srv.docs.memoryTitle"),
+        body: tr("srv.docs.memoryBody",
+          { method: tr("srv.docs.vectorMethod") }) },
+      { id: "dreaming", title: tr("srv.docs.dreamingTitle"),
+        body: tr("srv.docs.dreamingBody") },
+      { id: "selfmod", title: tr("srv.docs.selfmodTitle"),
+        body: tr("srv.docs.selfmodBody",
+          { sandbox: tr("srv.docs.sandboxNote") }) },
+      { id: "backup-ota", title: tr("srv.docs.backupTitle"),
+        body: tr("srv.docs.backupBody") },
+      { id: "telegram", title: tr("srv.docs.telegramTitle"),
+        body: phase4cHelp(ctx?.cfg) },
+      { id: "hardware", title: tr("srv.docs.hardwareTitle"),
+        body: tr("srv.docs.hardwareBody") },
     ] };
 }
 
 // ================= 16 Kanban + egységes üzenet-tár + cron modell =================
 export const KANBAN_STATUSES = ["todo", "in_progress", "done"];
-export function normalizeKanbanCard(c: any = {}): any {
+export function normalizeKanbanCard(c: DynamicRecord = {}) {
   const status = KANBAN_STATUSES.includes(c.status) ? c.status : "todo";
   return { id: String(c.id || crypto.randomUUID()), title: String(c.title || "").slice(0, 200),
     description: String(c.description || "").slice(0, 2000), status,
@@ -713,21 +719,22 @@ export function normalizeKanbanCard(c: any = {}): any {
     createdAt: c.createdAt || new Date().toISOString(),
     updatedAt: c.updatedAt || new Date().toISOString() };
 }
-export function kanbanSummary(cards = []): any {
+export function kanbanSummary(cards: DynamicRecord[] = []) {
   const norm = cards.map(normalizeKanbanCard);
-  const by = Object.fromEntries(KANBAN_STATUSES.map((s) =>
+  const by: Record<string, DynamicRecord[]> = Object.fromEntries(KANBAN_STATUSES.map((s) =>
     [s, norm.filter((c) => c.status === s)]));
   return { total: norm.length,
-    counts: Object.fromEntries(KANBAN_STATUSES.map((s) => [s, by[s].length])),
+    counts: Object.fromEntries(KANBAN_STATUSES.map((s) => [s, (by[s] ?? []).length])) as Record<string, number>,
     by };
 }
-export function kanbanText(cards = []): any {
+export function kanbanText(cards: DynamicRecord[] = [], lang?: unknown) {
   const s = kanbanSummary(cards);
-  if (!s.total) return "Kanban: üres tábla (0 kártya, élő adat).";
-  const label = { todo: "Todo", in_progress: "In Progress", done: "Done" };
-  return ["Kanban (élő adat):", ...KANBAN_STATUSES.map((st) =>
+  const tr = (key: string) => st(lang ?? ctx?.cfg?.language, key);
+  if (!s.total) return tr("srv.kanbanEmpty");
+  const label: Record<string, string> = { todo: "Todo", in_progress: "In Progress", done: "Done" };
+  return [tr("srv.kanbanLive"), ...KANBAN_STATUSES.map((st) =>
     `${label[st]} (${s.counts[st]}): ` +
-    (s.by[st].map((c) => c.title + (c.assignee ? ` @${c.assignee}` : ""))
+    ((s.by[st] ?? []).map((c) => c.title + (c.assignee ? ` @${c.assignee}` : ""))
       .join("; ") || "—"))].join("\n");
 }
 // Egységes üzenet-tár modell (spec 16.1): web és Telegram ugyanannak a
@@ -735,10 +742,10 @@ export function kanbanText(cards = []): any {
 // ez a modell a közös alakot/validációt adja és tesztelhető önmagában.
 export const MESSAGE_CHANNELS = ["web", "telegram", "agent", "system"];
 export class MessageStore {
-  rows: any; seq: any;
+  rows: DynamicRecord[]; seq: number;
   constructor() { this.rows = []; this.seq = 0; }
   add({ channel, role, text, agentId = null, threadId = "main",
-    ts = new Date().toISOString() }: any = {}) {
+    ts = new Date().toISOString() }: DynamicRecord = {}) {
     if (!MESSAGE_CHANNELS.includes(channel))
       throw new Error(`ismeretlen csatorna: ${channel}`);
     if (!["user", "assistant", "system"].includes(role))
@@ -748,7 +755,7 @@ export class MessageStore {
     this.rows.push(row);
     return row;
   }
-  list({ channel, threadId, limit = 50 }: any = {}) {
+  list({ channel, threadId, limit = 50 }: DynamicRecord = {}) {
     return this.rows.filter((r) =>
       (!channel || r.channel === channel) &&
       (!threadId || r.threadId === threadId)).slice(-limit);
@@ -759,7 +766,7 @@ export class MessageStore {
   }
 }
 export const CRON_TYPES = ["daily", "weekly", "interval", "manual"];
-export function validateCronJob(job: any = {}): any {
+export function validateCronJob(job: DynamicRecord = {}) {
   const errors = [];
   if (!String(job.name || "").trim()) errors.push("név kell");
   if (!String(job.action || "").trim()) errors.push("akció kell");
@@ -776,7 +783,7 @@ export function validateCronJob(job: any = {}): any {
     errors.push("intervallum legalább 1 perc");
   return { ok: !errors.length, errors };
 }
-export function nextCronRun(job, now = new Date()): any {
+export function nextCronRun(job: DynamicRecord, now = new Date()) {
   const v = validateCronJob(job);
   if (!v.ok || job.enabled === false || job.schedule.type === "manual") return null;
   const s = job.schedule;
@@ -791,7 +798,7 @@ export function nextCronRun(job, now = new Date()): any {
   return d;
 }
 // Vizuális konfigurációhoz kész nézet (felületi mezők + emberi címke).
-export function cronJobView(job, now = new Date()): any {
+export function cronJobView(job: DynamicRecord, now = new Date()) {
   const s = job.schedule || {};
   const label = s.type === "daily" ? `naponta ${s.hour}:${String(s.minute ?? 0).padStart(2, "0")}`
     : s.type === "weekly" ? `hetente (nap ${s.weekday}) ${s.hour}:${String(s.minute ?? 0).padStart(2, "0")}`
@@ -806,11 +813,11 @@ export function cronJobView(job, now = new Date()): any {
 }
 
 // ================= 15.1/4.3 Hardver-monitor + erőforrás-tudatosság =================
-function readSysNumber(file, scale = 1) {
+function readSysNumber(file: string, scale = 1) {
   try { const n = Number(fs.readFileSync(file, "utf8").trim());
     return Number.isFinite(n) ? n / scale : null; } catch { return null; }
 }
-export function hardwareSnapshot(deps: any = {}): any {
+export function hardwareSnapshot(deps: DynamicRecord = {}): DynamicRecord {
   const cpus = deps.cpus || os.cpus();
   const totalMem = deps.totalMem ?? os.totalmem();
   const freeMem = deps.freeMem ?? os.freemem();
@@ -824,7 +831,7 @@ export function hardwareSnapshot(deps: any = {}): any {
     : readSysNumber("/sys/class/thermal/thermal_zone0/temp", 1000);
   const batteryPct = deps.batteryPct !== undefined ? deps.batteryPct
     : readSysNumber("/sys/class/power_supply/BAT0/capacity");
-  const unavailable = (what) => ({ available: false, value: null,
+  const unavailable = (what: string) => ({ available: false, value: null,
     note: `${what} nem olvasható ezen a gépen (nincs szenzor/jogosultság)` });
   return {
     cpu: { model: cpus[0]?.model?.trim() || "ismeretlen", cores: cpus.length,
@@ -843,10 +850,10 @@ export function hardwareSnapshot(deps: any = {}): any {
 }
 export function resourceThrottle({ tempC = null, batteryPct = null,
   memFreeRatio = null, tempSlowC = 80, tempPauseC = 90,
-  batterySlowPct = 20, batteryPausePct = 10 }: any = {}): any {
-  const reasons = [];
+  batterySlowPct = 20, batteryPausePct = 10 }: DynamicRecord = {}) {
+  const reasons: string[] = [];
   let level = "normal";
-  const raise = (l, why) => { reasons.push(why);
+  const raise = (l: string, why: string) => { reasons.push(why);
     if (l === "pause" || level === "normal") level = l; };
   if (tempC !== null && tempC >= tempPauseC) raise("pause", `CPU ${tempC}°C >= ${tempPauseC}°C`);
   else if (tempC !== null && tempC >= tempSlowC) raise("slow", `CPU ${tempC}°C >= ${tempSlowC}°C`);
@@ -863,110 +870,127 @@ export function resourceThrottle({ tempC = null, batteryPct = null,
       : level === "slow" ? "háttérfolyamatok 4× ritkábban"
       : "háttérfolyamatok szünetelnek (core folyamatok maradnak)" };
 }
-export function hardwareText(snap = hardwareSnapshot()): any {
-  const gb = (b) => (b / 2 ** 30).toFixed(1) + " GB";
-  return [`Hardver: CPU ${snap.cpu.cores} mag (${snap.cpu.model}), ` +
-      `load ${snap.cpu.loadAvg1m}`,
-    `RAM: ${gb(snap.ram.freeBytes)} szabad / ${gb(snap.ram.totalBytes)}`,
-    snap.disk.available === false ? `Tárhely: ${snap.disk.note}`
-      : `Tárhely: ${gb(snap.disk.freeBytes)} szabad / ${gb(snap.disk.totalBytes)}`,
-    snap.temperature.available
-      ? `Hőmérséklet: ${snap.temperature.value}°C`
-      : `Hőmérséklet: ${snap.temperature.note}`,
-    snap.battery.available ? `Akku: ${snap.battery.value}%`
-      : `Akku: ${snap.battery.note}`].join("\n");
+export function hardwareText(snap = hardwareSnapshot(), lang?: unknown) {
+  const gb = (b: number) => (b / 2 ** 30).toFixed(1) + " GB";
+  const tr = (key: string, params: Record<string, unknown> = {}) =>
+    st(lang ?? ctx?.cfg?.language, key, params);
+  return [tr("srv.hw.cpu", { cores: snap.cpu.cores, model: snap.cpu.model,
+      load: snap.cpu.loadAvg1m }),
+    tr("srv.hw.ram", { free: gb(snap.ram.freeBytes),
+      total: gb(snap.ram.totalBytes) }),
+    snap.disk.available === false
+      ? tr("srv.hw.diskNote", { note: snap.disk.note })
+      : tr("srv.hw.disk", { free: gb(snap.disk.freeBytes),
+          total: gb(snap.disk.totalBytes) }),
+    tr("srv.hw.temp", { value: snap.temperature.available
+      ? `${snap.temperature.value}°C` : snap.temperature.note }),
+    tr("srv.hw.battery", { value: snap.battery.available
+      ? `${snap.battery.value}%` : snap.battery.note })].join("\n");
 }
 
 // ================= 16.3 Telegram parancskészlet élő adatból =================
-export function parseTelegramCommand(text): any {
+export function parseTelegramCommand(text: string) {
   const m = String(text || "").trim()
     .match(/^\/(statusz|státusz|kanban|memoria|memória|modell|keres|veszleallito|vészleállító|backup|ota)\b\s*(.*)$/is);
   if (!m) return null;
-  const cmd = m[1].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const cmd = (m[1] ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   return { cmd, args: (m[2] || "").trim() };
 }
 // deps injektálható; alapból ctx élő adatai (cfg/db/spend/status).
-export async function handleTelegramCommand(text, deps: any = {}): Promise<any> {
+export async function handleTelegramCommand(text: string, deps: DynamicRecord = {}) {
   const parsed = parseTelegramCommand(text);
   if (!parsed) return null;
   const cfg = deps.cfg || ctx?.cfg || {};
+  const tr = serverT(cfg);
   const { cmd, args } = parsed;
   if (cmd === "statusz") {
     const cost = deps.cost || dailyCostStatus();
     const base = deps.statusText?.() || ctx?.statusText?.() ||
-      `NovaSwarm ${ctx?.VERSION || ""} státusz`;
-    return [base, `Napi költséglimit: ${cost.message}`,
-      hardwareText(deps.hardware || hardwareSnapshot())].join("\n");
+      tr("srv.tg.statusFallback", { version: ctx?.VERSION || "" });
+    return [base, tr("srv.tg.costLimit", { message: cost.message }),
+      hardwareText(deps.hardware || hardwareSnapshot(),
+        cfg.language)].join("\n");
   }
   if (cmd === "kanban") {
-    // Egyetlen igazság-forrás: DB kanban_cards (phase4a), ctx.kanbanCards().
+    // Egyetlen igazság-forrás: DB kanban_cards (phase4a), ctx!.kanbanCards().
     const cards = deps.kanbanCards ?? ctx?.kanbanCards?.() ?? [];
-    return kanbanText(cards.map((c) => ({ ...c, assignee: c.assignee ?? c.agent })));
+    return kanbanText(cards.map((c: DynamicRecord) => ({ ...c, assignee: c.assignee ?? c.agent })));
   }
   if (cmd === "backup") {
     if (/most|now/.test(args)) {
       const r = runBackupNow();
-      return r.ok ? `Biztonsági mentés kész: ${path.basename(r.dir)} (${r.manifest.files.length} fájl, lokális). Utolsó mentés: ${r.lastBackupAt}`
-        : `Mentés hiba: ${r.error}`;
+      return r.ok ? tr("srv.tg.backupDone", { name: path.basename(r.dir),
+          files: r.manifest.files.length, last: r.lastBackupAt })
+        : tr("srv.tg.backupError", { error: r.error });
     }
     const s = backupStatus();
-    return `Backup: ${s.schedule} ${s.hour} óra, utolsó=${s.lastBackupAt || "még nem volt"}, ` +
-      `esedékes=${s.due.due ? "igen" : "nem"}, mentések: ${s.backups.length}` +
-      (s.backups[0] ? ` (legutóbbi: ${s.backups[0].name})` : "");
+    return tr("srv.tg.backupStatus", { schedule: s.schedule, hour: s.hour,
+      last: s.lastBackupAt || tr("srv.p4c.backupNever"),
+      due: tr(s.due.due ? "srv.yes" : "srv.no"), count: s.backups.length,
+      latest: s.backups[0]
+        ? tr("srv.tg.backupLatest", { name: s.backups[0].name }) : "" });
   }
   if (cmd === "ota") {
     const r = await otaCheckConfigured({});
     return r.ok
-      ? `OTA: jelenlegi ${r.currentVersion}, legújabb ${r.latestVersion} — ` +
-        (r.updateAvailable ? "frissítés elérhető" : "nincs újabb verzió") +
-        ` (forrás: ${r.source}${r.fromCache ? ", ETag cache" : ""})`
-      : `OTA ellenőrzés sikertelen: ${r.error} (forrás: ${r.source || "nincs"})`;
+      ? tr("srv.tg.otaResult", { current: r.currentVersion,
+          latest: r.latestVersion,
+          update: tr(r.updateAvailable ? "srv.tg.otaUpdate"
+            : "srv.tg.otaNoUpdate"), source: r.source,
+          cache: r.fromCache ? ", ETag cache" : "" })
+      : tr("srv.tg.otaFailed",
+          { error: r.error, source: r.source || tr("srv.none") });
   }
   if (cmd === "memoria") {
     if (args) {
       const r = deps.semanticSearch?.(args) ?? semanticMemorySearch(args);
       return r.hits.length
-        ? `Memória-találatok (${r.method}):\n` +
-          r.hits.map((h) => `#${h.id} [${h.score}] ${h.text}`).join("\n")
-        : `Nincs memória-találat erre: ${args}`;
+        ? tr("srv.tg.memoriaHits", { method: r.method }) + "\n" +
+          r.hits.map((h: DynamicRecord) => `#${h.id} [${h.score}] ${h.text}`).join("\n")
+        : tr("srv.tg.memoriaNoHit", { query: args });
     }
     const list = deps.memories ?? ctx?.memorySearch?.("", 20) ?? [];
-    return list.length ? "Memóriák (élő adat):\n" +
-      list.map((x) => `#${x.id} ${x.text}`).join("\n")
-      : "Még nincs mentett memória.";
+    return list.length ? tr("srv.tg.memoriesLive") + "\n" +
+      list.map((x: DynamicRecord) => `#${x.id} ${x.text}`).join("\n")
+      : tr("srv.tg.memoriesNone");
   }
   if (cmd === "modell") {
     const cost = deps.cost || dailyCostStatus();
-    return ["Modellek (élő beállítás, kulcs nélkül):",
-      `Bedrock: ${cfg.bedrockModel || "nincs beállítva"} (kulcs ${cfg.bedrockKey ? "megadva" : "nincs"})`,
-      `Gemini: ${cfg.geminiModel || "nincs beállítva"} (kulcs ${cfg.geminiKey ? "megadva" : "nincs"})`,
-      `Ollama: ${cfg.ollamaModel || "nincs modell beállítva"} @ ${cfg.ollamaUrl || "-"}`,
-      `Költség-állapot: ${cost.state} (provider: ${cost.provider || "leállítva"})`,
+    const modelLine = (name: string, model: unknown, key: unknown) => tr("srv.tg.modelLine",
+      { name, model: model || tr("srv.notSet"),
+        key: tr(key ? "srv.keySet" : "srv.none") });
+    return [tr("srv.tg.modelsLive"),
+      modelLine("Bedrock", cfg.bedrockModel, cfg.bedrockKey),
+      modelLine("Gemini", cfg.geminiModel, cfg.geminiKey),
+      tr("srv.tg.ollamaLine", {
+        model: cfg.ollamaModel || tr("srv.tg.noModelSet"),
+        url: cfg.ollamaUrl || "-" }),
+      tr("srv.tg.costState", { state: cost.state,
+        provider: cost.provider || tr("srv.stopped") }),
     ].join("\n");
   }
   if (cmd === "keres") {
-    if (!args) return "Használat: /keres <kérdés>";
+    if (!args) return tr("srv.tg.keresUsage");
     const r = deps.semanticSearch?.(args) ?? semanticMemorySearch(args);
     return r.hits.length
-      ? `Szemantikai találatok (${r.method}):\n` +
-        r.hits.map((h) => `#${h.id} [${h.score}] ${h.text}`).join("\n")
-      : `Nincs találat erre: ${args} (${r.method})`;
+      ? tr("srv.tg.keresHits", { method: r.method }) + "\n" +
+        r.hits.map((h: DynamicRecord) => `#${h.id} [${h.score}] ${h.text}`).join("\n")
+      : tr("srv.tg.keresNoHit", { query: args, method: r.method });
   }
   if (cmd === "veszleallito") {
     const setLockdown = deps.setLockdown || ctx?.setLockdown;
-    if (!setLockdown) return "Vészleállító nincs bekötve (nem állítottam le semmit).";
+    if (!setLockdown) return tr("srv.tg.emergencyNotWired");
     setLockdown(true, "telegram:/veszleallito");
     audit("telegram.veszleallito", "lockdown BE");
-    return "VÉSZLEÁLLÍTÓ BE: LOCKDOWN aktív, chat és eszközök leállítva. " +
-      "Feloldás: /unlock";
+return tr("srv.tg.emergencyOn");
   }
   return null;
 }
-export async function phase4cDeterministic(text, channel): Promise<any> {
+export async function phase4cDeterministic(text: string, channel: string) {
   return handleTelegramCommand(text);
 }
-export function phase4cStatusLines(): any {
-  const cfg = ctx?.cfg || {};
+export function phase4cStatusLines() {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   const cost = dailyCostStatus();
   const snap = hardwareSnapshot();
   const throttle = resourceThrottle({
@@ -975,23 +999,33 @@ export function phase4cStatusLines(): any {
     memFreeRatio: snap.ram.totalBytes ? snap.ram.freeBytes / snap.ram.totalBytes : null });
   const backup = backupDue({ schedule: cfg.backupSchedule || "daily",
     hour: cfg.backupHour ?? 2, lastBackupAt: cfg.lastBackupAt });
+  const tr = serverT(cfg);
   return [
-    `Napi költséglimit: ${cost.enabled ? `$${cost.limitUsd}/nap BE` : "KI"}, ` +
-      `állapot=${cost.state}, provider=${cost.provider || "leállítva"}`,
-    `Hardver: ${snap.cpu.cores} mag, load ${snap.cpu.loadAvg1m}, ` +
-      `RAM szabad ${(snap.ram.freeBytes / 2 ** 30).toFixed(1)} GB, ` +
-      (snap.temperature.available ? `${snap.temperature.value}°C`
-        : "hőmérséklet nem olvasható") +
-      `, lassítás=${throttle.level}`,
-    `Backup: ${cfg.backupSchedule || "daily"} ${cfg.backupHour ?? 2} óra, ` +
-      `utolsó=${cfg.lastBackupAt || "még nem volt"}, esedékes=${backup.due ? "igen" : "nem"}` +
-      (backup.next ? `, következő=${backup.next.toISOString()}` : ""),
-    `Kanban: ${kanbanSummary(ctx?.kanbanCards?.() || []).total} kártya | ` +
-      `Cron feladatok: ${(cfg.cronJobs || []).length}`,
+    tr("srv.p4c.costLine", {
+      limit: cost.enabled
+        ? tr("srv.p4c.costLimitOn", { limit: cost.limitUsd })
+        : tr("srv.off"),
+      state: cost.state, provider: cost.provider || tr("srv.stopped") }),
+    tr("srv.p4c.hardwareLine", { cores: snap.cpu.cores,
+      load: snap.cpu.loadAvg1m,
+      ram: (snap.ram.freeBytes / 2 ** 30).toFixed(1),
+      temp: snap.temperature.available ? `${snap.temperature.value}°C`
+        : tr("srv.p4c.tempUnreadable"),
+      throttle: throttle.level }),
+    tr("srv.p4c.backupLine", { schedule: cfg.backupSchedule || "daily",
+      hour: cfg.backupHour ?? 2,
+      last: cfg.lastBackupAt || tr("srv.p4c.backupNever"),
+      due: tr(backup.due ? "srv.yes" : "srv.no"),
+      next: backup.next
+        ? tr("srv.p4c.backupNext", { next: backup.next.toISOString() })
+        : "" }),
+    tr("srv.p4c.kanbanCron", {
+      cards: kanbanSummary(ctx?.kanbanCards?.() || []).total,
+      cron: (cfg.cronJobs || []).length }),
   ];
 }
-export function phase4cSettingsView(): any {
-  const cfg = ctx?.cfg || {};
+export function phase4cSettingsView(): DynamicRecord {
+  const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   return { dailyCostLimitEnabled: cfg.dailyCostLimitEnabled !== false,
     dailyCostLimitUsd: cfg.dailyCostLimitUsd ?? DEFAULT_DAILY_COST_LIMIT_USD,
     ollamaUrl: cfg.ollamaUrl || "", ollamaModel: cfg.ollamaModel || "",
@@ -1000,11 +1034,11 @@ export function phase4cSettingsView(): any {
     kanban: kanbanSummary(ctx?.kanbanCards?.() || []),
     otaUrl: cfg.otaUrl || "", otaCache: cfg.otaCache || null,
     backup: backupStatus(),
-    cronJobs: (cfg.cronJobs || []).map((j) => cronJobView(j)),
+    cronJobs: (cfg.cronJobs || []).map((j: DynamicRecord) => cronJobView(j)),
     cost: dailyCostStatus() };
 }
-export function applyPhase4cSettings(data: any = {}): any {
-  const cfg = ctx.cfg, changed = [];
+export function applyPhase4cSettings(data: DynamicRecord = {}): DynamicRecord {
+  const cfg = ctx!.cfg, changed = [];
   if (typeof data.dailyCostLimitEnabled === "boolean" &&
       data.dailyCostLimitEnabled !== cfg.dailyCostLimitEnabled) {
     cfg.dailyCostLimitEnabled = data.dailyCostLimitEnabled;
@@ -1033,7 +1067,7 @@ export function applyPhase4cSettings(data: any = {}): any {
   if (Array.isArray(data.kanbanCards)) {
     // Egyetlen igazság-forrás a DB: cfg.kanbanCards nem tárolunk külön.
     if (ctx?.replaceKanbanCards) {
-      ctx.replaceKanbanCards(data.kanbanCards.map(normalizeKanbanCard));
+      ctx!.replaceKanbanCards(data.kanbanCards.map(normalizeKanbanCard));
       changed.push("kanbanCards=" + data.kanbanCards.length);
     } else return { error: "kanban DB nincs bekötve", changed };
   }

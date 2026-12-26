@@ -7,15 +7,17 @@
     "types": ["node"],
     "outDir": "dist",
     "rootDir": ".",
-    "strict": false,
-    "noImplicitAny": false,
+    "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "declaration": false,
-    "sourceMap": false
+    "sourceMap": false,
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true
   },
   "include": [
+    "server/i18n.ts",
     "server/agents/index.ts",
     "server/agents/phase4a.ts",
     "server/dreaming/index.ts",
@@ -37,6 +39,7 @@
     "server/system/phase3.ts",
     "server/system/phase5b.ts",
     "server/telegram/index.ts",
-    "server/terminal/index.ts"
+    "server/terminal/index.ts",
+    "server/system/sandbox.ts"
   ]
 }

@@ -161,7 +161,7 @@ export default function TerminalPanel() {
     apis.current.delete(key);
     setTabs((prev) => {
       const next = prev.filter((x) => x.key !== key);
-      if (activeKey === key) setActiveKey(next.length ? next[next.length - 1].key : null);
+      if (activeKey === key) setActiveKey(next[next.length - 1]?.key ?? null);
       return next;
     });
     setTimeout(() => void refreshStatus(), 300);

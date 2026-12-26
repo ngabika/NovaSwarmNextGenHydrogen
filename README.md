@@ -1,6 +1,6 @@
-# NovaSwarm 0.9.6 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.7 — TypeScript + Express + React/Vite/Tailwind
 
-A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű UI i18n-nel (255 kulcs × 11 nyelv).
+A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű i18n-nel (442 kulcs × 11 nyelv, UI + szerverüzenetek).
 0.9.6 hibajavító kör: audit fájlzár + szegmens-jelölés törött történelmi
 láncra, napi $1 költséglimit chat/dreaming úton, Light/Deep/REM ütemezett
 dreaming Obsidian írással, destruktív kapu run_command úton (rm -rf /,
@@ -10,6 +10,12 @@ kapcsol vissza, kézi MCP hash nélkül fail-closed, koordinátor gyökér
 ágens + név szerinti delegálás feldolgozással, kanban egyetlen (DB)
 forrás, UI chat pool-rotáció + failover Ollama fallbackkal, terminál
 REST kimenet-olvasó.
+0.9.7 integrátor kör: strict TypeScript (strict +
+noUncheckedIndexedAccess, `any` csak a központi DynamicRecord),
+szerveroldali i18n (187 új `srv.*` kulcs × 11 nyelv), valódi sandbox
+bekötés (systemd-run + dedikált `novaswarm-sandbox` user + bwrap
+namespace, őszinte fallback jelöléssel), gzip + immutable cache a
+hash-elt asseteken, index.html no-cache.
 Config/vault formátum kompatibilis a 0.9.4-gyel (`config.json` + `data/`
 vault, titkok csak AES-256-GCM vaultban), root (`rootAccess`) alap KI.
 
@@ -27,23 +33,24 @@ server/
   skills/         phase2: skill-rendszer, auto-MCP, dreaming scheduler
   terminal/       node-pty terminál barrel (mag a providers/phase4b-ben)
   telegram/       Telegram parancsfeldolgozó (barrel)
-  system/         phase3 (HA/router/LAN) + phase5b (Google/cron/OS)
+  system/         phase3 (HA/router/LAN) + phase5b (Google/cron/OS) + sandbox.ts (systemd-run+bwrap)
+  i18n.ts         szerverüzenetek 11 nyelven (srv.* kulcsok)
   selfmod/        önmódosítás/tiltott zónák/rollback (barrel)
   routes/         frontend kiszolgálás + legacy UI fallback
 src/              React frontend (App, Settings/Overview/Wizard/Terminal/Docs panelek)
-src/locales/      11 nyelv × 255 kulcs (hu en de es fr it pt ru zh ja ar, RTL arab)
-test/             128 átemelt + 14 új 0.9.6 regressziós teszt (node --test, dist/ ellen) + i18n paritás
+src/locales/      11 nyelv × 442 kulcs (UI + srv.* szerverkulcsok) (hu en de es fr it pt ru zh ja ar, RTL arab)
+test/             142 átemelt + 3 szerver-i18n + 4 sandbox/gzip teszt (node --test, dist/ ellen) + i18n paritás
 ```
 
-A phase-modulok dinamikus alakjai `any` annotációt kaptak ott, ahol a
-típus olcsón nem vezethető le; az új modulok (state, ollama, frontend)
-teljesen típusozottak. `tsc --noEmit` és `npm run build` zöld kell legyen.
+Strict TypeScript mindkét projekten (strict +
+noUncheckedIndexedAccess); `any` csak a központi `DynamicRecord`
+típusban fordul elő. `tsc --noEmit` és `npm run build` zöld kell legyen.
 
 ## Scriptek (CI: Node 22, npm ci → lint → lint:eslint → format:check → test → build)
 
 - `npm run build` — `tsc` (kimenet `dist/server/*.js`) + frontend `tsc --noEmit` + Vite build (`dist/index.html` + `dist/assets/`, gzip ~93 kB fő bundle + ~75 kB lazy xterm chunk)
 - `npm start` — `node dist/server/index.js` (PORT env, alap 3000)
-- `npm test` — build + `node --test` (142 teszt)
+- `npm test` — build + `node --test` (149 teszt) + i18n paritás
 - `npm run lint` — `tsc --noEmit`
 - `npm run lint:eslint` — ESLint (hatókör/szintaxis hibaminták)
 - `npm run format:check` — Prettier az új fájlokon (a 0.9.4-ből átemelt
@@ -56,6 +63,9 @@ A React/Vite build a `dist/` alá kerül (`dist/index.html` +
 `index.html`-t, az `assets/`-t és a `public/`-ot szolgálja ki, a teljes
 `dist/`-et soha (szerverkód szivárogna). Frontend build nélkül a 0.9.4
 legacy oldal a fallback. Felülírás: `NOVASWARM_FRONTEND_DIR`.
+Statikus válaszok gzip tömörítéssel mennek (Accept-Encoding esetén),
+a hash-elt `assets/*` `Cache-Control: public, max-age=31536000,
+immutable`, az `index.html` `no-cache` fejléccel.
 
 ## Terminál (spec 9.)
 
@@ -96,9 +106,17 @@ attempt-hibát ad. Modellajánlás mért RAM/CPU alapján
 - Éles bekötés (clientId/secret megadása, consent) a felhasználó lépése;
   addig az állapot őszintén „nincs bekötve".
 
-## Sandbox megjegyzés (Pi próba, 2026-12-26)
+## Sandbox (0.9.7)
 
-Docker nincs és nem ajánlott a Pi-n; `bwrap --unshare-net` működik,
-`systemd-run` CPU/pids limittel igen, de memory controller híján a
-`MemoryMax` csendben nem érvényesül. Dedikált sandbox user nincs.
-A meglévő sandbox-megvalósítás ezt nem állítja másképp.
+A sandbox dry-run és a generált skill futtatása a
+`server/system/sandbox.ts` `runSandboxed()`-ján át megy:
+elsődlegesen `systemd-run` (dedikált `novaswarm-sandbox` user,
+CPUQuota 20%, TasksMax 64, MemoryMax 256M) + `bwrap` namespace
+(csak a munkamappa írható, hálózat alapból tiltva). Ha a
+systemd-run User= nem elérhető (szolgáltatás nem rootként fut,
+polkit nem engedi), őszintén jelölt bwrap-only fallback fut a
+szolgáltatás userével; bwrap híján izoláció nélküli, szintén
+jelölt fallback. A válasz `mode`/`isolation` mezője mindig a
+tényleges szintet mondja. Ez nem konténer. Pi-n memory cgroup
+controller híján a MemoryMax nem érvényesül (kernel cmdline +
+reboot kellene hozzá).

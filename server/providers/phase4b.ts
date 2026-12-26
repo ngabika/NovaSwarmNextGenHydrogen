@@ -6,27 +6,29 @@
 // Külső tartalom = adat, nem utasítás. Nulla kötelező függőség:
 // node-pty opcionális, ha elérhető valódi PTY, különben script(1) fallback.
 import crypto from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import { st, serverT } from "../i18n.js";
 import { spawn } from "node:child_process";
 import { WebSocketServer } from "ws";
 import { ollamaStatus, probeOllama, recordOllamaProbe,
   recommendOllamaModel } from "./ollama.js";
+import { errMsg, errCode } from "../state/index.js";
+import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.6";
+export const PHASE4B_VERSION = "0.9.7";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
-export const PHASE4B_HELP = `/modell — szolgáltatók, kulcs-pool darabszám, kvóta (kulcsérték nélkül)
-/modellek [szolgáltató] — felfedezett modellek árkategóriával
-/modellfrissites — modell-lista azonnali újra-lekérése (heti ütemezés mellett)
-/terminal — terminál állapot (host kapu, PTY mód, sessionök)
-/veszleallitas — vészleállító: ágensek + MCP + terminál sessionök leállítása
-/jovahagy <id> · /elutasit <id> — destruktív művelet jóváhagyása/elutasítása`;
+export const phase4bHelp = (cfg?: NovaConfig) =>
+  st(cfg?.language ?? ctx?.cfg?.language, "srv.help.phase4b");
+export const PHASE4B_HELP = st("hu", "srv.help.phase4b");
 
-let ctx: any = null; // {cfg, audit, saveCfg, fetchImpl, sleep, now, hostGate,
+let ctx: PhaseContext | null = null; // {cfg, audit, saveCfg, fetchImpl, sleep, now, hostGate,
                 //  setLockdown, stopMcp, ptyImpl, spawnImpl, shell}
-export function initPhase4b(c): any {
+export function initPhase4b(c: PhaseContext) {
   ctx = c;
-  const cfg = ctx.cfg;
+  const cfg = ctx!.cfg;
   if (!cfg.providerKeys || typeof cfg.providerKeys !== "object")
     cfg.providerKeys = {};
   for (const p of PROVIDERS)
@@ -50,65 +52,66 @@ export function initPhase4b(c): any {
   probePty().catch(() => {}); // terminál-mód őszinte jelöléséhez
   return ctx;
 }
-const cfg = () => ctx.cfg;
-const audit = (e, d) => { try { ctx?.audit(e, scrubSecrets(d)); } catch {} };
+const cfg = () => ctx!.cfg;
+const audit = (e: string, d?: string) => { try { ctx?.audit?.(e, scrubSecrets(d ?? "")); } catch {} };
 const fetchImpl = () => ctx?.fetchImpl || fetch;
-const sleep = (ms) => ctx?.sleep ? ctx.sleep(ms)
+const sleep = (ms: number) => ctx?.sleep ? ctx!.sleep!(ms)
   : new Promise((r) => setTimeout(r, ms));
-const nowMs = () => ctx?.now ? ctx.now() : Date.now();
+const nowMs = () => ctx?.now ? ctx!.now!() : Date.now();
 
 // ================= kulcs-pool (spec 11.1) =================
 // Egy igazság-forrás: cfg.providerKeys[provider] a pool; a régi
 // cfg.bedrockKey/cfg.geminiKey a pool első tagjaként számít (migráció
 // nélkül, duplikáció kiszűrve), hogy a meglévő chat-út változatlan maradjon.
-const LEGACY_KEY = { bedrock: "bedrockKey", gemini: "geminiKey" };
-export function getKeys(provider): any {
+const LEGACY_KEY: Record<string, string> = { bedrock: "bedrockKey", gemini: "geminiKey" };
+export function getKeys(provider: string) {
   const pool = [...(cfg().providerKeys?.[provider] || [])].filter(Boolean);
-  const legacy = LEGACY_KEY[provider] ? cfg()[LEGACY_KEY[provider]] : "";
+  const legacyField = LEGACY_KEY[provider];
+  const legacy = legacyField ? String(cfg()[legacyField] || "") : "";
   if (legacy && !pool.includes(legacy)) pool.unshift(legacy);
   return pool;
 }
-export function addProviderKey(provider, key): any {
+export function addProviderKey(provider: string, key: string): DynamicRecord {
   if (!PROVIDERS.includes(provider)) return { ok: false, error: "ismeretlen szolgáltató: " + provider };
   if (provider === "ollama") return { ok: false, error: "Ollama lokális, nem kell kulcs" };
   const k = String(key || "").trim();
   if (!k) return { ok: false, error: "üres kulcs" };
   if (getKeys(provider).includes(k)) return { ok: false, error: "ez a kulcs már a poolban van" };
-  cfg().providerKeys[provider] = [...(cfg().providerKeys[provider] || []), k];
-  ctx.saveCfg?.();
+  cfg().providerKeys![provider] = [...(cfg().providerKeys![provider] || []), k];
+  ctx!.saveCfg?.();
   audit("provider.key.add", `${provider} pool=${getKeys(provider).length}`);
   return { ok: true, provider, poolSize: getKeys(provider).length }; // érték nélkül
 }
-export function removeProviderKey(provider, index): any {
+export function removeProviderKey(provider: string, index: number): DynamicRecord {
   const pool = cfg().providerKeys?.[provider] || [];
   if (!Number.isInteger(index) || index < 0 || index >= pool.length)
     return { ok: false, error: "nincs ilyen indexű kulcs a poolban (a legacy kulcs a régi mezőben törölhető)" };
   pool.splice(index, 1);
-  ctx.saveCfg?.();
+  ctx!.saveCfg?.();
   audit("provider.key.remove", `${provider} pool=${getKeys(provider).length}`);
   return { ok: true, provider, poolSize: getKeys(provider).length };
 }
 // Round-robin: minden hívás a következő kulcsot adja; index cfg-ben
 // perzisztál (nem titok), így újraindítás után sem ugyanaz indul.
-export function nextKey(provider): any {
+export function nextKey(provider: string) {
   const keys = getKeys(provider);
   if (!keys.length) return null;
-  const i = (Number(cfg().providerKeyIndex[provider]) || 0) % keys.length;
-  cfg().providerKeyIndex[provider] = (i + 1) % keys.length;
-  ctx.saveCfg?.();
+  const i = (Number(cfg().providerKeyIndex![provider]) || 0) % keys.length;
+  cfg().providerKeyIndex![provider] = (i + 1) % keys.length;
+  ctx!.saveCfg?.();
   return { key: keys[i], index: i, poolSize: keys.length }; // BELSŐ: key nem logolható
 }
-export function poolStatus(): any {
+export function poolStatus() {
   return Object.fromEntries(PROVIDERS.map((p) => [p, {
     poolSize: getKeys(p).length,
     nextIndex: getKeys(p).length
-      ? (Number(cfg().providerKeyIndex[p]) || 0) % getKeys(p).length : null,
+      ? (Number(cfg().providerKeyIndex![p]) || 0) % getKeys(p).length : null,
     configured: p === "ollama" ? !!cfg().ollamaUrl : getKeys(p).length > 0,
     ...(p === "ollama" ? { state: ollamaStatus(cfg()).state } : {}),
   }]));
 }
 // Minden ismert kulcsérték kimaszkolása bármilyen kimenő szövegből.
-export function scrubSecrets(text): any {
+export function scrubSecrets(text: string) {
   let s = String(text ?? "");
   for (const p of PROVIDERS) for (const k of getKeys(p))
     if (k.length >= 4) s = s.split(k).join("[kulcs elrejtve]");
@@ -125,8 +128,8 @@ export const PRICE_PATTERNS = [
   { re: /(flash|sonnet|gpt-4o|llama.*70b|qwen.*32b|mistral-large)/i, tier: "standard", inPer1M: 0.5, outPer1M: 2 },
   { re: /(opus|gpt-5|o3|o4|pro\b|-pro|ultra|max)/i, tier: "strong", inPer1M: 3, outPer1M: 15 },
 ];
-export const TIER_RANK = { free: 0, cheap: 1, standard: 2, strong: 3, unknown: 2 };
-export function categorizeModel(provider, id, pricing = null): any {
+export const TIER_RANK: Record<string, number> = { free: 0, cheap: 1, standard: 2, strong: 3, unknown: 2 };
+export function categorizeModel(provider: string, id: string | number, pricing: DynamicRecord | null = null) {
   if (provider === "ollama")
     return { tier: "free", inPer1M: 0, outPer1M: 0, estimated: false,
       source: "lokális (nincs API-díj)" };
@@ -148,7 +151,7 @@ export function categorizeModel(provider, id, pricing = null): any {
 }
 
 // ================= dinamikus modell-felfedezés (spec 11.2) =================
-function listRequest(provider, key): any {
+function listRequest(provider: string, key: string): [string, DynamicRecord] | null {
   switch (provider) {
     case "gemini": return ["https://generativelanguage.googleapis.com/v1beta/models",
       { headers: { "x-goog-api-key": key } }];
@@ -162,19 +165,19 @@ function listRequest(provider, key): any {
     default: return null; // bedrock: bearer kulccsal nincs listázó végpont
   }
 }
-export function parseModelList(provider, data): any {
+export function parseModelList(provider: string, data: DynamicRecord) {
   if (provider === "gemini")
-    return (data.models || []).map((m) => ({
+    return (data.models || []).map((m: DynamicRecord) => ({
       id: String(m.name || "").replace(/^models\//, ""),
-      displayName: m.displayName || "" })).filter((m) => m.id);
+      displayName: m.displayName || "" })).filter((m: DynamicRecord) => m.id);
   if (provider === "ollama")
-    return (data.models || []).map((m) => ({ id: m.name || m.model || "" }))
-      .filter((m) => m.id);
-  return (data.data || []).map((m) => ({ id: m.id || "",
+    return (data.models || []).map((m: DynamicRecord) => ({ id: m.name || m.model || "" }))
+      .filter((m: DynamicRecord) => m.id);
+  return (data.data || []).map((m: DynamicRecord) => ({ id: m.id || "",
     displayName: m.display_name || m.name || "",
-    pricing: m.pricing || null })).filter((m) => m.id);
+    pricing: m.pricing || null })).filter((m: DynamicRecord) => m.id);
 }
-export async function discoverModels(provider, { freeOnly = false }: any = {}): Promise<any> {
+export async function discoverModels(provider: string, { freeOnly = false }: DynamicRecord = {}): Promise<DynamicRecord> {
   if (!PROVIDERS.includes(provider))
     return { ok: false, provider, error: "ismeretlen szolgáltató", models: [] };
   if (provider === "bedrock") {
@@ -191,11 +194,11 @@ export async function discoverModels(provider, { freeOnly = false }: any = {}): 
   const pool = provider === "ollama" ? null : nextKey(provider);
   if (provider !== "ollama" && provider !== "openrouter" && !pool)
     return { ok: false, provider, error: "nincs kulcs a poolban", models: [] };
-  const [url, opts] = listRequest(provider, pool?.key || "");
+  const [url, opts] = listRequest(provider, pool?.key || "")!;
   try {
     const r = await fetchImpl()(url, { ...opts,
       signal: AbortSignal.timeout?.(15000) });
-    const data = await r.json().catch(() => ({}));
+    const data = (await r.json().catch(() => ({}))) as DynamicRecord;
     if (!r.ok) {
       if (provider === "ollama") recordOllamaProbe({ ok: false,
         state: "unreachable", label: "Ollama: elérhetetlen (a probe hibázott)",
@@ -204,16 +207,16 @@ export async function discoverModels(provider, { freeOnly = false }: any = {}): 
         checkedAt: new Date().toISOString(), error: `HTTP ${r.status}` });
       return { ok: false, provider, models: [],
         error: scrubSecrets(`HTTP ${r.status}: ${data.error?.message || data.message || ""}`.trim()) }; }
-    noteQuota(provider, r.headers);
+    noteQuota(provider, r.headers as unknown as DynamicRecord);
     let models = parseModelList(provider, data)
-      .map((m) => ({ id: m.id, displayName: m.displayName || "",
+      .map((m: DynamicRecord) => ({ id: m.id, displayName: m.displayName || "",
         ...categorizeModel(provider, m.id, m.pricing) }));
     if (provider === "ollama") recordOllamaProbe({ ok: true,
       state: "connected", label: "Ollama: csatlakozva (sikeres /api/tags probe)",
       configured: true, url: String(cfg().ollamaUrl).replace(/\/+$/, ""),
-      model: cfg().ollamaModel || "", models: models.map((m) => m.id),
+      model: cfg().ollamaModel || "", models: models.map((m: DynamicRecord) => m.id),
       checkedAt: new Date().toISOString(), error: null });
-    if (freeOnly) models = models.filter((m) => m.tier === "free");
+    if (freeOnly) models = models.filter((m: DynamicRecord) => m.tier === "free");
     return { ok: true, provider, source: "api", keyIndex: pool?.index ?? null, models };
   } catch (e) {
     if (provider === "ollama") recordOllamaProbe({ ok: false,
@@ -221,59 +224,59 @@ export async function discoverModels(provider, { freeOnly = false }: any = {}): 
       configured: true, url: String(cfg().ollamaUrl).replace(/\/+$/, ""),
       model: cfg().ollamaModel || "", models: [],
       checkedAt: new Date().toISOString(),
-      error: e.name === "TimeoutError" ? "időtúllépés" : e.message });
+      error: (e as Error).name === "TimeoutError" ? "időtúllépés" : errMsg(e) });
     return { ok: false, provider, models: [],
-      error: scrubSecrets(e.name === "TimeoutError" ? "időtúllépés" : e.message) };
+      error: scrubSecrets((e as Error).name === "TimeoutError" ? "időtúllépés" : errMsg(e)) };
   }
 }
 
 // ================= heti frissítés + manuális prioritás (11.3) =================
-export function refreshDue(at = nowMs()): any {
-  const { lastAt, intervalDays } = cfg().modelRefresh;
+export function refreshDue(at = nowMs()) {
+  const { lastAt, intervalDays } = cfg().modelRefresh ?? {};
   if (!lastAt) return true;
   return at - Date.parse(lastAt) >= (intervalDays || 7) * 864e5;
 }
-export function nextRefreshAt(): any {
-  const { lastAt, intervalDays } = cfg().modelRefresh;
+export function nextRefreshAt() {
+  const { lastAt, intervalDays } = cfg().modelRefresh ?? {};
   return lastAt ? new Date(Date.parse(lastAt) + (intervalDays || 7) * 864e5).toISOString() : null;
 }
-export async function refreshModels(source = "manual"): Promise<any> {
-  const results = {};
+export async function refreshModels(source = "manual"): Promise<DynamicRecord> {
+  const results: Record<string, DynamicRecord> = {};
   for (const p of PROVIDERS) {
     if (p !== "ollama" && p !== "openrouter" && !getKeys(p).length) {
       results[p] = { ok: false, error: "nincs kulcs", count: 0 }; continue;
     }
     const r = await discoverModels(p);
     results[p] = { ok: r.ok, error: r.error || null, count: r.models.length };
-    if (r.ok) cfg().discoveredModels[p] = r.models;
+    if (r.ok) cfg().discoveredModels![p] = r.models;
   }
-  cfg().modelRefresh.lastAt = new Date(nowMs()).toISOString();
-  ctx.saveCfg?.();
+  cfg().modelRefresh!.lastAt = new Date(nowMs()).toISOString();
+  ctx!.saveCfg?.();
   audit("models.refresh", `${source}: ` +
-    PROVIDERS.map((p) => `${p}=${results[p].count}`).join(" "));
-  return { ok: true, at: cfg().modelRefresh.lastAt, results };
+    PROVIDERS.map((p) => `${p}=${results[p]?.count}`).join(" "));
+  return { ok: true, at: cfg().modelRefresh!.lastAt, results };
 }
-export function startModelRefreshScheduler(checkMs = 3600e3): any {
+export function startModelRefreshScheduler(checkMs = 3600e3) {
   const tick = () => { if (refreshDue()) refreshModels("weekly").catch(() => {}); };
   const t = setInterval(tick, checkMs);
   t.unref?.();
   return () => clearInterval(t);
 }
-export function setManualPriority(provider, modelIds): any {
+export function setManualPriority(provider: string, modelIds: string[]): DynamicRecord {
   if (!PROVIDERS.includes(provider))
     return { ok: false, error: "ismeretlen szolgáltató" };
   const list = (modelIds || []).map(String).filter(Boolean);
-  if (list.length) cfg().modelPriority[provider] = list;
-  else delete cfg().modelPriority[provider];
-  ctx.saveCfg?.();
+  if (list.length) cfg().modelPriority![provider] = list;
+  else delete cfg().modelPriority![provider];
+  ctx!.saveCfg?.();
   audit("models.priority", `${provider}: ${list.join(",") || "(automatikus)"}`);
   return { ok: true, provider, manual: list.length ? list : null };
 }
 // Manuális sorrend felülírja az automatikust; a többi kategória szerint.
-export function effectiveModels(provider): any {
-  const models = [...(cfg().discoveredModels[provider] || [])];
-  const manual = cfg().modelPriority[provider] || [];
-  const rank = (m) => {
+export function effectiveModels(provider: string) {
+  const models = [...(cfg().discoveredModels![provider] || [])];
+  const manual = cfg().modelPriority![provider] || [];
+  const rank = (m: DynamicRecord) => {
     const i = manual.indexOf(m.id);
     return i >= 0 ? i - 1000 : TIER_RANK[m.tier] ?? 2;
   };
@@ -281,19 +284,19 @@ export function effectiveModels(provider): any {
 }
 
 // ================= feladat-allokáció (spec 11.4) =================
-export function classifyTask(text): any {
+export function classifyTask(text: string) {
   const t = String(text || "");
   if (t.length > 1200) return "complex";
   return /(kód|code|debug|hiba|architekt|tervez|refaktor|biztonság|elemz|összetett|algoritmus)/i
     .test(t) ? "complex" : "simple";
 }
-export function allocateTask({ complexity = "simple", providerOrder }: any = {}): any {
-  const order = providerOrder || cfg().providerOrder;
-  let best = null;
+export function allocateTask({ complexity = "simple", providerOrder }: DynamicRecord = {}) {
+  const order: string[] = providerOrder || cfg().providerOrder!;
+  let best: DynamicRecord | null = null;
   for (const p of order) {
     if (p !== "ollama" && !getKeys(p).length) continue;
     if (p === "ollama" && !cfg().ollamaUrl) continue; // nincs bekötve
-    const manual = cfg().modelPriority[p] || [];
+    const manual = cfg().modelPriority![p] || [];
     const models = effectiveModels(p);
     const configured = p === "bedrock" ? cfg().bedrockModel
       : p === "gemini" ? cfg().geminiModel
@@ -301,19 +304,19 @@ export function allocateTask({ complexity = "simple", providerOrder }: any = {})
     const pool = models.length ? models
       : configured ? [{ id: configured, ...categorizeModel(p, configured) }] : [];
     if (!pool.length) continue;
-    let pick;
+    let pick: DynamicRecord;
     if (manual.length && pool.some((m) => m.id === manual[0]))
-      pick = pool.find((m) => m.id === manual[0]); // manuális felülírás
+      pick = pool.find((m) => m.id === manual[0])!; // manuális felülírás
     else if (configured)
       // Konfigurált modell tisztelete: allokáció nem cseréli olcsóbbra/erősebbre.
       pick = pool.find((m) => m.id === configured) ||
         { id: configured, ...categorizeModel(p, configured) };
     else if (complexity === "complex")
       pick = [...pool].sort((a, b) =>
-        (TIER_RANK[b.tier] ?? 2) - (TIER_RANK[a.tier] ?? 2))[0];
+        (TIER_RANK[b.tier] ?? 2) - (TIER_RANK[a.tier] ?? 2))[0]!;
     else
       pick = [...pool].sort((a, b) =>
-        (TIER_RANK[a.tier] ?? 2) - (TIER_RANK[b.tier] ?? 2))[0];
+        (TIER_RANK[a.tier] ?? 2) - (TIER_RANK[b.tier] ?? 2))[0]!;
     const cand = { provider: p, model: pick.id, tier: pick.tier,
       reason: manual.length && pick.id === manual[0]
         ? "manuális prioritás" : configured && pick.id === configured
@@ -321,17 +324,17 @@ export function allocateTask({ complexity = "simple", providerOrder }: any = {})
         ? "összetett feladat → legerősebb elérhető" : "egyszerű feladat → legolcsóbb elérhető" };
     if (!best) best = cand;
     // egyszerűnél az ingyenes/olcsó bárhol jobb; összetettnél az erős.
-    if (complexity === "simple" && TIER_RANK[cand.tier] < TIER_RANK[best.tier]) best = cand;
-    if (complexity === "complex" && TIER_RANK[cand.tier] > TIER_RANK[best.tier]) best = cand;
+    if (complexity === "simple" && (TIER_RANK[cand.tier] ?? 2) < (TIER_RANK[best.tier] ?? 2)) best = cand;
+    if (complexity === "complex" && (TIER_RANK[cand.tier] ?? 2) > (TIER_RANK[best.tier] ?? 2)) best = cand;
   }
   return best; // null = őszintén nincs elérhető modell
 }
 
 // ================= kvóta: valós fejléc vagy becsült (11.5) =================
-const lastQuota = {}; // provider -> {remaining, limit, reset, at}
-const localCalls = {}; // provider -> darab (becslés alapja)
-export function parseQuotaHeaders(headers): any {
-  const get = (n) => headers?.get ? headers.get(n) : headers?.[n];
+const lastQuota: Record<string, DynamicRecord> = {}; // provider -> {remaining, limit, reset, at}
+const localCalls: Record<string, number> = {}; // provider -> darab (becslés alapja)
+export function parseQuotaHeaders(headers: DynamicRecord) {
+  const get = (n: string) => headers?.get ? headers.get(n) : headers?.[n];
   const remaining = get("x-ratelimit-remaining-requests") ??
     get("x-ratelimit-remaining") ??
     get("anthropic-ratelimit-requests-remaining");
@@ -344,12 +347,12 @@ export function parseQuotaHeaders(headers): any {
       get("anthropic-ratelimit-requests-reset") ?? null,
     retryAfter: get("retry-after") ?? null };
 }
-function noteQuota(provider, headers) {
+function noteQuota(provider: string, headers: DynamicRecord) {
   const q = parseQuotaHeaders(headers);
   if (q) lastQuota[provider] = { ...q, at: new Date(nowMs()).toISOString() };
   return q;
 }
-export function quotaStatus(provider): any {
+export function quotaStatus(provider: string) {
   if (provider === "ollama")
     return { provider, source: "local", estimated: false,
       label: "lokális modell — nincs API-kvóta, csak hardverkorlát",
@@ -363,7 +366,8 @@ export function quotaStatus(provider): any {
 }
 
 // ================= chat-hívás szolgáltatónként + failover (11.5) =================
-function chatRequest(provider, key, model, prompt, system): any {
+function chatRequest(provider: string, key: string, model: string, prompt: string, system: string):
+  [string, DynamicRecord, (d: DynamicRecord) => string] {
   const json = { "content-type": "application/json" };
   switch (provider) {
     case "bedrock": return [
@@ -372,22 +376,22 @@ function chatRequest(provider, key, model, prompt, system): any {
         body: JSON.stringify({ system: system ? [{ text: system }] : undefined,
           messages: [{ role: "user", content: [{ text: prompt }] }],
           inferenceConfig: { maxTokens: 2048 } }) },
-      (d) => (d.output?.message?.content || []).filter((b) => b.text)
-        .map((b) => b.text).join("\n")];
+      (d: DynamicRecord) => (d.output?.message?.content || []).filter((b: DynamicRecord) => b.text)
+        .map((b: DynamicRecord) => b.text).join("\n")];
     case "gemini": return [
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       { method: "POST", headers: { ...json, "x-goog-api-key": key },
         body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined,
           contents: [{ role: "user", parts: [{ text: prompt }] }] }) },
-      (d) => (d.candidates?.[0]?.content?.parts || []).filter((p) => p.text)
-        .map((p) => p.text).join("\n")];
+      (d: DynamicRecord) => (d.candidates?.[0]?.content?.parts || []).filter((p: DynamicRecord) => p.text)
+        .map((p: DynamicRecord) => p.text).join("\n")];
     case "anthropic": return ["https://api.anthropic.com/v1/messages",
       { method: "POST", headers: { ...json, "x-api-key": key,
           "anthropic-version": "2023-06-01" },
         body: JSON.stringify({ model, max_tokens: 2048, system: system || undefined,
           messages: [{ role: "user", content: prompt }] }) },
-      (d) => (d.content || []).filter((b) => b.type === "text")
-        .map((b) => b.text).join("\n")];
+      (d: DynamicRecord) => (d.content || []).filter((b: DynamicRecord) => b.type === "text")
+        .map((b: DynamicRecord) => b.text).join("\n")];
     case "ollama": return [
       `${String(cfg().ollamaUrl).replace(/\/+$/, "")}/api/chat`,
       { method: "POST", headers: json,
@@ -395,7 +399,7 @@ function chatRequest(provider, key, model, prompt, system): any {
           options: { num_ctx: 512, num_thread: 2 }, messages: [
           ...(system ? [{ role: "system", content: system }] : []),
           { role: "user", content: prompt }] }) },
-      (d) => d.message?.content || ""];
+      (d: DynamicRecord) => d.message?.content || ""];
     default: { // openai + openrouter: OpenAI-kompatibilis
       const base = provider === "openrouter"
         ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1";
@@ -404,33 +408,33 @@ function chatRequest(provider, key, model, prompt, system): any {
           body: JSON.stringify({ model, messages: [
             ...(system ? [{ role: "system", content: system }] : []),
             { role: "user", content: prompt }] }) },
-        (d) => d.choices?.[0]?.message?.content || ""];
+        (d: DynamicRecord) => d.choices?.[0]?.message?.content || ""];
     }
   }
 }
-export function defaultModel(provider): any {
-  const manual = cfg().modelPriority[provider]?.[0];
+export function defaultModel(provider: string) {
+  const manual = cfg().modelPriority![provider]?.[0];
   if (manual) return manual;
-  return { bedrock: cfg().bedrockModel, gemini: cfg().geminiModel,
-    ollama: cfg().ollamaModel }[provider] ||
+  return ({ bedrock: cfg().bedrockModel, gemini: cfg().geminiModel,
+    ollama: cfg().ollamaModel } as Record<string, string | undefined>)[provider] ||
     effectiveModels(provider)[0]?.id || "";
 }
 // Failover-lánc: szolgáltatónként pool-rotáció (minden próbálkozás másik
 // kulcs), exponenciális backoff, hiba csatornánként részletezve.
 export async function callWithFailover({ prompt, system = "", complexity,
-    providers, models = {}, attemptsPerProvider = 2, baseBackoffMs = 250 }: any = {}): Promise<any> {
+    providers, models = {}, attemptsPerProvider = 2, baseBackoffMs = 250 }: DynamicRecord = {}) {
   if (cfg().lockdown) throw new Error("LOCKDOWN BE: modellhívás leállítva");
-  let order = providers || [...cfg().providerOrder];
+  let order: string[] = providers || [...cfg().providerOrder!];
   if (complexity && !providers) {
     const alloc = allocateTask({ complexity });
     if (alloc) order = [alloc.provider,
-      ...order.filter((p) => p !== alloc.provider)];
+      ...order.filter((p: string) => p !== alloc.provider)];
     if (alloc && !models[alloc.provider]) models = { ...models, [alloc.provider]: alloc.model };
   }
   // Ollama mindig a lánc vége (spec 11.5), ha szerepel.
-  order = [...order.filter((p) => p !== "ollama"),
+  order = [...order.filter((p: string) => p !== "ollama"),
     ...(order.includes("ollama") ? ["ollama"] : [])];
-  const attempts = [];
+  const attempts: DynamicRecord[] = [];
   let delay = baseBackoffMs;
   for (const provider of order) {
     if (provider === "ollama" && !cfg().ollamaUrl) {
@@ -445,11 +449,11 @@ export async function callWithFailover({ prompt, system = "", complexity,
       if (!pool) { attempts.push({ provider, ok: false, error: "nincs kulcs a poolban" }); break; }
       try {
         localCalls[provider] = (localCalls[provider] || 0) + 1;
-        const [url, opts, parse] = chatRequest(provider, pool.key, model, prompt, system);
+        const [url, opts, parse] = chatRequest(provider, pool.key ?? "", model, prompt, system);
         const r = await fetchImpl()(url, { ...opts,
           signal: AbortSignal.timeout?.(60000) });
-        const data = await r.json().catch(() => ({}));
-        noteQuota(provider, r.headers);
+        const data = (await r.json().catch(() => ({}))) as DynamicRecord;
+        noteQuota(provider, r.headers as unknown as DynamicRecord);
         if (!r.ok) throw new Error(scrubSecrets(
           `HTTP ${r.status}: ${data.error?.message ||
             (typeof data.error === "string" ? data.error : "") ||
@@ -469,7 +473,7 @@ export async function callWithFailover({ prompt, system = "", complexity,
           detail: attempts.map((a) =>
             `[${a.provider}/${a.model || "?"} kulcs#${a.keyIndex ?? "-"}]: ${a.ok ? "ok" : a.error}`).join(" | ") };
       } catch (e) {
-        const error = scrubSecrets(e.name === "TimeoutError" ? "időtúllépés" : e.message);
+        const error = scrubSecrets((e as Error).name === "TimeoutError" ? "időtúllépés" : errMsg(e));
         attempts.push({ provider, ok: false, model, keyIndex: pool.index, error });
         audit("model.fail", `${provider}/${model}: ${error}`);
         await sleep(delay); delay *= 2; // exponenciális backoff
@@ -479,21 +483,21 @@ export async function callWithFailover({ prompt, system = "", complexity,
   const detail = attempts.map((a) =>
     `[${a.provider}/${a.model || "?"} kulcs#${a.keyIndex ?? "-"}]: ${a.error}`).join(" | ") ||
     "nincs konfigurált szolgáltató";
-  const err: any = new Error(`Minden csatorna hibázott — ${detail}`);
+  const err: Error & { attempts?: unknown; detail?: string } = new Error(`Minden csatorna hibázott — ${detail}`);
   err.attempts = attempts; err.detail = detail;
   throw err;
 }
 
 // ================= terminál (spec 9.) =================
-let ptyModule = undefined; // undefined=nincs próbálva, null=nincs node-pty
-export async function probePty(): Promise<any> {
-  if (ctx?.ptyImpl) return ctx.ptyImpl;
+let ptyModule: DynamicRecord | null | undefined = undefined; // undefined=nincs próbálva, null=nincs node-pty
+export async function probePty(): Promise<DynamicRecord | null> {
+  if (ctx?.ptyImpl) return ctx!.ptyImpl;
   if (ptyModule !== undefined) return ptyModule;
-  try { ptyModule = await import("node-pty"); }
+  try { ptyModule = (await import("node-pty")) as unknown as DynamicRecord; }
   catch { ptyModule = null; }
   return ptyModule;
 }
-export function terminalMode(): any {
+export function terminalMode() {
   if (ctx?.ptyImpl || ptyModule) return { mode: "node-pty", realPty: true,
     label: "valódi PTY (node-pty)" };
   if (!ctx?.ptyImpl && ptyModule === undefined)
@@ -502,20 +506,20 @@ export function terminalMode(): any {
   return { mode: "script-fallback", realPty: true,
     label: "node-pty NEM elérhető — script(1) fallback (a gyermek PTY-t kap, de nem node-pty)" };
 }
-export function hostGateOpen(): any {
-  if (ctx?.hostGate) return !!ctx.hostGate();
+export function hostGateOpen() {
+  if (ctx?.hostGate) return !!ctx!.hostGate!();
   return !!cfg().rootAccess; // egyetlen igazság-forrás: cfg.rootAccess
 }
-const sessions = new Map();
+const sessions = new Map<string, DynamicRecord>();
 let sessionSeq = 0;
-export function listTerminalSessions(): any {
+export function listTerminalSessions() {
   return [...sessions.values()].map((s) => ({ id: s.id, owner: s.owner,
     mode: s.mode, startedAt: s.startedAt, cols: s.cols, rows: s.rows,
     outputBytes: (s.outputOffset || 0) + (s.output || "").length }));
 }
 // REST kimenet-olvasó: since offsettől adja a pufferelt kimenetet.
-export function readTerminalOutput(id, { since = 0 }: any = {}): any {
-  const s = sessions.get(id);
+export function readTerminalOutput(id: string | number, { since = 0 }: DynamicRecord = {}) {
+  const s = sessions.get(String(id));
   if (!s) return { ok: false, error: "nincs ilyen terminál session" };
   const base = s.outputOffset || 0;
   const start = Math.max(0, Math.min(Number(since) || 0, base + s.output.length));
@@ -524,7 +528,7 @@ export function readTerminalOutput(id, { since = 0 }: any = {}): any {
     nextOffset: base + s.output.length, truncated: start < base };
 }
 export async function createTerminalSession({ owner = "user", cols = 80, rows = 24,
-    shell, cwd }: any = {}): Promise<any> {
+    shell, cwd }: DynamicRecord = {}): Promise<DynamicRecord> {
   if (cfg().lockdown)
     return { ok: false, error: "LOCKDOWN BE: terminál nem indítható. Feloldás: /unlock" };
   if (!hostGateOpen()) {
@@ -535,10 +539,10 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
   const sh = shell || ctx?.shell || process.env.SHELL || "/bin/bash";
   const id = "term-" + (++sessionSeq);
   const pty = await probePty();
-  const session: any = { id, owner, cols, rows, startedAt: new Date(nowMs()).toISOString(),
+  const session: DynamicRecord = { id, owner, cols, rows, startedAt: new Date(nowMs()).toISOString(),
     mode: pty ? "node-pty" : "script-fallback", buffer: "", listeners: new Set(),
     proc: null, ptyProc: null, output: "", outputOffset: 0 };
-  const emit = (data) => {
+  const emit = (data: unknown) => {
     session.output += String(data);
     if (session.output.length > 65536) { // gyűrűpuffer, offset követéssel
       const drop = session.output.length - 65536;
@@ -551,7 +555,7 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
     session.ptyProc = pty.spawn(sh, [], { name: "xterm-256color", cols, rows,
       cwd: cwd || process.env.HOME || "/", env: { ...process.env, TERM: "xterm-256color" } });
     session.ptyProc.onData(emit);
-    session.ptyProc.onExit(() => sessions.delete(id));
+    session.ptyProc.onExit(() => sessions.delete(String(id)));
   } else {
     // script(1) valódi PTY-t ad a shellnek; őszintén fallbackként jelölve.
     const spawnImpl = ctx?.spawnImpl || spawn;
@@ -562,16 +566,16 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
     session.proc.stdout?.setEncoding?.("utf8");
     session.proc.stdout?.on("data", emit);
     session.proc.stderr?.on("data", emit);
-    session.proc.on?.("exit", () => sessions.delete(id));
+    session.proc.on?.("exit", () => sessions.delete(String(id)));
   }
   sessions.set(id, session);
   audit("terminal", `${owner} session=${id} indítva (${session.mode})`);
   return { ok: true, id, mode: session.mode, owner,
-    onData: (fn) => { session.listeners.add(fn);
+    onData: (fn: (data: string) => void) => { session.listeners.add(fn);
       return () => session.listeners.delete(fn); } };
 }
-export function writeTerminal(id, data): any {
-  const s = sessions.get(id);
+export function writeTerminal(id: string | number, data: string) {
+  const s = sessions.get(String(id));
   if (!s) return { ok: false, error: "nincs ilyen terminál session" };
   // Audit: végrehajtott parancssoronként (spec 9.5), nem billentyűnként.
   s.buffer += String(data);
@@ -585,24 +589,24 @@ export function writeTerminal(id, data): any {
   else s.proc?.stdin?.write(String(data));
   return { ok: true };
 }
-export function resizeTerminal(id, cols, rows): any {
-  const s = sessions.get(id);
+export function resizeTerminal(id: string | number, cols: number, rows: number) {
+  const s = sessions.get(String(id));
   if (!s) return { ok: false, error: "nincs ilyen terminál session" };
   s.cols = cols; s.rows = rows;
   if (s.ptyProc) s.ptyProc.resize(cols, rows);
   else writeTerminal(id, `stty rows ${rows} cols ${cols}\n`); // fallback: őszinte közelítés
   return { ok: true, mode: s.mode };
 }
-export function killTerminal(id): any {
-  const s = sessions.get(id);
+export function killTerminal(id: string | number) {
+  const s = sessions.get(String(id));
   if (!s) return { ok: false, error: "nincs ilyen terminál session" };
   try { s.ptyProc?.kill(); } catch {}
   try { s.proc?.kill("SIGTERM"); } catch {}
-  sessions.delete(id);
+  sessions.delete(String(id));
   audit("terminal", `${s.owner} session=${id} leállítva`);
   return { ok: true };
 }
-export function killAllTerminals(): any {
+export function killAllTerminals() {
   const n = sessions.size;
   for (const id of [...sessions.keys()]) killTerminal(id);
   return n;
@@ -612,12 +616,12 @@ export function killAllTerminals(): any {
 // Frontend (xterm.js) JSON üzeneteket küld: {type:"create"|"write"|"resize"|"kill", ...}
 // Szerver: {type:"created"|"data"|"error", ...}. Auth a hívó felelőssége
 // (server.js authed() ellenőrzés az upgrade előtt).
-export function wsAcceptKey(key): any {
+export function wsAcceptKey(key: string) {
   return crypto.createHash("sha1")
     .update(String(key) + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
     .digest("base64");
 }
-export function wsEncodeFrame(text): any {
+export function wsEncodeFrame(text: string) {
   const payload = Buffer.from(String(text), "utf8");
   const len = payload.length;
   let header;
@@ -628,13 +632,13 @@ export function wsEncodeFrame(text): any {
     header[0] = 0x81; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
   return Buffer.concat([header, payload]);
 }
-export function wsDecodeFrames(buffer): any {
-  const frames = [];
+export function wsDecodeFrames(buffer: Buffer) {
+  const frames: DynamicRecord[] = [];
   let buf = buffer;
   for (;;) {
     if (buf.length < 2) break;
-    const opcode = buf[0] & 0x0f, masked = !!(buf[1] & 0x80);
-    let len = buf[1] & 0x7f, off = 2;
+    const opcode = (buf[0] ?? 0) & 0x0f, masked = !!((buf[1] ?? 0) & 0x80);
+    let len = (buf[1] ?? 0) & 0x7f, off = 2;
     if (len === 126) { if (buf.length < 4) break; len = buf.readUInt16BE(2); off = 4; }
     else if (len === 127) { if (buf.length < 10) break;
       len = Number(buf.readBigUInt64BE(2)); off = 10; }
@@ -642,26 +646,26 @@ export function wsDecodeFrames(buffer): any {
     if (buf.length < off + maskLen + len) break;
     let payload = buf.subarray(off + maskLen, off + maskLen + len);
     if (masked) { const mask = buf.subarray(off, off + 4);
-      payload = Buffer.from(payload.map((b, i) => b ^ mask[i % 4])); }
+      payload = Buffer.from(payload.map((b: number, i: number) => b ^ (mask[i % 4] ?? 0))); }
     frames.push({ opcode, text: payload.toString("utf8") });
     buf = buf.subarray(off + maskLen + len);
   }
   return { frames, rest: buf };
 }
 const terminalWss = new WebSocketServer({ noServer: true });
-export function handleTerminalUpgrade(req, socket, head): any {
+export function handleTerminalUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   if (!req.headers["sec-websocket-key"]) { socket.destroy(); return false; }
   terminalWss.handleUpgrade(req, socket, head || Buffer.alloc(0), (ws) => {
-    const send = (obj) => { try { ws.send(JSON.stringify(obj)); } catch {} };
-    let sessionId = null, unsub = null;
+    const send = (obj: DynamicRecord) => { try { ws.send(JSON.stringify(obj)); } catch {} };
+    let sessionId: string | null = null, unsub: (() => void) | null = null;
     ws.on("message", async (raw) => {
-      let msg; try { msg = JSON.parse(String(raw)); } catch { return; }
+      let msg: DynamicRecord; try { msg = JSON.parse(String(raw)); } catch { return; }
       if (msg.type === "create") {
         const r = await createTerminalSession({ owner: msg.owner || "user",
           cols: msg.cols || 80, rows: msg.rows || 24 });
         if (!r.ok) { send({ type: "error", error: r.error, blocked: !!r.blocked }); return; }
         sessionId = r.id;
-        unsub = r.onData((data) => send({ type: "data", id: sessionId, data }));
+        unsub = r.onData((data: string) => send({ type: "data", id: sessionId, data }));
         send({ type: "created", id: r.id, mode: r.mode });
       } else if (msg.type === "write" && sessionId) writeTerminal(sessionId, msg.data || "");
       else if (msg.type === "resize" && sessionId) resizeTerminal(sessionId, msg.cols, msg.rows);
@@ -697,14 +701,14 @@ export const DESTRUCTIVE_OPS = [
   { id: "full-restore", label: "teljes rendszer-visszaállítás biztonsági mentésből",
     re: /\b(restore|visszaállítás|visszaallitas)\b[^|]*\b(full|teljes|system|rendszer|backup|mentés|mentes)\b|\b(full|teljes)\b[^|]*\b(restore|visszaállítás|visszaallitas)\b|\brsync\b[^|]*\s\/\s*$/i },
 ];
-export function classifyDestructive(command): any {
+export function classifyDestructive(command: string) {
   const c = String(command || "");
   for (const op of DESTRUCTIVE_OPS)
     if (op.re.test(c)) return { id: op.id, label: op.label };
   return null;
 }
-const pendingApprovals = new Map();
-export function requestApproval(command, source = "agent"): any {
+const pendingApprovals = new Map<string, DynamicRecord>();
+export function requestApproval(command: string, source = "agent") {
   const op = classifyDestructive(command);
   if (!op) return { ok: true, needsApproval: false };
   const id = crypto.randomBytes(4).toString("hex");
@@ -716,7 +720,7 @@ export function requestApproval(command, source = "agent"): any {
     label: op.label,
     message: `Destruktív művelet (${op.label}) jóváhagyást igényel. Jóváhagyás: /jovahagy ${id}` };
 }
-export function decideApproval(id, approved, by = "user"): any {
+export function decideApproval(id: string | number, approved: boolean, by = "user") {
   const a = pendingApprovals.get(String(id));
   if (!a || a.status !== "pending")
     return { ok: false, error: "nincs ilyen függő jóváhagyás" };
@@ -727,17 +731,17 @@ export function decideApproval(id, approved, by = "user"): any {
     `${a.op} #${a.id} (${by})`);
   return { ok: true, id: a.id, op: a.op, status: a.status };
 }
-export function listPendingApprovals(): any {
+export function listPendingApprovals() {
   return [...pendingApprovals.values()].filter((a) => a.status === "pending")
     .map(({ id, op, label, command, source }) => ({ id, op, label, command, source }));
 }
 // Kapu: destruktív parancs csak jóváhagyott, egyszer használható id-vel fut.
-export async function guardDestructive(command, { approvalId, execute, source }: any = {}): Promise<any> {
+export async function guardDestructive(command: string, { approvalId, execute, source }: DynamicRecord = {}): Promise<DynamicRecord> {
   const op = classifyDestructive(command);
   if (!op) return { ok: true, gated: false, result: execute ? await execute() : undefined };
   const a = approvalId ? pendingApprovals.get(String(approvalId)) : null;
   if (!a || a.status !== "approved" || a.op !== op.id) {
-    const req = requestApproval(command, source);
+    const req: DynamicRecord = requestApproval(command, source);
     return { ok: false, gated: true, blocked: true, ...req };
   }
   a.status = "consumed"; // egyszer használható
@@ -747,37 +751,37 @@ export async function guardDestructive(command, { approvalId, execute, source }:
 }
 
 // ================= vészleállító (spec 8.4) =================
-export function emergencyStop(source = "user"): any {
+export function emergencyStop(source = "user"): DynamicRecord {
   const terminalsStopped = killAllTerminals();
   let mcpStopped = false;
   try { ctx?.stopMcp?.(); mcpStopped = true; } catch {}
   cfg().emergencyStop = { active: true, at: new Date(nowMs()).toISOString(),
     source, agentsStopped: true, mcpStopped, terminalsStopped };
   ctx?.setLockdown?.(true, "emergency:" + source); // chat+eszközök is állnak
-  ctx.saveCfg?.();
+  ctx!.saveCfg?.();
   audit("emergency.stop", `${source}: ágensek+MCP jelölve leállítva, terminál=${terminalsStopped}`);
-  return { ok: true, ...cfg().emergencyStop };
+  return { ok: true, ...(cfg().emergencyStop as DynamicRecord) };
 }
-export function emergencyResume(source = "user"): any {
-  cfg().emergencyStop = { ...cfg().emergencyStop, active: false,
+export function emergencyResume(source = "user"): DynamicRecord {
+  cfg().emergencyStop = { ...(cfg().emergencyStop as DynamicRecord), active: false,
     agentsStopped: false, mcpStopped: false };
   ctx?.setLockdown?.(false, "emergency-resume:" + source);
-  ctx.saveCfg?.();
+  ctx!.saveCfg?.();
   audit("emergency.resume", source);
-  return { ok: true, ...cfg().emergencyStop };
+  return { ok: true, ...(cfg().emergencyStop as DynamicRecord) };
 }
 
 // ================= státusz / settings / deterministic =================
-export function phase4bStatus(): any {
+export function phase4bStatus(): DynamicRecord {
   return { version: PHASE4B_VERSION, providers: poolStatus(),
-    providerOrder: [...cfg().providerOrder],
+    providerOrder: [...cfg().providerOrder!],
     quota: Object.fromEntries(PROVIDERS.map((p) => [p, quotaStatus(p)])),
     models: Object.fromEntries(PROVIDERS.map((p) => [p,
       effectiveModels(p).map((m) => ({ id: m.id, tier: m.tier,
         estimated: m.estimated }))])),
     manualPriority: cfg().modelPriority,
-    modelRefresh: { lastAt: cfg().modelRefresh.lastAt,
-      intervalDays: cfg().modelRefresh.intervalDays || 7,
+    modelRefresh: { lastAt: cfg().modelRefresh!.lastAt,
+      intervalDays: cfg().modelRefresh!.intervalDays || 7,
       nextAt: nextRefreshAt(), due: refreshDue() },
     terminal: { ...terminalMode(), hostGateOpen: hostGateOpen(),
       sessions: listTerminalSessions() },
@@ -787,23 +791,29 @@ export function phase4bStatus(): any {
       recommendation: recommendOllamaModel() },
     emergencyStop: cfg().emergencyStop };
 }
-export function phase4bStatusLines(): any {
+export function phase4bStatusLines() {
+  const tr = serverT(cfg());
   const pools = PROVIDERS.map((p) =>
-    `${p}:${p === "ollama" ? ollamaStatus(cfg()).state : getKeys(p).length + " kulcs"}`).join(" ");
-  return [`Modellek (${PHASE4B_VERSION}): ${pools} | sorrend: ${cfg().providerOrder.join("→")}`,
-    `Terminál: host kapu ${hostGateOpen() ? "BE" : "KI"}, ${terminalMode().label}, ` +
-    `${sessions.size} session | Vészleállító: ${cfg().emergencyStop.active ? "AKTÍV" : "inaktív"}`];
+    `${p}:${p === "ollama" ? ollamaStatus(cfg()).state
+      : tr("srv.p4b.keys", { n: getKeys(p).length })}`).join(" ");
+  return [tr("srv.p4b.modelsLine", { version: PHASE4B_VERSION, pools,
+      order: cfg().providerOrder!.join("→") }),
+    tr("srv.p4b.terminalLine", {
+      gate: tr(hostGateOpen() ? "srv.on" : "srv.off"),
+      label: terminalMode().label, sessions: sessions.size,
+      emergency: tr((cfg().emergencyStop as DynamicRecord)?.active
+        ? "srv.p4b.emergencyActive" : "srv.inactive") })];
 }
-export function phase4bSettingsView(): any {
-  return { providerPools: poolStatus(), providerOrder: [...cfg().providerOrder],
+export function phase4bSettingsView(): DynamicRecord {
+  return { providerPools: poolStatus(), providerOrder: [...cfg().providerOrder!],
     ollamaUrl: cfg().ollamaUrl, ollamaModel: cfg().ollamaModel,
     ollama: ollamaStatus(cfg()),
     modelPriority: cfg().modelPriority,
     modelRefresh: phase4bStatus().modelRefresh };
 }
 // Kulcs csak befelé megy (vault), kifelé sosem. Vissza: changed lista.
-export function applyPhase4bSettings(data): any {
-  const changed = [];
+export function applyPhase4bSettings(data: DynamicRecord): DynamicRecord {
+  const changed: string[] = [];
   if (data.providerKeyAdd?.provider && data.providerKeyAdd?.key) {
     const r = addProviderKey(data.providerKeyAdd.provider, data.providerKeyAdd.key);
     if (!r.ok) return { error: r.error, changed };
@@ -817,8 +827,8 @@ export function applyPhase4bSettings(data): any {
     changed.push(`providerKeyRemove:${r.provider}(pool=${r.poolSize})`);
   }
   if (Array.isArray(data.providerOrder)) {
-    const order = data.providerOrder.filter((p) => PROVIDERS.includes(p));
-    if (order.length) { cfg().providerOrder = order;
+    const order = data.providerOrder.filter((p: string) => PROVIDERS.includes(p));
+    if (order.length) { cfg().providerOrder! = order;
       changed.push("providerOrder=" + order.join(">")); }
   }
   if (typeof data.ollamaUrl === "string" && data.ollamaUrl.trim()) {
@@ -834,50 +844,65 @@ export function applyPhase4bSettings(data): any {
   }
   return { changed };
 }
-export async function phase4bDeterministic(text, channel = "web"): Promise<any> {
+export async function phase4bDeterministic(text: string, channel = "web") {
   const t = String(text || "").trim(), low = t.toLowerCase();
   if (/^(\/modell|modell státusz|modell statusz)\b/.test(low)) {
     const s = phase4bStatus();
-    return ["Szolgáltatók (kulcsérték nélkül):",
+    const tr = serverT(cfg());
+    return [tr("srv.p4b.providersTitle"),
       ...PROVIDERS.map((p) => `- ${p}: ${p === "ollama" ? cfg().ollamaUrl :
-        s.providers[p].poolSize + " kulcs a poolban"}, kvóta: ` +
-        (s.quota[p].label ? s.quota[p].label : s.quota[p].estimated ? "becsült érték" :
-          `${s.quota[p].remaining}/${s.quota[p].limit ?? "?"} (valós fejlécből)`)),
-      `Failover sorrend: ${s.providerOrder.join(" → ")}`,
-      `Modell-frissítés: utolsó ${s.modelRefresh.lastAt || "soha"}, következő ${s.modelRefresh.nextAt || "most esedékes"} (heti)`].join("\n");
+        tr("srv.p4b.keysInPool", { n: s.providers[p].poolSize })}, ` +
+        tr("srv.p4b.quota", { quota: s.quota[p].label ? s.quota[p].label
+          : s.quota[p].estimated ? tr("srv.p4b.quotaEstimated")
+          : tr("srv.p4b.quotaReal", { remaining: s.quota[p].remaining,
+              limit: s.quota[p].limit ?? "?" }) })),
+      tr("srv.p4b.failoverOrder", { order: s.providerOrder.join(" → ") }),
+      tr("srv.p4b.modelRefresh", {
+        last: s.modelRefresh.lastAt || tr("srv.never"),
+        next: s.modelRefresh.nextAt || tr("srv.p4b.refreshDueNow") })]
+      .join("\n");
   }
   let m = low.match(/^\/modellek(?:\s+(\w+))?/);
   if (m) {
     const list = m[1] ? [m[1]] : PROVIDERS;
     return list.map((p) => {
       const ms = effectiveModels(p);
+      const tr = serverT(cfg());
       return `${p}: ${ms.length ? ms.map((x) =>
-        `${x.id} [${x.tier}${x.estimated ? ", becsült" : ""}]`).join(", ")
-        : "nincs felfedezett modell (/modellfrissites)"}`;
+        `${x.id} [${x.tier}${x.estimated ? tr("srv.p4b.estimatedTag") : ""}]`).join(", ")
+        : tr("srv.p4b.noModels")}`;
     }).join("\n");
   }
   if (/^\/modellfrissites\b/.test(low)) {
     const r = await refreshModels(channel);
-    return "Modell-frissítés kész: " + PROVIDERS.map((p) =>
-      `${p}=${r.results[p].ok ? r.results[p].count : "hiba (" + r.results[p].error + ")"}`).join(", ");
+    const tr = serverT(cfg());
+    return tr("srv.p4b.refreshDone", { results: PROVIDERS.map((p) =>
+      `${p}=${r.results[p].ok ? r.results[p].count
+        : tr("srv.p4b.refreshError", { error: r.results[p].error })}`)
+      .join(", ") });
   }
   if (/^\/terminal\b/.test(low)) {
     const s = phase4bStatus().terminal;
-    return `Terminál: host kapu ${s.hostGateOpen ? "BE" : "KI"}` +
-      (s.hostGateOpen ? "" : " — inaktív, magyarázat: engedélyezd a host hozzáférést a Beállításokban") +
-      `, mód: ${s.label}, aktív session: ${s.sessions.length}` +
-      (s.sessions.length ? " (" + s.sessions.map((x) => x.id + "/" + x.owner).join(", ") + ")" : "");
+    const tr = serverT(cfg());
+    return tr("srv.p4b.terminalDet", {
+      gate: tr(s.hostGateOpen ? "srv.on" : "srv.off"),
+      hint: s.hostGateOpen ? "" : tr("srv.p4b.terminalHint"),
+      label: s.label, sessions: s.sessions.length,
+      list: s.sessions.length ? " (" +
+        s.sessions.map((x: DynamicRecord) => x.id + "/" + x.owner).join(", ") + ")" : "" });
   }
   if (/^(\/veszleallitas|\/vészleállítás|vészleállító)\b/.test(low)) {
     const r = emergencyStop(channel);
-    return `VÉSZLEÁLLÍTÓ AKTÍV (${r.at}): ágensek és MCP leállítva (jelölve), ` +
-      `${r.terminalsStopped} terminál session leállítva, LOCKDOWN BE. Feloldás: /unlock`;
+    return serverT(cfg())("srv.p4b.emergencyStopActive",
+      { at: r.at, terminals: r.terminalsStopped });
   }
   m = t.match(/^\/(?:jovahagy|jóváhagy)\s+([a-f0-9]+)$/i);
-  if (m) { const r = decideApproval(m[1], true, channel);
-    return r.ok ? `Jóváhagyva: ${r.op} (#${r.id}). Egyszer használható.` : "Hiba: " + r.error; }
+  if (m) { const r = decideApproval(m[1] ?? "", true, channel);
+    return r.ok ? serverT(cfg())("srv.p4b.approved", { op: r.op, id: r.id })
+      : serverT(cfg())("srv.error") + ": " + r.error; }
   m = t.match(/^\/(?:elutasit|elutasít)\s+([a-f0-9]+)$/i);
-  if (m) { const r = decideApproval(m[1], false, channel);
-    return r.ok ? `Elutasítva: ${r.op} (#${r.id}).` : "Hiba: " + r.error; }
+  if (m) { const r = decideApproval(m[1] ?? "", false, channel);
+    return r.ok ? serverT(cfg())("srv.p4b.rejected", { op: r.op, id: r.id })
+      : serverT(cfg())("srv.error") + ": " + r.error; }
   return null;
 }

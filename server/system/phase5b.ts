@@ -9,19 +9,20 @@
 // tesztelhető mockkal, $0 költéssel. Fogadás sosem automatikus, OS
 // frissítés élesben runner nélkül nem fut.
 import { validateCronJob, nextCronRun } from "../memory/phase4c.js";
+import { errMsg, errCode } from "../state/index.js";
+import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
+import { st, serverT } from "../i18n.js";
 
-let ctx: any = null; // {cfg,audit,saveCfg,fetchImpl,emailSource,tippmixSource,osRunner,cronRunner}
-const audit = (e, d) => { try { ctx?.audit?.(e, d); } catch {} };
-const cfgOf = (cfg) => cfg || ctx?.cfg || {};
-export const PHASE5B_HELP = `/google — Google szolgáltatások bekötési állapota (őszinte)
-/google ellenoriz — valós ellenőrző hívás a Google felé (ha van token)
-/email [keresés] — email fejlécek listája/keresése (ha be van kötve)
-/naptar — közelgő naptáresemények ICS forrásból (ha be van kötve)
-/tippmix — meccslista és odds (ha van forrás; fogadás sosem automatikus)`;
+let ctx: PhaseContext | null = null; // {cfg,audit,saveCfg,fetchImpl,emailSource,tippmixSource,osRunner,cronRunner}
+const audit = (e: string, d: string) => { try { ctx?.audit?.(e, d); } catch {} };
+const cfgOf = (cfg?: NovaConfig): NovaConfig => cfg || ctx?.cfg || ({} as NovaConfig);
+export const phase5bHelp = (cfg?: NovaConfig) =>
+  st(cfg?.language ?? ctx?.cfg?.language, "srv.help.phase5b");
+export const PHASE5B_HELP = st("hu", "srv.help.phase5b");
 
-export function initPhase5b(c): any {
+export function initPhase5b(c: PhaseContext) {
   ctx = c;
-  const cfg = ctx.cfg;
+  const cfg = ctx!.cfg;
   if (cfg.googleClientId === undefined) cfg.googleClientId = "";
   if (cfg.googleClientSecret === undefined) cfg.googleClientSecret = "";
   if (cfg.googleRefreshToken === undefined) cfg.googleRefreshToken = "";
@@ -38,7 +39,7 @@ export function initPhase5b(c): any {
 
 // ================= 12.4 Google OAuth2 állapotmodell =================
 // Szolgáltatásonként saját scope és valós, olcsó ellenőrző végpont (probe).
-export const GOOGLE_SERVICES = {
+export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string }> = {
   gmail: { label: "Gmail",
     scope: "https://www.googleapis.com/auth/gmail.readonly",
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
@@ -56,10 +57,10 @@ export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 // A probe eredménye csak memóriában él: újraindítás után újra
 // "nem ellenőrzött" az állapot, nem hamisítunk csatlakozást.
-let lastGoogleProbe = null; // {at, results:{service:{connected,status,error}}}
+let lastGoogleProbe: DynamicRecord | null = null; // {at, results:{service:{connected,status,error}}}
 export const GOOGLE_PROBE_FRESH_MS = 60 * 60 * 1000;
 
-export function googleAuthState(cfg, now = new Date()): any {
+export function googleAuthState(cfg: NovaConfig, now = new Date()) {
   const c = cfgOf(cfg);
   const hasClientId = !!String(c.googleClientId || "").trim();
   const hasClientSecret = !!c.googleClientSecret;
@@ -68,7 +69,7 @@ export function googleAuthState(cfg, now = new Date()): any {
   const expiresAt = c.googleTokenExpiresAt || null;
   const expired = hasAccessToken && expiresAt &&
     new Date(expiresAt).getTime() <= now.getTime();
-  let state;
+  let state: string;
   if (!hasClientId || !hasClientSecret) state = "not_configured";
   else if (!hasAccessToken && !hasRefreshToken) state = "not_connected";
   else if (expired && !hasRefreshToken) state = "expired";
@@ -79,7 +80,7 @@ export function googleAuthState(cfg, now = new Date()): any {
     // Csatlakozottnak csak friss, sikeres probe után számít (lásd lent).
     connected: false };
 }
-export function googleServiceStatus(service, cfg, now = new Date()): any {
+export function googleServiceStatus(service: string, cfg: NovaConfig, now = new Date()) {
   const svc = GOOGLE_SERVICES[service];
   if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
   const auth = googleAuthState(cfg, now);
@@ -95,38 +96,42 @@ export function googleServiceStatus(service, cfg, now = new Date()): any {
   return { service, label: svc.label, scope: svc.scope,
     scopeGranted: auth.scopes.includes(svc.scope),
     state, connected,
-    verifiedAt: connected ? lastGoogleProbe.at : null,
+    verifiedAt: connected ? (lastGoogleProbe?.at ?? null) : null,
     probeStatus: probeFresh ? (probe?.status ?? null) : null,
     probeError: probeFresh && !connected ? (probe?.error || null) : null };
 }
-export function googleStatus(cfg, now = new Date()): any {
+export function googleStatus(cfg: NovaConfig, now = new Date()) {
   return { auth: googleAuthState(cfg, now),
     services: Object.keys(GOOGLE_SERVICES)
       .map((s) => googleServiceStatus(s, cfg, now)) };
 }
-const GOOGLE_STATE_TEXT = {
-  not_configured: "nincs bekötve (OAuth kliens nincs beállítva)",
-  not_connected: "nincs bekötve (OAuth folyamat nincs befejezve, nincs token)",
-  expired: "token lejárt, újra be kell kötni",
-  configured_unverified: "token megadva, de még nincs valós ellenőrzéssel igazolva",
-  probe_failed: "ellenőrzés sikertelen, nem csatlakozik",
-  connected: "csatlakozva (valós ellenőrzéssel igazolva)",
+const GOOGLE_STATE_KEYS: Record<string, string> = {
+  not_configured: "srv.google.notConfigured",
+  not_connected: "srv.google.notConnected",
+  expired: "srv.google.expired",
+  configured_unverified: "srv.google.unverified",
+  probe_failed: "srv.google.probeFailed",
+  connected: "srv.google.connected",
 };
-export function googleStatusText(cfg, now = new Date()): any {
+const googleStateText = (state: string, cfg?: NovaConfig) =>
+  st(cfg?.language ?? ctx?.cfg?.language, GOOGLE_STATE_KEYS[state] || state);
+const GOOGLE_STATE_TEXT = Object.fromEntries(Object.entries(GOOGLE_STATE_KEYS)
+  .map(([state, key]) => [state, st("hu", key)]));
+export function googleStatusText(cfg: NovaConfig, now = new Date()) {
   const { services } = googleStatus(cfg, now);
   return ["Google szolgáltatások állapota:",
-    ...services.map((s) => `- ${s.label}: ${GOOGLE_STATE_TEXT[s.state]}` +
+    ...services.map((s) => `- ${s.label}: ${googleStateText(s.state)}` +
       (s.verifiedAt ? ` (ellenőrizve: ${s.verifiedAt})` : "") +
       (s.probeError ? ` — ${s.probeError}` : ""))].join("\n");
 }
 // OAuth2 engedélyező URL összeállítása (tiszta függvény, titok nélkül).
 export function buildGoogleAuthUrl({ clientId, redirectUri,
-  services = Object.keys(GOOGLE_SERVICES), state = "" }: any = {}): any {
+  services = Object.keys(GOOGLE_SERVICES), state = "" }: DynamicRecord = {}) {
   if (!String(clientId || "").trim())
     return { ok: false, error: "nincs Google OAuth clientId beállítva" };
   if (!String(redirectUri || "").trim())
     return { ok: false, error: "redirectUri kell az OAuth folyamathoz" };
-  const scopes = services.map((s) => GOOGLE_SERVICES[s]?.scope).filter(Boolean);
+  const scopes = services.map((s: string) => GOOGLE_SERVICES[s]?.scope).filter(Boolean);
   if (!scopes.length) return { ok: false, error: "nincs érvényes szolgáltatás" };
   const u = new URL(GOOGLE_AUTH_URL);
   u.searchParams.set("client_id", String(clientId).trim());
@@ -138,7 +143,7 @@ export function buildGoogleAuthUrl({ clientId, redirectUri,
   if (state) u.searchParams.set("state", String(state));
   return { ok: true, url: u.toString(), scopes };
 }
-async function googleTokenRequest(params, fetchImpl) {
+async function googleTokenRequest(params: DynamicRecord, fetchImpl: typeof fetch) {
   const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
   if (typeof f !== "function")
     return { ok: false, error: "nincs fetch bekötve a token-kéréshez" };
@@ -147,8 +152,8 @@ async function googleTokenRequest(params, fetchImpl) {
     r = await f(GOOGLE_TOKEN_URL, { method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(params).toString() });
-  } catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
-  const data = await r.json().catch(() => ({}));
+  } catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
+  const data = (await r.json().catch(() => ({}))) as DynamicRecord;
   if (!r.ok || !data.access_token)
     // A hibaüzenetbe sosem kerül kliens-titok/kód/token érték.
     return { ok: false, status: r.status,
@@ -161,7 +166,7 @@ async function googleTokenRequest(params, fetchImpl) {
     scopes: String(data.scope || "").split(/\s+/).filter(Boolean) };
 }
 export async function exchangeGoogleCode({ code, clientId, clientSecret,
-  redirectUri, fetchImpl }: any = {}): Promise<any> {
+  redirectUri, fetchImpl }: DynamicRecord = {}) {
   if (!code || !clientId || !clientSecret || !redirectUri)
     return { ok: false, error: "kód, clientId, clientSecret és redirectUri kell" };
   return googleTokenRequest({ code, client_id: clientId,
@@ -169,7 +174,7 @@ export async function exchangeGoogleCode({ code, clientId, clientSecret,
     grant_type: "authorization_code" }, fetchImpl);
 }
 export async function refreshGoogleAccessToken({ refreshToken, clientId,
-  clientSecret, fetchImpl }: any = {}): Promise<any> {
+  clientSecret, fetchImpl }: DynamicRecord = {}) {
   if (!refreshToken || !clientId || !clientSecret)
     return { ok: false, error: "refresh token, clientId és clientSecret kell" };
   return googleTokenRequest({ refresh_token: refreshToken,
@@ -178,7 +183,7 @@ export async function refreshGoogleAccessToken({ refreshToken, clientId,
 }
 // Tokenek tárolása: csak cfg mezőkbe, amiket a server.js vaultba titkosít
 // mentéskor. Érték sosem kerül auditba/válaszba.
-export function storeGoogleTokens(tokens, cfg, now = new Date()): any {
+export function storeGoogleTokens(tokens: DynamicRecord, cfg: NovaConfig, now = new Date()) {
   const c = cfgOf(cfg);
   if (!tokens?.accessToken) return { ok: false, error: "nincs access token" };
   c.googleAccessToken = String(tokens.accessToken);
@@ -196,7 +201,7 @@ export function storeGoogleTokens(tokens, cfg, now = new Date()): any {
 // tokennel újítunk (probe/email előtt hívva), és vaultba mentünk.
 // Refresh nélkül őszinte hiba, nem hamisítunk érvényes tokent.
 export async function ensureFreshGoogleToken({ cfg, fetchImpl,
-  now = new Date(), marginMs = 60000 }: any = {}): Promise<any> {
+  now = new Date(), marginMs = 60000 }: DynamicRecord = {}) {
   const c = cfgOf(cfg);
   const expiresAt = c.googleTokenExpiresAt
     ? new Date(c.googleTokenExpiresAt).getTime() : null;
@@ -213,11 +218,11 @@ export async function ensureFreshGoogleToken({ cfg, fetchImpl,
     clientSecret: c.googleClientSecret, fetchImpl });
   if (!r.ok) return { ok: false, refreshed: false, error: r.error };
   const stored = storeGoogleTokens(r, c, now);
-  if (c === ctx?.cfg) ctx.saveCfg?.(); // vaultba, érték kiírása nélkül
+  if (c === ctx?.cfg) ctx!.saveCfg?.(); // vaultba, érték kiírása nélkül
   audit("google.token.refresh", "access token automatikusan frissítve");
   return { ok: true, refreshed: true, expiresAt: stored.expiresAt };
 }
-export function disconnectGoogle(cfg): any {
+export function disconnectGoogle(cfg: NovaConfig) {
   const c = cfgOf(cfg);
   c.googleAccessToken = ""; c.googleRefreshToken = "";
   c.googleTokenExpiresAt = null; c.googleScopes = [];
@@ -227,15 +232,15 @@ export function disconnectGoogle(cfg): any {
 }
 // Valós ellenőrzés: tényleges GET a szolgáltatás végpontjára a tokennel.
 // Token nélkül fetch sem indul, az állapot őszintén "nincs bekötve".
-export async function probeGoogleService(service, { cfg, fetchImpl,
-  now = new Date() }: any = {}): Promise<any> {
+export async function probeGoogleService(service: string, { cfg, fetchImpl,
+  now = new Date() }: DynamicRecord = {}) {
   const svc = GOOGLE_SERVICES[service];
   if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
   const c = cfgOf(cfg);
   const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl, now });
   if (!fresh.ok || !c.googleAccessToken)
     return { service, connected: false, status: null,
-      error: fresh.error || GOOGLE_STATE_TEXT[googleAuthState(c, now).state] };
+      error: fresh.error || googleStateText(googleAuthState(c, now).state, c) };
   const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
   if (typeof f !== "function")
     return { service, connected: false, status: null,
@@ -250,23 +255,23 @@ export async function probeGoogleService(service, { cfg, fetchImpl,
         : `a Google ${r.status} választ adott` };
   } catch (e) {
     return { service, connected: false, status: null,
-      error: `hálózati hiba: ${e.message}` };
+      error: `hálózati hiba: ${errMsg(e)}` };
   }
 }
 export async function probeGoogleServices({ cfg, fetchImpl,
-  now = new Date() }: any = {}): Promise<any> {
-  const results: any = {};
+  now = new Date() }: DynamicRecord = {}) {
+  const results: DynamicRecord = {};
   for (const s of Object.keys(GOOGLE_SERVICES))
     results[s] = await probeGoogleService(s, { cfg, fetchImpl, now });
   lastGoogleProbe = { at: now.toISOString(), results };
-  const okCount = (Object.values(results) as any[]).filter((r) => r.connected).length;
+  const okCount = (Object.values(results) as DynamicRecord[]).filter((r) => r.connected).length;
   audit("google.probe", `${okCount}/${Object.keys(results).length} szolgáltatás OK`);
   return { at: lastGoogleProbe.at, results,
     status: googleStatus(cfg, now) };
 }
 
 // ================= Email fejlécek (injektált forrás / Gmail API) =================
-export function normalizeEmailHeader(h: any = {}): any {
+export function normalizeEmailHeader(h: DynamicRecord = {}) {
   const date = h.date ? new Date(h.date) : null;
   return { id: String(h.id || ""), from: String(h.from || "").slice(0, 200),
     subject: String(h.subject || "(nincs tárgy)").slice(0, 300),
@@ -274,9 +279,9 @@ export function normalizeEmailHeader(h: any = {}): any {
     snippet: String(h.snippet || "").slice(0, 300),
     unread: !!h.unread };
 }
-const fold = (s) => String(s || "").toLowerCase()
+const fold = (s: string) => String(s || "").toLowerCase()
   .normalize("NFD").replace(/[̀-ͯ]/g, "");
-export function searchEmailHeaders(headers = [], query = "", limit = 20): any {
+export function searchEmailHeaders(headers: DynamicRecord[] = [], query = "", limit = 20) {
   const q = fold(query).trim();
   const all = headers.map(normalizeEmailHeader)
     .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -285,7 +290,7 @@ export function searchEmailHeaders(headers = [], query = "", limit = 20): any {
   return hits.slice(0, Math.max(1, limit));
 }
 // Forrás nélkül őszinte hiba; forrás lehet tömb vagy (async) függvény.
-export async function listEmailHeaders({ source, query = "", limit = 20 }: any = {}): Promise<any> {
+export async function listEmailHeaders({ source, query = "", limit = 20 }: DynamicRecord = {}) {
   const src = source ?? ctx?.emailSource;
   if (src === undefined || src === null)
     return { ok: false, connected: false,
@@ -295,11 +300,11 @@ export async function listEmailHeaders({ source, query = "", limit = 20 }: any =
     if (!Array.isArray(raw))
       return { ok: false, error: "az email forrás nem listát adott vissza" };
     return { ok: true, headers: searchEmailHeaders(raw, query, limit) };
-  } catch (e) { return { ok: false, error: `email forrás hiba: ${e.message}` }; }
+  } catch (e) { return { ok: false, error: `email forrás hiba: ${errMsg(e)}` }; }
 }
 // Valós Gmail fejléc-olvasás access tokennel (tesztben mock fetch).
 export async function fetchGmailHeaders({ cfg, fetchImpl, query = "",
-  limit = 10 }: any = {}): Promise<any> {
+  limit = 10 }: DynamicRecord = {}) {
   const c = cfgOf(cfg);
   const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl });
   if (!fresh.ok || !c.googleAccessToken)
@@ -314,7 +319,7 @@ export async function fetchGmailHeaders({ cfg, fetchImpl, query = "",
       ...(query ? { q: query } : {}) }).toString();
   let r;
   try { r = await f(listUrl, { headers }); }
-  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `Gmail lista sikertelen (${r.status})` };
   const data = await r.json().catch(() => ({}));
@@ -327,44 +332,44 @@ export async function fetchGmailHeaders({ cfg, fetchImpl, query = "",
     if (!mr.ok) continue;
     const md = await mr.json().catch(() => ({}));
     const hs = Object.fromEntries((md.payload?.headers || [])
-      .map((h) => [String(h.name).toLowerCase(), h.value]));
+      .map((h: DynamicRecord) => [String(h.name).toLowerCase(), h.value]));
     out.push(normalizeEmailHeader({ id: m.id, from: hs.from,
       subject: hs.subject, date: hs.date, snippet: md.snippet,
       unread: (md.labelIds || []).includes("UNREAD") }));
   }
   return { ok: true, headers: out };
 }
-export function emailText(result, query = ""): any {
+export function emailText(result: DynamicRecord, query = "") {
   if (!result?.ok) return `Email: ${result?.error || "ismeretlen hiba"}`;
   if (!result.headers.length)
     return query ? `Nincs email találat erre: ${query}` : "Nincs email fejléc.";
   return [`Email fejlécek (${result.headers.length}):`,
-    ...result.headers.map((h) =>
+    ...result.headers.map((h: DynamicRecord) =>
       `- ${h.date ? h.date.slice(0, 16).replace("T", " ") : "?"} | ` +
       `${h.from} | ${h.subject}${h.unread ? " [olvasatlan]" : ""}`)].join("\n");
 }
 
 // ================= ICS naptár olvasás =================
-function parseIcsDate(value, params = "") {
+function parseIcsDate(value: unknown, params = "") {
   const v = String(value || "").trim();
   let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString();
+  if (m) return new Date(Date.UTC(+(m[1] ?? 0), +(m[2] ?? 1) - 1, +(m[3] ?? 1))).toISOString();
   m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, z] = m;
   // Z = UTC; Z nélkül lebegő helyi idő (szerver helyi zónája), őszintén így.
-  const dt = z ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s))
-    : new Date(+y, +mo - 1, +d, +h, +mi, +s);
+  const dt = z ? new Date(Date.UTC(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1), +(h ?? 0), +(mi ?? 0), +(s ?? 0)))
+    : new Date(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1), +(h ?? 0), +(mi ?? 0), +(s ?? 0));
   return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
 }
-const unescapeIcs = (s) => String(s || "")
+const unescapeIcs = (s: string) => String(s || "")
   .replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";")
   .replace(/\\\\/g, "\\").trim();
-export function parseIcs(text): any {
+export function parseIcs(text: string) {
   const unfolded = String(text || "").replace(/\r\n/g, "\n")
     .replace(/\n[ \t]/g, ""); // sorfolytatás (folding) feloldása
-  const events = [];
-  let cur = null;
+  const events: DynamicRecord[] = [];
+  let cur: DynamicRecord | null = null;
   for (const line of unfolded.split("\n")) {
     if (line === "BEGIN:VEVENT") { cur = {}; continue; }
     if (line === "END:VEVENT") {
@@ -388,14 +393,14 @@ export function parseIcs(text): any {
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
-export function upcomingEvents(events = [], now = new Date(), limit = 10): any {
+export function upcomingEvents(events: DynamicRecord[] = [], now = new Date(), limit = 10) {
   return events.filter((e) => new Date(e.end || e.start) >= now)
     .sort((a, b) => a.start.localeCompare(b.start)).slice(0, limit);
 }
 // ICS URL injektálva; URL nélkül őszinte "nincs bekötve", fetch sem indul.
 // Az ICS URL titkot tartalmazhat: hibába/logba sosem írjuk ki.
 export async function fetchCalendarEvents({ url, cfg, fetchImpl,
-  now = new Date(), limit = 10 }: any = {}): Promise<any> {
+  now = new Date(), limit = 10 }: DynamicRecord = {}) {
   const u = String(url ?? cfgOf(cfg).calendarIcsUrl ?? "").trim();
   if (!u) return { ok: false, connected: false,
     error: "naptár nincs bekötve: nincs ICS URL megadva" };
@@ -406,17 +411,17 @@ export async function fetchCalendarEvents({ url, cfg, fetchImpl,
     return { ok: false, error: "nincs fetch bekötve az ICS olvasáshoz" };
   let r;
   try { r = await f(u.replace(/^webcal:\/\//i, "https://")); }
-  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `ICS letöltés sikertelen (${r.status})` };
   const events = parseIcs(await r.text());
   return { ok: true, events, upcoming: upcomingEvents(events, now, limit) };
 }
-export function calendarText(result): any {
+export function calendarText(result: DynamicRecord) {
   if (!result?.ok) return `Naptár: ${result?.error || "ismeretlen hiba"}`;
   if (!result.upcoming.length) return "Naptár: nincs közelgő esemény az ICS forrásban.";
   return [`Közelgő naptáresemények (${result.upcoming.length}):`,
-    ...result.upcoming.map((e) =>
+    ...result.upcoming.map((e: DynamicRecord) =>
       `- ${e.start.slice(0, 16).replace("T", " ")} | ${e.summary}` +
       (e.location ? ` | ${e.location}` : ""))].join("\n");
 }
@@ -425,7 +430,7 @@ export function calendarText(result): any {
 export const TIPPMIX_NOTE =
   "Csak meccslista és odds olvasása; fogadás sosem automatikus, " +
   "azt kizárólag te adhatod fel kézzel.";
-export function normalizeMatch(m: any = {}): any {
+export function normalizeMatch(m: DynamicRecord = {}) {
   const odds = { home: Number(m.odds?.home ?? m.oddsHome),
     draw: Number(m.odds?.draw ?? m.oddsDraw),
     away: Number(m.odds?.away ?? m.oddsAway) };
@@ -441,20 +446,20 @@ export function normalizeMatch(m: any = {}): any {
     startsAt: startsAt && !Number.isNaN(startsAt.getTime())
       ? startsAt.toISOString() : null, odds };
 }
-export function parseTippmixPayload(data): any {
+export function parseTippmixPayload(data: DynamicRecord) {
   const list = Array.isArray(data) ? data
     : Array.isArray(data?.matches) ? data.matches : null;
   if (!list) return { ok: false, error: "a Tippmix forrás formátuma ismeretlen (lista vagy {matches:[]} kell)" };
   const matches = list.map(normalizeMatch).filter(Boolean);
   return { ok: true, matches, skipped: list.length - matches.length };
 }
-export async function fetchTippmixMatches({ url, cfg, fetchImpl, source }: any = {}): Promise<any> {
+export async function fetchTippmixMatches({ url, cfg, fetchImpl, source }: DynamicRecord = {}) {
   const src = source ?? ctx?.tippmixSource;
   if (src !== undefined && src !== null) {
     try {
       const raw = typeof src === "function" ? await src() : src;
       return parseTippmixPayload(raw);
-    } catch (e) { return { ok: false, error: `Tippmix forrás hiba: ${e.message}` }; }
+    } catch (e) { return { ok: false, error: `Tippmix forrás hiba: ${errMsg(e)}` }; }
   }
   const u = String(url ?? cfgOf(cfg).tippmixSourceUrl ?? "").trim();
   if (!u) return { ok: false, connected: false,
@@ -466,17 +471,17 @@ export async function fetchTippmixMatches({ url, cfg, fetchImpl, source }: any =
     return { ok: false, error: "nincs fetch bekötve a Tippmix olvasáshoz" };
   let r;
   try { r = await f(u); }
-  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `Tippmix forrás sikertelen (${r.status})` };
   return parseTippmixPayload(await r.json().catch(() => null));
 }
-export function tippmixText(result): any {
+export function tippmixText(result: DynamicRecord) {
   if (!result?.ok) return `Tippmix: ${result?.error || "ismeretlen hiba"}\n${TIPPMIX_NOTE}`;
   if (!result.matches.length)
     return `Tippmix: a forrás nem adott érvényes meccset.\n${TIPPMIX_NOTE}`;
   return [`Tippmix meccsek (${result.matches.length}):`,
-    ...result.matches.map((m) =>
+    ...result.matches.map((m: DynamicRecord) =>
       `- ${m.startsAt ? m.startsAt.slice(0, 16).replace("T", " ") + " | " : ""}` +
       `${m.league ? m.league + " | " : ""}${m.home} – ${m.away} | ` +
       `odds 1/X/2: ${m.odds.home.toFixed(2)} / ${m.odds.draw.toFixed(2)} / ${m.odds.away.toFixed(2)}`),
@@ -484,7 +489,7 @@ export function tippmixText(result): any {
     TIPPMIX_NOTE].join("\n");
 }
 // Nincs fogadás-feladó kódút: explicit kérésre is őszinte elutasítás.
-export function refuseAutoBet(): any {
+export function refuseAutoBet() {
   audit("tippmix.bet.refused", "automatikus fogadás elutasítva");
   return { ok: false, placed: false,
     error: "fogadást nem adok fel automatikusan; " + TIPPMIX_NOTE };
@@ -504,12 +509,12 @@ export const DANGEROUS_COMMAND_PATTERNS = [
   { label: "leállítás/újraindítás", re: /\b(shutdown|reboot|poweroff|halt)\b/i },
   { label: "sudo használat", re: /\bsudo\b/i },
 ];
-export function scanDangerousCommand(command): any {
+export function scanDangerousCommand(command: string) {
   const cmd = String(command || "");
   return DANGEROUS_COMMAND_PATTERNS.filter((p) => p.re.test(cmd))
     .map((p) => p.label);
 }
-export function normalizeCatalogTemplate(t: any = {}): any {
+export function normalizeCatalogTemplate(t: DynamicRecord = {}) {
   const id = String(t.id || "").trim();
   const name = String(t.name || "").trim();
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !name) return null;
@@ -523,7 +528,7 @@ export function normalizeCatalogTemplate(t: any = {}): any {
     // a katalógus nem tudja magát élesnek/engedélyezettnek hazudni.
     sandbox: true, enabled: false, approved: false };
 }
-export async function fetchCatalog({ url, cfg, fetchImpl }: any = {}): Promise<any> {
+export async function fetchCatalog({ url, cfg, fetchImpl }: DynamicRecord = {}) {
   const u = String(url ?? cfgOf(cfg).catalogUrl ?? "").trim();
   if (!u) return { ok: false, connected: false,
     error: "katalógus nincs bekötve: nincs katalógus URL megadva" };
@@ -534,7 +539,7 @@ export async function fetchCatalog({ url, cfg, fetchImpl }: any = {}): Promise<a
     return { ok: false, error: "nincs fetch bekötve a katalógus olvasáshoz" };
   let r;
   try { r = await f(u); }
-  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `katalógus letöltés sikertelen (${r.status})` };
   const data = await r.json().catch(() => null);
@@ -548,7 +553,7 @@ export async function fetchCatalog({ url, cfg, fetchImpl }: any = {}): Promise<a
 // Import csak explicit jóváhagyott sablonra; veszélyes parancs jóváhagyással
 // sem importálható. Az import nem futtat és nem kapcsol be semmit.
 export function importCatalogTemplate({ template, approved = false,
-  approvedIds = [], registry, cfg, now = new Date() }: any = {}): any {
+  approvedIds = [], registry, cfg, now = new Date() }: DynamicRecord = {}) {
   const t = normalizeCatalogTemplate(template || {});
   if (!t) return { ok: false, error: "érvénytelen sablon (id és név kell)" };
   const isApproved = approved === true || approvedIds.includes(t.id);
@@ -563,7 +568,7 @@ export function importCatalogTemplate({ template, approved = false,
   }
   const reg = registry || cfgOf(cfg).importedTemplates ||
     (cfgOf(cfg).importedTemplates = []);
-  if (reg.some((x) => x.id === t.id))
+  if (reg.some((x: DynamicRecord) => x.id === t.id))
     return { ok: false, imported: false,
       error: `a(z) ${t.id} sablon már importálva van` };
   const record = { ...t, approved: true, sandbox: true, enabled: false,
@@ -574,12 +579,12 @@ export function importCatalogTemplate({ template, approved = false,
 }
 
 // ================= 16.5 Cron végrehajtó logika =================
-export function scheduleCronJob(job, now = new Date()): any {
+export function scheduleCronJob(job: DynamicRecord, now = new Date()) {
   const next = nextCronRun(job, now);
   job.nextRunAt = next ? next.toISOString() : null;
   return job;
 }
-export function cronDue(job, now = new Date()): any {
+export function cronDue(job: DynamicRecord, now = new Date()) {
   if (!job || job.enabled === false) return false;
   if (!validateCronJob(job).ok) return false;
   if (job.schedule?.type === "manual") return false;
@@ -592,16 +597,16 @@ export function cronDue(job, now = new Date()): any {
   }
   return false;
 }
-async function executeCronJob(job, { runner, now, auditFn }) {
+async function executeCronJob(job: DynamicRecord, { runner, now, auditFn }: DynamicRecord) {
   const log = auditFn || audit;
-  let result;
+  let result: DynamicRecord;
   try {
     const out = await runner(job);
     result = { id: job.id || null, name: job.name, status: "ok",
       output: String(out?.output ?? out ?? "").slice(0, 500) };
   } catch (e) {
     result = { id: job.id || null, name: job.name, status: "error",
-      error: String(e.message || e).slice(0, 300) };
+      error: String(errMsg(e) || e).slice(0, 300) };
   }
   job.lastRunAt = now.toISOString();
   job.lastStatus = result.status;
@@ -614,10 +619,10 @@ async function executeCronJob(job, { runner, now, auditFn }) {
 // Esedékes feladatok futtatása injektált runnerrel. Runner nélkül semmi
 // nem fut és nem jelölődik lefutottnak (őszinte kihagyás).
 export async function runDueCronJobs({ jobs, cfg, now = new Date(),
-  runner, auditFn }: any = {}): Promise<any> {
+  runner, auditFn }: DynamicRecord = {}) {
   const list = jobs || cfgOf(cfg).cronJobs || [];
   const run = runner === undefined ? ctx?.cronRunner : runner;
-  const results = [];
+  const results: DynamicRecord[] = [];
   for (const job of list) {
     const v = validateCronJob(job);
     if (!v.ok) { results.push({ id: job.id || null, name: job.name || "?",
@@ -634,8 +639,8 @@ export async function runDueCronJobs({ jobs, cfg, now = new Date(),
   return { ok: true, at: now.toISOString(), results,
     ran: results.filter((r) => r.status === "ok" || r.status === "error").length };
 }
-export async function runCronJobNow(job, { now = new Date(), runner,
-  auditFn }: any = {}): Promise<any> {
+export async function runCronJobNow(job: DynamicRecord, { now = new Date(), runner,
+  auditFn }: DynamicRecord = {}) {
   const v = validateCronJob(job || {});
   if (!v.ok) return { ok: false, status: "invalid", errors: v.errors };
   const run = runner === undefined ? ctx?.cronRunner : runner;
@@ -646,32 +651,32 @@ export async function runCronJobNow(job, { now = new Date(), runner,
 }
 
 // ================= 17.4 OS frissítés jóváhagyási kapuval =================
-export const OS_UPDATE_PLANS = {
+export const OS_UPDATE_PLANS: Record<string, string[][]> = {
   apt: [["apt-get", "update"], ["apt-get", "-y", "upgrade"]],
   dnf: [["dnf", "-y", "upgrade"]],
   apk: [["apk", "update"], ["apk", "upgrade"]],
   pacman: [["pacman", "-Syu", "--noconfirm"]],
 };
 // Csak előkészítés: pontos parancslista, futtatás nélkül.
-export function prepareOsUpdate({ distro = "apt" }: any = {}): any {
+export function prepareOsUpdate({ distro = "apt" }: DynamicRecord = {}) {
   const steps = OS_UPDATE_PLANS[distro];
   if (!steps) return { ok: false,
     error: `ismeretlen csomagkezelő: ${distro} (${Object.keys(OS_UPDATE_PLANS).join("/")})` };
   return { ok: true, distro, executed: false,
     requiresApproval: true, requiresHostGate: true,
-    steps: steps.map((argv) => ({ argv: [...argv], display: argv.join(" ") })) };
+    steps: steps.map((argv: string[]) => ({ argv: [...argv], display: argv.join(" ") })) };
 }
-export function osUpdateText(plan): any {
+export function osUpdateText(plan: DynamicRecord) {
   if (!plan?.ok) return `OS frissítés: ${plan?.error || "ismeretlen hiba"}`;
   return [`OS frissítés terve (${plan.distro}), még NEM futott le:`,
-    ...plan.steps.map((s, i) => `${i + 1}. ${s.display}`),
+    ...plan.steps.map((s: DynamicRecord, i: number) => `${i + 1}. ${s.display}`),
     "Futtatás csak explicit jóváhagyás + host kapu (root BE) után, " +
     "bekötött runnerrel."].join("\n");
 }
 // Kapuk sorrendben: jóváhagyás -> host kapu -> runner. Élesben nincs
 // runner bekötve, így jóváhagyással sem fut semmi (őszinte elutasítás).
 export async function runOsUpdate({ plan, distro = "apt", approved = false,
-  hostGate = false, runner, auditFn }: any = {}): Promise<any> {
+  hostGate = false, runner, auditFn }: DynamicRecord = {}) {
   const log = auditFn || audit;
   const p = plan?.ok ? plan : prepareOsUpdate({ distro });
   if (!p.ok) return { ok: false, executed: false, error: p.error };
@@ -703,10 +708,10 @@ export async function runOsUpdate({ plan, distro = "apt", approved = false,
         error: `a(z) ${step.display} lépés ${code} kóddal állt le, ` +
           "a további lépések nem futottak" };
     } catch (e) {
-      results.push({ argv: step.argv, code: null, error: String(e.message || e) });
+      results.push({ argv: step.argv, code: null, error: String(errMsg(e) || e) });
       log("os.update.step", `${step.display} -> hiba`);
       return { ok: false, executed: true, plan: p, results,
-        error: `a(z) ${step.display} lépés hibázott: ${e.message}` };
+        error: `a(z) ${step.display} lépés hibázott: ${errMsg(e)}` };
     }
   }
   log("os.update.done", `${p.distro}: ${results.length} lépés OK`);
@@ -714,7 +719,7 @@ export async function runOsUpdate({ plan, distro = "apt", approved = false,
 }
 
 // ================= Deterministic parancsok + státusz/beállítás =================
-export async function phase5bDeterministic(text, channel, deps: any = {}): Promise<any> {
+export async function phase5bDeterministic(text: string, channel: string, deps: DynamicRecord = {}) {
   const t = String(text || "").trim();
   const cfg = deps.cfg || ctx?.cfg || {};
   const now = deps.now || new Date();
@@ -749,27 +754,29 @@ export async function phase5bDeterministic(text, channel, deps: any = {}): Promi
   }
   return null;
 }
-export function phase5bStatusLines(cfg?: any, now = new Date()): any {
+export function phase5bStatusLines(cfg?: NovaConfig, now = new Date()) {
   const c = cfgOf(cfg);
   const g = googleStatus(c, now);
   const connected = g.services.filter((s) => s.connected).length;
-  const due = (c.cronJobs || []).filter((j) => cronDue(j, now)).length;
+  const due = (c.cronJobs || []).filter((j: DynamicRecord) => cronDue(j, now)).length;
+  const tr = serverT(c);
   return [
-    `Google: ${connected}/${g.services.length} szolgáltatás csatlakozva ` +
-      `(állapot: ${GOOGLE_STATE_TEXT[g.auth.state]})`,
-    `Email: ${ctx?.emailSource ? "injektált forrás" : c.googleAccessToken
-      ? "Gmail token megadva (ellenőrzés: /google ellenoriz)" : "nincs bekötve"} | ` +
-      `Naptár ICS: ${c.calendarIcsUrl ? "beállítva" : "nincs bekötve"} | ` +
-      `Tippmix forrás: ${c.tippmixSourceUrl || ctx?.tippmixSource
-        ? "beállítva" : "nincs bekötve"}`,
-    `Katalógus: ${(c.importedTemplates || []).length} importált sablon ` +
-      `(mind sandbox, kikapcsolva) | Cron esedékes: ${due} | ` +
-      "OS frissítés: csak jóváhagyás+host kapu után, éles runner nincs bekötve",
+    tr("srv.p5b.googleLine", { connected, total: g.services.length,
+      state: googleStateText(g.auth.state, c) }),
+    tr("srv.p5b.emailLine", {
+      email: ctx?.emailSource ? tr("srv.p5b.emailInjected")
+        : c.googleAccessToken ? tr("srv.p5b.emailGmail")
+        : tr("srv.notConnected"),
+      calendar: tr(c.calendarIcsUrl ? "srv.set" : "srv.notConnected"),
+      tippmix: tr(c.tippmixSourceUrl || ctx?.tippmixSource ? "srv.set"
+        : "srv.notConnected") }),
+    tr("srv.p5b.catalogLine", {
+      count: (c.importedTemplates || []).length, due }),
   ];
 }
 // Beállítás-nézet: titok sosem kerül ki, csak meglét-jelző. Az ICS URL is
 // titokként kezelendő (hozzáférést ad), ezért csak boolean látszik.
-export function phase5bSettingsView(cfg?: any, now = new Date()): any {
+export function phase5bSettingsView(cfg?: NovaConfig, now = new Date()): DynamicRecord {
   const c = cfgOf(cfg);
   return { google: googleStatus(c, now),
     googleClientId: c.googleClientId || "",
@@ -780,15 +787,15 @@ export function phase5bSettingsView(cfg?: any, now = new Date()): any {
     hasCalendarIcsUrl: !!c.calendarIcsUrl,
     tippmixSourceUrl: c.tippmixSourceUrl || "",
     catalogUrl: c.catalogUrl || "",
-    importedTemplates: (c.importedTemplates || []).map((t) => ({
+    importedTemplates: (c.importedTemplates || []).map((t: DynamicRecord) => ({
       id: t.id, name: t.name, kind: t.kind, sandbox: true,
       enabled: false, importedAt: t.importedAt || null })),
-    cronDue: (c.cronJobs || []).filter((j) => cronDue(j, now)).length,
+    cronDue: (c.cronJobs || []).filter((j: DynamicRecord) => cronDue(j, now)).length,
     osUpdate: { requiresApproval: true, requiresHostGate: true,
       runnerBound: typeof ctx?.osRunner === "function" } };
 }
-const isHttpUrl = (u) => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
-export function applyPhase5bSettings(data: any = {}, cfg?: any): any {
+const isHttpUrl = (u: unknown) => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
+export function applyPhase5bSettings(data: DynamicRecord = {}, cfg?: NovaConfig): DynamicRecord {
   const c = cfgOf(cfg);
   const changed = [];
   if (typeof data.googleClientId === "string" &&
@@ -831,6 +838,6 @@ export function applyPhase5bSettings(data: any = {}, cfg?: any): any {
   }
   return { changed };
 }
-export function phase5bStatus(cfg?: any, now = new Date()): any {
+export function phase5bStatus(cfg?: NovaConfig, now = new Date()) {
   return phase5bSettingsView(cfg, now);
 }
