@@ -40,7 +40,7 @@ async function api(p, body, method) {
 test("Express: healthz/me nyilvános, API auth nélkül 401, setup+login", async () => {
   const [rh, health] = await api("/healthz");
   assert.equal(rh.status, 200);
-  assert.equal(health.version, "0.9.8");
+  assert.equal(health.version, "0.9.9");
   const [r401] = await api("/api/settings");
   assert.equal(r401.status, 401); // fail-closed
   const [rs] = await api("/api/setup", { password: "teszt-jelszo-123" });

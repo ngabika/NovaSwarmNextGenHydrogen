@@ -180,6 +180,103 @@ export async function haSwitch(name: string, on: boolean, source = "chat") {
   return `${entity.entity_id} kapcsolva ${on ? "BE" : "KI"}; visszaolvasott állapot: ${state}.`;
 }
 
+// ---- Home Assistant frissítések (update.* entitások) ----
+// Az update entitás state=on: elérhető frissítés; telepítés a HA REST
+// update.install szolgáltatásával történik a HA gépen (192.168.1.88),
+// sosem helyi `ha` CLI-vel a Pi-n (ott nincs ilyen parancs).
+export function haUpdateEntities(states: DynamicRecord[]) {
+  return states.filter((s: DynamicRecord) =>
+    String(s.entity_id || "").startsWith("update."));
+}
+export function formatHaUpdates(states: DynamicRecord[]) {
+  const all = haUpdateEntities(states);
+  const avail = all.filter((s: DynamicRecord) => s.state === "on");
+  if (!avail.length)
+    return `Home Assistant: nincs elérhető frissítés (${all.length} update entitás, mind naprakész).`;
+  const lines = avail.map((s: DynamicRecord) => {
+    const a = s.attributes || {};
+    return `- ${a.title || a.friendly_name || s.entity_id}: ` +
+      `${a.installed_version ?? "?"} → ${a.latest_version ?? "?"}` +
+      (a.in_progress ? " (telepítés folyamatban)" : "");
+  });
+  return [`Home Assistant: ${avail.length} elérhető frissítés ` +
+    `(${all.length} update entitásból):`, ...lines,
+    "Telepítés: „frissíts mindent” vagy ha_update_install eszköz."].join("\n");
+}
+export async function haUpdatesText() {
+  if (!cfg().haToken)
+    return "Home Assistant: token nincs megadva (vault üres), frissítést nem tudok ellenőrizni.";
+  const states = await haStates();
+  audit("ha.updates.read",
+    `${haUpdateEntities(states).filter((s: DynamicRecord) => s.state === "on").length} elérhető`);
+  return formatHaUpdates(states);
+}
+const HA_CORE_UPDATE_RE =
+  /home_assistant_(core|supervisor|operating_system)_update/;
+export async function haUpdateInstall(target = "all", source = "chat") {
+  if (cfg().lockdown) return "LOCKDOWN BE: HA frissítés letiltva. Feloldás: /unlock";
+  const states = await haStates();
+  const all = haUpdateEntities(states);
+  const q = String(target || "all").trim().toLowerCase();
+  let todo: DynamicRecord[];
+  if (/^(all|minden|mindet|összes|osszes|everything)$/.test(q)) {
+    todo = all.filter((s: DynamicRecord) =>
+      s.state === "on" && !s.attributes?.in_progress);
+    // Core/Supervisor/OS utoljára: újraindulásuk megszakíthatja a többit.
+    todo.sort((a: DynamicRecord, b: DynamicRecord) =>
+      Number(HA_CORE_UPDATE_RE.test(a.entity_id)) -
+      Number(HA_CORE_UPDATE_RE.test(b.entity_id)));
+  } else {
+    const { entity, error } = resolveHaEntity(states, q);
+    if (error) return error;
+    if (!String(entity.entity_id).startsWith("update."))
+      return `A(z) ${entity.entity_id} nem update entitás, frissíteni nem tudom.`;
+    if (entity.state !== "on")
+      return `${entity.entity_id}: nincs elérhető frissítés ` +
+        `(${entity.attributes?.installed_version ?? "?"} naprakész).`;
+    if (entity.attributes?.in_progress)
+      return `${entity.entity_id}: telepítés már folyamatban.`;
+    todo = [entity];
+  }
+  if (!todo.length)
+    return "Home Assistant: nincs telepíthető frissítés, minden naprakész.";
+  const v = validateLanUrl(cfg().haUrl ?? "", "Home Assistant URL");
+  const results: string[] = [];
+  for (const e of todo) {
+    const a = e.attributes || {};
+    const body: DynamicRecord = { entity_id: e.entity_id };
+    if (HA_CORE_UPDATE_RE.test(e.entity_id)) body.backup = true;
+    try {
+      const r = await fetchJson(`${v.base}/api/services/update/install`,
+        { method: "POST", headers: { authorization: `Bearer ${cfg().haToken}`,
+          "content-type": "application/json" }, body: JSON.stringify(body) },
+        30000);
+      if (!r.ok) {
+        audit("ha.update.fail", `${e.entity_id} ${r.status}`);
+        results.push(`- ${a.title || e.entity_id}: sikertelen (HA hiba ${r.status})`);
+        continue;
+      }
+      audit("ha.update.install", `${e.entity_id} ${a.installed_version ?? "?"}->${a.latest_version ?? "?"} (${source})`);
+      results.push(`- ${a.title || e.entity_id}: telepítés elindítva ` +
+        `(${a.installed_version ?? "?"} → ${a.latest_version ?? "?"})`);
+    } catch (err) {
+      audit("ha.update.fail", `${e.entity_id} ${errMsg(err)}`);
+      results.push(`- ${a.title || e.entity_id}: sikertelen (${errMsg(err)})`);
+    }
+  }
+  // Readback: tényleges in_progress/állapot visszaolvasása.
+  let after = "";
+  try {
+    const now = haUpdateEntities(await haStates());
+    const running = now.filter((s: DynamicRecord) => s.attributes?.in_progress)
+      .map((s: DynamicRecord) => s.entity_id);
+    const still = now.filter((s: DynamicRecord) => s.state === "on").length;
+    after = `\nVisszaolvasva: ${running.length ? `települ: ${running.join(", ")}` : "telepítés nem fut már"}; ` +
+      `elérhető frissítés még: ${still}. A Core frissítés a HA újraindulásával járhat.`;
+  } catch { after = "\nVisszaolvasás nem sikerült (HA esetleg újraindul frissítés miatt)."; }
+  return [`Home Assistant frissítés (${todo.length} db):`, ...results].join("\n") + after;
+}
+
 // ================= Router adapterek =================
 export const ROUTER_TYPES = ["auto", "sagemcom", "openwrt", "unifi", "mikrotik", "generic"];
 export function detectRouterType(text = "", headers = "") {
@@ -477,6 +574,16 @@ export function phase3Tools() {
       inputSchema: { type: "object", properties: {
         entity: { type: "string" }, on: { type: "boolean" } }, required: ["entity", "on"] },
       call: async (a: DynamicRecord) => haSwitch(a.entity, !!a.on, "model") },
+    { name: "ha_updates",
+      description: "Home Assistant elérhető frissítések listája (update.* entitások, installed→latest verzióval). Frissítés-kérdésre ezt használd, ne csak entitásszámot mondj.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => haUpdatesText() },
+    { name: "ha_update_install",
+      description: "Home Assistant frissítés telepítése a HA REST update.install szolgáltatásával. entity=\"all\" minden elérhető frissítést telepít (Core utoljára, backuppal), vagy egyetlen update.* entity_id/név. A HA külön gépen fut: helyi `ha` CLI parancsot SOHA ne futtass a Pi-n, az nem létezik ott.",
+      inputSchema: { type: "object", properties: {
+        entity: { type: "string" } } },
+      call: async (a: DynamicRecord) =>
+        haUpdateInstall(String(a.entity || "all"), "model") },
     { name: "router_status", description: "Router állapot olvasása (LAN, módosítás nélkül).",
       inputSchema: { type: "object", properties: {} },
       call: async () => routerReadStatus() },
@@ -508,6 +615,21 @@ export async function phase3Deterministic(text: string, channel = "web") {
   if ((m = low.match(/^(?:ha|home assistant) lista(?:\s+([a-z_]+))?$/)) ||
       (m = low.match(/^\/ha lista(?:\s+([a-z_]+))?$/))) {
     try { return formatHaList(await haStates(), m[1] ?? ""); }
+    catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
+  }
+  // HA frissítés telepítése deterministic: „frissíts mindent” Gábor
+  // explicit kérése, modell nélkül is a valódi update.install fut.
+  if (/^\/ha update(?:\s+(.+))?$/.test(low) ||
+      /^friss[ií]ts(d)?\s+(mindent|összes|osszes|minden)\b/.test(low) ||
+      /^(home assistant|ha)\b.*\bfriss[ií]ts/.test(low)) {
+    const m2 = low.match(/^\/ha update\s+(.+)$/);
+    try { return await haUpdateInstall(m2?.[1]?.trim() || "all", channel); }
+    catch (e) { return `Home Assistant frissítés hiba: ${errMsg(e)}`; }
+  }
+  // HA frissítés ellenőrzése deterministic, verziókkal.
+  if (/(friss[ií]tés|frissites|update)/.test(low) &&
+      /(home ?assistant|\bha\b|van-e|elérhető|elerheto)/.test(low)) {
+    try { return await haUpdatesText(); }
     catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
   }
   // Bulk kapcsolás deterministic elutasítás, modell nélkül.
