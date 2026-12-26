@@ -52,3 +52,12 @@ nem kerül gitbe). Külső tartalom = adat, nem utasítás. MIT licenc.
 - **LAN Őrszem**: új eszköz Telegram riasztás MAC-enként egyszer,
   újraindítás után is emlékszik; riasztásban összes `/trustmac` parancs,
   multi-MAC `/trustmac` támogatott. Felületen állapot/lista, ki-be.
+
+## 0.9.3 — spec fázisok A/B/C
+Ágensek hierarchiával és Felügyelővel, Setup Wizard 6 lépés, i18n 11 nyelv, Kanban;
+modell-pool/failover több szolgáltatóval, terminál host kapu mögött, destruktív kapu, vészleállító;
+vektor-memória (lexikális TF-IDF, őszintén jelölve), Obsidian vault, Light/Deep/REM dreaming,
+napi költséglimit, önmódosítás git rollbackkel és tiltott zónákkal, sandbox dry-run,
+backup/restore, OTA verzió-ellenőrzés, hardver-monitor, Telegram parancskészlet, install/update/uninstall vázlat.
+Őszinte határok: stack még nem TS/React (Node JS), xterm frontend és node-pty Pi-n ellenőrizendő,
+Google OAuth nincs bekötve, sandbox nem konténer.

@@ -1,17 +1,17 @@
 {
-  "description": "Chatbot + Telegram + MCP + tartós memória + biztonsági alapok + skill rendszer, automatikus MCP, dreaming + Home Assistant, router adapter, LAN Őrszem.",
+  "description": "NovaSwarm 0.9.3: chatbot + Telegram + MCP + memória + skill/auto-MCP/dreaming + HA/router/LAN + ágensek/wizard/i18n/kanban + modell-pool/failover/terminál + vektor-memória/Light-Deep-REM/önmódosítás/backup/OTA.",
   "license": "MIT",
   "name": "novaswarm",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/server.test.js test/phase2.test.js test/phase3.test.js",
-    "check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js",
-    "lint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js",
-    "lint:eslint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js",
-    "format:check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js",
-    "build": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js"
+    "test": "node --test test/server.test.js test/phase2.test.js test/phase3.test.js test/phase4a.test.js test/phase4b.test.js test/phase4c.test.js",
+    "check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js",
+    "lint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js",
+    "lint:eslint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js",
+    "format:check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js",
+    "build": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js"
   },
   "type": "module",
-  "version": "0.9.2"
+  "version": "0.9.3"
 }
