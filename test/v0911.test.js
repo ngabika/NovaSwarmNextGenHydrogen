@@ -1,4 +1,4 @@
-// 0.9.11 regresszió: cselekvés-első. Gábor állandó utasítása
+// 0.9.12 regresszió: cselekvés-első. Gábor állandó utasítása
 // 2026-12-26: „Bármit kérek, majd tőle azt csinálja meg! Ne azt írja
 // vissza hogy hogyan tudom megcsinálni, hanem a novaswarm csinálja meg”
 import test from "node:test";
@@ -17,7 +17,7 @@ const p3 = await import("../dist/server/system/phase3.js");
 const p5 = await import("../dist/server/system/phase5b.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.11", () => assert.equal(VERSION, "0.9.11"));
+test("verzió 0.9.12", () => assert.equal(VERSION, "0.9.12"));
 
 test("cselekvés-első szabály a rendszerpromptban és delegálásban", () => {
   const src = fs.readFileSync("dist/server/index.js", "utf8");
@@ -46,13 +46,13 @@ test("hárító válaszminták felismerése, cselekvő kérésre retry kell", ()
 });
 
 test("webkeresés valódi hívással, találatok visszaadva", async () => {
-  const html = `<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.hu%2F">Példa cím</a>` +
+  const html = `<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.hu%2F">Teszt lekérdezés példa cím</a>` +
     `<a class="result__snippet">Példa kivonat szöveg.</a>`;
   const r = await act.webSearch("teszt lekérdezés", async (url) => {
     assert.match(String(url), /duckduckgo/);
     return { ok: true, status: 200, text: async () => html };
   });
-  assert.match(r, /Példa cím/);
+  assert.match(r, /Teszt lekérdezés példa cím/);
   assert.match(r, /https:\/\/example\.hu\//);
 });
 

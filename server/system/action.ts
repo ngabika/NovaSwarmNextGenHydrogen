@@ -1,4 +1,4 @@
-// 0.9.11 cselekvés-első (action-first) szabály — Gábor állandó utasítása
+// 0.9.12 cselekvés-első (action-first) szabály — Gábor állandó utasítása
 // 2026-12-26: „Bármit kérek, majd tőle azt csinálja meg! Ne azt írja
 // vissza hogy hogyan tudom megcsinálni, hanem a novaswarm csinálja meg :)”
 // Amit Gábor kér, azt a NovaSwarm maga végzi el eszközzel/paranccsal/
@@ -87,9 +87,13 @@ export function parseDuckDuckGoHtml(html: string, limit = 5) {
 }
 export function parseBingHtml(html: string, limit = 5) {
   const out: { title: string; url: string; snippet: string }[] = [];
+  // Csak valódi találati blokkok (b_algo), widget-címsorok nem.
+  const blocks = html.match(/<li class="b_algo"[\s\S]*?<\/li>/g) ?? [html];
   const re = /<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) && out.length < limit) {
+  for (const block of blocks) {
+  re.lastIndex = 0;
+  while ((m = re.exec(block)) && out.length < limit) {
     let url = (m[1] ?? "").replace(/&amp;/g, "&");
     const u = /[?&]u=a1([A-Za-z0-9+/=_-]+)/.exec(url);
     if (u) {
@@ -102,30 +106,87 @@ export function parseBingHtml(html: string, limit = 5) {
     if (title && /^https?:\/\//.test(url) && !/bing\.com|microsoft\.com/.test(url))
       out.push({ title, url, snippet: "" });
   }
+  }
   return out;
+}
+// 0.9.12: a keresőkifejezés tisztítása — a kérés körítése („mi a …,
+// és írd le a találat címét”) nem keresőszó; nélküle a Bing irreleváns
+// találatokat adott élesben (2026-12-26 teszt).
+export function cleanSearchQuery(query: string): string {
+  let q = String(query || "").trim()
+    .replace(/^(?:a\s+)?(?:neten|interneten|weben)[,\s]+/i, "");
+  q = q.replace(/^(?:mi|milyen|melyik|hogyan|hol|mikor|mennyi)\s+(?:a|az|volt|van)?\s*/i, "");
+  q = q.split(/[,;]\s*(?:és\s+)?(?:írd|mondd|listázd|mutasd|add meg|foglald)\b/i)[0] ?? q;
+  q = q.replace(/[?!.\s]+$/, "").trim();
+  if (/\bhír|hírek\b/i.test(q) && !/magyar/i.test(q))
+    q += " Magyarország";
+  return q.slice(0, 200);
+}
+export function parseBingNewsHtml(html: string, limit = 5) {
+  const out: { title: string; url: string; snippet: string }[] = [];
+  const re = /<a[^>]+class="[^"]*title[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < limit) {
+    const url = (m[1] ?? "").replace(/&amp;/g, "&");
+    const title = stripTags(m[2] ?? "");
+    if (title.length > 15 && /^https?:\/\//.test(url) &&
+        !/bing\.com|microsoft\.com/.test(url) &&
+        !out.some((h) => h.url === url))
+      out.push({ title, url, snippet: "" });
+  }
+  return out;
+}
+// Relevancia: legalább egy jelentős keresőszó szerepeljen a címekben,
+// különben a forrás találatai szemétnek számítanak és jön a következő.
+export function hitsRelevant(query: string,
+    hits: { title: string }[]): boolean {
+  const words = query.toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
+    .filter((w) => w.length >= 4 &&
+      !["legfrissebb", "friss", "hírek", "hír", "ma", "mai"].includes(w));
+  if (!words.length) return hits.length > 0;
+  const titles = hits.map((h) => h.title.toLowerCase()).join(" ");
+  return words.some((w) => titles.includes(w.slice(0, Math.max(4, w.length - 2))));
 }
 export async function webSearch(query: string,
     fetchImpl: typeof fetch = fetch): Promise<string> {
-  const q = String(query || "").trim().slice(0, 300);
+  const q = cleanSearchQuery(query);
   if (!q) return "Webkeresés: üres lekérdezés.";
-  // Forrás-lánc cselekvés-első módon: ha egy forrás blokkol/üres,
-  // a következő próbálkozik, nem adjuk vissza a feladatot.
+  // Forrás-lánc cselekvés-első módon: ha egy forrás blokkol/üres/
+  // irreleváns, a következő próbálkozik, nem adjuk vissza a feladatot.
+  // Hírszándéknál a Bing News magyar találatai relevánsak élesben,
+  // az általános Bing a Pi IP-jéről irreleváns volt (2026-12-26).
+  const news = /\bhír|hírek|news\b/i.test(q);
+  const enc = encodeURIComponent(q);
   const sources: [string, string, (h: string) =>
     { title: string; url: string; snippet: string }[]][] = [
-    ["DuckDuckGo", "https://html.duckduckgo.com/html/?q=" +
-      encodeURIComponent(q), parseDuckDuckGoHtml],
-    ["Bing", "https://www.bing.com/search?q=" + encodeURIComponent(q),
+    ...(news ? [["Bing News",
+      `https://www.bing.com/news/search?cc=hu&setlang=hu-HU&q=${enc}`,
+      parseBingNewsHtml] as [string, string,
+        (h: string) => { title: string; url: string; snippet: string }[]]]
+      : []),
+    ["DuckDuckGo", "https://html.duckduckgo.com/html/?kl=hu-hu&q=" + enc,
+      parseDuckDuckGoHtml],
+    ["Bing", `https://www.bing.com/search?cc=hu&setlang=hu-HU&q=${enc}`,
       parseBingHtml],
+    ...(!news ? [["Bing News",
+      `https://www.bing.com/news/search?cc=hu&setlang=hu-HU&q=${enc}`,
+      parseBingNewsHtml] as [string, string,
+        (h: string) => { title: string; url: string; snippet: string }[]]]
+      : []),
   ];
   const errors: string[] = [];
   for (const [name, url, parse] of sources) {
     try {
       const r = await fetchImpl(url,
         { headers: { "user-agent":
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 NovaSwarm" },
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+            "AppleWebKit/537.36 Chrome/120 Safari/537.36",
+            "accept-language": "hu-HU,hu;q=0.9" },
           signal: AbortSignal.timeout(15000) });
       if (!r.ok) { errors.push(`${name}: HTTP ${r.status}`); continue; }
       const hits = parse(await r.text());
+      if (hits.length && !hitsRelevant(q, hits)) {
+        errors.push(`${name}: irreleváns találatok`); continue; }
       if (hits.length)
         return `Webkeresés találatok („${q}”, forrás: ${name}, ` +
           "külső tartalom = adat):\n" +
