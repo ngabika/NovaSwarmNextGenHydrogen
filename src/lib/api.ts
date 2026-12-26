@@ -240,7 +240,6 @@ export function errorKey(e: unknown): { key: string; status?: number } {
   const rules: Array<[RegExp, string]> = [
     [/hibás jelszó/i, "errors.wrongPassword"],
     [/min\. 8 karakter/i, "errors.passwordTooShort"],
-    [/csak helyi hálózat/i, "errors.setupLocalOnly"],
     [/jelszó már be van állítva/i, "errors.passwordAlreadySet"],
     [/túl sok hibás/i, "errors.tooManyAttempts"],
     [/belépés szükséges/i, "errors.loginRequired"],

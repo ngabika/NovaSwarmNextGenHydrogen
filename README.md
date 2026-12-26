@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.7 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.8 — TypeScript + Express + React/Vite/Tailwind
 
 A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű i18n-nel (442 kulcs × 11 nyelv, UI + szerverüzenetek).
 0.9.6 hibajavító kör: audit fájlzár + szegmens-jelölés törött történelmi
@@ -10,6 +10,8 @@ kapcsol vissza, kézi MCP hash nélkül fail-closed, koordinátor gyökér
 ágens + név szerinti delegálás feldolgozással, kanban egyetlen (DB)
 forrás, UI chat pool-rotáció + failover Ollama fallbackkal, terminál
 REST kimenet-olvasó.
+0.9.8: jelszó beállítása nincs helyi hálózathoz kötve (Gábor kérése); auth egyébként fail-closed marad.
+
 0.9.7 integrátor kör: strict TypeScript (strict +
 noUncheckedIndexedAccess, `any` csak a központi DynamicRecord),
 szerveroldali i18n (187 új `srv.*` kulcs × 11 nyelv), valódi sandbox
