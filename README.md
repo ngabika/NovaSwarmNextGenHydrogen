@@ -61,3 +61,8 @@ napi költséglimit, önmódosítás git rollbackkel és tiltott zónákkal, san
 backup/restore, OTA verzió-ellenőrzés, hardver-monitor, Telegram parancskészlet, install/update/uninstall vázlat.
 Őszinte határok: stack még nem TS/React (Node JS), xterm frontend és node-pty Pi-n ellenőrizendő,
 Google OAuth nincs bekötve, sandbox nem konténer.
+
+## 0.9.4 — UI és integrációk
+Setup Wizard vizuális felület, terminál panel (saját minimális nézet, nem xterm.js), Web Speech TTS,
+öndokumentáció/org-chart/Kanban panelek; Google OAuth állapotmodell őszinte bekötési jelöléssel,
+email/naptár/Tippmix/katalógus-import/cron/OS-frissítés kapukkal (éles forrás/runner nélkül őszinte elutasítás).

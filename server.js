@@ -21,14 +21,19 @@ import { initPhase4b, phase4bDeterministic, phase4bStatus, phase4bStatusLines,
   createTerminalSession, writeTerminal, resizeTerminal, killTerminal,
   listTerminalSessions, handleTerminalUpgrade, emergencyStop, emergencyResume,
   refreshModels, startModelRefreshScheduler, PHASE4B_HELP } from "./phase4b.js";
+import { initPhase5b, phase5bDeterministic, phase5bStatusLines,
+  phase5bSettingsView, applyPhase5bSettings, phase5bStatus,
+  probeGoogleServices, fetchCatalog, importCatalogTemplate,
+  runDueCronJobs, prepareOsUpdate, runOsUpdate, PHASE5B_HELP } from "./phase5b.js";
 import { initPhase4a, phase4aDeterministic, phase4aTools, phase4aStatusLines,
   phase4aSettingsView, applyPhase4aSettings, phase4aHostToolAllowed,
   wizardAdvance, wizardReset, wizardState, listAgents, delegateMessage,
   completeDelegation, createCard, moveCard, updateCard, deleteCard,
   runAuditorCheck, PHASE4A_HELP } from "./phase4a.js";
+import { phase5aCss, phase5aHtml, phase5aScript } from "./phase5a.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = "0.9.3";
+const VERSION = "0.9.4";
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.NOVASWARM_DATA_DIR || path.join(DIR, "data");
 const CONFIG = process.env.NOVASWARM_CONFIG || path.join(DIR, "config.json");
@@ -61,7 +66,10 @@ function vaultDecrypt(enc) {
 
 // ---- config: titkok csak vaultban, plain kulcs migrálódik és törlődik ----
 const SECRETS = ["bedrockKey", "geminiKey", "openaiKey", "anthropicKey",
-  "openrouterKey", "telegramToken", "haToken", "routerPassword"];
+  "openrouterKey", "telegramToken", "haToken", "routerPassword",
+  // Google OAuth titkok + ICS URL (hozzáférést ad) csak vaultban (spec 12.4).
+  "googleClientSecret", "googleRefreshToken", "googleAccessToken",
+  "calendarIcsUrl"];
 let cfg = { rootAccess: false, lockdown: false, mcpServers: [],
   bedrockRegion: "us-east-1", bedrockModel: "us.anthropic.claude-haiku-4-5-20251001-v1:0",
   geminiModel: "gemini-2.5-flash", spendCapUsd: 50,
@@ -71,6 +79,10 @@ let cfg = { rootAccess: false, lockdown: false, mcpServers: [],
   openrouterKey: "", telegramToken: "", telegramChatId: "",
   language: "hu", ollamaOnly: false, ollamaUrl: "", ollamaModel: "", wizard: undefined,
   haUrl: "http://192.168.1.88:8123", haToken: "",
+  googleClientId: "", googleClientSecret: "", googleRefreshToken: "",
+  googleAccessToken: "", googleTokenExpiresAt: null, googleScopes: [],
+  calendarIcsUrl: "", tippmixSourceUrl: "", catalogUrl: "",
+  importedTemplates: [],
   routerType: "auto", routerHost: "192.168.1.1", routerUser: "admin", routerPassword: "",
   lanWatchEnabled: true, lanTrusted: [], lanAlerted: undefined, lanDevices: [],
   authHash: "", apiTokenHash: "" };
@@ -96,13 +108,19 @@ try {
 } catch (e) { if (e.code !== "ENOENT") throw e; }
 function saveCfg() {
   const { bedrockKey, geminiKey, openaiKey, anthropicKey, openrouterKey,
-    telegramToken, haToken, routerPassword, mcpSecrets, providerKeys, ...rest } = cfg;
+    telegramToken, haToken, routerPassword, googleClientSecret,
+    googleRefreshToken, googleAccessToken, calendarIcsUrl,
+    mcpSecrets, providerKeys, ...rest } = cfg;
   const out = { ...rest, vault: { bedrockKey: vaultEncrypt(bedrockKey),
     geminiKey: vaultEncrypt(geminiKey), openaiKey: vaultEncrypt(openaiKey),
     anthropicKey: vaultEncrypt(anthropicKey),
     openrouterKey: vaultEncrypt(openrouterKey),
     telegramToken: vaultEncrypt(telegramToken),
     haToken: vaultEncrypt(haToken), routerPassword: vaultEncrypt(routerPassword),
+    googleClientSecret: vaultEncrypt(googleClientSecret),
+    googleRefreshToken: vaultEncrypt(googleRefreshToken),
+    googleAccessToken: vaultEncrypt(googleAccessToken),
+    calendarIcsUrl: vaultEncrypt(calendarIcsUrl),
     mcpSecrets: Object.fromEntries(Object.entries(mcpSecrets || {})
       .map(([k, v]) => [k, vaultEncrypt(v)])),
     providerKeys: Object.fromEntries(Object.entries(providerKeys || {})
@@ -235,6 +253,7 @@ function statusText() {
     ...phase4aStatusLines(),
     ...phase4bStatusLines(),
     ...phase4cStatusLines(),
+    ...phase5bStatusLines(),
   ].join("\n");
 }
 const HELP = `Parancsok (modellhívás nélkül):
@@ -245,7 +264,7 @@ memória keresés: <szó> — keresés a memóriában
 felejtsd el #<id> — memória törlése
 /lockdown — emergency stop (chat+eszközök leállnak)
 /unlock — lockdown feloldása
-/help — ez a lista\n${PHASE2_HELP}\n${PHASE3_HELP}\n${PHASE4A_HELP}\n${PHASE4B_HELP}\n${PHASE4C_HELP}`;
+/help — ez a lista\n${PHASE2_HELP}\n${PHASE3_HELP}\n${PHASE4A_HELP}\n${PHASE4B_HELP}\n${PHASE4C_HELP}\n${PHASE5B_HELP}`;
 function deterministic(text, channel) {
   const t = text.trim(), low = t.toLowerCase();
   if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
@@ -524,6 +543,9 @@ if (!cfg.authHash && !cfg.wizard) cfg.wizard = { step: 0, done: false };
 initPhase4b({ cfg, audit, saveCfg, setLockdown, stopMcp: mcpStopAll });
 initPhase4c({ cfg, audit, saveCfg, DATA, DIR, VERSION, db, memorySearch,
   memoryCount, spendToday, statusText, setLockdown, telegramSend });
+// 0.9.4-B integráció: nincs éles email/Tippmix forrás, cron/OS runner
+// bekötve, ezért azok őszintén "nincs bekötve"/elutasítva válaszolnak.
+initPhase5b({ cfg, audit, saveCfg });
 
 async function chat(history, provider) {
   if (cfg.lockdown) throw new Error("LOCKDOWN BE: a chat le van állítva. Feloldás: /unlock");
@@ -557,6 +579,7 @@ async function handleMessage(text, channel = "web", provider) {
   let reply = await phase4aDeterministic(clean, channel);
   if (reply === null) reply = await phase4bDeterministic(clean, channel);
   if (reply === null) reply = await phase4cDeterministic(clean, channel);
+  if (reply === null) reply = await phase5bDeterministic(clean, channel);
   if (reply === null) reply = deterministic(clean, channel);
   if (reply === null) reply = await phase3Deterministic(clean, channel);
   if (reply === null) reply = await phase2Deterministic(clean, channel);
@@ -681,7 +704,7 @@ animation:in .35s ease both;width:calc(100% - 32px)} #authBox h2{margin:0 0 8px;
 #authBox input{width:100%;margin-top:6px} #authErr{color:#ffb4a8;font-size:14px}
 @media(max-width:640px){.msg{max-width:90%}header{padding:10px 12px} .logo{font-size:17px}.chip{font-size:11.5px;padding:3px 9px}
 #composer button{padding:12px 15px}.settings-grid{grid-template-columns:1fr}}
-</style></head><body>
+${phase5aCss}</style></head><body>
 <header>
 <span class="logo"><span class="dot"></span>NovaSwarm ${VERSION}</span>
 <span class="chips">
@@ -771,6 +794,7 @@ animation:in .35s ease both;width:calc(100% - 32px)} #authBox h2{margin:0 0 8px;
 <section class="card"><h3>Modellek és terminál</h3><div id="modelPanel" class="note">Betöltés…</div>
 <p class="note">Terminál: host kapu mögött, WebSocket <b>/api/terminal/ws</b>. Parancs: <b>/modell</b> · <b>/terminal</b> · <b>/veszleallitas</b></p></section>
 </div></details>
+${phase5aHtml}
 <div id="log"><div class="hint"><b>Szia! NovaSwarm vagyok.</b><br>
 Írj üzenetet, vagy próbáld: <b>státusz</b> · <b>jegyezd meg: …</b> ·
 <b>csinálj MCP szervert: számológép</b> · <b>/dreaming</b></div></div>
@@ -793,16 +817,16 @@ async function loadDash(){try{
  const agents=(a.agents||[]).filter(x=>!x.technical);
  document.getElementById('agentPanel').textContent=
   (agents.length?agents.map(x=>x.name+' ('+x.role+')').join(', '):'Még nincs felhasználói ágens — Setup Wizard: /wizard')+
-  '\nFelügyelő: '+JSON.stringify(a.auditor||'nincs ellenőrizve');
+  '\\nFelügyelő: '+JSON.stringify(a.auditor||'nincs ellenőrizve');
  const b=a.kanban||{};const cols=['todo','in_progress','done'];
- document.getElementById('kanbanPanel').textContent=cols.map(c=>c+': '+((b[c]||[]).map(x=>x.title).join(', ')||'—')).join('\n');
+ document.getElementById('kanbanPanel').textContent=cols.map(c=>c+': '+((b[c]||[]).map(x=>x.title).join(', ')||'—')).join('\\n');
  const c=await(await fetch('/api/phase4c/status')).json();
- document.getElementById('hwPanel').textContent=JSON.stringify(c.hardware)+'\nKöltséglimit: '+JSON.stringify(c.cost);
+ document.getElementById('hwPanel').textContent=JSON.stringify(c.hardware)+'\\nKöltséglimit: '+JSON.stringify(c.cost);
  const m=await(await fetch('/api/phase4b/status')).json();
  document.getElementById('modelPanel').textContent=JSON.stringify(m).slice(0,900);
 }catch(e){document.getElementById('agentPanel').textContent='Áttekintés nem elérhető: '+e.message}}
 document.getElementById('auditorBtn').onclick=async()=>{await post('/api/auditor/check',{});loadDash();};
-async function loadSettings(){loadDash();const s=await(await fetch('/api/settings')).json();
+async function loadSettings(){loadDash();window.nsUiRefresh?.();const s=await(await fetch('/api/settings')).json();
  document.getElementById('rootAccess').checked=s.rootAccess;
  chip('rootBadge','ROOT',s.rootAccess?'BE':'KI',s.rootAccess?'warn':'ok');
  document.getElementById('lockBadge').hidden=!s.lockdown;
@@ -919,9 +943,11 @@ document.getElementById('composer').onsubmit=async(e)=>{e.preventDefault();
  add('me','Te',text);
  const wait=add('bot','NovaSwarm','…');
  try{const[r,d]=await post('/api/chat',{text,provider:document.getElementById('provider').value});
-  wait.lastChild.textContent=d.reply||('Hiba: '+(d.error||r.status));loadSettings();}
+  wait.lastChild.textContent=d.reply||('Hiba: '+(d.error||r.status));
+  if(d.reply)window.nsSpeak?.(d.reply);loadSettings();}
  catch(err){wait.lastChild.textContent='Hiba: '+err.message}
  log.scrollTop=log.scrollHeight;};
+${phase5aScript}
 boot();
 </script></body></html>`;
 
@@ -940,7 +966,8 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
   skills: listSkills().map((s) => ({ name: s.name, version: s.version,
     description: s.description, enabled: !!s.enabled, error: s.error || "" })),
   mcpServers: (cfg.mcpServers || []).map((x) => x.name), ...phase3SettingsView(),
-  ...phase4aSettingsView(), ...phase4bSettingsView(), ...phase4cSettingsView() });
+  ...phase4aSettingsView(), ...phase4bSettingsView(), ...phase4cSettingsView(),
+  ...phase5bSettingsView() });
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -1049,6 +1076,9 @@ const server = http.createServer(async (req, res) => {
       const p4 = applyPhase4aSettings(data);
       if (p4.error) return sendJson(res, 400, { error: p4.error });
       changed.push(...p4.changed);
+      const p5b = applyPhase5bSettings(data);
+      if (p5b.error) return sendJson(res, 400, { error: p5b.error });
+      changed.push(...p5b.changed);
       saveCfg();
       if (changed.length) audit("settings.change", changed.join(","));
       return sendJson(res, 200, { ok: true, ...settingsView(),
@@ -1059,12 +1089,37 @@ const server = http.createServer(async (req, res) => {
         .find((m) => m?.role !== "assistant")?.text || "";
       if (!String(text).trim()) return sendJson(res, 400, { error: "üres üzenet" });
       return sendJson(res, 200, { reply: await handleMessage(text, "web", data.provider) });
+    }
     if (req.url === "/api/phase4c/status" && req.method === "GET")
       return sendJson(res, 200, { hardware: hardwareSnapshot(),
         cost: dailyCostStatus(), ...phase4cSettingsView() });
     if (req.url === "/api/phase4c/docs" && req.method === "GET")
       return sendJson(res, 200, selfDocumentation());
+    if (req.url === "/api/phase5b/status" && req.method === "GET")
+      return sendJson(res, 200, phase5bStatus());
+    if (req.url === "/api/phase5b/google/probe" && req.method === "POST")
+      return sendJson(res, 200, await probeGoogleServices({}));
+    if (req.url === "/api/phase5b/catalog/fetch" && req.method === "POST")
+      return sendJson(res, 200, await fetchCatalog({ url: data.url }));
+    if (req.url === "/api/phase5b/catalog/import" && req.method === "POST") {
+      const r = importCatalogTemplate({ template: data.template,
+        approved: data.approved === true });
+      if (r.ok) saveCfg();
+      return sendJson(res, r.ok ? 200 : 400, r);
     }
+    if (req.url === "/api/phase5b/cron/run-due" && req.method === "POST") {
+      const r = await runDueCronJobs({});
+      saveCfg();
+      return sendJson(res, 200, r);
+    }
+    if (req.url === "/api/phase5b/os/prepare" && req.method === "POST")
+      return sendJson(res, 200, prepareOsUpdate({ distro: data.distro || "apt" }));
+    if (req.url === "/api/phase5b/os/run" && req.method === "POST")
+      // Jóváhagyás + host kapu (rootAccess) kell; éles runner nincs
+      // bekötve, ezért ez őszintén elutasít, nem futtat semmit.
+      return sendJson(res, 200, await runOsUpdate({
+        distro: data.distro || "apt", approved: data.approved === true,
+        hostGate: cfg.rootAccess === true }));
     if (req.url === "/api/skills" && req.method === "GET")
       return sendJson(res, 200, { skills: listSkills() });
     if (req.url === "/api/dreaming" && req.method === "GET")
@@ -1152,4 +1207,4 @@ export { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage, r
   deterministic, statusText, memorySave, memorySearch, memoryCount, memoryForget,
   auditVerify, spendToday, addSpend, capReached, setLockdown, isPrivateIp,
   vaultEncrypt, vaultDecrypt, hashPassword, verifyPassword, saveCfg, server,
-  phase4bStatus };
+  phase4bStatus, phase5bStatus };

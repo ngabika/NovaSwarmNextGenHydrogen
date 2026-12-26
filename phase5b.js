@@ -1,0 +1,805 @@
+// NovaSwarm 0.9.4-B fázismodul (spec 12.3, 12.4, 16.3, 16.5, 17.4):
+// Google szolgáltatások (Gmail/Naptár/Drive/Fotók) OAuth2 állapotmodell,
+// ICS naptár + email fejlécek, Tippmix meccslista/odds, külső katalógus-
+// import, cron végrehajtó logika, OS frissítés jóváhagyási kapuval.
+// Őszinteségi szabály (spec 3.3): "csatlakozva" csak sikeres, valós
+// ellenőrző hívás (probe) után mondható; token puszta megléte nem elég.
+// Token/titok csak a vaultban él (server.js SECRETS), válaszba/logba/
+// auditba sosem kerül. Minden külső hívás injektálható fetch-csel/forrással
+// tesztelhető mockkal, $0 költéssel. Fogadás sosem automatikus, OS
+// frissítés élesben runner nélkül nem fut.
+import { validateCronJob, nextCronRun } from "./phase4c.js";
+
+let ctx = null; // {cfg,audit,saveCfg,fetchImpl,emailSource,tippmixSource,osRunner,cronRunner}
+const audit = (e, d) => { try { ctx?.audit?.(e, d); } catch {} };
+const cfgOf = (cfg) => cfg || ctx?.cfg || {};
+export const PHASE5B_HELP = `/google — Google szolgáltatások bekötési állapota (őszinte)
+/google ellenoriz — valós ellenőrző hívás a Google felé (ha van token)
+/email [keresés] — email fejlécek listája/keresése (ha be van kötve)
+/naptar — közelgő naptáresemények ICS forrásból (ha be van kötve)
+/tippmix — meccslista és odds (ha van forrás; fogadás sosem automatikus)`;
+
+export function initPhase5b(c) {
+  ctx = c;
+  const cfg = ctx.cfg;
+  if (cfg.googleClientId === undefined) cfg.googleClientId = "";
+  if (cfg.googleClientSecret === undefined) cfg.googleClientSecret = "";
+  if (cfg.googleRefreshToken === undefined) cfg.googleRefreshToken = "";
+  if (cfg.googleAccessToken === undefined) cfg.googleAccessToken = "";
+  if (cfg.googleTokenExpiresAt === undefined) cfg.googleTokenExpiresAt = null;
+  if (!Array.isArray(cfg.googleScopes)) cfg.googleScopes = [];
+  if (cfg.calendarIcsUrl === undefined) cfg.calendarIcsUrl = "";
+  if (cfg.tippmixSourceUrl === undefined) cfg.tippmixSourceUrl = "";
+  if (cfg.catalogUrl === undefined) cfg.catalogUrl = "";
+  if (!Array.isArray(cfg.importedTemplates)) cfg.importedTemplates = [];
+  if (!Array.isArray(cfg.cronJobs)) cfg.cronJobs = [];
+  return ctx;
+}
+
+// ================= 12.4 Google OAuth2 állapotmodell =================
+// Szolgáltatásonként saját scope és valós, olcsó ellenőrző végpont (probe).
+export const GOOGLE_SERVICES = {
+  gmail: { label: "Gmail",
+    scope: "https://www.googleapis.com/auth/gmail.readonly",
+    probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
+  calendar: { label: "Naptár",
+    scope: "https://www.googleapis.com/auth/calendar.readonly",
+    probeUrl: "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1" },
+  drive: { label: "Drive",
+    scope: "https://www.googleapis.com/auth/drive.metadata.readonly",
+    probeUrl: "https://www.googleapis.com/drive/v3/about?fields=user" },
+  photos: { label: "Fotók",
+    scope: "https://www.googleapis.com/auth/photoslibrary.readonly",
+    probeUrl: "https://photoslibrary.googleapis.com/v1/mediaItems?pageSize=1" },
+};
+export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+// A probe eredménye csak memóriában él: újraindítás után újra
+// "nem ellenőrzött" az állapot, nem hamisítunk csatlakozást.
+let lastGoogleProbe = null; // {at, results:{service:{connected,status,error}}}
+export const GOOGLE_PROBE_FRESH_MS = 60 * 60 * 1000;
+
+export function googleAuthState(cfg, now = new Date()) {
+  const c = cfgOf(cfg);
+  const hasClientId = !!String(c.googleClientId || "").trim();
+  const hasClientSecret = !!c.googleClientSecret;
+  const hasRefreshToken = !!c.googleRefreshToken;
+  const hasAccessToken = !!c.googleAccessToken;
+  const expiresAt = c.googleTokenExpiresAt || null;
+  const expired = hasAccessToken && expiresAt &&
+    new Date(expiresAt).getTime() <= now.getTime();
+  let state;
+  if (!hasClientId || !hasClientSecret) state = "not_configured";
+  else if (!hasAccessToken && !hasRefreshToken) state = "not_connected";
+  else if (expired && !hasRefreshToken) state = "expired";
+  else state = "configured_unverified";
+  return { state, hasClientId, hasClientSecret, hasRefreshToken,
+    hasAccessToken, expiresAt, expired: !!expired,
+    scopes: Array.isArray(c.googleScopes) ? [...c.googleScopes] : [],
+    // Csatlakozottnak csak friss, sikeres probe után számít (lásd lent).
+    connected: false };
+}
+export function googleServiceStatus(service, cfg, now = new Date()) {
+  const svc = GOOGLE_SERVICES[service];
+  if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
+  const auth = googleAuthState(cfg, now);
+  const probe = lastGoogleProbe?.results?.[service] || null;
+  const probeFresh = !!lastGoogleProbe &&
+    now.getTime() - new Date(lastGoogleProbe.at).getTime() <= GOOGLE_PROBE_FRESH_MS;
+  const connected = !!(probeFresh && probe?.connected && !auth.expired &&
+    auth.hasAccessToken);
+  let state = auth.state;
+  if (connected) state = "connected";
+  else if (probeFresh && probe && !probe.connected &&
+      auth.state === "configured_unverified") state = "probe_failed";
+  return { service, label: svc.label, scope: svc.scope,
+    scopeGranted: auth.scopes.includes(svc.scope),
+    state, connected,
+    verifiedAt: connected ? lastGoogleProbe.at : null,
+    probeStatus: probeFresh ? (probe?.status ?? null) : null,
+    probeError: probeFresh && !connected ? (probe?.error || null) : null };
+}
+export function googleStatus(cfg, now = new Date()) {
+  return { auth: googleAuthState(cfg, now),
+    services: Object.keys(GOOGLE_SERVICES)
+      .map((s) => googleServiceStatus(s, cfg, now)) };
+}
+const GOOGLE_STATE_TEXT = {
+  not_configured: "nincs bekötve (OAuth kliens nincs beállítva)",
+  not_connected: "nincs bekötve (OAuth folyamat nincs befejezve, nincs token)",
+  expired: "token lejárt, újra be kell kötni",
+  configured_unverified: "token megadva, de még nincs valós ellenőrzéssel igazolva",
+  probe_failed: "ellenőrzés sikertelen, nem csatlakozik",
+  connected: "csatlakozva (valós ellenőrzéssel igazolva)",
+};
+export function googleStatusText(cfg, now = new Date()) {
+  const { services } = googleStatus(cfg, now);
+  return ["Google szolgáltatások állapota:",
+    ...services.map((s) => `- ${s.label}: ${GOOGLE_STATE_TEXT[s.state]}` +
+      (s.verifiedAt ? ` (ellenőrizve: ${s.verifiedAt})` : "") +
+      (s.probeError ? ` — ${s.probeError}` : ""))].join("\n");
+}
+// OAuth2 engedélyező URL összeállítása (tiszta függvény, titok nélkül).
+export function buildGoogleAuthUrl({ clientId, redirectUri,
+  services = Object.keys(GOOGLE_SERVICES), state = "" } = {}) {
+  if (!String(clientId || "").trim())
+    return { ok: false, error: "nincs Google OAuth clientId beállítva" };
+  if (!String(redirectUri || "").trim())
+    return { ok: false, error: "redirectUri kell az OAuth folyamathoz" };
+  const scopes = services.map((s) => GOOGLE_SERVICES[s]?.scope).filter(Boolean);
+  if (!scopes.length) return { ok: false, error: "nincs érvényes szolgáltatás" };
+  const u = new URL(GOOGLE_AUTH_URL);
+  u.searchParams.set("client_id", String(clientId).trim());
+  u.searchParams.set("redirect_uri", String(redirectUri).trim());
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("scope", scopes.join(" "));
+  u.searchParams.set("access_type", "offline");
+  u.searchParams.set("prompt", "consent");
+  if (state) u.searchParams.set("state", String(state));
+  return { ok: true, url: u.toString(), scopes };
+}
+async function googleTokenRequest(params, fetchImpl) {
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { ok: false, error: "nincs fetch bekötve a token-kéréshez" };
+  let r;
+  try {
+    r = await f(GOOGLE_TOKEN_URL, { method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(params).toString() });
+  } catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.access_token)
+    // A hibaüzenetbe sosem kerül kliens-titok/kód/token érték.
+    return { ok: false, status: r.status,
+      error: `Google token-kérés sikertelen (${r.status})` +
+        (data.error ? `: ${String(data.error).slice(0, 80)}` : "") };
+  return { ok: true, status: r.status,
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || "",
+    expiresInSec: Number(data.expires_in) || 3600,
+    scopes: String(data.scope || "").split(/\s+/).filter(Boolean) };
+}
+export async function exchangeGoogleCode({ code, clientId, clientSecret,
+  redirectUri, fetchImpl } = {}) {
+  if (!code || !clientId || !clientSecret || !redirectUri)
+    return { ok: false, error: "kód, clientId, clientSecret és redirectUri kell" };
+  return googleTokenRequest({ code, client_id: clientId,
+    client_secret: clientSecret, redirect_uri: redirectUri,
+    grant_type: "authorization_code" }, fetchImpl);
+}
+export async function refreshGoogleAccessToken({ refreshToken, clientId,
+  clientSecret, fetchImpl } = {}) {
+  if (!refreshToken || !clientId || !clientSecret)
+    return { ok: false, error: "refresh token, clientId és clientSecret kell" };
+  return googleTokenRequest({ refresh_token: refreshToken,
+    client_id: clientId, client_secret: clientSecret,
+    grant_type: "refresh_token" }, fetchImpl);
+}
+// Tokenek tárolása: csak cfg mezőkbe, amiket a server.js vaultba titkosít
+// mentéskor. Érték sosem kerül auditba/válaszba.
+export function storeGoogleTokens(tokens, cfg, now = new Date()) {
+  const c = cfgOf(cfg);
+  if (!tokens?.accessToken) return { ok: false, error: "nincs access token" };
+  c.googleAccessToken = String(tokens.accessToken);
+  if (tokens.refreshToken) c.googleRefreshToken = String(tokens.refreshToken);
+  c.googleTokenExpiresAt = new Date(now.getTime() +
+    (Number(tokens.expiresInSec) || 3600) * 1000).toISOString();
+  if (Array.isArray(tokens.scopes) && tokens.scopes.length)
+    c.googleScopes = [...tokens.scopes];
+  lastGoogleProbe = null; // új token = újra ellenőrizendő, nem "csatlakozva"
+  audit("google.tokens.stored", "token vaultba mentve (érték nélkül)");
+  return { ok: true, expiresAt: c.googleTokenExpiresAt,
+    scopes: [...(c.googleScopes || [])] };
+}
+export function disconnectGoogle(cfg) {
+  const c = cfgOf(cfg);
+  c.googleAccessToken = ""; c.googleRefreshToken = "";
+  c.googleTokenExpiresAt = null; c.googleScopes = [];
+  lastGoogleProbe = null;
+  audit("google.disconnect", "tokenek törölve");
+  return { ok: true };
+}
+// Valós ellenőrzés: tényleges GET a szolgáltatás végpontjára a tokennel.
+// Token nélkül fetch sem indul, az állapot őszintén "nincs bekötve".
+export async function probeGoogleService(service, { cfg, fetchImpl,
+  now = new Date() } = {}) {
+  const svc = GOOGLE_SERVICES[service];
+  if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
+  const c = cfgOf(cfg);
+  const auth = googleAuthState(c, now);
+  if (!c.googleAccessToken)
+    return { service, connected: false, status: null,
+      error: GOOGLE_STATE_TEXT[auth.state] };
+  if (auth.expired)
+    return { service, connected: false, status: null,
+      error: GOOGLE_STATE_TEXT.expired };
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { service, connected: false, status: null,
+      error: "nincs fetch bekötve az ellenőrzéshez" };
+  try {
+    const r = await f(svc.probeUrl, { method: "GET",
+      headers: { authorization: `Bearer ${c.googleAccessToken}` } });
+    if (r.ok) return { service, connected: true, status: r.status, error: null };
+    return { service, connected: false, status: r.status,
+      error: r.status === 401 || r.status === 403
+        ? "a Google elutasította a tokent (401/403)"
+        : `a Google ${r.status} választ adott` };
+  } catch (e) {
+    return { service, connected: false, status: null,
+      error: `hálózati hiba: ${e.message}` };
+  }
+}
+export async function probeGoogleServices({ cfg, fetchImpl,
+  now = new Date() } = {}) {
+  const results = {};
+  for (const s of Object.keys(GOOGLE_SERVICES))
+    results[s] = await probeGoogleService(s, { cfg, fetchImpl, now });
+  lastGoogleProbe = { at: now.toISOString(), results };
+  const okCount = Object.values(results).filter((r) => r.connected).length;
+  audit("google.probe", `${okCount}/${Object.keys(results).length} szolgáltatás OK`);
+  return { at: lastGoogleProbe.at, results,
+    status: googleStatus(cfg, now) };
+}
+
+// ================= Email fejlécek (injektált forrás / Gmail API) =================
+export function normalizeEmailHeader(h = {}) {
+  const date = h.date ? new Date(h.date) : null;
+  return { id: String(h.id || ""), from: String(h.from || "").slice(0, 200),
+    subject: String(h.subject || "(nincs tárgy)").slice(0, 300),
+    date: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+    snippet: String(h.snippet || "").slice(0, 300),
+    unread: !!h.unread };
+}
+const fold = (s) => String(s || "").toLowerCase()
+  .normalize("NFD").replace(/[̀-ͯ]/g, "");
+export function searchEmailHeaders(headers = [], query = "", limit = 20) {
+  const q = fold(query).trim();
+  const all = headers.map(normalizeEmailHeader)
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const hits = q ? all.filter((h) =>
+    fold(`${h.from} ${h.subject} ${h.snippet}`).includes(q)) : all;
+  return hits.slice(0, Math.max(1, limit));
+}
+// Forrás nélkül őszinte hiba; forrás lehet tömb vagy (async) függvény.
+export async function listEmailHeaders({ source, query = "", limit = 20 } = {}) {
+  const src = source ?? ctx?.emailSource;
+  if (src === undefined || src === null)
+    return { ok: false, connected: false,
+      error: "email nincs bekötve: nincs forrás (Gmail OAuth vagy injektált forrás kell)" };
+  try {
+    const raw = typeof src === "function" ? await src({ query, limit }) : src;
+    if (!Array.isArray(raw))
+      return { ok: false, error: "az email forrás nem listát adott vissza" };
+    return { ok: true, headers: searchEmailHeaders(raw, query, limit) };
+  } catch (e) { return { ok: false, error: `email forrás hiba: ${e.message}` }; }
+}
+// Valós Gmail fejléc-olvasás access tokennel (tesztben mock fetch).
+export async function fetchGmailHeaders({ cfg, fetchImpl, query = "",
+  limit = 10 } = {}) {
+  const c = cfgOf(cfg);
+  if (!c.googleAccessToken)
+    return { ok: false, connected: false,
+      error: "Gmail nincs bekötve: nincs access token" };
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { ok: false, error: "nincs fetch bekötve a Gmail olvasáshoz" };
+  const headers = { authorization: `Bearer ${c.googleAccessToken}` };
+  const listUrl = "https://gmail.googleapis.com/gmail/v1/users/me/messages?" +
+    new URLSearchParams({ maxResults: String(Math.min(50, Math.max(1, limit))),
+      ...(query ? { q: query } : {}) }).toString();
+  let r;
+  try { r = await f(listUrl, { headers }); }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  if (!r.ok) return { ok: false, status: r.status,
+    error: `Gmail lista sikertelen (${r.status})` };
+  const data = await r.json().catch(() => ({}));
+  const out = [];
+  for (const m of (data.messages || []).slice(0, limit)) {
+    const mr = await f("https://gmail.googleapis.com/gmail/v1/users/me/" +
+      `messages/${encodeURIComponent(m.id)}?format=metadata` +
+      "&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date",
+      { headers });
+    if (!mr.ok) continue;
+    const md = await mr.json().catch(() => ({}));
+    const hs = Object.fromEntries((md.payload?.headers || [])
+      .map((h) => [String(h.name).toLowerCase(), h.value]));
+    out.push(normalizeEmailHeader({ id: m.id, from: hs.from,
+      subject: hs.subject, date: hs.date, snippet: md.snippet,
+      unread: (md.labelIds || []).includes("UNREAD") }));
+  }
+  return { ok: true, headers: out };
+}
+export function emailText(result, query = "") {
+  if (!result?.ok) return `Email: ${result?.error || "ismeretlen hiba"}`;
+  if (!result.headers.length)
+    return query ? `Nincs email találat erre: ${query}` : "Nincs email fejléc.";
+  return [`Email fejlécek (${result.headers.length}):`,
+    ...result.headers.map((h) =>
+      `- ${h.date ? h.date.slice(0, 16).replace("T", " ") : "?"} | ` +
+      `${h.from} | ${h.subject}${h.unread ? " [olvasatlan]" : ""}`)].join("\n");
+}
+
+// ================= ICS naptár olvasás =================
+function parseIcsDate(value, params = "") {
+  const v = String(value || "").trim();
+  let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString();
+  m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s, z] = m;
+  // Z = UTC; Z nélkül lebegő helyi idő (szerver helyi zónája), őszintén így.
+  const dt = z ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s))
+    : new Date(+y, +mo - 1, +d, +h, +mi, +s);
+  return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+}
+const unescapeIcs = (s) => String(s || "")
+  .replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";")
+  .replace(/\\\\/g, "\\").trim();
+export function parseIcs(text) {
+  const unfolded = String(text || "").replace(/\r\n/g, "\n")
+    .replace(/\n[ \t]/g, ""); // sorfolytatás (folding) feloldása
+  const events = [];
+  let cur = null;
+  for (const line of unfolded.split("\n")) {
+    if (line === "BEGIN:VEVENT") { cur = {}; continue; }
+    if (line === "END:VEVENT") {
+      if (cur?.start) events.push({ uid: cur.uid || "",
+        summary: cur.summary || "(nincs cím)", start: cur.start,
+        end: cur.end || null, location: cur.location || "",
+        description: (cur.description || "").slice(0, 500) });
+      cur = null; continue;
+    }
+    if (!cur) continue;
+    const idx = line.indexOf(":");
+    if (idx < 0) continue;
+    const [name, ...params] = line.slice(0, idx).split(";");
+    const value = line.slice(idx + 1);
+    if (name === "UID") cur.uid = value.trim();
+    else if (name === "SUMMARY") cur.summary = unescapeIcs(value);
+    else if (name === "LOCATION") cur.location = unescapeIcs(value);
+    else if (name === "DESCRIPTION") cur.description = unescapeIcs(value);
+    else if (name === "DTSTART") cur.start = parseIcsDate(value, params.join(";"));
+    else if (name === "DTEND") cur.end = parseIcsDate(value, params.join(";"));
+  }
+  return events.sort((a, b) => a.start.localeCompare(b.start));
+}
+export function upcomingEvents(events = [], now = new Date(), limit = 10) {
+  return events.filter((e) => new Date(e.end || e.start) >= now)
+    .sort((a, b) => a.start.localeCompare(b.start)).slice(0, limit);
+}
+// ICS URL injektálva; URL nélkül őszinte "nincs bekötve", fetch sem indul.
+// Az ICS URL titkot tartalmazhat: hibába/logba sosem írjuk ki.
+export async function fetchCalendarEvents({ url, cfg, fetchImpl,
+  now = new Date(), limit = 10 } = {}) {
+  const u = String(url ?? cfgOf(cfg).calendarIcsUrl ?? "").trim();
+  if (!u) return { ok: false, connected: false,
+    error: "naptár nincs bekötve: nincs ICS URL megadva" };
+  if (!/^(https?|webcal):\/\//i.test(u))
+    return { ok: false, error: "az ICS URL http(s) vagy webcal kell legyen" };
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { ok: false, error: "nincs fetch bekötve az ICS olvasáshoz" };
+  let r;
+  try { r = await f(u.replace(/^webcal:\/\//i, "https://")); }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  if (!r.ok) return { ok: false, status: r.status,
+    error: `ICS letöltés sikertelen (${r.status})` };
+  const events = parseIcs(await r.text());
+  return { ok: true, events, upcoming: upcomingEvents(events, now, limit) };
+}
+export function calendarText(result) {
+  if (!result?.ok) return `Naptár: ${result?.error || "ismeretlen hiba"}`;
+  if (!result.upcoming.length) return "Naptár: nincs közelgő esemény az ICS forrásban.";
+  return [`Közelgő naptáresemények (${result.upcoming.length}):`,
+    ...result.upcoming.map((e) =>
+      `- ${e.start.slice(0, 16).replace("T", " ")} | ${e.summary}` +
+      (e.location ? ` | ${e.location}` : ""))].join("\n");
+}
+
+// ================= Tippmix meccslista/odds (csak olvasás) =================
+export const TIPPMIX_NOTE =
+  "Csak meccslista és odds olvasása; fogadás sosem automatikus, " +
+  "azt kizárólag te adhatod fel kézzel.";
+export function normalizeMatch(m = {}) {
+  const odds = { home: Number(m.odds?.home ?? m.oddsHome),
+    draw: Number(m.odds?.draw ?? m.oddsDraw),
+    away: Number(m.odds?.away ?? m.oddsAway) };
+  const home = String(m.home || "").trim(), away = String(m.away || "").trim();
+  if (!home || !away) return null;
+  // Érvénytelen odds (<=1 vagy nem szám) esetén a meccs nem jelenik meg
+  // hamis számmal: inkább kimarad, és a kihagyást jelezzük.
+  if (![odds.home, odds.draw, odds.away].every((o) => Number.isFinite(o) && o > 1))
+    return null;
+  const startsAt = m.startsAt ? new Date(m.startsAt) : null;
+  return { id: String(m.id || `${home}-${away}`),
+    league: String(m.league || "").slice(0, 100), home, away,
+    startsAt: startsAt && !Number.isNaN(startsAt.getTime())
+      ? startsAt.toISOString() : null, odds };
+}
+export function parseTippmixPayload(data) {
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data?.matches) ? data.matches : null;
+  if (!list) return { ok: false, error: "a Tippmix forrás formátuma ismeretlen (lista vagy {matches:[]} kell)" };
+  const matches = list.map(normalizeMatch).filter(Boolean);
+  return { ok: true, matches, skipped: list.length - matches.length };
+}
+export async function fetchTippmixMatches({ url, cfg, fetchImpl, source } = {}) {
+  const src = source ?? ctx?.tippmixSource;
+  if (src !== undefined && src !== null) {
+    try {
+      const raw = typeof src === "function" ? await src() : src;
+      return parseTippmixPayload(raw);
+    } catch (e) { return { ok: false, error: `Tippmix forrás hiba: ${e.message}` }; }
+  }
+  const u = String(url ?? cfgOf(cfg).tippmixSourceUrl ?? "").trim();
+  if (!u) return { ok: false, connected: false,
+    error: "Tippmix nincs bekötve: nincs meccslista-forrás (URL) megadva" };
+  if (!/^https?:\/\//i.test(u))
+    return { ok: false, error: "a Tippmix forrás URL http(s) kell legyen" };
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { ok: false, error: "nincs fetch bekötve a Tippmix olvasáshoz" };
+  let r;
+  try { r = await f(u); }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  if (!r.ok) return { ok: false, status: r.status,
+    error: `Tippmix forrás sikertelen (${r.status})` };
+  return parseTippmixPayload(await r.json().catch(() => null));
+}
+export function tippmixText(result) {
+  if (!result?.ok) return `Tippmix: ${result?.error || "ismeretlen hiba"}\n${TIPPMIX_NOTE}`;
+  if (!result.matches.length)
+    return `Tippmix: a forrás nem adott érvényes meccset.\n${TIPPMIX_NOTE}`;
+  return [`Tippmix meccsek (${result.matches.length}):`,
+    ...result.matches.map((m) =>
+      `- ${m.startsAt ? m.startsAt.slice(0, 16).replace("T", " ") + " | " : ""}` +
+      `${m.league ? m.league + " | " : ""}${m.home} – ${m.away} | ` +
+      `odds 1/X/2: ${m.odds.home.toFixed(2)} / ${m.odds.draw.toFixed(2)} / ${m.odds.away.toFixed(2)}`),
+    ...(result.skipped ? [`(${result.skipped} érvénytelen oddsú meccs kihagyva)`] : []),
+    TIPPMIX_NOTE].join("\n");
+}
+// Nincs fogadás-feladó kódút: explicit kérésre is őszinte elutasítás.
+export function refuseAutoBet() {
+  audit("tippmix.bet.refused", "automatikus fogadás elutasítva");
+  return { ok: false, placed: false,
+    error: "fogadást nem adok fel automatikusan; " + TIPPMIX_NOTE };
+}
+
+// ================= 12.3 Külső katalógus-import =================
+export const DANGEROUS_COMMAND_PATTERNS = [
+  { label: "gyökér rekurzív törlés", re: /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)\s+\/(\s|$)/i },
+  { label: "letöltés pipe shellbe", re: /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba)?sh\b/i },
+  { label: "base64 dekódolás pipe shellbe", re: /base64\s+(-d|--decode)[^|]*\|\s*(ba)?sh\b/i },
+  { label: "fájlrendszer formázás", re: /\bmkfs(\.\w+)?\b/i },
+  { label: "nyers lemezírás", re: /\bdd\b[^;]*\bof=\/dev\//i },
+  { label: "fork bomba", re: /:\s*\(\s*\)\s*\{[^}]*:\s*\|\s*:/ },
+  { label: "jogosultság mindenre", re: /\bchmod\s+(-R\s+)?777\s+\//i },
+  { label: "reverse shell", re: /\bnc\b[^;]*\s-e\s/i },
+  { label: "eval távoli/tetszőleges kód", re: /\beval\b/i },
+  { label: "leállítás/újraindítás", re: /\b(shutdown|reboot|poweroff|halt)\b/i },
+  { label: "sudo használat", re: /\bsudo\b/i },
+];
+export function scanDangerousCommand(command) {
+  const cmd = String(command || "");
+  return DANGEROUS_COMMAND_PATTERNS.filter((p) => p.re.test(cmd))
+    .map((p) => p.label);
+}
+export function normalizeCatalogTemplate(t = {}) {
+  const id = String(t.id || "").trim();
+  const name = String(t.name || "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !name) return null;
+  const command = String(t.command || "").slice(0, 1000);
+  return { id, name: name.slice(0, 120),
+    kind: t.kind === "mcp" ? "mcp" : "skill",
+    description: String(t.description || "").slice(0, 500),
+    version: String(t.version || "").slice(0, 32), command,
+    dangerous: scanDangerousCommand(command),
+    // Importált sablon mindig sandbox-jelöléssel és kikapcsolva érkezik;
+    // a katalógus nem tudja magát élesnek/engedélyezettnek hazudni.
+    sandbox: true, enabled: false, approved: false };
+}
+export async function fetchCatalog({ url, cfg, fetchImpl } = {}) {
+  const u = String(url ?? cfgOf(cfg).catalogUrl ?? "").trim();
+  if (!u) return { ok: false, connected: false,
+    error: "katalógus nincs bekötve: nincs katalógus URL megadva" };
+  if (!/^https?:\/\//i.test(u))
+    return { ok: false, error: "a katalógus URL http(s) kell legyen" };
+  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
+  if (typeof f !== "function")
+    return { ok: false, error: "nincs fetch bekötve a katalógus olvasáshoz" };
+  let r;
+  try { r = await f(u); }
+  catch (e) { return { ok: false, error: `hálózati hiba: ${e.message}` }; }
+  if (!r.ok) return { ok: false, status: r.status,
+    error: `katalógus letöltés sikertelen (${r.status})` };
+  const data = await r.json().catch(() => null);
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data?.templates) ? data.templates : null;
+  if (!list) return { ok: false,
+    error: "a katalógus formátuma ismeretlen (lista vagy {templates:[]} kell)" };
+  const templates = list.map(normalizeCatalogTemplate).filter(Boolean);
+  return { ok: true, templates, skipped: list.length - templates.length };
+}
+// Import csak explicit jóváhagyott sablonra; veszélyes parancs jóváhagyással
+// sem importálható. Az import nem futtat és nem kapcsol be semmit.
+export function importCatalogTemplate({ template, approved = false,
+  approvedIds = [], registry, cfg, now = new Date() } = {}) {
+  const t = normalizeCatalogTemplate(template || {});
+  if (!t) return { ok: false, error: "érvénytelen sablon (id és név kell)" };
+  const isApproved = approved === true || approvedIds.includes(t.id);
+  if (!isApproved)
+    return { ok: false, imported: false,
+      error: `a(z) ${t.id} sablon nincs jóváhagyva, nem importálom` };
+  if (t.dangerous.length) {
+    audit("catalog.import.blocked", `${t.id}: ${t.dangerous.join(",")}`);
+    return { ok: false, imported: false, dangerous: t.dangerous,
+      error: `veszélyes parancs miatt blokkolva (${t.dangerous.join(", ")}), ` +
+        "jóváhagyással sem importálható" };
+  }
+  const reg = registry || cfgOf(cfg).importedTemplates ||
+    (cfgOf(cfg).importedTemplates = []);
+  if (reg.some((x) => x.id === t.id))
+    return { ok: false, imported: false,
+      error: `a(z) ${t.id} sablon már importálva van` };
+  const record = { ...t, approved: true, sandbox: true, enabled: false,
+    importedAt: now.toISOString() };
+  reg.push(record);
+  audit("catalog.import", `${t.id} (${t.kind}, sandbox, kikapcsolva)`);
+  return { ok: true, imported: true, template: record };
+}
+
+// ================= 16.5 Cron végrehajtó logika =================
+export function scheduleCronJob(job, now = new Date()) {
+  const next = nextCronRun(job, now);
+  job.nextRunAt = next ? next.toISOString() : null;
+  return job;
+}
+export function cronDue(job, now = new Date()) {
+  if (!job || job.enabled === false) return false;
+  if (!validateCronJob(job).ok) return false;
+  if (job.schedule?.type === "manual") return false;
+  if (job.nextRunAt) return new Date(job.nextRunAt) <= now;
+  // nextRunAt nélkül a legutóbbi futásból számolunk; ha az sincs, még
+  // nem esedékes (előbb ütemezni kell), nem futtatunk találomra.
+  if (job.lastRunAt) {
+    const next = nextCronRun(job, new Date(job.lastRunAt));
+    return !!next && next <= now;
+  }
+  return false;
+}
+async function executeCronJob(job, { runner, now, auditFn }) {
+  const log = auditFn || audit;
+  let result;
+  try {
+    const out = await runner(job);
+    result = { id: job.id || null, name: job.name, status: "ok",
+      output: String(out?.output ?? out ?? "").slice(0, 500) };
+  } catch (e) {
+    result = { id: job.id || null, name: job.name, status: "error",
+      error: String(e.message || e).slice(0, 300) };
+  }
+  job.lastRunAt = now.toISOString();
+  job.lastStatus = result.status;
+  scheduleCronJob(job, now); // következő futás a mostani időponttól
+  result.nextRunAt = job.nextRunAt;
+  log(result.status === "ok" ? "cron.run" : "cron.error",
+    `${job.name}: ${result.status}, következő=${job.nextRunAt || "nincs"}`);
+  return result;
+}
+// Esedékes feladatok futtatása injektált runnerrel. Runner nélkül semmi
+// nem fut és nem jelölődik lefutottnak (őszinte kihagyás).
+export async function runDueCronJobs({ jobs, cfg, now = new Date(),
+  runner, auditFn } = {}) {
+  const list = jobs || cfgOf(cfg).cronJobs || [];
+  const run = runner || ctx?.cronRunner;
+  const results = [];
+  for (const job of list) {
+    const v = validateCronJob(job);
+    if (!v.ok) { results.push({ id: job.id || null, name: job.name || "?",
+      status: "invalid", errors: v.errors }); continue; }
+    if (!cronDue(job, now)) continue;
+    if (typeof run !== "function") {
+      results.push({ id: job.id || null, name: job.name,
+        status: "skipped_no_runner",
+        error: "nincs cron runner bekötve, a feladat nem futott le" });
+      continue;
+    }
+    results.push(await executeCronJob(job, { runner: run, now, auditFn }));
+  }
+  return { ok: true, at: now.toISOString(), results,
+    ran: results.filter((r) => r.status === "ok" || r.status === "error").length };
+}
+export async function runCronJobNow(job, { now = new Date(), runner,
+  auditFn } = {}) {
+  const v = validateCronJob(job || {});
+  if (!v.ok) return { ok: false, status: "invalid", errors: v.errors };
+  const run = runner || ctx?.cronRunner;
+  if (typeof run !== "function")
+    return { ok: false, status: "skipped_no_runner",
+      error: "nincs cron runner bekötve, a feladat nem futott le" };
+  return { ok: true, ...(await executeCronJob(job, { runner: run, now, auditFn })) };
+}
+
+// ================= 17.4 OS frissítés jóváhagyási kapuval =================
+export const OS_UPDATE_PLANS = {
+  apt: [["apt-get", "update"], ["apt-get", "-y", "upgrade"]],
+  dnf: [["dnf", "-y", "upgrade"]],
+  apk: [["apk", "update"], ["apk", "upgrade"]],
+  pacman: [["pacman", "-Syu", "--noconfirm"]],
+};
+// Csak előkészítés: pontos parancslista, futtatás nélkül.
+export function prepareOsUpdate({ distro = "apt" } = {}) {
+  const steps = OS_UPDATE_PLANS[distro];
+  if (!steps) return { ok: false,
+    error: `ismeretlen csomagkezelő: ${distro} (${Object.keys(OS_UPDATE_PLANS).join("/")})` };
+  return { ok: true, distro, executed: false,
+    requiresApproval: true, requiresHostGate: true,
+    steps: steps.map((argv) => ({ argv: [...argv], display: argv.join(" ") })) };
+}
+export function osUpdateText(plan) {
+  if (!plan?.ok) return `OS frissítés: ${plan?.error || "ismeretlen hiba"}`;
+  return [`OS frissítés terve (${plan.distro}), még NEM futott le:`,
+    ...plan.steps.map((s, i) => `${i + 1}. ${s.display}`),
+    "Futtatás csak explicit jóváhagyás + host kapu (root BE) után, " +
+    "bekötött runnerrel."].join("\n");
+}
+// Kapuk sorrendben: jóváhagyás -> host kapu -> runner. Élesben nincs
+// runner bekötve, így jóváhagyással sem fut semmi (őszinte elutasítás).
+export async function runOsUpdate({ plan, distro = "apt", approved = false,
+  hostGate = false, runner, auditFn } = {}) {
+  const log = auditFn || audit;
+  const p = plan?.ok ? plan : prepareOsUpdate({ distro });
+  if (!p.ok) return { ok: false, executed: false, error: p.error };
+  if (approved !== true) {
+    log("os.update.refused", "jóváhagyás hiányzik");
+    return { ok: false, executed: false, reason: "approval_required",
+      error: "OS frissítés nem futott: explicit jóváhagyás kell", plan: p };
+  }
+  if (hostGate !== true) {
+    log("os.update.refused", "host kapu zárva");
+    return { ok: false, executed: false, reason: "host_gate_closed",
+      error: "OS frissítés nem futott: host kapu zárva (root KI)", plan: p };
+  }
+  const run = runner || ctx?.osRunner;
+  if (typeof run !== "function") {
+    log("os.update.refused", "nincs runner bekötve");
+    return { ok: false, executed: false, reason: "no_runner",
+      error: "OS frissítés nem futott: éles runner nincs bekötve", plan: p };
+  }
+  const results = [];
+  for (const step of p.steps) {
+    try {
+      const out = await run(step.argv);
+      const code = Number(out?.code ?? 0);
+      results.push({ argv: step.argv, code,
+        output: String(out?.output ?? out ?? "").slice(0, 1000) });
+      log("os.update.step", `${step.display} -> kód ${code}`);
+      if (code !== 0) return { ok: false, executed: true, plan: p, results,
+        error: `a(z) ${step.display} lépés ${code} kóddal állt le, ` +
+          "a további lépések nem futottak" };
+    } catch (e) {
+      results.push({ argv: step.argv, code: null, error: String(e.message || e) });
+      log("os.update.step", `${step.display} -> hiba`);
+      return { ok: false, executed: true, plan: p, results,
+        error: `a(z) ${step.display} lépés hibázott: ${e.message}` };
+    }
+  }
+  log("os.update.done", `${p.distro}: ${results.length} lépés OK`);
+  return { ok: true, executed: true, plan: p, results };
+}
+
+// ================= Deterministic parancsok + státusz/beállítás =================
+export async function phase5bDeterministic(text, channel, deps = {}) {
+  const t = String(text || "").trim();
+  const cfg = deps.cfg || ctx?.cfg || {};
+  const now = deps.now || new Date();
+  let m;
+  if (/^\/google\s+(ellenoriz|ellenőriz|probe)\b/i.test(t)) {
+    const r = await probeGoogleServices({ cfg, fetchImpl: deps.fetchImpl, now });
+    return googleStatusText(cfg, now) +
+      `\nEllenőrzés ideje: ${r.at} (valós hívás eredménye alapján)`;
+  }
+  if (/^\/google\b/i.test(t)) return googleStatusText(cfg, now);
+  if ((m = t.match(/^\/email(?:\s+(.+))?$/i))) {
+    const query = (m[1] || "").trim();
+    const source = deps.emailSource ?? ctx?.emailSource;
+    const result = source !== undefined && source !== null
+      ? await listEmailHeaders({ source, query })
+      : cfg.googleAccessToken
+        ? await fetchGmailHeaders({ cfg, fetchImpl: deps.fetchImpl, query })
+        : await listEmailHeaders({ source: null, query });
+    return emailText(result, query);
+  }
+  if (/^\/(naptar|naptár)\b/i.test(t)) {
+    const result = await fetchCalendarEvents({ url: deps.calendarUrl, cfg,
+      fetchImpl: deps.fetchImpl, now });
+    return calendarText(result);
+  }
+  if (/^\/tippmix\s+(fogadj|fogadás|fogadas|tedd|rakj)\b/i.test(t))
+    return refuseAutoBet().error;
+  if (/^\/tippmix\b/i.test(t)) {
+    const result = await fetchTippmixMatches({ url: deps.tippmixUrl, cfg,
+      fetchImpl: deps.fetchImpl, source: deps.tippmixSource });
+    return tippmixText(result);
+  }
+  return null;
+}
+export function phase5bStatusLines(cfg, now = new Date()) {
+  const c = cfgOf(cfg);
+  const g = googleStatus(c, now);
+  const connected = g.services.filter((s) => s.connected).length;
+  const due = (c.cronJobs || []).filter((j) => cronDue(j, now)).length;
+  return [
+    `Google: ${connected}/${g.services.length} szolgáltatás csatlakozva ` +
+      `(állapot: ${GOOGLE_STATE_TEXT[g.auth.state]})`,
+    `Email: ${ctx?.emailSource ? "injektált forrás" : c.googleAccessToken
+      ? "Gmail token megadva (ellenőrzés: /google ellenoriz)" : "nincs bekötve"} | ` +
+      `Naptár ICS: ${c.calendarIcsUrl ? "beállítva" : "nincs bekötve"} | ` +
+      `Tippmix forrás: ${c.tippmixSourceUrl || ctx?.tippmixSource
+        ? "beállítva" : "nincs bekötve"}`,
+    `Katalógus: ${(c.importedTemplates || []).length} importált sablon ` +
+      `(mind sandbox, kikapcsolva) | Cron esedékes: ${due} | ` +
+      "OS frissítés: csak jóváhagyás+host kapu után, éles runner nincs bekötve",
+  ];
+}
+// Beállítás-nézet: titok sosem kerül ki, csak meglét-jelző. Az ICS URL is
+// titokként kezelendő (hozzáférést ad), ezért csak boolean látszik.
+export function phase5bSettingsView(cfg, now = new Date()) {
+  const c = cfgOf(cfg);
+  return { google: googleStatus(c, now),
+    googleClientId: c.googleClientId || "",
+    hasGoogleClientSecret: !!c.googleClientSecret,
+    hasGoogleRefreshToken: !!c.googleRefreshToken,
+    hasGoogleAccessToken: !!c.googleAccessToken,
+    hasCalendarIcsUrl: !!c.calendarIcsUrl,
+    tippmixSourceUrl: c.tippmixSourceUrl || "",
+    catalogUrl: c.catalogUrl || "",
+    importedTemplates: (c.importedTemplates || []).map((t) => ({
+      id: t.id, name: t.name, kind: t.kind, sandbox: true,
+      enabled: false, importedAt: t.importedAt || null })),
+    cronDue: (c.cronJobs || []).filter((j) => cronDue(j, now)).length,
+    osUpdate: { requiresApproval: true, requiresHostGate: true,
+      runnerBound: typeof ctx?.osRunner === "function" } };
+}
+const isHttpUrl = (u) => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
+export function applyPhase5bSettings(data = {}, cfg) {
+  const c = cfgOf(cfg);
+  const changed = [];
+  if (typeof data.googleClientId === "string" &&
+      data.googleClientId.trim() !== (c.googleClientId || "")) {
+    c.googleClientId = data.googleClientId.trim().slice(0, 200);
+    changed.push("googleClientId");
+  }
+  // Írás-only titkok: érték befelé mehet, kifelé sosem; changed csak nevet ad.
+  for (const k of ["googleClientSecret", "googleRefreshToken",
+      "googleAccessToken", "calendarIcsUrl"]) {
+    if (typeof data[k] === "string" && data[k].trim()) {
+      if (k === "calendarIcsUrl" && !isHttpUrl(data[k]) &&
+          !/^webcal:\/\//i.test(data[k].trim()))
+        return { error: "az ICS URL http(s) vagy webcal kell legyen", changed };
+      c[k] = data[k].trim(); changed.push(k);
+      if (k === "googleAccessToken") lastGoogleProbe = null;
+    }
+  }
+  if (data.googleDisconnect === true) {
+    disconnectGoogle(c); changed.push("googleDisconnect");
+  }
+  for (const k of ["tippmixSourceUrl", "catalogUrl"]) {
+    if (typeof data[k] === "string" && data[k].trim() !== (c[k] || "")) {
+      if (data[k].trim() && !isHttpUrl(data[k]))
+        return { error: `a(z) ${k} http(s) URL kell legyen`, changed };
+      c[k] = data[k].trim().slice(0, 500); changed.push(k);
+    }
+  }
+  if (Array.isArray(data.googleScopes)) {
+    const known = new Set(Object.values(GOOGLE_SERVICES).map((s) => s.scope));
+    c.googleScopes = data.googleScopes.filter((s) => known.has(s));
+    changed.push("googleScopes");
+  }
+  return { changed };
+}
+export function phase5bStatus(cfg, now = new Date()) {
+  return phase5bSettingsView(cfg, now);
+}
