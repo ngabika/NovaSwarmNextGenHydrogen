@@ -47,7 +47,7 @@ import { parseReminder, reminderJob, searchFiles, routerActivityText,
   isRouterActivityRequest } from "./system/features.js";
 import { haReportText } from "./system/phase3.js";
 import { browserOpen, browserRead, browserClick, browserFill,
-  isBrowserRequest, browserScreenshot, browserInput, browserLiveHtml,
+  isBrowserRequest, browserScreenshot, browserInput,
   browserState, browserController, setBrowserController }
   from "./system/browser.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
@@ -1584,7 +1584,7 @@ app.use((req, res, next) => {
   // {"error":"belépés szükséges"}), hanem a bejelentkező felületre
   // irányítunk, ahonnan belépés után visszatérünk a /browser-live-ra.
   if (req.method === "GET" && req.path === "/browser-live") {
-    res.setHeader("location", "/?next=" + encodeURIComponent("/browser-live"));
+    res.setHeader("location", "/?next=" + encodeURIComponent("/#browser"));
     return res.status(302).end();
   }
   if (!cfg.authHash) return sendJson(res, 401,
@@ -1593,10 +1593,18 @@ app.use((req, res, next) => {
 });
 app.get("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, settingsView())));
-// Közös böngésző élő nézet (auth mögött): Gábor átveheti/visszaadhatja.
+// 0.9.17: közös böngésző a WebUI böngésző fülén; a régi
+// /browser-live cím oda irányít át.
 app.get("/browser-live", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
-  res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(browserLiveHtml());
+  res.setHeader("location", "/#browser");
+  return res.status(302).end();
+}));
+app.post("/api/browser/open", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  if (browserController === "human")
+    return sendJson(res, 409, { error: "Gábor irányít, add vissza előbb" });
+  audit("browser.open", String(data.url || "").slice(0, 200));
+  const reply = await browserOpen(DATA, String(data.url || ""));
+  return sendJson(res, 200, { ok: true, reply, controller: browserController, ...browserState });
 }));
 app.get("/api/browser/state", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, { controller: browserController, ...browserState })));

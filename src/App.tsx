@@ -9,12 +9,13 @@ import SettingsPanel from "./components/SettingsPanel";
 import OverviewPanel from "./components/OverviewPanel";
 import WizardPanel from "./components/WizardPanel";
 import DocsPanel from "./components/DocsPanel";
+import BrowserPanel from "./components/BrowserPanel";
 
 // xterm.js csak a terminál fülön töltődik be (külön chunk).
 const TerminalPanel = lazy(() => import("./components/TerminalPanel"));
 
 const PROVIDERS = ["bedrock", "gemini", "auto", "openai", "anthropic", "openrouter", "ollama"];
-type Tab = "chat" | "overview" | "settings" | "wizard" | "terminal" | "docs";
+type Tab = "chat" | "overview" | "browser" | "settings" | "wizard" | "terminal" | "docs";
 interface Msg {
   id: number;
   who: "me" | "bot";
@@ -50,7 +51,9 @@ export default function App() {
   const errText = useErrorText();
   const [me, setMe] = useState<Me | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<Tab>(() =>
+    window.location.hash === "#browser" ? "browser" : "chat",
+  );
   const [provider, setProvider] = useState("bedrock");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
@@ -101,12 +104,13 @@ export default function App() {
     try {
       await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw });
       setAuthPw("");
-      // 0.9.16: /browser-live-ról érkezve belépés után oda térünk vissza.
-      // Csak engedélyezett belső útvonal, nyílt átirányítás nincs.
+      // 0.9.17: /browser-live-ról érkezve belépés után a WebUI
+      // böngésző fülére térünk vissza. Csak engedélyezett belső
+      // cél, nyílt átirányítás nincs.
       const next = new URLSearchParams(window.location.search).get("next");
-      if (next === "/browser-live") {
-        window.location.assign(next);
-        return;
+      if (next === "/browser-live" || next === "/#browser") {
+        window.history.replaceState(null, "", "/#browser");
+        setTab("browser");
       }
       await boot();
     } catch (e) {
@@ -211,6 +215,7 @@ export default function App() {
   const tabs: Array<{ id: Tab; icon: string; label: string }> = [
     { id: "chat", icon: "💬", label: t("nav.chat") },
     { id: "overview", icon: "🧭", label: t("nav.overview") },
+    { id: "browser", icon: "🌐", label: t("nav.browser") },
     { id: "settings", icon: "⚙", label: t("nav.settings") },
     { id: "wizard", icon: "🪄", label: t("nav.wizard") },
     { id: "terminal", icon: "💻", label: t("nav.terminal") },
@@ -398,6 +403,7 @@ export default function App() {
           </section>
         )}
         {tab === "overview" && <OverviewPanel />}
+        {tab === "browser" && <BrowserPanel />}
         {tab === "settings" &&
           (s ? (
             <SettingsPanel settings={s} reload={loadSettings} />
