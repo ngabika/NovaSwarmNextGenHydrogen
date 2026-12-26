@@ -20,7 +20,7 @@ interface BrowserState {
   canGoForward?: boolean;
 }
 
-// 0.9.18: teljes értékű közös böngésző a WebUI-ban (Gábor kérése
+// 0.9.19: teljes értékű közös böngésző a WebUI-ban (Gábor kérése
 // 2026-12-26: „Úgy működjön a böngésző rész mint neked teljeles
 // mértékben.”). Több fül, vissza/előre/frissítés, címmező kereséssel,
 // dupla/jobb kattintás, húzás, görgetés, billentyűzet, beillesztés,

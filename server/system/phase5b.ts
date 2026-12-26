@@ -44,7 +44,7 @@ export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; pro
     scope: "https://www.googleapis.com/auth/gmail.readonly",
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
   calendar: { label: "Naptár",
-    scope: "https://www.googleapis.com/auth/calendar.readonly",
+    scope: "https://www.googleapis.com/auth/calendar.events",
     probeUrl: "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1" },
   drive: { label: "Drive",
     scope: "https://www.googleapis.com/auth/drive.metadata.readonly",

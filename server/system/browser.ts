@@ -1,4 +1,4 @@
-// 0.9.18 teljes értékű közös böngésző: headless Chromium a Pi-n,
+// 0.9.19 teljes értékű közös böngésző: headless Chromium a Pi-n,
 // CDP-n keresztül, több füllel, mint egy igazi böngésző.
 // Gábor kérése 2026-12-26: „Úgy működjön a böngésző rész mint neked
 // teljeles mértékben.” Fülek, navigáció, keresés címmezőből, kattintás

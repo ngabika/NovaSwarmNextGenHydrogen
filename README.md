@@ -1,5 +1,6 @@
-# NovaSwarm 0.9.18 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.19 — TypeScript + Express + React/Vite/Tailwind
 
+0.9.19: Google naptár/email OAuth bekötés WebUI-ból (esemény felvétel, email keresés), Telegram hangüzenet átírás + hang válasz, képfelismerés/OCR, fájlkezelő fül (feltöltés/letöltés/törlés jóváhagyással, titokvédelem), HA automatizmus-javaslatok jóváhagyásos alkalmazással, biztonsági jelentés (Pi/LAN portok), időjárás+közlekedés+naptár a napi összefoglalóban.
 A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű i18n-nel (462 kulcs × 11 nyelv, UI + szerverüzenetek).
 0.9.6 hibajavító kör: audit fájlzár + szegmens-jelölés törött történelmi
 láncra, napi $1 költséglimit chat/dreaming úton, Light/Deep/REM ütemezett

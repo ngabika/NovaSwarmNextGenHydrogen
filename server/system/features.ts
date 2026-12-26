@@ -168,7 +168,7 @@ export function isRouterActivityRequest(text: string): boolean {
 }
 
 
-// ---- 0.9.18 árfigyelés: URL + célár, ellenőrzéskor az oldalon talált
+// ---- 0.9.19 árfigyelés: URL + célár, ellenőrzéskor az oldalon talált
 // legkisebb pénznemes ár. Őszinte korlát: JS-renderelt árakat a sima
 // letöltés nem lát, ilyenkor „nem találtam árat” a válasz, nem tipp.
 export interface PriceWatch { id: string; url: string; target: number;
@@ -269,7 +269,7 @@ export async function checkPriceWatches(dataDir: string,
   return "🏷️ Árfigyelés ellenőrzés:\n" + lines.join("\n");
 }
 
-// ---- 0.9.18 HA riasztás-összegzés a jelentésből: csak a cselekvést
+// ---- 0.9.19 HA riasztás-összegzés a jelentésből: csak a cselekvést
 // igénylő tételek (elérhetetlen, alacsony akku, frissítés).
 export function haAlertSummary(report: string): string {
   const lines = String(report || "").split("\n");

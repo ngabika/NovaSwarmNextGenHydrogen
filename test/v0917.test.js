@@ -1,4 +1,4 @@
-// 0.9.18: közös böngésző a WebUI-n belül. Gábor kérése 2026-12-26:
+// 0.9.19: közös böngésző a WebUI-n belül. Gábor kérése 2026-12-26:
 // „A böngészőt a webui-on keresztül lehessen elérni :)”
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,9 +6,9 @@ import fs from "node:fs";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("verzió 0.9.18", async () => {
+test("verzió 0.9.19", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.18");
+  assert.equal(VERSION, "0.9.19");
 });
 
 test("WebUI: böngésző fül és panel beépítve", () => {

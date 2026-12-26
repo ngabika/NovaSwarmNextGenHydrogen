@@ -1,4 +1,4 @@
-// 0.9.18: teljes értékű böngésző + árfigyelés/HA riasztás/napi ütemezés.
+// 0.9.19: teljes értékű böngésző + árfigyelés/HA riasztás/napi ütemezés.
 // Gábor kérése 2026-12-26: „Úgy működjön a böngésző rész mint neked
 // teljeles mértékben. Jöhet közben a következő fejlesztés is :)”
 import test from "node:test";
@@ -9,9 +9,9 @@ import path from "node:path";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("verzió 0.9.18", async () => {
+test("verzió 0.9.19", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.18");
+  assert.equal(VERSION, "0.9.19");
 });
 
 test("címmező: URL, IP, keresés", async () => {

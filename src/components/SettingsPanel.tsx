@@ -545,6 +545,11 @@ export default function SettingsPanel({
         </section>
 
         <section className="card">
+          <h3 className="font-semibold">📅 {t("settings.googleTitle")}</h3>
+          <p className="note my-2">{t("settings.googleText")}</p>
+          <GoogleSection settings={settings} run={run} reload={reload} />
+        </section>
+        <section className="card">
           <h3 className="font-semibold">{t("settings.backupOtaCron")}</h3>
           <p className="note">
             {t("settings.lastBackup")}:{" "}
@@ -648,6 +653,114 @@ export default function SettingsPanel({
           {opsOut && <p className="note mt-2 break-words">{opsOut}</p>}
         </section>
       </div>
+    </div>
+  );
+}
+
+// 0.9.19 Google bekötés: OAuth kliens adatok csak a felületen,
+// titok írás-only (sosincs visszaadva), csatlakozás auth-url-lel,
+// állapot csak sikeres probe után "csatlakozva".
+function GoogleSection({
+  settings,
+  run,
+  reload,
+}: {
+  settings: Settings;
+  run: (fn: () => Promise<string>) => Promise<void>;
+  reload: () => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [redirectUri, setRedirectUri] = useState("");
+  const [status, setStatus] = useState("");
+  const g = settings as unknown as Record<string, unknown>;
+  useEffect(() => {
+    setClientId(String(g.googleClientId || ""));
+    setRedirectUri(String(g.googleRedirectUri || ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings]);
+  const saveGoogle = () =>
+    run(async () => {
+      const body: Record<string, unknown> = {
+        googleClientId: clientId.trim(),
+        googleRedirectUri: redirectUri.trim(),
+      };
+      if (clientSecret.trim()) body.googleClientSecret = clientSecret.trim();
+      await apiPost("/api/settings", body);
+      setClientSecret("");
+      await reload();
+      return "Google ✓";
+    });
+  const connect = () =>
+    run(async () => {
+      const d = await apiGet<{ url?: string; redirectUri?: string }>(
+        "/api/phase5b/google/auth-url",
+      );
+      if (d.url) window.open(d.url, "_blank", "noopener");
+      return `${t("settings.googleRedirect")}: ${d.redirectUri || ""}`;
+    });
+  const probe = () =>
+    run(async () => {
+      const d = await apiPost<Record<string, unknown>>("/api/phase5b/google/probe", {});
+      const text = JSON.stringify(d.status ?? d).slice(0, 600);
+      setStatus(text);
+      await reload();
+      return text;
+    });
+  const disconnect = () =>
+    run(async () => {
+      await apiPost("/api/phase5b/google/disconnect", {});
+      await reload();
+      return "Google ✕";
+    });
+  return (
+    <div className="space-y-3">
+      <label className="label">
+        {t("settings.googleClientId")}
+        <input
+          className="input"
+          autoComplete="off"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+        />
+      </label>
+      <label className="label">
+        {t("settings.googleSecret")}
+        <input
+          type="password"
+          className="input"
+          autoComplete="new-password"
+          placeholder={g.hasGoogleClientSecret ? "••••••••" : ""}
+          value={clientSecret}
+          onChange={(e) => setClientSecret(e.target.value)}
+        />
+      </label>
+      <label className="label">
+        {t("settings.googleRedirect")}
+        <input
+          className="input"
+          autoComplete="off"
+          placeholder={`${window.location.origin}/api/phase5b/google/callback`}
+          value={redirectUri}
+          onChange={(e) => setRedirectUri(e.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => void saveGoogle()}>
+          {t("common.save")}
+        </button>
+        <button type="button" className="btn-primary" onClick={() => void connect()}>
+          {t("settings.googleConnect")}
+        </button>
+        <button type="button" className="btn" onClick={() => void probe()}>
+          {t("settings.googleProbe")}
+        </button>
+        <button type="button" className="btn-danger" onClick={() => void disconnect()}>
+          {t("settings.googleDisconnect")}
+        </button>
+      </div>
+      {status && <p className="note break-all">{status}</p>}
     </div>
   );
 }

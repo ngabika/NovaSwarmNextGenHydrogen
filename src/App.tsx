@@ -10,12 +10,13 @@ import OverviewPanel from "./components/OverviewPanel";
 import WizardPanel from "./components/WizardPanel";
 import DocsPanel from "./components/DocsPanel";
 import BrowserPanel from "./components/BrowserPanel";
+import FilesPanel from "./components/FilesPanel";
 
 // xterm.js csak a terminál fülön töltődik be (külön chunk).
 const TerminalPanel = lazy(() => import("./components/TerminalPanel"));
 
 const PROVIDERS = ["bedrock", "gemini", "auto", "openai", "anthropic", "openrouter", "ollama"];
-type Tab = "chat" | "overview" | "browser" | "settings" | "wizard" | "terminal" | "docs";
+type Tab = "chat" | "overview" | "browser" | "files" | "settings" | "wizard" | "terminal" | "docs";
 interface Msg {
   id: number;
   who: "me" | "bot";
@@ -216,6 +217,7 @@ export default function App() {
     { id: "chat", icon: "💬", label: t("nav.chat") },
     { id: "overview", icon: "🧭", label: t("nav.overview") },
     { id: "browser", icon: "🌐", label: t("nav.browser") },
+    { id: "files", icon: "📁", label: t("nav.files") },
     { id: "settings", icon: "⚙", label: t("nav.settings") },
     { id: "wizard", icon: "🪄", label: t("nav.wizard") },
     { id: "terminal", icon: "💻", label: t("nav.terminal") },
@@ -396,6 +398,50 @@ export default function App() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
+              <label className="btn cursor-pointer" title={t("chat.image")}>
+                🖼️
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f || sending) return;
+                    setSending(true);
+                    const waitId = ++msgSeq.current + 100000;
+                    setMessages((prev) => [
+                      ...prev,
+                      { id: ++msgSeq.current, who: "me", text: `🖼️ ${f.name}` },
+                      { id: waitId, who: "bot", text: t("chat.thinking") },
+                    ]);
+                    try {
+                      const buf = new Uint8Array(await f.arrayBuffer());
+                      let bin = "";
+                      for (let i = 0; i < buf.length; i += 32768)
+                        bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+                      const d = await apiPost<{ reply: string }>("/api/vision", {
+                        base64: btoa(bin),
+                        mime: f.type || "image/jpeg",
+                        question: draft.trim(),
+                      });
+                      setMessages((prev) =>
+                        prev.map((m) => (m.id === waitId ? { ...m, text: d.reply } : m)),
+                      );
+                    } catch (err) {
+                      setMessages((prev) =>
+                        prev.map((m) =>
+                          m.id === waitId
+                            ? { ...m, text: `${t("common.error")}: ${errText(err)}` }
+                            : m,
+                        ),
+                      );
+                    } finally {
+                      setSending(false);
+                    }
+                  }}
+                />
+              </label>
               <button type="submit" className="btn-primary" disabled={sending || !draft.trim()}>
                 {t("common.send")}
               </button>
@@ -404,6 +450,7 @@ export default function App() {
         )}
         {tab === "overview" && <OverviewPanel />}
         {tab === "browser" && <BrowserPanel />}
+        {tab === "files" && <FilesPanel />}
         {tab === "settings" &&
           (s ? (
             <SettingsPanel settings={s} reload={loadSettings} />
