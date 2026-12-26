@@ -43,6 +43,8 @@ import { initPhase4a, phase4aDeterministic, phase4aTools, phase4aStatusLines,
   runAuditorCheck, phase4aHelp } from "./agents/phase4a.js";
 import { ACTION_FIRST_RULE, ACTION_RETRY_SYSTEM, needsActionRetry,
   webSearch, parseDailyCron } from "./system/action.js";
+import { parseReminder, reminderJob, searchFiles } from "./system/features.js";
+import { haReportText } from "./system/phase3.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -584,6 +586,23 @@ const ACTION_TOOLS = [
     inputSchema: { type: "object", properties: { text: { type: "string" } },
       required: ["text"] },
     call: async (a: DynamicRecord) => hostSpeak(String(a.text || "")) },
+  { name: "reminder_add",
+    description: "Emlékeztető beállítása természetes magyar idővel (pl. holnap 9-kor, 20 perc múlva). Telegramon szól az időpontban.",
+    inputSchema: { type: "object", properties: { text: { type: "string" } },
+      required: ["text"] },
+    call: async (a: DynamicRecord) => {
+      const r = parseReminder(String(a.text || ""));
+      if (!r) return "Emlékeztető nem készült: időpontot nem értettem (pl. emlékeztess holnap 9-kor ...).";
+      const job = scheduleCronJob(reminderJob(r));
+      cfg.cronJobs = [...(cfg.cronJobs || []), job];
+      saveCfg(); audit("reminder.add", String(r.text).slice(0, 60));
+      return `Emlékeztető beállítva: ${r.at} — ${r.text}`;
+    } },
+  { name: "file_search",
+    description: "Fájlkeresés a gazdagép home könyvtárában név alapján (titokfájlok kihagyva, csak olvasás).",
+    inputSchema: { type: "object", properties: { query: { type: "string" } },
+      required: ["query"] },
+    call: async (a: DynamicRecord) => searchFiles(String(a.query || "")) },
   { name: "cron_list", description: "Ütemezett feladatok listája.",
     inputSchema: { type: "object", properties: {} },
     call: async () => (cfg.cronJobs || []).length
@@ -854,12 +873,18 @@ delete cfg.kanbanCards;
 // ütemezetten; modellhívás/destruktív akció cronból nem indul.
 async function cronRunner(job: DynamicRecord) {
   const action = String(job.action || "").trim();
-  const allowed = /^\/(status|státusz|statusz|backup|ota|dreaming|kanban|lan|ha|router|skills|mcp|modell)\b/i
-    .test(action) || /^(státusz|statusz|jegyezd meg[:\s])/i.test(action);
+  const allowed = /^\/(status|státusz|statusz|backup|ota|dreaming|kanban|lan|ha|router|skills|mcp|modell|emlékeztető|napi)(?:\s|:|$)/i
+    .test(action) || /^(státusz|statusz|jegyezd meg[:\s]|napi összefoglaló)/i.test(action);
   if (!allowed)
     throw new Error(`cron akció nem engedélyezett ütemezetten: ${action.slice(0, 60)} ` +
       "(csak deterministic olvasó/mentő parancsok)");
   const reply = await handleMessage(action, "cron");
+  // 0.9.14: az ütemezett feladat eredménye Telegramra is kimegy,
+  // különben Gábor sosem látja (emlékeztető, napi státusz).
+  const mid = await telegramSend(
+    `${/^\/emlékeztető/.test(action) ? "⏰" : "🕐 Ütemezett feladat:"}\n${reply}`)
+    .catch(() => false);
+  audit("cron.telegram", mid ? `message_id=${mid}` : "hiba");
   return { output: reply };
 }
 initPhase5b({ cfg, audit, saveCfg, cronRunner });
@@ -916,7 +941,12 @@ async function actionDeterministic(text: string, channel: string) {
   let m = t.match(/^(?:küldj(?: el)?(?: egy)? telegram(?: üzenetet)?|telegramon küldd el|telegram üzenet)[:\s]+(.+)$/is);
   if (m) return ACTION_TOOLS.find((x) => x.name === "telegram_send")!
     .call({ text: m[1] ?? "" });
-  m = t.match(/^(?:keress(?: rá)?(?: a)?(?: neten| interneten| weben)?|nézz utána|keresd meg(?: a neten)?|webkeresés)[\s,:]+(.+)$/is);
+  if ((m = t.match(/^(?:keress fájlt|fájlkeresés|keresd meg a fájlt)[:\s]+(.+)$/i))) {
+    audit("file.search", (m[1] ?? "").slice(0, 60));
+    return searchFiles((m[1] ?? "").trim());
+  }
+  m = /memóriában|memoriaban/i.test(t) ? null
+    : t.match(/^(?:keress(?: rá)?(?: a)?(?: neten| interneten| weben)?|nézz utána|keresd meg(?: a neten)?|webkeresés)[\s,:]+(.+)$/is);
   if (m) { audit("web.search", (m[1] ?? "").slice(0, 80));
     return webSearch(m[1] ?? ""); }
   m = low.match(/(?:válts|állj át|használd|legyen)\s+(?:a\s+|az\s+)?(bedrock|gemini|openai|anthropic|openrouter|ollama)(?:\s+(?:modell\w*|szolgáltató\w*))?/);
@@ -945,6 +975,31 @@ async function actionDeterministic(text: string, channel: string) {
       `- ${r.thread} (${r.n} üzenet)${r.thread === activeThread() ? " [aktív]" : ""}`).join("\n")
       : `- ${activeThread()} [aktív]`);
   }
+  if (/^(napi összefoglaló|napi osszefoglalo|reggeli összefoglaló|\/napi)(?:\s|$|:)/i.test(t)) {
+    const cards = listCards() as DynamicRecord[];
+    const open = cards.filter((c) => c.status !== "done");
+    const jobs = (cfg.cronJobs || []).filter((j: DynamicRecord) => j.enabled !== false);
+    let ha = "";
+    try { ha = await haReportText(); }
+    catch (e) { ha = `Home Assistant: nem elérhető (${errMsg(e)})`; }
+    audit("daily.summary", "kész");
+    return ["📋 Napi összefoglaló", statusText(), ha,
+      `Kanban: ${open.length} nyitott / ${cards.length} kártya` +
+        (open.length ? ` — ${open.slice(0, 5).map((c) => c.title).join("; ")}` : ""),
+      `Ütemezett feladatok: ${jobs.length} aktív` +
+        (jobs.length ? ` (${jobs.slice(0, 5).map((j: DynamicRecord) => j.name).join("; ")})` : ""),
+      `Memória: ${memoryCount()} bejegyzés; mai költés: $${spendToday().usd.toFixed(3)} / $${capUsd()} limit.`,
+    ].join("\n\n");
+  }
+  const reminder = parseReminder(t);
+  if (reminder) {
+    const job = scheduleCronJob(reminderJob(reminder));
+    cfg.cronJobs = [...(cfg.cronJobs || []), job];
+    saveCfg(); audit("reminder.add", String(reminder.text).slice(0, 60));
+    return `⏰ Emlékeztető beállítva: ${new Date(reminder.at).toLocaleString("hu-HU", { timeZone: "Europe/Budapest" })} — „${reminder.text}”. Telegramon szólok.`;
+  }
+  if ((m = t.match(/^\/emlékeztető[:\s]+(.+)$/is)))
+    return `Emlékeztető: ${m[1]}`;
   m = t.match(/^(?:olvasd fel|mondd ki hangosan)[:\s]+(.+)$/is);
   if (m) return hostSpeak((m[1] ?? "").trim());
   m = t.match(/^(?:futtasd le|futtass|hajtsd végre)[:\s]+(.+)$/is);
@@ -1141,9 +1196,9 @@ ${phase5aCss}</style></head><body>
 <div class="settings-grid">
 <section class="card"><h3>Hozzáférés és kulcsok</h3>
 <label><input type="checkbox" id="rootAccess"> Teljes root hozzáférés</label>
-<label>Bedrock API kulcs <input type="password" id="bedrockKey" placeholder="megadva / üres"></label>
-<label>Gemini API kulcs <input type="password" id="geminiKey" placeholder="megadva / üres"></label>
-<label>Új web jelszó (üres = marad) <input type="password" id="newPw"></label>
+<label>Bedrock API kulcs <input type="password" id="bedrockKey" autocomplete="new-password" placeholder="megadva / üres"></label>
+<label>Gemini API kulcs <input type="password" id="geminiKey" autocomplete="new-password" placeholder="megadva / üres"></label>
+<label>Új web jelszó (üres = marad) <input type="password" id="newPw" autocomplete="new-password"></label>
 <div class="row"><button id="save" type="button" class="primary">Mentés</button>
 <button id="tokenBtn" type="button">API token generálása</button></div>
 <p><span id="saved"></span></p>
@@ -1160,7 +1215,7 @@ ${phase5aCss}</style></head><body>
 <label>MCP parancs <input id="mcpCommand" placeholder="pl. npx -y @modelcontextprotocol/server-filesystem /home/ngabika"></label>
 <div class="row"><button id="mcpAdd" type="button">MCP hozzáadása</button></div>
 <label>MCP kulcs neve (vault) <input id="mcpSecretName" placeholder="pl. INTEGRATION_KEY"></label>
-<label>MCP kulcs értéke (csak vaultba) <input type="password" id="mcpSecretValue"></label>
+<label>MCP kulcs értéke (csak vaultba) <input type="password" id="mcpSecretValue" autocomplete="new-password"></label>
 <div class="row"><button id="mcpSecretBtn" type="button">Kulcs mentése vaultba</button></div>
 <p class="note">Parancs: <b>csinálj MCP szervert: …</b> · <b>/mcp</b></p>
 </section>
@@ -1174,14 +1229,14 @@ ${phase5aCss}</style></head><body>
 </section>
 <section class="card"><h3>Home Assistant</h3>
 <label>HA URL (csak LAN) <input id="haUrl" placeholder="http://192.168.1.88:8123"></label>
-<label>HA token (csak vaultba, nem olvasható vissza) <input type="password" id="haToken" placeholder="megadva / üres"></label>
+<label>HA token (csak vaultba, nem olvasható vissza) <input type="password" id="haToken" autocomplete="new-password" placeholder="megadva / üres"></label>
 <p class="note" id="haNote">Parancs: <b>/ha</b> · <b>ha lista</b> · <b>kapcsold be a &lt;név&gt;</b> (csak egyedi, tömeges tilos)</p>
 </section>
 <section class="card"><h3>Router</h3>
 <label>Típus <select id="routerType"><option value="auto">auto (detektálás)</option><option value="sagemcom">Sagemcom XMO</option><option value="openwrt">OpenWrt ubus</option><option value="unifi">UniFi</option><option value="mikrotik">MikroTik</option><option value="generic">általános</option></select></label>
 <label>LAN cím <input id="routerHost" placeholder="192.168.1.1"></label>
 <label>Felhasználó <input id="routerUser" placeholder="admin"></label>
-<label>Jelszó (csak vaultba) <input type="password" id="routerPassword" placeholder="beállítva / üres"></label>
+<label>Jelszó (csak vaultba) <input type="password" id="routerPassword" autocomplete="new-password" placeholder="beállítva / üres"></label>
 <p class="note">Parancs: <b>/router</b> (olvasás). Veszélyes művelet (firmware/factory/WAN/remote) sosem autonóm.</p>
 </section>
 <section class="card"><h3>LAN Őrszem</h3>
@@ -1770,6 +1825,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cronTimer = setInterval(async () => {
     try {
       if (cfg.lockdown) return;
+      // Cron feladatok újraolvasása a configból: másik folyamat által
+      // létrehozott emlékeztető/ütemezés is lefusson, és a mentés ne
+      // írja felül (0.9.14 éles teszt hibája).
+      try {
+        const raw = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
+        if (Array.isArray(raw.cronJobs)) cfg.cronJobs = raw.cronJobs;
+      } catch {}
       const r = await runDueCronJobs({});
       if (r.ran) saveCfg();
     } catch (e) { console.error("cron", errMsg(e)); }

@@ -279,9 +279,11 @@ export function agentCan(idOrName: string, what: string) {
 // Server host-eszköz kapuja: amíg nincs felhasználói ágens, a régi globális
 // kapu dönt; utána legalább egy aktív, host-engedélyes ágens is kell.
 export function phase4aHostToolAllowed() {
-  if (!cfg().rootAccess) return false;
-  const user = listAgents().filter((a) => !a.technical);
-  return !user.length || user.some((a) => a.active && a.hostAllowed);
+  // Spec: egyetlen host-engedély kapu — Gábor root kapcsolója dönt.
+  // (0.9.14 éles teszt: root BE mellett is KI-t mondott, mert a
+  // felhasználói ágens host-engedélye KI volt; az ágensenkénti kapu
+  // az agentCan-ben marad, a szerver eszközeit nem blokkolja.)
+  return !!cfg().rootAccess;
 }
 // Koordinátor = gyökér ágens (nincs felettese), közülük a legkorábbi;
 // ha nincs gyökér, a legkorábbi aktív felhasználói ágens.
@@ -727,13 +729,14 @@ export async function phase4aDeterministic(text: string, channel?: string) {
   if (/^\/(kanban)\b/.test(low)) return kanbanText();
   // Kanban cselekvő utak magyarul (cselekvés-első): kártya felvétele és
   // mozgatása modell nélkül, visszaolvasással.
-  const km = s.match(/^(?:új kanban kártya|kanban kártya|vedd fel kanbanra|add hozzá a kanbanhoz)[:\s]+(.+)$/is);
+  const km = s.match(/^(?:új kanban kártya|kanban kártya|vedd fel kanbanra|add hozzá a kanbanhoz|vegyél fel egy kanban kártyát|vegyel fel egy kanban kartyat|hozz létre egy kanban kártyát|hozz letre egy kanban kartyat|vedd fel a kanbanra|kanbanra)[:\s]+(.+)$/is);
   if (km) {
     const r = createCard({ title: (km[1] ?? "").trim() });
     return r.ok ? `Kanban kártya létrehozva #${r.card.id} (${r.card.status}): ${r.card.title}`
       : `Kanban hiba: ${r.error}`;
   }
-  const mv = s.match(/^kanban\s+#?(\d+)\s+(kész|kesz|done|folyamatban|in_progress|todo|teendő|teendo)$/i);
+  const mv = s.match(/^kanban\s+#?(\d+)\s+(kész|kesz|done|folyamatban|in_progress|todo|teendő|teendo)$/i)
+    || s.match(/^(?:tedd|mozgasd)\s+(?:a\s+)?#?(\d+)(?:\s+kártyát)?\s+(készre|keszre|kész|done|folyamatban|todo)$/i);
   if (mv) {
     const status = /kész|kesz|done/i.test(mv[2] ?? "") ? "done"
       : /folyamat|in_progress/i.test(mv[2] ?? "") ? "in_progress" : "todo";

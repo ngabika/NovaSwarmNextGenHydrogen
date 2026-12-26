@@ -1,4 +1,4 @@
-// 0.9.13 regresszió: cselekvés-első. Gábor állandó utasítása
+// 0.9.14 regresszió: cselekvés-első. Gábor állandó utasítása
 // 2026-12-26: „Bármit kérek, majd tőle azt csinálja meg! Ne azt írja
 // vissza hogy hogyan tudom megcsinálni, hanem a novaswarm csinálja meg”
 import test from "node:test";
@@ -17,7 +17,7 @@ const p3 = await import("../dist/server/system/phase3.js");
 const p5 = await import("../dist/server/system/phase5b.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.13", () => assert.equal(VERSION, "0.9.13"));
+test("verzió 0.9.14", () => assert.equal(VERSION, "0.9.14"));
 
 test("cselekvés-első szabály a rendszerpromptban és delegálásban", () => {
   const src = fs.readFileSync("dist/server/index.js", "utf8");

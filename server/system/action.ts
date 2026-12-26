@@ -68,6 +68,8 @@ export const ACTION_RETRY_SYSTEM =
 // ---- Webkeresés (DuckDuckGo HTML, kulcs nélkül) ----
 const stripTags = (s: string) => s
   .replace(/<[^>]+>/g, " ")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
   .replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
   .replace(/\s+/g, " ").trim();

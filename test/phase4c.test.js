@@ -242,7 +242,7 @@ test("backup/restore: manifest+hash, tamper blokkol, extra fájl megmarad", () =
 test("OTA: valós verzió-összehasonlítás (nem heurisztika)", () => {
   assert.equal(p4.compareVersions("0.9.3", "0.9.2"), 1);
   assert.equal(p4.compareVersions("0.9.2", "0.9.2"), 0);
-  assert.equal(p4.compareVersions("v1.0.0", "0.9.9"), 1);
+  assert.equal(p4.compareVersions("v1.0.0", "0.9.10"), 1);
   assert.equal(p4.compareVersions("0.9.3-beta", "0.9.3"), -1);
   assert.equal(p4.compareVersions("nem-verzio", "0.9.2"), null);
 });

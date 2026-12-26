@@ -148,6 +148,49 @@ async function haStates() {
   if (!Array.isArray(r.data)) throw new Error("Home Assistant: váratlan válasz");
   return r.data;
 }
+// 0.9.14 HA jelentés: nem csak darabszám — elérhetetlen entitások,
+// frissítések, alacsony akkumulátor, bekapcsolt kapcsolók/lámpák.
+export function formatHaReport(states: DynamicRecord[]): string {
+  const { total, byDomain } = haCounts(states);
+  const unavail = states.filter((x) => x.state === "unavailable");
+  const unknown = states.filter((x) => x.state === "unknown");
+  const on = states.filter((x) =>
+    /^(switch|light|fan)\./.test(x.entity_id) && x.state === "on");
+  const lowBatt = states.filter((x) => {
+    const dc = x.attributes?.device_class;
+    const n = Number(x.state);
+    return dc === "battery" && Number.isFinite(n) && n <= 20;
+  });
+  const lines = [
+    `Home Assistant jelentés: ${total} entitás ` +
+      `(${Object.entries(byDomain).sort().map(([d, n]) => `${d} ${n}`).join(", ")}).`,
+    formatHaUpdates(states),
+    unavail.length
+      ? `⚠️ Elérhetetlen: ${unavail.length} db — ` +
+        unavail.slice(0, 12).map((x) => x.entity_id).join(", ") +
+        (unavail.length > 12 ? ` … (+${unavail.length - 12})` : "")
+      : "✅ Nincs elérhetetlen entitás.",
+    ...(unknown.length
+      ? [`Ismeretlen állapotú: ${unknown.length} db (jellemzően kikapcsolt telefon/tablet szenzorai).`]
+      : []),
+    on.length
+      ? `Bekapcsolva (${on.length}): ` +
+        on.slice(0, 12).map((x) =>
+          x.attributes?.friendly_name || x.entity_id).join(", ")
+      : "Nincs bekapcsolt kapcsoló/lámpa/ventilátor.",
+  ];
+  if (lowBatt.length)
+    lines.push("🪫 Alacsony akku (≤20%): " + lowBatt.slice(0, 12).map((x) =>
+      `${x.attributes?.friendly_name || x.entity_id} ${x.state}%`).join(", "));
+  return lines.join("\n");
+}
+export async function haReportText() {
+  if (!cfg().haToken)
+    return "Home Assistant: token nincs megadva (vault üres), jelentést nem tudok készíteni.";
+  const states = await haStates();
+  audit("ha.report", `${states.length} entitás`);
+  return formatHaReport(states);
+}
 export async function haStatusText() {
   if (!cfg().haToken)
     return "Home Assistant: token nincs megadva (vault üres). Add meg a felület Beállítások → Home Assistant részén; addig nem tudok olvasni, állapotot nem találok ki.";
@@ -412,8 +455,8 @@ export async function routerReadStatus() {
   }
   const hasPw = !!cfg().routerPassword;
   if (type === "sagemcom" && hasPw) {
-    const data = await sagemcomSession(host, cfg().routerUser || "admin",
-      cfg().routerPassword ?? "",
+    const data = await sagemcomSession(host, String(cfg().routerUser || "admin").trim(),
+      String(cfg().routerPassword ?? "").trim(),
       [{ id: 0, method: "getValue", xpath: "Device/DeviceInfo", options: {} }]);
     const raw = xmoParams(data, 0).value || {};
     const info = raw.DeviceInfo || raw.device_info || raw;
@@ -518,23 +561,60 @@ export function formatRouterAnalysis(branches: DynamicRecord): string {
     "\n\nMÓDOSÍTÁSI JAVASLATOK (prioritással, alkalmazás csak Gábor döntésére):\n" +
     routerRecommendations(allRows.join("\n")).join("\n");
 }
+// 0.9.14 router változásfigyelés: minden sikeres elemzés pillanatképet
+// ment (redaktált mezők), a következő elemzés jelzi a változásokat.
+export function routerSnapshotRows(branches: DynamicRecord): string[] {
+  const rows: string[] = [];
+  for (const [xpath, raw] of Object.entries(branches))
+    for (const r of flattenRouterBranch(redactRouterData(raw)))
+      rows.push(`${xpath} ${r}`);
+  return rows.sort();
+}
+export function diffRouterRows(before: string[], after: string[]): string[] {
+  const b = new Map(before.map((r) => [r.split("=")[0], r]));
+  const a = new Map(after.map((r) => [r.split("=")[0], r]));
+  const out: string[] = [];
+  for (const [k, v] of a) {
+    if (!b.has(k)) out.push(`+ új: ${v}`);
+    else if (b.get(k) !== v) out.push(`~ ${k}: ${b.get(k)?.split("=").slice(1).join("=")} → ${v.split("=").slice(1).join("=")}`);
+  }
+  for (const [k, v] of b) if (!a.has(k)) out.push(`- eltűnt: ${v}`);
+  return out.slice(0, 40);
+}
+function routerSnapshotDiff(branches: DynamicRecord): string {
+  try {
+    const file = path.join(ctx?.DATA || ".", "router-snapshot.json");
+    const rows = routerSnapshotRows(branches);
+    let prev: DynamicRecord | null = null;
+    try { prev = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    fs.writeFileSync(file, JSON.stringify(
+      { at: new Date().toISOString(), rows }, null, 1), { mode: 0o600 });
+    if (!prev?.rows?.length)
+      return "\n\nVÁLTOZÁSFIGYELÉS: első pillanatkép elmentve, a következő elemzésnél jelzem a változásokat.";
+    const diff = diffRouterRows(prev.rows, rows);
+    return diff.length
+      ? `\n\nVÁLTOZÁSOK az előző elemzés (${prev.at}) óta:\n${diff.join("\n")}`
+      : `\n\nVÁLTOZÁSFIGYELÉS: nincs változás az előző elemzés (${prev.at}) óta.`;
+  } catch { return ""; }
+}
 export async function routerAnalyze(): Promise<string> {
   const host = cfg().routerHost || "192.168.1.1";
   if (!isLanHost(host)) return "Router: csak LAN cím engedélyezett.";
-  if (!cfg().routerPassword)
+  if (!String(cfg().routerPassword || "").trim())
     return "Router elemzés: nincs jelszó megadva a NovaSwarm beállításokban. Add meg ott (vaultba kerül, chatbe ne írd), és azonnal elemzek.";
   const actions = ROUTER_ANALYZE_XPATHS.map((xpath, i) =>
     ({ id: i, method: "getValue", xpath, options: {} }));
   let data: DynamicRecord;
   try {
-    data = await sagemcomSession(host, cfg().routerUser || "admin",
-      cfg().routerPassword ?? "", actions, { timeoutMs: 20000 });
+    data = await sagemcomSession(host, String(cfg().routerUser || "admin").trim(),
+      String(cfg().routerPassword ?? "").trim(), actions, { timeoutMs: 20000 });
   } catch (e) {
     const msg = errMsg(e);
     audit("router.analyze.fail", msg.slice(0, 80));
     if (/AUTHENTICATION/i.test(msg))
-      return `Router elemzés: beléptem volna a tárolt felhasználóval (${cfg().routerUser || "admin"}), de a router elutasította a tárolt jelszót (XMO_AUTHENTICATION_ERR). ` +
-        "Ez a router admin jelszava kell legyen, nem a Wi-Fi jelszó. Javítsd a NovaSwarm Beállítások → Router jelszó mezőben (vaultba kerül, chatbe ne írd), szólj, és azonnal újra elemzek. Beállítást nem módosítottam.";
+      return `Router elemzés: a router elutasította a tárolt jelszót a(z) ${cfg().routerUser || "admin"} felhasználóhoz (XMO_AUTHENTICATION_ERR). ` +
+        "A belépési folyamat a router saját GUI-jával azonos (SHA512 auth-key, 2026-12-26 GUI kódból ellenőrizve), tehát a tárolt jelszó nem egyezik a router jelenlegi admin jelszavával — lehet megváltozott jelszó, címke-jelszó helyett régi, vagy böngésző-autofill töltött be mást mentéskor. " +
+        "Egy lépés kell tőled: próbáld ki ugyanezt a jelszót a router webes felületén, és ha ott sem jó, add meg újra a NovaSwarm Beállítások → Router jelszó mezőben (vaultba kerül, chatbe ne írd), szólj, és azonnal újra elemzek. Beállítást nem módosítottam.";
     return `Router elemzés hiba: ${msg}. Beállítást nem módosítottam.`;
   }
   const branches: DynamicRecord = {};
@@ -545,7 +625,7 @@ export async function routerAnalyze(): Promise<string> {
     branches[xpath] = v ?? { hiba: a?.error?.description || "üres válasz" };
   });
   audit("router.analyze", `${host} ágak=${ROUTER_ANALYZE_XPATHS.length}`);
-  return formatRouterAnalysis(branches);
+  return formatRouterAnalysis(branches) + routerSnapshotDiff(branches);
 }
 // Őrzött írás keret: audit + readback + visszaállítás hibánál. Veszélyes tilos.
 export async function guardedRouterWrite(action: string, apply: () => Promise<DynamicRecord>, readback: () => Promise<DynamicRecord>, restore: (before: DynamicRecord) => Promise<unknown>) {
@@ -689,7 +769,7 @@ export function applyPhase3Settings(data: DynamicRecord): DynamicRecord {
     cfg().routerHost = data.routerHost.trim(); changed.push("routerHost"); }
   if (typeof data.routerUser === "string" && data.routerUser.trim()) {
     cfg().routerUser = data.routerUser.trim().slice(0, 64); changed.push("routerUser"); }
-  if (data.routerPassword) { cfg().routerPassword = String(data.routerPassword); changed.push("routerPassword"); }
+  if (data.routerPassword) { cfg().routerPassword = String(data.routerPassword).trim(); changed.push("routerPassword"); }
   if (typeof data.lanWatchEnabled === "boolean") {
     cfg().lanWatchEnabled = data.lanWatchEnabled;
     changed.push("lanWatch=" + (data.lanWatchEnabled ? "BE" : "KI")); }
@@ -721,6 +801,10 @@ export function phase3Tools() {
         entity: { type: "string" } } },
       call: async (a: DynamicRecord) =>
         haUpdateInstall(String(a.entity || "all"), "model") },
+    { name: "ha_report",
+      description: "Home Assistant jelentés: entitások, elérhetetlen eszközök, frissítések, alacsony akku, bekapcsolt eszközök.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => haReportText() },
     { name: "router_status", description: "Router állapot olvasása (LAN, módosítás nélkül).",
       inputSchema: { type: "object", properties: {} },
       call: async () => routerReadStatus() },
@@ -743,8 +827,12 @@ export async function phase3Deterministic(text: string, channel = "web") {
   }
   if (/^(\/lan|lan őrszem|lan orszem|hálózati eszközök|halozati eszkozok)\b/.test(low))
     return lanStatusText();
+  if (/(home ?assistant|\bha\b).{0,25}(jelentés|jelentes|riport)|^(ha|home assistant) jelentés/.test(low)) {
+    try { return await haReportText(); }
+    catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
+  }
   if (/router/.test(low) &&
-      /(elemez|elemzés|javasol|javaslat|összes beállítás|minden beállítás|nézd át|ellenőrizd át|optimaliz)/.test(low)) {
+      /(elemezd|elemeztesd|nézd át|ellenőrizd át|optimalizáld|javasolj|mit javasolsz|összes beállítást|minden beállítást)/.test(low)) {
     try { return await routerAnalyze(); }
     catch (e) { return `Router elemzés hiba: ${errMsg(e)}`; }
   }

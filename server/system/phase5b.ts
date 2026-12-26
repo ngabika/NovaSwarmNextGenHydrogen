@@ -610,7 +610,9 @@ async function executeCronJob(job: DynamicRecord, { runner, now, auditFn }: Dyna
   }
   job.lastRunAt = now.toISOString();
   job.lastStatus = result.status;
-  scheduleCronJob(job, now); // következő futás a mostani időponttól
+  if (job.schedule?.type === "once") {
+    job.enabled = false; job.nextRunAt = null; // egyszeri: lefutott, kész
+  } else scheduleCronJob(job, now); // következő futás a mostani időponttól
   result.nextRunAt = job.nextRunAt;
   log(result.status === "ok" ? "cron.run" : "cron.error",
     `${job.name}: ${result.status}, következő=${job.nextRunAt || "nincs"}`);

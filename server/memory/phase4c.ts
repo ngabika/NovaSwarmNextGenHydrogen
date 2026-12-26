@@ -678,8 +678,36 @@ export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
 }
 export async function otaCheckConfigured({ fetchImpl }: DynamicRecord = {}) {
   const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
-  const r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.7",
+  let r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.7",
     url: cfg.otaUrl, cache: cfg.otaCache, fetchImpl });
+  // 0.9.14: ha nincs GitHub Release (404), a release/vX.Y.Z branch-ek
+  // közül a legnagyobb verzió az OTA forrás (élesben így publikálunk).
+  if (!r.ok && /releases\/latest/.test(cfg.otaUrl || "")) {
+    try {
+      const branchesUrl = String(cfg.otaUrl).replace(
+        /releases\/latest$/, "branches?per_page=100");
+      const resp = await (fetchImpl || ctx?.fetchImpl || fetch)(branchesUrl,
+        { headers: { accept: "application/json" } });
+      if (resp.ok) {
+        const arr = await resp.json().catch(() => []);
+        const versions = (Array.isArray(arr) ? arr : [])
+          .map((b: DynamicRecord) =>
+            /^release\/v(\d+\.\d+\.\d+)$/.exec(String(b?.name || ""))?.[1])
+          .filter(Boolean) as string[];
+        versions.sort((a, b) => compareVersions(a, b) ?? 0);
+        const latest = versions[versions.length - 1];
+        if (latest) {
+          const cmp = compareVersions(latest, ctx?.VERSION || "0.9.7");
+          r = { ok: true, currentVersion: ctx?.VERSION,
+            latestVersion: latest, updateAvailable: (cmp ?? 0) > 0,
+            fromCache: false, etag: resp.headers?.get?.("etag") || null,
+            cache: { etag: resp.headers?.get?.("etag") || null,
+              latestVersion: latest, checkedAt: new Date().toISOString() },
+            note: "GitHub Release nincs, release branch alapján" };
+        }
+      }
+    } catch {}
+  }
   if (r.ok && r.cache) { // ETag cache perzisztálás
     cfg.otaCache = r.cache;
     ctx!.saveCfg?.();
@@ -765,7 +793,7 @@ export class MessageStore {
     return this.list({ threadId, limit });
   }
 }
-export const CRON_TYPES = ["daily", "weekly", "interval", "manual"];
+export const CRON_TYPES = ["daily", "weekly", "interval", "manual", "once"];
 export function validateCronJob(job: DynamicRecord = {}) {
   const errors = [];
   if (!String(job.name || "").trim()) errors.push("név kell");
@@ -781,6 +809,8 @@ export function validateCronJob(job: DynamicRecord = {}) {
     errors.push("hét napja 0-6");
   if (s.type === "interval" && !(Number(s.intervalMinutes) >= 1))
     errors.push("intervallum legalább 1 perc");
+  if (s.type === "once" && !(s.at && !Number.isNaN(Date.parse(s.at))))
+    errors.push("egyszeri időpont (schedule.at) kell");
   return { ok: !errors.length, errors };
 }
 export function nextCronRun(job: DynamicRecord, now = new Date()) {
@@ -789,6 +819,10 @@ export function nextCronRun(job: DynamicRecord, now = new Date()) {
   const s = job.schedule;
   if (s.type === "interval")
     return new Date(now.getTime() + Number(s.intervalMinutes) * 60000);
+  if (s.type === "once") {
+    const at = new Date(s.at);
+    return at > now ? at : null; // lejárt egyszeri nem ütemeződik újra
+  }
   const d = new Date(now);
   d.setHours(s.hour, s.minute ?? 0, 0, 0);
   if (s.type === "daily") { if (d <= now) d.setDate(d.getDate() + 1); return d; }
@@ -800,7 +834,8 @@ export function nextCronRun(job: DynamicRecord, now = new Date()) {
 // Vizuális konfigurációhoz kész nézet (felületi mezők + emberi címke).
 export function cronJobView(job: DynamicRecord, now = new Date()) {
   const s = job.schedule || {};
-  const label = s.type === "daily" ? `naponta ${s.hour}:${String(s.minute ?? 0).padStart(2, "0")}`
+  const label = s.type === "once" ? `egyszer: ${s.at}`
+    : s.type === "daily" ? `naponta ${s.hour}:${String(s.minute ?? 0).padStart(2, "0")}`
     : s.type === "weekly" ? `hetente (nap ${s.weekday}) ${s.hour}:${String(s.minute ?? 0).padStart(2, "0")}`
     : s.type === "interval" ? `${s.intervalMinutes} percenként` : "manuális";
   const next = nextCronRun(job, now);

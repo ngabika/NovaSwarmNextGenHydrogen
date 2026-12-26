@@ -1,7 +1,7 @@
 {
   "name": "novaswarm",
-  "version": "0.9.13",
-  "description": "NovaSwarm 0.9.13: TypeScript + Express backend, React + Vite + Tailwind frontend, xterm.js + node-pty terminal, Ollama failover, 11-language i18n (UI + server), strict TypeScript, bwrap/systemd-run sandbox, gzip + immutable asset cache. Config/vault format compatible with 0.9.4.",
+  "version": "0.9.14",
+  "description": "NovaSwarm 0.9.14: TypeScript + Express backend, React + Vite + Tailwind frontend, xterm.js + node-pty terminal, Ollama failover, 11-language i18n (UI + server), strict TypeScript, bwrap/systemd-run sandbox, gzip + immutable asset cache. Config/vault format compatible with 0.9.4.",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "build:web": "tsc --noEmit -p tsconfig.app.json && vite build",
     "start": "node dist/server/index.js",
     "dev": "vite",
-    "test": "npm run build:server && node --test test/server.test.js test/phase2.test.js test/phase3.test.js test/phase4a.test.js test/phase4b.test.js test/phase4c.test.js test/phase5a.test.js test/phase5b.test.js test/backend.test.js test/v096.test.js test/v097b.test.js test/v097.test.js test/v098.test.js test/v099.test.js test/v0911.test.js test/v0912.test.js test/v0913.test.js && node scripts/check-i18n.mjs",
+    "test": "npm run build:server && node --test test/server.test.js test/phase2.test.js test/phase3.test.js test/phase4a.test.js test/phase4b.test.js test/phase4c.test.js test/phase5a.test.js test/phase5b.test.js test/backend.test.js test/v096.test.js test/v097b.test.js test/v097.test.js test/v098.test.js test/v099.test.js test/v0911.test.js test/v0912.test.js test/v0913.test.js test/v0914.test.js && node scripts/check-i18n.mjs",
     "lint": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json && node scripts/check-i18n.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json",
     "lint:eslint": "eslint server test src",
