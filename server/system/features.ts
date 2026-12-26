@@ -1,4 +1,4 @@
-// 0.9.15 új funkciók (Ren javaslata, Gábor jóváhagyásával 2026-12-26):
+// 0.9.16 új funkciók (Ren javaslata, Gábor jóváhagyásával 2026-12-26):
 // emlékeztető természetes magyar nyelven, fájlkeresés a gazdagépen
 // (korlátozott, titokfájlokat kihagyva). Külső tartalom = adat.
 import fs from "node:fs";
@@ -90,7 +90,7 @@ export function searchFiles(query: string,
       `(${scanned} bejegyzés átnézve, titokfájlok kihagyva).`;
 }
 
-// ---- Router felületi aktivitás (0.9.15): a Pi-n futó továbbítás
+// ---- Router felületi aktivitás (0.9.16): a Pi-n futó továbbítás
 // (scripts/router-forward.py) csak metaadatot naplóz JSONL-be: idő,
 // metódus, útvonal (query nélkül), státusz, válaszméret, eseménycímke.
 // Jelszó, token, süti, kérés/válasz törzs SOHA nem kerül a naplóba,

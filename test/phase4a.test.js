@@ -132,7 +132,7 @@ test("ágens-engedélyeknek valós kapu-hatása van", () => {
   assert.equal(p4.agentCan("Munkás", "host").allowed, false); // globális kapu KI
   cfg.rootAccess = true;
   assert.match(p4.agentCan("Munkás", "host").reason, /host-engedélye KI/);
-  // 0.9.15: szerver eszközöknél az egyetlen globális root kapu dönt
+  // 0.9.16: szerver eszközöknél az egyetlen globális root kapu dönt
   assert.equal(p4.phase4aHostToolAllowed(), true);
   p4.updateAgent("Munkás", { hostAllowed: true });
   assert.equal(p4.agentCan("Munkás", "host").allowed, true);

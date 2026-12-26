@@ -1,4 +1,4 @@
-// 0.9.15: router auth diagnózis (GUI-azonos folyamat, trim, autofill
+// 0.9.16: router auth diagnózis (GUI-azonos folyamat, trim, autofill
 // védelem), emlékeztető, napi összefoglaló, HA jelentés, fájlkeresés,
 // router változásfigyelés, cron Telegram értesítés, determinisztikus
 // hamis-pozitív javítás. Gábor 2026-12-26: „elemezd tovább és a hibás
@@ -17,7 +17,7 @@ const p5b = await import("../dist/server/system/phase5b.js");
 const feat = await import("../dist/server/system/features.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.15", () => assert.equal(VERSION, "0.9.15"));
+test("verzió 0.9.16", () => assert.equal(VERSION, "0.9.16"));
 
 test("emlékeztető értelmezés magyarul", () => {
   const now = new Date("2026-12-26T18:00:00");

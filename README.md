@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.15 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.16 — TypeScript + Express + React/Vite/Tailwind
 
 A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű i18n-nel (442 kulcs × 11 nyelv, UI + szerverüzenetek).
 0.9.6 hibajavító kör: audit fájlzár + szegmens-jelölés törött történelmi

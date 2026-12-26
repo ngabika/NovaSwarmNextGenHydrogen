@@ -280,7 +280,7 @@ export function agentCan(idOrName: string, what: string) {
 // kapu dönt; utána legalább egy aktív, host-engedélyes ágens is kell.
 export function phase4aHostToolAllowed() {
   // Spec: egyetlen host-engedély kapu — Gábor root kapcsolója dönt.
-  // (0.9.15 éles teszt: root BE mellett is KI-t mondott, mert a
+  // (0.9.16 éles teszt: root BE mellett is KI-t mondott, mert a
   // felhasználói ágens host-engedélye KI volt; az ágensenkénti kapu
   // az agentCan-ben marad, a szerver eszközeit nem blokkolja.)
   return !!cfg().rootAccess;

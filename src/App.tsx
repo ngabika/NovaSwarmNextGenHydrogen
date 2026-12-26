@@ -101,6 +101,13 @@ export default function App() {
     try {
       await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw });
       setAuthPw("");
+      // 0.9.16: /browser-live-ról érkezve belépés után oda térünk vissza.
+      // Csak engedélyezett belső útvonal, nyílt átirányítás nincs.
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next === "/browser-live") {
+        window.location.assign(next);
+        return;
+      }
       await boot();
     } catch (e) {
       setAuthErr(errText(e));

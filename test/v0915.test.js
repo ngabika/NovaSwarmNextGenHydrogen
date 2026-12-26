@@ -1,4 +1,4 @@
-// 0.9.15: router felületi aktivitás láthatósága. Gábor kérése
+// 0.9.16: router felületi aktivitás láthatósága. Gábor kérése
 // 2026-12-26: „Meg tudod úgy csinálni, hogy a novaswarm is lássa hogy
 // mit csinálok?” + „Lássa a jelszót is :)” — a jelszót nem naplózzuk,
 // nem rögzítjük, csak belépési eseményt és metaadatot lát a NovaSwarm.

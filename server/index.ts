@@ -919,7 +919,7 @@ async function cronRunner(job: DynamicRecord) {
     throw new Error(`cron akció nem engedélyezett ütemezetten: ${action.slice(0, 60)} ` +
       "(csak deterministic olvasó/mentő parancsok)");
   const reply = await handleMessage(action, "cron");
-  // 0.9.15: az ütemezett feladat eredménye Telegramra is kimegy,
+  // 0.9.16: az ütemezett feladat eredménye Telegramra is kimegy,
   // különben Gábor sosem látja (emlékeztető, napi státusz).
   const mid = await telegramSend(
     `${/^\/emlékeztető/.test(action) ? "⏰" : "🕐 Ütemezett feladat:"}\n${reply}`)
@@ -1578,10 +1578,18 @@ app.get("/api/phase5b/google/callback", wrap(async (req: DynamicRecord, res: Dyn
 }));
 // Innentől minden fail-closed: jelszó beállítása + belépés nélkül semmi.
 app.use((req, res, next) => {
+  if (authed(req)) return next();
+  // 0.9.16: a közös böngésző élő nézete böngészőből nyílik meg, ezért
+  // belépés nélkül nem JSON hibát adunk (Gábor képernyőképe 2026-12-26:
+  // {"error":"belépés szükséges"}), hanem a bejelentkező felületre
+  // irányítunk, ahonnan belépés után visszatérünk a /browser-live-ra.
+  if (req.method === "GET" && req.path === "/browser-live") {
+    res.setHeader("location", "/?next=" + encodeURIComponent("/browser-live"));
+    return res.status(302).end();
+  }
   if (!cfg.authHash) return sendJson(res, 401,
     { error: serverT(cfg)("srv.err.setupRequired"), setupRequired: true });
-  if (!authed(req)) return sendJson(res, 401, { error: serverT(cfg)("srv.err.loginRequired") });
-  return next();
+  return sendJson(res, 401, { error: serverT(cfg)("srv.err.loginRequired") });
 });
 app.get("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, settingsView())));
@@ -1911,7 +1919,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (cfg.lockdown) return;
       // Cron feladatok újraolvasása a configból: másik folyamat által
       // létrehozott emlékeztető/ütemezés is lefusson, és a mentés ne
-      // írja felül (0.9.15 éles teszt hibája).
+      // írja felül (0.9.16 éles teszt hibája).
       try {
         const raw = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
         if (Array.isArray(raw.cronJobs)) cfg.cronJobs = raw.cronJobs;

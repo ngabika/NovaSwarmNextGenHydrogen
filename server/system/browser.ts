@@ -1,4 +1,4 @@
-// 0.9.15 böngésző-vezérlés: headless Chromium a Pi-n, CDP-n keresztül.
+// 0.9.16 böngésző-vezérlés: headless Chromium a Pi-n, CDP-n keresztül.
 // Gábor kérése 2026-12-26: „Ez a böngészűt tudja irányítani a
 // novaswarm is :)” Oldal megnyitása, cím/szöveg kiolvasása, kattintás,
 // űrlapkitöltés. Jelszómezőt SOHA nem tölt ki, jelszót nem ír be.
