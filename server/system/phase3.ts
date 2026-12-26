@@ -148,7 +148,7 @@ async function haStates() {
   if (!Array.isArray(r.data)) throw new Error("Home Assistant: váratlan válasz");
   return r.data;
 }
-// 0.9.14 HA jelentés: nem csak darabszám — elérhetetlen entitások,
+// 0.9.15 HA jelentés: nem csak darabszám — elérhetetlen entitások,
 // frissítések, alacsony akkumulátor, bekapcsolt kapcsolók/lámpák.
 export function formatHaReport(states: DynamicRecord[]): string {
   const { total, byDomain } = haCounts(states);
@@ -561,7 +561,7 @@ export function formatRouterAnalysis(branches: DynamicRecord): string {
     "\n\nMÓDOSÍTÁSI JAVASLATOK (prioritással, alkalmazás csak Gábor döntésére):\n" +
     routerRecommendations(allRows.join("\n")).join("\n");
 }
-// 0.9.14 router változásfigyelés: minden sikeres elemzés pillanatképet
+// 0.9.15 router változásfigyelés: minden sikeres elemzés pillanatképet
 // ment (redaktált mezők), a következő elemzés jelzi a változásokat.
 export function routerSnapshotRows(branches: DynamicRecord): string[] {
   const rows: string[] = [];

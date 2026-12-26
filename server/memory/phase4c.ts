@@ -680,7 +680,7 @@ export async function otaCheckConfigured({ fetchImpl }: DynamicRecord = {}) {
   const cfg: NovaConfig = ctx?.cfg || ({} as NovaConfig);
   let r = await otaCheck({ currentVersion: ctx?.VERSION || "0.9.7",
     url: cfg.otaUrl, cache: cfg.otaCache, fetchImpl });
-  // 0.9.14: ha nincs GitHub Release (404), a release/vX.Y.Z branch-ek
+  // 0.9.15: ha nincs GitHub Release (404), a release/vX.Y.Z branch-ek
   // közül a legnagyobb verzió az OTA forrás (élesben így publikálunk).
   if (!r.ok && /releases\/latest/.test(cfg.otaUrl || "")) {
     try {

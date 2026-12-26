@@ -1,4 +1,4 @@
-// 0.9.14 regresszió: Gábor 2026-12-26 nem látta a webes teszt
+// 0.9.15 regresszió: Gábor 2026-12-26 nem látta a webes teszt
 // kéréseit/válaszait Telegramon (csak összegző ment ki), és teljes
 // router-elemzést kért NovaSwarmtól javaslatokkal.
 import test from "node:test";
@@ -8,7 +8,7 @@ const srv = await import("../dist/server/index.js");
 const p3 = await import("../dist/server/system/phase3.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.14", () => assert.equal(VERSION, "0.9.14"));
+test("verzió 0.9.15", () => assert.equal(VERSION, "0.9.15"));
 
 test("webes kérés tükröződik Telegramra, telegram/cron nem dupláz", () => {
   assert.equal(srv.shouldMirrorToTelegram("web", "Csinálj backupot"), true);

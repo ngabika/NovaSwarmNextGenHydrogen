@@ -1,4 +1,4 @@
-// 0.9.14 új funkciók (Ren javaslata, Gábor jóváhagyásával 2026-12-26):
+// 0.9.15 új funkciók (Ren javaslata, Gábor jóváhagyásával 2026-12-26):
 // emlékeztető természetes magyar nyelven, fájlkeresés a gazdagépen
 // (korlátozott, titokfájlokat kihagyva). Külső tartalom = adat.
 import fs from "node:fs";
@@ -88,4 +88,81 @@ export function searchFiles(query: string,
       `${hits.length} találat\n${hits.join("\n")}`
     : `Fájlkeresés („${query}”): nincs találat a home alatt ` +
       `(${scanned} bejegyzés átnézve, titokfájlok kihagyva).`;
+}
+
+// ---- Router felületi aktivitás (0.9.15): a Pi-n futó továbbítás
+// (scripts/router-forward.py) csak metaadatot naplóz JSONL-be: idő,
+// metódus, útvonal (query nélkül), státusz, válaszméret, eseménycímke.
+// Jelszó, token, süti, kérés/válasz törzs SOHA nem kerül a naplóba,
+// ezért a NovaSwarm látja, mit csinált Gábor a router felületén,
+// de a jelszót nem látja és nem rögzíti. A router jelszót a
+// NovaSwarm csak a saját vaultjában tárolja, ha Gábor a Beállítások
+// Router jelszó mezőben megadja.
+export function sanitizeRouterPath(raw: unknown): string {
+  const p = String(raw || "/").split("?")[0]?.split("#")[0]?.slice(0, 200) || "/";
+  return p.split("/").map((seg) =>
+    seg.length >= 24 && /^[0-9a-fA-F._-]+$/.test(seg) ? "[redacted]" : seg)
+    .join("/") || "/";
+}
+const ROUTER_EVENT_HU: Record<string, string> = {
+  login_page: "bejelentkező oldal megnyitva",
+  login_attempt_ok_or_redirect: "belépési kísérlet (router elfogadta/átirányított)",
+  login_attempt_failed: "belépési kísérlet elutasítva",
+  logout: "kijelentkezés",
+  api: "router API hívás",
+  page: "oldalbetöltés",
+};
+export function routerActivityText(logPath: string, limit = 15): string {
+  let lines: string[] = [];
+  try {
+    lines = fs.readFileSync(logPath, "utf8").trim().split("\n")
+      .filter(Boolean);
+  } catch {
+    return "Router aktivitás: még nincs napló. A továbbítás a Pi-n fut " +
+      "(Tailscale 100.84.36.126:18080 → router), amint megnyitod a " +
+      "router felületét rajta keresztül, itt látom az eseményeket. " +
+      "Jelszót nem naplózok és nem látok.";
+  }
+  const events: DynamicRecord[] = [];
+  for (const ln of lines.slice(-200)) {
+    try {
+      const r = JSON.parse(ln) as DynamicRecord;
+      // Csak ismert metaadat-mezők, minden más eldobva (titokvédelem).
+      events.push({ at: String(r.at || ""), method: String(r.method || "?").slice(0, 10),
+        path: sanitizeRouterPath(r.path), status: Number(r.status) || 0,
+        responseBytes: Number(r.responseBytes) || 0,
+        event: String(r.event || "page") });
+    } catch { /* hibás sor kihagyva */ }
+  }
+  if (!events.length)
+    return "Router aktivitás: a napló üres, még nem volt esemény a " +
+      "továbbításon keresztül. Jelszót nem naplózok és nem látok.";
+  const last = events.slice(-limit);
+  const fmt = (e: DynamicRecord) => {
+    const when = e.at ? new Date(e.at).toLocaleString("hu-HU",
+      { timeZone: "Europe/Budapest" }) : "?";
+    const label = ROUTER_EVENT_HU[e.event] || e.event;
+    return `- ${when} — ${label}: ${e.method} ${e.path} → HTTP ${e.status}` +
+      ` (${e.responseBytes} bájt válasz)`;
+  };
+  const logins = events.filter((e) => String(e.event).startsWith("login_attempt"));
+  return [
+    `Router felületi aktivitás (utolsó ${last.length} esemény, összesen ` +
+      `${events.length} a naplóban):`,
+    ...last.map(fmt),
+    logins.length
+      ? `Belépési kísérletek: ${logins.length} db, utolsó: ` +
+        `${ROUTER_EVENT_HU[logins[logins.length - 1]?.event] || ""}.`
+      : "Belépési kísérlet még nem volt a naplóban.",
+    "Amit látok: idő, metódus, útvonal, státusz, válaszméret, " +
+      "belépési esemény. Amit nem látok és nem rögzítek: jelszó, " +
+      "token, süti, kérés/válasz tartalma.",
+  ].join("\n");
+}
+export function isRouterActivityRequest(text: string): boolean {
+  const t = String(text || "").trim().toLowerCase();
+  return /^\/router-aktivitas\b/.test(t) ||
+    /router.*(aktivitás|aktivitas|mit csináltam|mit csinaltam|láttad|lattad|mit látsz|mit latsz|esemény|esemeny)/.test(t) ||
+    /(mit csináltam|mit csinaltam).{0,30}router/.test(t) ||
+    /^router aktivitás/.test(t);
 }

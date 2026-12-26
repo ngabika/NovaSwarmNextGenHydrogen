@@ -43,8 +43,13 @@ import { initPhase4a, phase4aDeterministic, phase4aTools, phase4aStatusLines,
   runAuditorCheck, phase4aHelp } from "./agents/phase4a.js";
 import { ACTION_FIRST_RULE, ACTION_RETRY_SYSTEM, needsActionRetry,
   webSearch, parseDailyCron } from "./system/action.js";
-import { parseReminder, reminderJob, searchFiles } from "./system/features.js";
+import { parseReminder, reminderJob, searchFiles, routerActivityText,
+  isRouterActivityRequest } from "./system/features.js";
 import { haReportText } from "./system/phase3.js";
+import { browserOpen, browserRead, browserClick, browserFill,
+  isBrowserRequest, browserScreenshot, browserInput, browserLiveHtml,
+  browserState, browserController, setBrowserController }
+  from "./system/browser.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -603,6 +608,41 @@ const ACTION_TOOLS = [
     inputSchema: { type: "object", properties: { query: { type: "string" } },
       required: ["query"] },
     call: async (a: DynamicRecord) => searchFiles(String(a.query || "")) },
+  { name: "router_activity",
+    description: "Router felületi aktivitás jelentése a Pi továbbítás metaadat-naplójából (idő, metódus, útvonal, státusz, belépési esemény). Jelszót/token/tartalmat nem tartalmaz. Ha Gábor kérdezi, mit csinált a router felületén vagy láttad-e, EZT hívd.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => routerActivityText(
+      process.env.ROUTER_ACTIVITY_LOG ||
+        path.join(DATA, "router-activity.jsonl")) },
+  { name: "browser_open",
+    description: "Oldal megnyitása a NovaSwarm headless Chromium böngészőjében a Pi-n, cím/szöveg/linkek/mezők visszaadása. Ha Gábor oldal megnyitását kéri, EZT hívd.",
+    inputSchema: { type: "object", properties: { url: { type: "string" } },
+      required: ["url"] },
+    call: async (a: DynamicRecord) => {
+      audit("browser.open", String(a.url || "").slice(0, 120));
+      return browserOpen(DATA, String(a.url || ""));
+    } },
+  { name: "browser_read",
+    description: "A böngészőben nyitott oldal címének és szövegének kiolvasása.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => browserRead(DATA) },
+  { name: "browser_click",
+    description: "Kattintás a böngészőben szöveg vagy CSS szelektor alapján, eredmény visszaolvasással.",
+    inputSchema: { type: "object", properties: { target: { type: "string" } },
+      required: ["target"] },
+    call: async (a: DynamicRecord) => {
+      audit("browser.click", String(a.target || "").slice(0, 80));
+      return browserClick(DATA, String(a.target || ""));
+    } },
+  { name: "browser_fill",
+    description: "Űrlapmező kitöltése a böngészőben név/placeholder alapján. Jelszómezőt soha nem tölt ki.",
+    inputSchema: { type: "object", properties: {
+      field: { type: "string" }, value: { type: "string" } },
+      required: ["field", "value"] },
+    call: async (a: DynamicRecord) => {
+      audit("browser.fill", String(a.field || "").slice(0, 60));
+      return browserFill(DATA, String(a.field || ""), String(a.value ?? ""));
+    } },
   { name: "cron_list", description: "Ütemezett feladatok listája.",
     inputSchema: { type: "object", properties: {} },
     call: async () => (cfg.cronJobs || []).length
@@ -879,7 +919,7 @@ async function cronRunner(job: DynamicRecord) {
     throw new Error(`cron akció nem engedélyezett ütemezetten: ${action.slice(0, 60)} ` +
       "(csak deterministic olvasó/mentő parancsok)");
   const reply = await handleMessage(action, "cron");
-  // 0.9.14: az ütemezett feladat eredménye Telegramra is kimegy,
+  // 0.9.15: az ütemezett feladat eredménye Telegramra is kimegy,
   // különben Gábor sosem látja (emlékeztető, napi státusz).
   const mid = await telegramSend(
     `${/^\/emlékeztető/.test(action) ? "⏰" : "🕐 Ütemezett feladat:"}\n${reply}`)
@@ -938,6 +978,23 @@ async function chat(history: DynamicRecord[], provider?: string, systemOverride?
 // valódi végrehajtással és visszaolvasással (cselekvés-első).
 async function actionDeterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
+  if (isRouterActivityRequest(t)) {
+    audit("router.activity", "jelentés");
+    return routerActivityText(process.env.ROUTER_ACTIVITY_LOG ||
+      path.join(DATA, "router-activity.jsonl"));
+  }
+  const br = isBrowserRequest(t);
+  if (br) {
+    audit("browser." + String(br.action),
+      String(br.url || br.target || br.field || "").slice(0, 120));
+    try {
+      if (br.action === "open") return await browserOpen(DATA, String(br.url));
+      if (br.action === "read") return await browserRead(DATA);
+      if (br.action === "click") return await browserClick(DATA, String(br.target));
+      if (br.action === "fill")
+        return await browserFill(DATA, String(br.field), String(br.value));
+    } catch (e) { return `Böngésző hiba: ${errMsg(e)}`; }
+  }
   let m = t.match(/^(?:küldj(?: el)?(?: egy)? telegram(?: üzenetet)?|telegramon küldd el|telegram üzenet)[:\s]+(.+)$/is);
   if (m) return ACTION_TOOLS.find((x) => x.name === "telegram_send")!
     .call({ text: m[1] ?? "" });
@@ -1528,6 +1585,33 @@ app.use((req, res, next) => {
 });
 app.get("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, settingsView())));
+// Közös böngésző élő nézet (auth mögött): Gábor átveheti/visszaadhatja.
+app.get("/browser-live", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.end(browserLiveHtml());
+}));
+app.get("/api/browser/state", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, { controller: browserController, ...browserState })));
+app.get("/api/browser/screenshot", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+  const b64 = await browserScreenshot(DATA);
+  res.setHeader("content-type", "image/jpeg");
+  res.setHeader("cache-control", "no-store");
+  res.end(Buffer.from(b64, "base64"));
+}));
+app.post("/api/browser/control", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const c = data.controller === "human" ? "human" : "novaswarm";
+  setBrowserController(c);
+  audit("browser.control", c === "human" ? "Gábor átvette" : "visszaadva NovaSwarmnak");
+  return sendJson(res, 200, { controller: c, ...browserState });
+}));
+app.post("/api/browser/input", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  if (browserController !== "human")
+    return sendJson(res, 409, { error: "NovaSwarm irányít, vedd át előbb" });
+  // Csak eseménytípus auditálva, bevitt tartalom soha.
+  audit("browser.input", String(data.type || "?"));
+  await browserInput(DATA, data);
+  return sendJson(res, 200, { ok: true, controller: browserController, ...browserState });
+}));
 app.post("/api/lockdown", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   setLockdown(!!data.on, "web");
   return sendJson(res, 200, settingsView());
@@ -1827,7 +1911,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (cfg.lockdown) return;
       // Cron feladatok újraolvasása a configból: másik folyamat által
       // létrehozott emlékeztető/ütemezés is lefusson, és a mentés ne
-      // írja felül (0.9.14 éles teszt hibája).
+      // írja felül (0.9.15 éles teszt hibája).
       try {
         const raw = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
         if (Array.isArray(raw.cronJobs)) cfg.cronJobs = raw.cronJobs;

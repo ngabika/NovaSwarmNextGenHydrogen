@@ -1,4 +1,4 @@
-// 0.9.14 regresszió: webkeresés relevancia. Éles teszt 2026-12-26:
+// 0.9.15 regresszió: webkeresés relevancia. Éles teszt 2026-12-26:
 // „Keress rá a neten, mi a legfrissebb hír ma Magyarországon, és írd le
 // a találat címét és forrását!” irreleváns találatokat adott.
 import test from "node:test";
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const act = await import("../dist/server/system/action.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.14", () => assert.equal(VERSION, "0.9.14"));
+test("verzió 0.9.15", () => assert.equal(VERSION, "0.9.15"));
 
 test("cleanSearchQuery leveszi a kérés körítését", () => {
   assert.equal(
