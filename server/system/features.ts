@@ -52,7 +52,7 @@ export function reminderJob(parsed: DynamicRecord): DynamicRecord {
 const SKIP_DIRS = new Set(["node_modules", ".git", ".ssh", ".gnupg",
   ".aws", ".cache", "dist", "__pycache__"]);
 const SECRET_FILE_RE =
-  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config\.json$|password|jelszo|jelszó)/i;
+  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config[^/]*\.json$|password|jelszo|jelszó|ren-key|ren-session|api[-_]?key|token|session|ns-[^/]*(token|key|session))/i;
 export function searchFiles(query: string,
     opts: DynamicRecord = {}): string {
   const q = String(query || "").trim().toLowerCase();

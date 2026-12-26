@@ -271,7 +271,7 @@ export function haSuggestionsText(states: DynamicRecord[]): string {
 
 // ================= Fájlkezelő (home, titokvédelem) =================
 const SECRET_RE =
-  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config\.json$|password|jelszo|jelszó|\.ssh|\.gnupg|ren-key|ren-session|\.npmrc|api[-_]?key|token)/i;
+  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config\.json$|password|jelszo|jelszó|\.ssh|\.gnupg|ren-key|ren-session|\.npmrc|api[-_]?key|token|config[^/]*\.json$|ns-[^/]*(token|key|session)|session)/i;
 export const isSecretName = (name: string) => SECRET_RE.test(name);
 export function resolveHomePath(rel: string, root = os.homedir()): string {
   const clean = String(rel || "").replace(/^~(?=\/|$)/, "");
@@ -344,6 +344,7 @@ export function deleteHomeFile(rel: string, root = os.homedir()): string {
 }
 
 // ================= Hang átírás + képfelismerés (Gemini) =================
+const geminiInlineRetried = new Set<string>();
 async function geminiInline(cfg: NovaConfig, prompt: string,
     mime: string, base64: string,
     fetchImpl: typeof fetch = globalThis.fetch): Promise<string> {
@@ -360,14 +361,25 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
       body: JSON.stringify({ contents: [{ parts: [
         { text: prompt },
         { inlineData: { mimeType: mime, data: base64 } },
-      ] }] }) });
+      ] }], generationConfig: { maxOutputTokens: 2048,
+        thinkingConfig: { thinkingBudget: 0 } } }) });
   const d = (await r.json().catch(() => ({}))) as DynamicRecord;
   if (!r.ok)
     return `Gemini hiba (${r.status}): ` +
       String(d.error?.message || "ismeretlen").slice(0, 200);
   const text = (d.candidates?.[0]?.content?.parts || [])
     .map((p: DynamicRecord) => p.text || "").join("").trim();
-  return text || "A modell nem adott vissza szöveget.";
+  if (text) return text;
+  // 0.9.20 éles hiba: üres válasz (thinking/finishReason) — egyszer
+  // újrapróbáljuk, utána őszinte okkal jelentünk.
+  const reason = String(d.candidates?.[0]?.finishReason || "ismeretlen");
+  if (!geminiInlineRetried.has(base64.slice(0, 64))) {
+    geminiInlineRetried.add(base64.slice(0, 64));
+    try { return await geminiInline(cfg, prompt, mime, base64, fetchImpl); }
+    finally { geminiInlineRetried.delete(base64.slice(0, 64)); }
+  }
+  return `A modell nem adott vissza szöveget (finishReason: ${reason}). ` +
+    "Próbáld újra, vagy küldj kisebb/élesebb anyagot.";
 }
 export async function transcribeAudio(cfg: NovaConfig, buf: Buffer,
     mime = "audio/ogg",
@@ -385,8 +397,9 @@ export async function describeImage(cfg: NovaConfig, buf: Buffer,
   if (buf.length > 10 * 1024 * 1024)
     return "Kép túl nagy felismeréshez (max 10 MB).";
   return geminiInline(cfg,
-    "Írd le magyarul, mi látható a képen, és olvasd ki a képen lévő " +
-    "szöveget is (OCR), ha van." +
+    "Írd le magyarul, mi látható a képen. A képen lévő szöveget " +
+    "röviden foglald össze, címet és rövid feliratokat kiolvashatsz, " +
+    "hosszú szövegrészt ne idézz szó szerint." +
     (question ? ` Kérdés a képhez: ${question}` : ""),
     mime, buf.toString("base64"), fetchImpl);
 }

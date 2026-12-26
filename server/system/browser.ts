@@ -308,6 +308,8 @@ export async function browserNewTab(dataDir: string, rawUrl = ""):
   const g = humanGuard("nyitok új fület"); if (g) return g;
   const tab = await createTab(dataDir,
     rawUrl ? normalizeBrowserUrl(rawUrl) : "about:blank");
+  // 0.9.20 éles hiba: új fül válasza about:blank volt betöltés előtt.
+  if (rawUrl) await waitLoad(tab).catch(() => null);
   return formatSnapshot(await snapshot(tab), "új fül");
 }
 export async function browserTabs(dataDir: string): Promise<string> {

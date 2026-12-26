@@ -444,7 +444,10 @@ function runCommand(command: string): Promise<string> {
     exec(command, { shell: "/bin/bash", timeout: 60000, maxBuffer: 1024 * 1024,
       env: { ...process.env, HOME: "/root" } },
       (err, stdout, stderr) => resolve(
-        `$ ${command}\n[exit ${err?.code ?? 0}]\n${stdout}${stderr}`.slice(0, 8000)));
+        `$ ${command}\n[exit ${err?.code ?? 0}]\n${stdout}` +
+        // 0.9.20: sudo bash .bashrc engedély-zaj kiszűrése a kimenetből.
+        `${String(stderr || "").replace(/^.*\.bashrc:.*(Engedély megtagadva|Permission denied).*\n?/gm, "")}`
+          .slice(0, 8000)));
   });
 }
 // Destruktív kapu bekötve a runRoot/run_command útra (spec 8.3).
@@ -593,7 +596,7 @@ const ACTION_TOOLS = [
       if (!v.ok) return `Cron nem készült: ${v.errors.join(", ")}`;
       cfg.cronJobs = [...(cfg.cronJobs || []), scheduleCronJob(job)];
       saveCfg(); audit("cron.add", job.name);
-      return `Ütemezett feladat létrehozva: ${job.name}, következő futás: ${job.nextRunAt || "kézi"}.`;
+      return `Ütemezett feladat létrehozva: ${job.name}, következő futás: ${job.nextRunAt ? new Date(job.nextRunAt).toLocaleString("hu-HU", { timeZone: "Europe/Budapest" }) : "kézi"}.`;
     } },
   { name: "host_speak",
     description: "Szöveg felolvasása a gazdagép hangszóróján helyi szintetizátorral. Felolvasás kérésére ezt hívd.",
