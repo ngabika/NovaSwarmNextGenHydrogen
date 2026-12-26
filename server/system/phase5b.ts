@@ -747,6 +747,24 @@ export async function phase5bDeterministic(text: string, channel: string, deps: 
   }
   if (/^\/tippmix\s+(fogadj|fogadás|fogadas|tedd|rakj)\b/i.test(t))
     return refuseAutoBet().error;
+  // Természetes magyar kérések (cselekvés-első): email/naptár olvasása
+  // parancsforma nélkül is valódi forrással, őszinte bekötési állapottal.
+  if (/(nézd meg|ellenőrizd|olvasd el|mik|van-e|jött-e).{0,30}(email|e-mail|levél|levelek|üzenetek)/i.test(t) ||
+      /^(email|e-mail|levelek)\b/i.test(t)) {
+    const source = deps.emailSource ?? ctx?.emailSource;
+    const result = source !== undefined && source !== null
+      ? await listEmailHeaders({ source, query: "" })
+      : cfg.googleAccessToken || cfg.googleRefreshToken
+        ? await fetchGmailHeaders({ cfg, fetchImpl: deps.fetchImpl, query: "" })
+        : await listEmailHeaders({ source: null, query: "" });
+    return emailText(result, "");
+  }
+  if (/(nézd meg|ellenőrizd|mi van|mik vannak|program).{0,30}(naptár|naptar)/i.test(t) ||
+      /^(naptár|naptar)\b/i.test(t)) {
+    const result = await fetchCalendarEvents({ url: deps.calendarUrl, cfg,
+      fetchImpl: deps.fetchImpl, now });
+    return calendarText(result);
+  }
   if (/^\/tippmix\b/i.test(t)) {
     const result = await fetchTippmixMatches({ url: deps.tippmixUrl, cfg,
       fetchImpl: deps.fetchImpl, source: deps.tippmixSource });

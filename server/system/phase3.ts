@@ -122,7 +122,10 @@ export function validateHaSwitch(entityId: string, extra: DynamicRecord = {}) {
   return null;
 }
 export function resolveHaEntity(states: DynamicRecord[], name: string): DynamicRecord {
-  const q = String(name || "").trim().toLowerCase();
+  // Magyar ragozás tűrése: névelő és tárgyrag (-t) levágása, hogy
+  // „kapcsold fel a konyha kapcsolót” is a Konyha kapcsolóra találjon.
+  const q = String(name || "").trim().toLowerCase()
+    .replace(/^(a|az)\s+/, "").replace(/t$/, "");
   if (!q || BULK_RE.test(q)) return { error: validateHaSwitch(q) };
   const exact = states.filter((s: DynamicRecord) => s.entity_id.toLowerCase() === q ||
     String(s.attributes?.friendly_name || "").toLowerCase() === q);
@@ -653,12 +656,31 @@ export async function phase3Deterministic(text: string, channel = "web") {
     audit("ha.switch.rejected", "bulk");
     return "Tömeges kapcsolást nem hajtok végre; egyetlen megnevezett entitást adj meg (pl. kapcsold be a switch.konyha).";
   }
-  if ((m = t.match(/^kapcsold (be|ki)(?: a| az)?\s+(.+)$/i)) ||
+  if ((m = t.match(/^kapcsold (be|ki|fel|le)(?: a| az)?\s+(.+)$/i)) ||
       (m = t.match(/^\/ha (on|off)\s+(.+)$/i))) {
-    const on = /^(be|on)$/i.test(m[1] ?? "");
+    const on = /^(be|on|fel)$/i.test(m[1] ?? "");
     try { return await haSwitch((m[2] ?? "").trim(), on, channel); }
     catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
   }
+  // Természetes kapcsolás-változatok (cselekvés-első): gyújtsd fel /
+  // oltsd el / indítsd el / állítsd le egyetlen megnevezett entitásra.
+  if ((m = t.match(/^(?:gyújtsd fel|kapcsold fel)(?: a| az)?\s+(.+)$/i)) ||
+      (m = t.match(/^indítsd el(?: a| az)?\s+(.+)$/i))) {
+    try { return await haSwitch((m[1] ?? "").trim(), true, channel); }
+    catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
+  }
+  if ((m = t.match(/^(?:oltsd el|kapcsold le)(?: a| az)?\s+(.+)$/i)) ||
+      (m = t.match(/^állítsd le(?: a| az)?\s+(.+)$/i))) {
+    try { return await haSwitch((m[1] ?? "").trim(), false, channel); }
+    catch (e) { return `Home Assistant hiba: ${errMsg(e)}`; }
+  }
+  // Router/LAN természetes olvasás.
+  if (/(nézd meg|ellenőrizd|mi van|állapot).{0,20}router|router.{0,20}(állapot|nézd|ellenőriz)/.test(low)) {
+    try { return await routerReadStatus(); }
+    catch (e) { return `Router olvasás hiba: ${errMsg(e)}`; }
+  }
+  if (/(nézd meg|ellenőrizd|mik vannak|eszközök).{0,20}(hálózat|lan\b)|lan őrszem/.test(low))
+    return lanStatusText();
   return null;
 }
 export { haStates };

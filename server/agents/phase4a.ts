@@ -725,6 +725,22 @@ export async function phase4aDeterministic(text: string, channel?: string) {
     return serverT(cfg())("srv.p4a.orgTitle") + "\n" + orgChartText();
   if (/^\/(org|orgchart|szervezet)\b/.test(low)) return orgChartText();
   if (/^\/(kanban)\b/.test(low)) return kanbanText();
+  // Kanban cselekvő utak magyarul (cselekvés-első): kártya felvétele és
+  // mozgatása modell nélkül, visszaolvasással.
+  const km = s.match(/^(?:új kanban kártya|kanban kártya|vedd fel kanbanra|add hozzá a kanbanhoz)[:\s]+(.+)$/is);
+  if (km) {
+    const r = createCard({ title: (km[1] ?? "").trim() });
+    return r.ok ? `Kanban kártya létrehozva #${r.card.id} (${r.card.status}): ${r.card.title}`
+      : `Kanban hiba: ${r.error}`;
+  }
+  const mv = s.match(/^kanban\s+#?(\d+)\s+(kész|kesz|done|folyamatban|in_progress|todo|teendő|teendo)$/i);
+  if (mv) {
+    const status = /kész|kesz|done/i.test(mv[2] ?? "") ? "done"
+      : /folyamat|in_progress/i.test(mv[2] ?? "") ? "in_progress" : "todo";
+    const r = moveCard(Number(mv[1]), status);
+    return r.ok ? `Kanban kártya #${r.card.id} -> ${r.card.status}: ${r.card.title}`
+      : `Kanban hiba: ${r.error}`;
+  }
   if (/^\/(auditor|felügyelő|felugyelo)\b/.test(low)) {
     if (/\b(check|ellenőrzés|ellenorzes)\b/.test(low)) {
       const r = runAuditorCheck();
