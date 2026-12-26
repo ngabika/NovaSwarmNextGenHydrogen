@@ -1,0 +1,519 @@
+import { useEffect, useState } from "react";
+import { apiGet, apiPost } from "../lib/api";
+import type { DreamingPreview, Settings } from "../lib/api";
+import { useI18n } from "../lib/i18n";
+import { Toggle, useErrorText } from "../lib/ui";
+
+export default function SettingsPanel({
+  settings,
+  reload,
+}: {
+  settings: Settings;
+  reload: () => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const errText = useErrorText();
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [apiToken, setApiToken] = useState("");
+  const [dreamOut, setDreamOut] = useState("");
+  // Űrlap állapot: szerverről szinkronizálódik, kulcsmezők mindig üresek
+  // (a kulcs sosem jön vissza, csak placeholder jelzi a meglétét).
+  const [form, setForm] = useState({
+    rootAccess: false,
+    skillsEnabled: true,
+    autoMcpEnabled: true,
+    dreamingEnabled: true,
+    dreamingHour: 3,
+    dreamingCapUsd: 0.5,
+    haUrl: "",
+    routerType: "auto",
+    routerHost: "",
+    routerUser: "",
+    lanWatchEnabled: true,
+  });
+  const [secrets, setSecrets] = useState({
+    bedrockKey: "",
+    geminiKey: "",
+    newPassword: "",
+    haToken: "",
+    routerPassword: "",
+  });
+  const [mcpName, setMcpName] = useState("");
+  const [mcpCommand, setMcpCommand] = useState("");
+  const [mcpSecretName, setMcpSecretName] = useState("");
+  const [mcpSecretValue, setMcpSecretValue] = useState("");
+
+  useEffect(() => {
+    setForm({
+      rootAccess: settings.rootAccess,
+      skillsEnabled: settings.skillsEnabled,
+      autoMcpEnabled: settings.autoMcpEnabled,
+      dreamingEnabled: settings.dreamingEnabled,
+      dreamingHour: settings.dreamingHour,
+      dreamingCapUsd: settings.dreamingCapUsd,
+      haUrl: settings.haUrl || "",
+      routerType: settings.routerType || "auto",
+      routerHost: settings.routerHost || "",
+      routerUser: settings.routerUser || "",
+      lanWatchEnabled: settings.lanWatchEnabled,
+    });
+  }, [settings]);
+
+  const run = async (fn: () => Promise<string>) => {
+    setErr("");
+    setMsg("");
+    try {
+      setMsg(await fn());
+    } catch (e) {
+      setErr(errText(e));
+    }
+  };
+
+  const save = () =>
+    run(async () => {
+      const body: Record<string, unknown> = { ...form };
+      if (secrets.haToken.trim()) body.haToken = secrets.haToken.trim();
+      if (secrets.routerPassword) body.routerPassword = secrets.routerPassword;
+      if (secrets.bedrockKey.trim()) body.bedrockKey = secrets.bedrockKey.trim();
+      if (secrets.geminiKey.trim()) body.geminiKey = secrets.geminiKey.trim();
+      if (secrets.newPassword) body.newPassword = secrets.newPassword;
+      await apiPost("/api/settings", body);
+      setSecrets({
+        bedrockKey: "",
+        geminiKey: "",
+        newPassword: "",
+        haToken: "",
+        routerPassword: "",
+      });
+      await reload();
+      return `${t("common.saved")} :)`;
+    });
+
+  const keyPh = (has: boolean) =>
+    has ? t("settings.keySetPlaceholder") : t("settings.keyMissingPlaceholder");
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold mb-3">⚙ {t("settings.title")}</h2>
+      {(msg || err) && (
+        <p
+          role={err ? "alert" : "status"}
+          className={`mb-3 text-sm ${err ? "text-red-300" : "text-emerald-300"}`}
+        >
+          {err || msg}
+        </p>
+      )}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.accessKeys")}</h3>
+          <Toggle
+            label={t("settings.rootAccess")}
+            checked={form.rootAccess}
+            onChange={(v) => setForm({ ...form, rootAccess: v })}
+          />
+          <label className="label">
+            {t("settings.bedrockKey")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="off"
+              placeholder={keyPh(settings.hasBedrockKey)}
+              value={secrets.bedrockKey}
+              onChange={(e) => setSecrets({ ...secrets, bedrockKey: e.target.value })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.geminiKey")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="off"
+              placeholder={keyPh(settings.hasGeminiKey)}
+              value={secrets.geminiKey}
+              onChange={(e) => setSecrets({ ...secrets, geminiKey: e.target.value })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.newPassword")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="new-password"
+              value={secrets.newPassword}
+              onChange={(e) => setSecrets({ ...secrets, newPassword: e.target.value })}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2 mt-2">
+            <button type="button" className="btn-primary" onClick={() => void save()}>
+              {t("common.save")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void run(async () => {
+                  const d = await apiPost<Settings>("/api/settings", { generateApiToken: true });
+                  setApiToken(d.apiToken || "");
+                  await reload();
+                  return "";
+                })
+              }
+            >
+              {t("settings.generateToken")}
+            </button>
+          </div>
+          {apiToken && (
+            <p className="note mt-3 break-all">
+              {t("settings.tokenOnce")} <code dir="ltr">{apiToken}</code>{" "}
+              <button
+                type="button"
+                className="btn !min-h-[36px] !px-3 ms-1"
+                onClick={() =>
+                  void navigator.clipboard
+                    ?.writeText(apiToken)
+                    .then(() => setMsg(t("common.copied")))
+                }
+              >
+                {t("common.copy")}
+              </button>
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.skills")}</h3>
+          <Toggle
+            label={t("settings.skillsAuto")}
+            checked={form.skillsEnabled}
+            onChange={(v) => setForm({ ...form, skillsEnabled: v })}
+          />
+          <div>
+            {settings.skills.map((sk) => (
+              <div
+                key={sk.name}
+                className="flex items-center justify-between gap-2 py-2 border-b border-line/50"
+              >
+                <span className="text-sm break-words">
+                  <b>{sk.name}</b> v{sk.version} [{sk.enabled ? t("common.on") : t("common.off")}]{" "}
+                  <span className="text-muted">{sk.description}</span>
+                  {sk.error && <span className="text-red-300"> — {sk.error}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="btn shrink-0 !min-h-[38px]"
+                  onClick={() =>
+                    void run(async () => {
+                      await apiPost("/api/settings", {
+                        skillToggle: { name: sk.name, on: !sk.enabled },
+                      });
+                      await reload();
+                      return `${t("common.saved")} :)`;
+                    })
+                  }
+                >
+                  {sk.enabled ? t("settings.skillDisable") : t("settings.skillEnable")}
+                </button>
+              </div>
+            ))}
+            {!settings.skills.length && <p className="note">{t("common.empty")}</p>}
+          </div>
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.mcpServers")}</h3>
+          <Toggle
+            label={t("settings.autoMcp")}
+            checked={form.autoMcpEnabled}
+            onChange={(v) => setForm({ ...form, autoMcpEnabled: v })}
+          />
+          <div>
+            {settings.mcpServers.map((name) => (
+              <div
+                key={name}
+                className="flex items-center justify-between gap-2 py-2 border-b border-line/50"
+              >
+                <span className="text-sm">MCP: {name}</span>
+                <button
+                  type="button"
+                  className="btn-danger shrink-0 !min-h-[38px]"
+                  onClick={() =>
+                    void run(async () => {
+                      await apiPost("/api/settings", { mcpRemove: name });
+                      await reload();
+                      return `${t("common.saved")} :)`;
+                    })
+                  }
+                >
+                  {t("common.delete")}
+                </button>
+              </div>
+            ))}
+            {!settings.mcpServers.length && <p className="note">{t("common.empty")}</p>}
+          </div>
+          <label className="label">
+            {t("settings.mcpName")}
+            <input
+              className="input"
+              placeholder={t("settings.mcpNamePlaceholder")}
+              value={mcpName}
+              onChange={(e) => setMcpName(e.target.value)}
+            />
+          </label>
+          <label className="label">
+            {t("settings.mcpCommand")}
+            <input
+              className="input"
+              dir="ltr"
+              placeholder={t("settings.mcpCommandPlaceholder")}
+              value={mcpCommand}
+              onChange={(e) => setMcpCommand(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                if (!mcpName.trim() || !mcpCommand.trim())
+                  throw new Error(t("errors.requiredFields"));
+                await apiPost("/api/settings", {
+                  mcpAdd: { name: mcpName.trim(), command: mcpCommand.trim() },
+                });
+                setMcpName("");
+                setMcpCommand("");
+                await reload();
+                return `${t("settings.mcpSaved")} :)`;
+              })
+            }
+          >
+            {t("settings.mcpAdd")}
+          </button>
+          <label className="label">
+            {t("settings.mcpSecretName")}
+            <input
+              className="input"
+              dir="ltr"
+              placeholder="INTEGRATION_KEY"
+              value={mcpSecretName}
+              onChange={(e) => setMcpSecretName(e.target.value)}
+            />
+          </label>
+          <label className="label">
+            {t("settings.mcpSecretValue")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="off"
+              value={mcpSecretValue}
+              onChange={(e) => setMcpSecretValue(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                if (!mcpSecretName.trim() || !mcpSecretValue)
+                  throw new Error(t("errors.requiredFields"));
+                await apiPost("/api/settings", {
+                  mcpSecret: { name: mcpSecretName.trim(), value: mcpSecretValue },
+                });
+                setMcpSecretValue("");
+                await reload();
+                return `${t("settings.mcpSecretSaved")} :)`;
+              })
+            }
+          >
+            {t("settings.mcpSecretSave")}
+          </button>
+          {settings.mcpSecretNames.length > 0 && (
+            <p className="note mt-2" dir="ltr">
+              {settings.mcpSecretNames.join(", ")}
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.dreaming")}</h3>
+          <Toggle
+            label={t("settings.dreamingScheduled")}
+            checked={form.dreamingEnabled}
+            onChange={(v) => setForm({ ...form, dreamingEnabled: v })}
+          />
+          <label className="label">
+            {t("settings.dreamingHour")}
+            <input
+              type="number"
+              min={0}
+              max={23}
+              className="input"
+              value={form.dreamingHour}
+              onChange={(e) => setForm({ ...form, dreamingHour: Number(e.target.value) })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.dreamingCap")}
+            <input
+              type="number"
+              min={0}
+              max={5}
+              step={0.1}
+              className="input"
+              value={form.dreamingCapUsd}
+              onChange={(e) => setForm({ ...form, dreamingCapUsd: Number(e.target.value) })}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                const d = await apiGet<DreamingPreview>("/api/dreaming");
+                setDreamOut(
+                  `${t("settings.dreaming")} ${d.enabled ? t("common.on") : t("common.off")}, ${d.hour}h, cap $${d.capUsd}, ${t("settings.dreamingPlanned")}: ${d.plannedActions.join("; ")}`,
+                );
+                return "";
+              })
+            }
+          >
+            {t("settings.dreamingPreview")}
+          </button>
+          {dreamOut && <p className="note mt-2 text-emerald-200">{dreamOut}</p>}
+          <p className="note mt-2">{t("settings.dreamingNote")}</p>
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.haTitle")}</h3>
+          <label className="label">
+            {t("settings.haUrl")}
+            <input
+              className="input"
+              dir="ltr"
+              placeholder="http://192.168.1.88:8123"
+              value={form.haUrl}
+              onChange={(e) => setForm({ ...form, haUrl: e.target.value })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.haToken")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="off"
+              placeholder={keyPh(settings.hasHaToken)}
+              value={secrets.haToken}
+              onChange={(e) => setSecrets({ ...secrets, haToken: e.target.value })}
+            />
+          </label>
+          <button type="button" className="btn-primary mt-1" onClick={() => void save()}>
+            {t("common.save")}
+          </button>
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.routerTitle")}</h3>
+          <label className="label">
+            {t("settings.routerType")}
+            <select
+              className="input"
+              value={form.routerType}
+              onChange={(e) => setForm({ ...form, routerType: e.target.value })}
+            >
+              <option value="auto">{t("settings.routerAuto")}</option>
+              <option value="sagemcom">Sagemcom XMO</option>
+              <option value="openwrt">OpenWrt ubus</option>
+              <option value="unifi">UniFi</option>
+              <option value="mikrotik">MikroTik</option>
+              <option value="generic">{t("settings.routerGeneric")}</option>
+            </select>
+          </label>
+          <label className="label">
+            {t("settings.routerHost")}
+            <input
+              className="input"
+              dir="ltr"
+              placeholder="192.168.1.1"
+              value={form.routerHost}
+              onChange={(e) => setForm({ ...form, routerHost: e.target.value })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.routerUser")}
+            <input
+              className="input"
+              placeholder="admin"
+              value={form.routerUser}
+              onChange={(e) => setForm({ ...form, routerUser: e.target.value })}
+            />
+          </label>
+          <label className="label">
+            {t("settings.routerPassword")}
+            <input
+              type="password"
+              className="input"
+              autoComplete="off"
+              placeholder={keyPh(settings.hasRouterPassword)}
+              value={secrets.routerPassword}
+              onChange={(e) => setSecrets({ ...secrets, routerPassword: e.target.value })}
+            />
+          </label>
+          <button type="button" className="btn-primary mt-1" onClick={() => void save()}>
+            {t("common.save")}
+          </button>
+          <p className="note mt-2">{t("settings.routerNote")}</p>
+        </section>
+
+        <section className="card">
+          <h3 className="font-semibold">{t("settings.lanTitle")}</h3>
+          <Toggle
+            label={t("settings.lanWatch")}
+            checked={form.lanWatchEnabled}
+            onChange={(v) => setForm({ ...form, lanWatchEnabled: v })}
+          />
+          <p className="note">
+            {t("settings.lanTrusted")}: {(settings.lanTrusted || []).length} ·{" "}
+            {t("settings.lanAlerted")}: {(settings.lanAlerted || []).length} ·{" "}
+            {t("settings.lanSeen")}: {(settings.lanDevices || []).length}
+          </p>
+          <div>
+            {(settings.lanDevices || []).map((d) => {
+              const trusted = (settings.lanTrusted || []).includes(d.mac);
+              return (
+                <div
+                  key={d.mac}
+                  className="flex items-center justify-between gap-2 py-2 border-b border-line/50"
+                >
+                  <span className="text-sm" dir="ltr">
+                    {d.mac} {d.ip || ""}{" "}
+                    {trusted && (
+                      <span className="text-emerald-300">[{t("settings.lanIsTrusted")}]</span>
+                    )}
+                  </span>
+                  {!trusted && (
+                    <button
+                      type="button"
+                      className="btn shrink-0 !min-h-[38px]"
+                      onClick={() =>
+                        void run(async () => {
+                          await apiPost("/api/settings", { lanTrust: [d.mac] });
+                          await reload();
+                          return `${t("common.saved")} :)`;
+                        })
+                      }
+                    >
+                      {t("settings.lanTrust")}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" className="btn-primary mt-2" onClick={() => void save()}>
+            {t("common.save")}
+          </button>
+        </section>
+      </div>
+    </div>
+  );
+}

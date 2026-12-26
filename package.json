@@ -1,17 +1,53 @@
 {
-  "description": "NovaSwarm 0.9.3: chatbot + Telegram + MCP + memória + skill/auto-MCP/dreaming + HA/router/LAN + ágensek/wizard/i18n/kanban + modell-pool/failover/terminál + vektor-memória/Light-Deep-REM/önmódosítás/backup/OTA.",
-  "license": "MIT",
   "name": "novaswarm",
+  "version": "0.9.5",
+  "description": "NovaSwarm 0.9.5: TypeScript + Express backend, React + Vite + Tailwind frontend, xterm.js + node-pty terminal, Ollama failover, 11-language i18n. Config/vault format compatible with 0.9.4.",
+  "license": "MIT",
   "private": true,
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test test/server.test.js test/phase2.test.js test/phase3.test.js test/phase4a.test.js test/phase4b.test.js test/phase4c.test.js test/phase5a.test.js test/phase5b.test.js",
-    "check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check phase5a.js && node --check phase5b.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js && node --check test/phase5a.test.js && node --check test/phase5b.test.js",
-    "lint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check phase5a.js && node --check phase5b.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js && node --check test/phase5a.test.js && node --check test/phase5b.test.js",
-    "lint:eslint": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check phase5a.js && node --check phase5b.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js && node --check test/phase5a.test.js && node --check test/phase5b.test.js",
-    "format:check": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check phase5a.js && node --check phase5b.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js && node --check test/phase5a.test.js && node --check test/phase5b.test.js",
-    "build": "node --check server.js && node --check phase2.js && node --check phase3.js && node --check phase4a.js && node --check phase4b.js && node --check phase4c.js && node --check phase5a.js && node --check phase5b.js && node --check test/server.test.js && node --check test/phase2.test.js && node --check test/phase3.test.js && node --check test/phase4a.test.js && node --check test/phase4b.test.js && node --check test/phase4c.test.js && node --check test/phase5a.test.js && node --check test/phase5b.test.js"
-  },
   "type": "module",
-  "version": "0.9.4"
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json && vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:web": "tsc --noEmit -p tsconfig.app.json && vite build",
+    "start": "node dist/server/index.js",
+    "dev": "vite",
+    "test": "npm run build:server && node --test test/server.test.js test/phase2.test.js test/phase3.test.js test/phase4a.test.js test/phase4b.test.js test/phase4c.test.js test/phase5a.test.js test/phase5b.test.js test/backend.test.js && node scripts/check-i18n.mjs",
+    "lint": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json && node scripts/check-i18n.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json",
+    "lint:eslint": "eslint server test src",
+    "format:check": "prettier --check package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js src index.html",
+    "format": "prettier --write package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js src index.html"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "express": "^4.21.2",
+    "node-pty": "^1.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.15.0",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.0",
+    "@types/ws": "^8.5.14",
+    "@typescript-eslint/eslint-plugin": "^8.15.0",
+    "@typescript-eslint/parser": "^8.15.0",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.28.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^16.2.0",
+    "postcss": "^8.4.49",
+    "prettier": "^3.5.3",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.33.0",
+    "vite": "^5.4.11"
+  }
 }

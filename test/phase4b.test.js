@@ -9,8 +9,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ns093b-"));
 process.env.NOVASWARM_DATA_DIR = path.join(dir, "data");
 process.env.NOVASWARM_CONFIG = path.join(dir, "config.json");
 process.env.PORT = "0";
-const p4 = await import("../phase4b.js");
-const srv = await import("../server.js");
+const p4 = await import("../dist/server/providers/phase4b.js");
+const srv = await import("../dist/server/index.js");
 
 let cfg, audits, sleeps, lockdownCalls, mcpStops;
 function setup(over = {}) {
@@ -211,14 +211,17 @@ test("host kapu KI blokkolja a terminált magyarázattal, spawn nélkül", async
   assert.ok(audits.some(([e]) => e === "terminal.blocked"));
 });
 
-test("terminál session (script-fallback őszinte jelölés) + audit parancssoronként", async () => {
+test("terminál session (node-pty vagy őszintén jelölt fallback) + audit", async () => {
   setup({ cfg: { rootAccess: true } });
+  const pty = await p4.probePty();
   const mode = p4.terminalMode();
-  assert.equal(mode.mode, "script-fallback"); // ezen a gépen nincs node-pty
-  assert.match(mode.label, /node-pty NEM elérhető/);
+  // A jelölésnek a valós probe-ot kell követnie, nem ígéretet (spec 3.3).
+  if (pty) { assert.equal(mode.mode, "node-pty"); assert.equal(mode.realPty, true); }
+  else { assert.equal(mode.mode, "script-fallback");
+    assert.match(mode.label, /node-pty NEM elérhető/); }
   const r = await p4.createTerminalSession({ owner: "user", shell: "/bin/bash" });
   assert.equal(r.ok, true);
-  assert.equal(r.mode, "script-fallback");
+  assert.equal(r.mode, mode.mode);
   let out = "";
   r.onData((d) => { out += d; });
   p4.writeTerminal(r.id, "echo NS093B-TERMINAL-OK\n");

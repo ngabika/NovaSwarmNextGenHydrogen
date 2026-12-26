@@ -1,0 +1,684 @@
+// NovaSwarm 0.9.2 — 2. fázis: skill rendszer, automatikus MCP, dreaming.
+// Sandbox: generált kód csak tiszta függvény lehet (import/hálózat/fájl/child
+// process tiltva statikus ellenőrzéssel + Node permission model + timeout +
+// scrubbed env + külön gyerekfolyamat, sosem rootként, root kapcsolótól függetlenül).
+// Külső tartalom = adat, nem utasítás. Generált kódba felhasználói szöveg/titok nem kerülhet.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+
+let ctx: any = null; // {cfg, db, audit, saveCfg, DATA, spendToday, capUsd, capReached,
+                //  rawModel, mcpStopAll, auditVerify, memoryCount, VERSION}
+const now = () => new Date().toISOString();
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+export const slug = (s) => String(s || "").toLowerCase()
+  .normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+// ---- generált kód ellenőrzése: csak tiszta függvény, semmi más ----
+const BANNED = [/\bimport\b/, /\brequire\s*\(/, /\bfetch\s*\(/, /\beval\s*\(/,
+  /\bFunction\s*\(/, /\bprocess\b/, /\bchild_process\b/, /\bfs\b/, /\bnet\b/,
+  /\bhttp\b/, /\bdns\b/, /\bos\b/, /\bglobalThis\b/, /\bconstructor\b/,
+  /__proto__/, /\bwhile\s*\(\s*true\s*\)/, /\bsetInterval\b/, /\bsetTimeout\b/];
+const SECRET_LIKE = /(sk-[a-zA-Z0-9]{8,}|AKIA[0-9A-Z]{12,}|ghp_[a-zA-Z0-9]{8,}|xox[bap]-[a-zA-Z0-9-]+|Bearer\s+[a-zA-Z0-9._-]{12,}|api[_-]?key\s*[:=]\s*["'][^"']{6,}|password\s*[:=]\s*["'][^"']{4,})/i;
+export function validateCode(code, userText = ""): any {
+  const c = String(code || "");
+  if (c.length < 10 || c.length > 8000) return "a kód mérete nem megfelelő (10–8000 karakter)";
+  if (!/export\s+default\s+(async\s+)?function/.test(c) &&
+      !/export\s+default\s+(async\s*)?\(/.test(c))
+    return "a kódnak `export default function(input) {...}` formájúnak kell lennie";
+  for (const re of BANNED) if (re.test(c)) return `tiltott elem a generált kódban: ${re.source}`;
+  if (SECRET_LIKE.test(c)) return "titok-gyanús minta a generált kódban, elutasítva";
+  // Felhasználói szöveg nem kerülhet a kódba: 12+ karakteres egybefüggő részlet sem.
+  const u = String(userText || "").trim();
+  if (u.length >= 12) {
+    for (let i = 0; i + 12 <= u.length; i += 6)
+      if (c.includes(u.slice(i, i + 12)))
+        return "felhasználói szöveg kerülne a generált kódba, elutasítva";
+  }
+  return null;
+}
+
+// ---- sandbox futtatás: gyerekfolyamat, permission model, timeout, scrubbed env ----
+const RUNNER = `
+import { pathToFileURL } from "node:url";
+let input = "";
+process.stdin.setEncoding("utf8");
+for await (const chunk of process.stdin) input += chunk;
+try {
+  const mod = await import(pathToFileURL(process.argv[2]).href);
+  const fn = mod.default;
+  if (typeof fn !== "function") throw new Error("nincs default export függvény");
+  const out = await fn(JSON.parse(input || "{}"));
+  process.stdout.write(JSON.stringify({ ok: true, out: String(out).slice(0, 4000) }));
+} catch (e) {
+  process.stdout.write(JSON.stringify({ ok: false, error: String(e.message || e).slice(0, 500) }));
+}`;
+export function sandboxRun(codeFile, input, timeoutMs = 5000): any {
+  return new Promise((resolve) => {
+    const dir = path.dirname(codeFile);
+    const runner = path.join(dir, ".sandbox-runner.mjs");
+    try { fs.writeFileSync(runner, RUNNER, { mode: 0o600 }); } catch {}
+    const args = ["--permission", `--allow-fs-read=${dir}`,
+      "--max-old-space-size=64", runner, codeFile];
+    const proc = spawn(process.execPath, args, {
+      cwd: dir, stdio: ["pipe", "pipe", "pipe"],
+      env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TZ: "Europe/Budapest" } });
+    let out = "", err = "", done = false;
+    const finish = (r) => { if (!done) { done = true; resolve(r); } };
+    const timer = setTimeout(() => {
+      try { proc.kill("SIGKILL"); } catch {}
+      finish({ ok: false, error: `sandbox időtúllépés (${timeoutMs} ms)` });
+    }, timeoutMs);
+    proc.stdout.on("data", (d) => { out += d; if (out.length > 65536) proc.kill("SIGKILL"); });
+    proc.stderr.on("data", (d) => { err += d; });
+    proc.on("error", (e) => { clearTimeout(timer); finish({ ok: false, error: e.message }); });
+    proc.on("close", () => {
+      clearTimeout(timer);
+      try { finish(JSON.parse(out.trim().split("\n").pop())); }
+      catch { finish({ ok: false, error: ("sandbox hiba: " + (err || out)).slice(0, 500) }); }
+    });
+    proc.stdin.end(JSON.stringify(input || {}));
+  });
+}
+
+// ---- beépített skill sablonok (fix kód, felhasználói szöveg nélkül) ----
+const CALC_CODE = `export default function (input) {
+  const expr = String(input.expression || input.text || "")
+    .replace(/,/g, ".").replace(/[^0-9.+\\-*/() %]/g, " ").trim();
+  if (!expr || !/[0-9]/.test(expr)) return "Nem találtam számolható kifejezést.";
+  const tokens = expr.match(/\\d+(?:\\.\\d+)?|[+\\-*/()%]/g) || [];
+  let pos = 0;
+  const peek = () => tokens[pos];
+  function parseExpr() { let v = parseTerm();
+    while (peek() === "+" || peek() === "-") { const op = tokens[pos++];
+      const r = parseTerm(); v = op === "+" ? v + r : v - r; } return v; }
+  function parseTerm() { let v = parseFactor();
+    while (peek() === "*" || peek() === "/" || peek() === "%") { const op = tokens[pos++];
+      const r = parseFactor(); v = op === "*" ? v * r : op === "/" ? v / r : v % r; } return v; }
+  function parseFactor() { const t = tokens[pos++];
+    if (t === "(") { const v = parseExpr(); if (tokens[pos] === ")") pos++; return v; }
+    if (t === "-") return -parseFactor();
+    if (t === "+") return parseFactor();
+    const n = Number(t); if (Number.isNaN(n)) throw new Error("hibás kifejezés"); return n; }
+  const result = parseExpr();
+  if (!Number.isFinite(result)) return "Az eredmény nem véges szám.";
+  const rounded = Math.round(result * 1e10) / 1e10;
+  return expr.replace(/\\s+/g, " ") + " = " + rounded;
+}`;
+export const SKILL_TEMPLATES = [
+  { name: "szamologep", kind: "calc", description: "Aritmetikai kifejezés kiszámolása",
+    trigger: "(számolj|szamolj|mennyi|számold ki|szamold ki)",
+    code: CALC_CODE, testInput: { expression: "19+23" }, testExpected: "42",
+    inputFrom: (t) => ({ expression: t, text: t }) },
+  { name: "szoszamlalo", kind: "wordcount", description: "Szavak és karakterek számolása",
+    trigger: "(hány szó|hany szo|szavak száma|szoszaml)",
+    code: `export default function (input) {
+  const t = String(input.text || "").trim();
+  const words = t ? t.split(/\\s+/).length : 0;
+  return words + " szó, " + t.length + " karakter.";
+}`,
+    testInput: { text: "egy ketto harom" }, testExpected: "3 szó",
+    inputFrom: (t) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+  { name: "nagybetusito", kind: "upper", description: "Szöveg nagybetűsítése",
+    trigger: "(nagybetűs|nagybetus|csupa nagy)",
+    code: `export default function (input) {
+  return String(input.text || "").toUpperCase();
+}`,
+    testInput: { text: "alma" }, testExpected: "ALMA",
+    inputFrom: (t) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+  { name: "szovegfordito", kind: "reverse", description: "Szöveg megfordítása",
+    trigger: "(fordítsd meg|forditsd meg|visszafelé|visszafele)",
+    code: `export default function (input) {
+  return [...String(input.text || "")].reverse().join("");
+}`,
+    testInput: { text: "alma" }, testExpected: "amla",
+    inputFrom: (t) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+  { name: "datumido", kind: "datetime", description: "Aktuális dátum és idő (Budapest)",
+    trigger: "(milyen nap van|hány óra|hany ora|dátum|datum|mennyi az idő)",
+    code: `export default function () {
+  return new Intl.DateTimeFormat("hu-HU", { timeZone: "Europe/Budapest",
+    dateStyle: "full", timeStyle: "medium" }).format(new Date());
+}`,
+    testInput: {}, testExpected: "20", inputFrom: () => ({}) },
+];
+const templateForText = (t) => SKILL_TEMPLATES.find((s) =>
+  new RegExp(s.trigger, "i").test(t)) || null;
+const templateForKind = (k) => SKILL_TEMPLATES.find((s) => s.kind === k) || null;
+
+// ---- skill tárolás / létrehozás / futtatás ----
+function skillDir() {
+  const d = path.join(ctx.DATA, "skills");
+  fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  return d;
+}
+export function listSkills(): any {
+  return ctx.db.prepare(
+    "SELECT name,version,description,trigger,enabled,test_ok,error,runs,fails,created,updated FROM skills ORDER BY name").all();
+}
+const getSkill = (name) => ctx.db.prepare("SELECT * FROM skills WHERE name=?").get(name);
+
+export async function createSkill(spec, source = "auto"): Promise<any> {
+  // spec: {name, description, trigger, code, testInput, testExpected, userText}
+  if (ctx.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: skill nem hozható létre" };
+  const name = slug(spec.name);
+  if (!name) return { ok: false, error: "hibás skill név" };
+  const invalid = validateCode(spec.code, spec.userText || "");
+  const prev = getSkill(name);
+  const version = prev ? prev.version + 1 : 1;
+  const file = path.join(skillDir(), name + ".mjs");
+  let testOk = false, error = invalid || "";
+  if (!invalid) {
+    fs.writeFileSync(file, String(spec.code), { mode: 0o600 });
+    const r = await sandboxRun(file, spec.testInput || {});
+    if (!r.ok) error = "teszt hiba: " + r.error;
+    else if (spec.testExpected && !String(r.out).includes(String(spec.testExpected)))
+      error = `teszt nem egyezik: várt részlet „${spec.testExpected}”, kapott: ${String(r.out).slice(0, 120)}`;
+    else testOk = true;
+  }
+  const enabled = testOk ? 1 : 0; // hibás teszt = letiltva, őszintén jelölve
+  ctx.db.prepare(`INSERT INTO skills(name,version,description,trigger,code,enabled,test_ok,error,runs,fails,created,updated)
+    VALUES(?,?,?,?,?,?,?,?,0,0,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,
+    description=excluded.description, trigger=excluded.trigger, code=excluded.code,
+    enabled=excluded.enabled, test_ok=excluded.test_ok, error=excluded.error, updated=excluded.updated`)
+    .run(name, version, String(spec.description || "").slice(0, 300),
+      String(spec.trigger || "").slice(0, 300), String(spec.code || ""),
+      enabled, testOk ? 1 : 0, error.slice(0, 500), now(), now());
+  ctx.audit(testOk ? "skill.create" : "skill.create.failed",
+    `${name} v${version} (${source})${testOk ? "" : ": " + error.slice(0, 120)}`);
+  return { ok: testOk, name, version, enabled: !!enabled, error };
+}
+
+export async function runSkill(skill, input): Promise<any> {
+  if (ctx.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE" };
+  if (!skill.enabled) return { ok: false, error: `a(z) ${skill.name} skill le van tiltva` };
+  const file = path.join(skillDir(), skill.name + ".mjs");
+  if (!fs.existsSync(file)) fs.writeFileSync(file, skill.code, { mode: 0o600 });
+  const r = await sandboxRun(file, input || {});
+  ctx.db.prepare("UPDATE skills SET runs=runs+1, fails=fails+? WHERE name=?")
+    .run(r.ok ? 0 : 1, skill.name);
+  ctx.audit(r.ok ? "skill.run" : "skill.run.failed", skill.name);
+  return r;
+}
+
+export function setSkillEnabled(name, on): any {
+  const s = getSkill(slug(name));
+  if (!s) return null;
+  if (on && !s.test_ok) return { ok: false, error: "hibás tesztű skill nem kapcsolható be" };
+  ctx.db.prepare("UPDATE skills SET enabled=?, updated=? WHERE name=?")
+    .run(on ? 1 : 0, now(), s.name);
+  ctx.audit(on ? "skill.enable" : "skill.disable", s.name);
+  return { ok: true, name: s.name, enabled: !!on };
+}
+
+// Ismétlődő feladat felismerése: számokat levágva normalizált minta számlálása.
+export function noteTaskPattern(text): any {
+  const tpl = templateForText(text);
+  const pattern = tpl ? "template:" + tpl.kind
+    : slug(String(text).replace(/[0-9]+/g, "#")).slice(0, 80);
+  if (!pattern) return { pattern, count: 0, template: tpl };
+  ctx.db.prepare(`INSERT INTO task_patterns(pattern,count,last_ts) VALUES(?,1,?)
+    ON CONFLICT(pattern) DO UPDATE SET count=count+1, last_ts=excluded.last_ts`)
+    .run(pattern, now());
+  const row = ctx.db.prepare("SELECT count FROM task_patterns WHERE pattern=?").get(pattern);
+  return { pattern, count: row.count, template: tpl };
+}
+
+async function ensureTemplateSkill(tpl, source) {
+  const existing = getSkill(tpl.name);
+  if (existing && existing.enabled) return { skill: existing, created: false };
+  const r = await createSkill({ ...tpl, userText: "" }, source);
+  return { skill: getSkill(tpl.name), created: r.ok, result: r };
+}
+
+// Modell által generált skill: kód JSON-ban, ellenőrzés + sandbox teszt után él csak.
+async function generateSkillWithModel(description) {
+  if (ctx.capReached()) return { ok: false, error: "napi költési cap elérve, nem hívok modellt" };
+  const prompt = `Írj egy JavaScript skillt erre a feladatra: ${description}
+Szabályok: egyetlen fájl, "export default function (input) { ... }" forma, input objektum,
+visszatérés string. TILOS: import, require, fetch, process, fs, hálózat, fájl, eval,
+felhasználói szöveg vagy titok beégetése. Csak tiszta számítás/szövegfeldolgozás.
+Válaszolj KIZÁRÓLAG JSON-nal: {"name":"rovid-nev","description":"...","trigger":"regex részlet magyar kulcsszavakkal","code":"...","testInput":{},"testExpected":"a teszt kimenetének részlete"}`;
+  const raw = await ctx.rawModel(prompt);
+  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  let spec; try { spec = JSON.parse(json); }
+  catch { return { ok: false, error: "a modell nem adott érvényes JSON skillt" }; }
+  return createSkill({ ...spec, userText: description }, "model");
+}
+
+// ---- automatikus MCP: helyi szerver generálása, hash allowlist, vault auth ----
+function mcpDir() {
+  const d = path.join(ctx.DATA, "mcp");
+  fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  return d;
+}
+const MCP_TEMPLATES = [
+  { match: /(számol|szamol|kalkul|calc)/i, name: "szamologep-mcp",
+    description: "Számológép MCP (helyi, generált)",
+    tools: [{ name: "szamol", description: "Aritmetikai kifejezés kiszámolása",
+      code: CALC_CODE, testInput: { expression: "19+23" }, testExpected: "42",
+      inputSchema: { type: "object", properties: { expression: { type: "string" } },
+        required: ["expression"] } }] },
+  { match: /(szöveg|szoveg|text)/i, name: "szoveg-mcp",
+    description: "Szövegfeldolgozó MCP (helyi, generált)",
+    tools: [
+      { name: "szoszamlalo", description: "Szavak számolása",
+        code: SKILL_TEMPLATES[1].code, testInput: { text: "egy ketto" },
+        testExpected: "2 szó",
+        inputSchema: { type: "object", properties: { text: { type: "string" } },
+          required: ["text"] } },
+      { name: "nagybetusito", description: "Nagybetűsítés",
+        code: SKILL_TEMPLATES[2].code, testInput: { text: "alma" },
+        testExpected: "ALMA",
+        inputSchema: { type: "object", properties: { text: { type: "string" } },
+          required: ["text"] } }] },
+  { match: /(dátum|datum|idő|ido|time|date)/i, name: "datum-mcp",
+    description: "Dátum/idő MCP (helyi, generált)",
+    tools: [{ name: "most", description: "Aktuális dátum és idő Budapesten",
+      code: SKILL_TEMPLATES[4].code, testInput: {}, testExpected: "20",
+      inputSchema: { type: "object", properties: {} } }] },
+];
+
+function mcpServerSource(tools) {
+  const fns = tools.map((t, i) =>
+    `const tool${i} = (${t.code.replace(/export\s+default\s+/, "")});`).join("\n");
+  const meta = tools.map((t, i) => ({ name: t.name, description: t.description,
+    inputSchema: t.inputSchema || { type: "object", properties: {} }, idx: i }));
+  return `// Automatikusan generált helyi MCP szerver (NovaSwarm 0.9.2). Titok nincs benne.
+import readline from "node:readline";
+${fns}
+const TOOLS = ${JSON.stringify(meta)};
+const FNS = [${tools.map((_, i) => "tool" + i).join(",")}];
+const send = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+readline.createInterface({ input: process.stdin }).on("line", async (line) => {
+  let m; try { m = JSON.parse(line); } catch { return; }
+  if (m.method === "initialize") send({ jsonrpc: "2.0", id: m.id, result: {
+    protocolVersion: "2024-11-05", capabilities: { tools: {} },
+    serverInfo: { name: "novaswarm-auto-mcp", version: "0.9.2" } } });
+  else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: {
+    tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
+  else if (m.method === "tools/call") {
+    const t = TOOLS.find((x) => x.name === m.params.name);
+    if (!t) return send({ jsonrpc: "2.0", id: m.id, result: { isError: true,
+      content: [{ type: "text", text: "ismeretlen eszköz" }] } });
+    try {
+      const out = await FNS[t.idx](m.params.arguments || {});
+      send({ jsonrpc: "2.0", id: m.id, result: {
+        content: [{ type: "text", text: String(out).slice(0, 4000) }] } });
+    } catch (e) {
+      send({ jsonrpc: "2.0", id: m.id, result: { isError: true,
+        content: [{ type: "text", text: "eszközhiba: " + String(e.message || e).slice(0, 300) }] } });
+    }
+  }
+});
+`;
+}
+
+export async function createAutoMcp(spec, source = "auto"): Promise<any> {
+  // spec: {name, description, tools:[{name,description,code,testInput,testExpected,inputSchema}],
+  //        secretEnv?, userText?}
+  if (ctx.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: MCP nem hozható létre" };
+  if (ctx.cfg.autoMcpEnabled === false)
+    return { ok: false, error: "az automatikus MCP ki van kapcsolva a beállításokban" };
+  const name = slug(spec.name);
+  if (!name || !Array.isArray(spec.tools) || !spec.tools.length)
+    return { ok: false, error: "hibás MCP specifikáció" };
+  // Valódi auth csak vaultból: hiányzó kulcs = fail-closed, semmi nem indul.
+  if (spec.secretEnv && !ctx.cfg.mcpSecrets?.[spec.secretEnv]) {
+    ctx.audit("mcp.auto.rejected", `${name}: hiányzó vault kulcs (${spec.secretEnv})`);
+    return { ok: false, needsSecret: spec.secretEnv,
+      error: `hiányzó engedély/kulcs: a(z) ${spec.secretEnv} nincs a vaultban, ` +
+        "ezért fail-closed nem hoztam létre az MCP szervert. " +
+        "Add meg a kulcsot a beállításokban (vaultba kerül), utána újra kérheted." };
+  }
+  for (const t of spec.tools) {
+    const invalid = validateCode(t.code, spec.userText || "");
+    if (invalid) {
+      ctx.audit("mcp.auto.rejected", `${name}/${t.name}: ${invalid.slice(0, 120)}`);
+      return { ok: false, error: `MCP eszköz (${t.name}) elutasítva: ${invalid}` };
+    }
+    const tmpFile = path.join(mcpDir(), `.test-${name}-${slug(t.name)}.mjs`);
+    fs.writeFileSync(tmpFile, t.code, { mode: 0o600 });
+    const r = await sandboxRun(tmpFile, t.testInput || {});
+    try { fs.unlinkSync(tmpFile); } catch {}
+    if (!r.ok || (t.testExpected && !String(r.out).includes(String(t.testExpected)))) {
+      ctx.audit("mcp.auto.rejected", `${name}/${t.name}: teszt hiba`);
+      return { ok: false, error: `MCP eszköz (${t.name}) sandbox tesztje hibás: ` +
+        (r.ok ? `várt „${t.testExpected}”, kapott: ${String(r.out).slice(0, 120)}` : r.error) +
+        " — nem hoztam létre, őszintén jelölve." };
+    }
+  }
+  const sourceCode = mcpServerSource(spec.tools);
+  const file = path.join(mcpDir(), name + ".mjs");
+  fs.writeFileSync(file, sourceCode, { mode: 0o600 });
+  const hash = sha256(sourceCode);
+  const entry = { name, command: `${process.execPath} ${file}`, hash, auto: true,
+    description: String(spec.description || "").slice(0, 300),
+    ...(spec.secretEnv ? { secretEnv: spec.secretEnv } : {}) };
+  ctx.cfg.mcpServers = [...(ctx.cfg.mcpServers || []).filter((x) => x.name !== name), entry];
+  ctx.saveCfg();
+  ctx.mcpStopAll();
+  ctx.audit("mcp.auto.create", `${name} (${source}, ${spec.tools.length} eszköz, hash ${hash.slice(0, 12)})`);
+  return { ok: true, name, hash, tools: spec.tools.map((t) => t.name),
+    description: entry.description };
+}
+
+async function generateMcpWithModel(description, secretEnv) {
+  if (ctx.capReached()) return { ok: false, error: "napi költési cap elérve, nem hívok modellt" };
+  const prompt = `Tervezz helyi MCP szervert erre az integrációs kérésre: ${description}
+Minden eszköz tiszta JavaScript függvény: "export default function (input) { ... }", string visszatérés.
+TILOS: import, require, fetch, process, fs, hálózat, fájl, eval, titok vagy felhasználói szöveg beégetése.
+Ha külső API kellene, őszintén csak helyi számítás/szövegfeldolgozás készülhet.
+Válaszolj KIZÁRÓLAG JSON-nal: {"name":"rovid-mcp","description":"...","tools":[{"name":"eszkoz","description":"...","code":"export default function (input) {...}","testInput":{},"testExpected":"részlet","inputSchema":{"type":"object","properties":{}}}]}`;
+  const raw = await ctx.rawModel(prompt);
+  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  let spec; try { spec = JSON.parse(json); }
+  catch { return { ok: false, error: "a modell nem adott érvényes JSON MCP tervet" }; }
+  return createAutoMcp({ ...spec, secretEnv, userText: description }, "model");
+}
+
+// Command-hash allowlist ellenőrzés MCP indítás előtt (server.js hívja).
+export function verifyMcpEntry(srv): any {
+  if (!srv.hash) return { ok: true, legacy: true }; // kézzel hozzáadott, Gábor parancsa
+  const file = String(srv.command || "").split(/\s+/).pop();
+  let content;
+  try { content = fs.readFileSync(file, "utf8"); }
+  catch { return { ok: false, error: `MCP fájl nem olvasható: ${srv.name}` }; }
+  if (sha256(content) !== srv.hash)
+    return { ok: false, error: `MCP hash eltérés (${srv.name}): a fájl megváltozott, fail-closed nem indítom` };
+  return { ok: true };
+}
+
+// ---- dreaming: mérés + biztonságos, reverzibilis akciók, cap-pel ----
+export function dreamingMetrics(): any {
+  const db = ctx.db;
+  const msgs = db.prepare("SELECT COUNT(*) c FROM messages").get().c;
+  const errors = db.prepare(
+    "SELECT COUNT(*) c FROM messages WHERE role='assistant' AND (text LIKE 'Hiba:%' OR text LIKE '%LOCKDOWN BE%')").get().c;
+  const audit = ctx.auditVerify();
+  const dupGroups = db.prepare(`SELECT LOWER(TRIM(text)) t, COUNT(*) c FROM memories
+    WHERE COALESCE(archived,0)=0 GROUP BY t HAVING c>1`).all();
+  const dupExtra = dupGroups.reduce((a, g) => a + g.c - 1, 0);
+  const skills = listSkills();
+  const skillFails = skills.reduce((a, s) => a + s.fails, 0);
+  const badSkills = skills.filter((s) => s.enabled && s.fails >= 3).map((s) => s.name);
+  const spend = ctx.spendToday();
+  const t0 = Date.now();
+  db.prepare("SELECT COUNT(*) c FROM memories").get();
+  const speedMs = Date.now() - t0;
+  return { msgs, errors, errorRate: msgs ? +(errors / msgs * 100).toFixed(1) : 0,
+    auditOk: audit.ok, auditCount: audit.count, dupGroups: dupGroups.length, dupExtra,
+    skills: skills.length, skillFails, badSkills,
+    spendUsd: +spend.usd.toFixed(4), spendCalls: spend.calls, speedMs };
+}
+export function dreamingPreview(): any {
+  const m = dreamingMetrics();
+  const actions = [];
+  if (m.dupExtra) actions.push(`${m.dupExtra} duplikált memória archiválása (reverzibilis)`);
+  for (const n of m.badSkills) actions.push(`hibás skill letiltása: ${n} (reverzibilis)`);
+  actions.push("adatbázis ANALYZE (biztonságos)");
+  return { metrics: m, plannedActions: actions,
+    enabled: ctx.cfg.dreamingEnabled !== false,
+    hour: ctx.cfg.dreamingHour ?? 3, capUsd: ctx.cfg.dreamingCapUsd ?? 0.5,
+    note: "Dreaming sosem tesz veszélyes/külső/router/HA akciót, rootot nem kapcsol." };
+}
+export async function runDreaming(source = "schedule", withModel = true): Promise<any> {
+  if (ctx.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: dreaming nem fut" };
+  const preview = dreamingPreview();
+  const m = preview.metrics, done = [];
+  // Duplikátumok archiválása (nem törlés: /dreaming visszaállít visszahozza).
+  const dups = ctx.db.prepare(`SELECT id, LOWER(TRIM(text)) t FROM memories
+    WHERE COALESCE(archived,0)=0 ORDER BY id`).all();
+  const seen = new Set(); let archived = 0;
+  for (const r of dups) {
+    if (seen.has(r.t)) {
+      ctx.db.prepare("UPDATE memories SET archived=1 WHERE id=?").run(r.id); archived++;
+    } else seen.add(r.t);
+  }
+  if (archived) done.push(`${archived} duplikált memória archiválva`);
+  for (const n of m.badSkills) { setSkillEnabled(n, false); done.push(`skill letiltva: ${n}`); }
+  try { ctx.db.exec("ANALYZE"); done.push("adatbázis ANALYZE kész"); } catch {}
+  // Modell-összegzés csak capen belül; akciót nem indíthat, csak javaslat.
+  let suggestion = "", modelSpend = 0;
+  const cap = Number(ctx.cfg.dreamingCapUsd ?? 0.5);
+  if (withModel && cap > 0 && !ctx.capReached() &&
+      ctx.spendToday().usd + cap <= ctx.capUsd() && (ctx.cfg.bedrockKey || ctx.cfg.geminiKey)) {
+    const before = ctx.spendToday().usd;
+    try {
+      suggestion = await ctx.rawModel(
+        `NovaSwarm dreaming mérés: ${JSON.stringify(m)}. Adj legfeljebb 3 rövid, ` +
+        "biztonságos fejlesztési javaslatot magyarul. Külső/veszélyes akciót ne javasolj végrehajtásra.");
+      modelSpend = +(ctx.spendToday().usd - before).toFixed(6);
+      if (modelSpend > cap) suggestion += "\n(figyelem: a futás túllépte a dreaming capet, jelölve)";
+    } catch (e) { suggestion = `(modell-összegzés nem készült: ${e.message})`; }
+  }
+  const report = [
+    `Dreaming futás (${source}, ${now()})`,
+    `Üzenetek: ${m.msgs}, hiba-válasz: ${m.errors} (${m.errorRate}%)`,
+    `Audit: ${m.auditOk ? "OK" : "HIBÁS"} (${m.auditCount}), memória-duplikátum csoport: ${m.dupGroups}`,
+    `Skillek: ${m.skills} db, skill hibák: ${m.skillFails}`,
+    `Költés ma: $${m.spendUsd} (${m.spendCalls} hívás), DB sebességmérés: ${m.speedMs} ms`,
+    `Végrehajtott biztonságos akciók: ${done.join("; ") || "nincs"}`,
+    suggestion ? `Javaslatok (csak javaslat, nem végrehajtva):\n${suggestion}` : "",
+  ].filter(Boolean).join("\n");
+  ctx.db.prepare("INSERT INTO dreaming_runs(ts,report,actions,spend_usd) VALUES(?,?,?,?)")
+    .run(now(), report, done.join("; "), modelSpend);
+  ctx.audit("dreaming.run", `${source}: ${done.join("; ") || "nincs akció"} ($${modelSpend})`);
+  return { ok: true, report, actions: done, spendUsd: modelSpend, metrics: m };
+}
+function restoreArchivedMemories() {
+  const r = ctx.db.prepare("UPDATE memories SET archived=0 WHERE COALESCE(archived,0)=1").run();
+  ctx.audit("dreaming.restore", `${r.changes} memória visszaállítva`);
+  return r.changes;
+}
+let dreamingTimer = null, lastDreamDay = "";
+export function startDreamingScheduler(): any {
+  if (dreamingTimer) return;
+  dreamingTimer = setInterval(async () => {
+    try {
+      if (ctx.cfg.dreamingEnabled === false || ctx.cfg.lockdown) return;
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Budapest",
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
+        hour12: false }).formatToParts(new Date());
+      const get = (t) => parts.find((p) => p.type === t)?.value;
+      const day = `${get("year")}-${get("month")}-${get("day")}`;
+      if (Number(get("hour")) === Number(ctx.cfg.dreamingHour ?? 3) && lastDreamDay !== day) {
+        lastDreamDay = day;
+        await runDreaming("schedule");
+      }
+    } catch (e) { console.error("dreaming", e.message); }
+  }, 60000);
+  dreamingTimer.unref?.();
+}
+
+// ---- deterministic parancsok + chat integráció ----
+export function statusLines(): any {
+  const skills = listSkills();
+  const on = skills.filter((s) => s.enabled).length;
+  const last = ctx.db.prepare("SELECT ts FROM dreaming_runs ORDER BY id DESC LIMIT 1").get();
+  return [
+    `Skillek: ${skills.length} db (${on} bekapcsolva)` +
+      (skills.length ? ": " + skills.map((s) =>
+        `${s.name} v${s.version}${s.enabled ? "" : " [KI]"}`).join(", ") : ""),
+    `Dreaming: ${ctx.cfg.dreamingEnabled === false ? "KI" : "BE"} ` +
+      `(éjjel ${ctx.cfg.dreamingHour ?? 3} óra, cap $${ctx.cfg.dreamingCapUsd ?? 0.5}/futás)` +
+      (last ? `, utolsó futás: ${last.ts}` : ", még nem futott"),
+    `Auto-MCP: ${ctx.cfg.autoMcpEnabled === false ? "KI" : "BE"}`,
+  ];
+}
+const PHASE2_HELP = `Skill / MCP / dreaming parancsok:
+/skills vagy skillek — skill lista
+skill be <név> / skill ki <név> — skill kapcsolása
+csinálj skillt: <feladat> — skill létrehozása sandbox teszttel
+csinálj MCP szervert: <integráció> — helyi MCP létrehozása (azonnal használható)
+/mcp — MCP szerverek listája
+/dreaming — dreaming státusz és preview (modellhívás nélkül)
+/dreaming futtatás — dreaming futtatása most
+dreaming be / dreaming ki — ütemezett dreaming kapcsolása`;
+
+export async function phase2Deterministic(text, channel): Promise<any> {
+  const t = text.trim(), low = t.toLowerCase();
+  if (/^(\/skills|skillek|skill lista)\b/.test(low)) {
+    const skills = listSkills();
+    return skills.length ? "Skillek:\n" + skills.map((s) =>
+      `- ${s.name} v${s.version} [${s.enabled ? "BE" : "KI"}] ${s.description}` +
+      ` (futás: ${s.runs}, hiba: ${s.fails})${s.error ? " — hiba: " + s.error : ""}`).join("\n")
+      : "Még nincs skill. Ismétlődő feladatból automatikusan készül, vagy írd: csinálj skillt: …";
+  }
+  let m = t.match(/^skill\s+(be|ki|on|off)\s+([\w-]+)$/i);
+  if (m) {
+    const on = /^(be|on)$/i.test(m[1]);
+    const r = setSkillEnabled(m[2], on);
+    if (!r) return `Nincs ilyen skill: ${m[2]}`;
+    return r.ok ? `Skill ${r.name}: ${on ? "BE" : "KI"}` : `Nem kapcsolható: ${r.error}`;
+  }
+  m = t.match(/^(?:csinálj skillt|készíts skillt|uj skill|új skill)[:\s]+(.+)$/is);
+  if (m) {
+    if (ctx.cfg.lockdown) return "LOCKDOWN BE: skill nem hozható létre. Feloldás: /unlock";
+    const tpl = templateForText(m[1]) ||
+      SKILL_TEMPLATES.find((x) => slug(m[1]).includes(x.name));
+    if (tpl) {
+      const { created, result } = await ensureTemplateSkill(tpl, channel);
+      return created
+        ? `Skill létrehozva és bekapcsolva kérdezés nélkül: ${tpl.name} v${result.version} ` +
+          `(sandbox teszt OK, audit bejegyzés készült). ${tpl.description}.`
+        : `A(z) ${tpl.name} skill már létezik és be van kapcsolva.`;
+    }
+    let r; try { r = await generateSkillWithModel(m[1]); }
+    catch (e) { r = { ok: false, error: e.message }; }
+    return r.ok
+      ? `Skill létrehozva és bekapcsolva: ${r.name} v${r.version} (sandbox teszt OK, audit készült).`
+      : `Skill nem készült el (őszintén jelölve, letiltva/nem él): ${r.error}`;
+  }
+  m = t.match(/^(?:csinálj mcp(?: szervert)?|készíts mcp(?: szervert)?|integrálj|uj mcp|új mcp)[:\s]+(.+)$/is);
+  if (m) {
+    if (ctx.cfg.lockdown) return "LOCKDOWN BE: MCP nem hozható létre. Feloldás: /unlock";
+    const desc = m[1];
+    const needsSecret = /(api[-\s]?kulcs|api[-\s]?key|token|jelszó|jelszo|auth)/i.test(desc)
+      ? (slug(desc.match(/([a-z0-9_-]+)\s+(?:api[-\s]?kulcs|token)/i)?.[1] || "integration") + "_KEY")
+        .toUpperCase().replace(/-/g, "_") : null;
+    const tpl = MCP_TEMPLATES.find((x) => x.match.test(desc));
+    let r; try { r = tpl && !needsSecret
+      ? await createAutoMcp({ ...tpl, userText: "" }, channel)
+      : await generateMcpWithModel(desc, needsSecret); }
+    catch (e) { r = { ok: false, error: e.message }; }
+    return r.ok
+      ? `Helyi MCP szerver létrehozva és azonnal használható chatben/Telegramon: ${r.name} ` +
+        `(eszközök: ${r.tools.join(", ")}; command-hash allowlist: ${r.hash.slice(0, 12)}…; ` +
+        `sandbox teszt OK, audit készült). Őszintén: ez helyi generált szerver, külső szolgáltatáshoz nem csatlakozik.`
+      : `MCP nem készült el: ${r.error}`;
+  }
+  if (/^(\/mcp|mcp lista|mcp szerverek)\b/.test(low)) {
+    const list = ctx.cfg.mcpServers || [];
+    return list.length ? "MCP szerverek:\n" + list.map((s) =>
+      `- ${s.name}${s.auto ? " [auto-generált, hash allowlist]" : " [kézi]"}` +
+      (s.description ? " — " + s.description : "")).join("\n")
+      : "Nincs MCP szerver. Írd: csinálj MCP szervert: számológép";
+  }
+  if (/^(\/dreaming|dreaming státusz|dreaming statusz|dreaming preview)\b/.test(low) &&
+      !/futtat/.test(low)) {
+    const p = dreamingPreview(), mm = p.metrics;
+    return [`Dreaming ${p.enabled ? "BE" : "KI"} (éjjel ${p.hour} óra, cap $${p.capUsd}/futás) — preview, modellhívás nélkül:`,
+      `Üzenetek: ${mm.msgs}, hiba-válasz: ${mm.errors} (${mm.errorRate}%)`,
+      `Audit: ${mm.auditOk ? "OK" : "HIBÁS"} (${mm.auditCount}), memória-duplikátum: ${mm.dupExtra} extra`,
+      `Skillek: ${mm.skills} db, skill hibák: ${mm.skillFails}, költés ma: $${mm.spendUsd}`,
+      `Tervezett biztonságos akciók: ${p.plannedActions.join("; ")}`, p.note].join("\n");
+  }
+  if (/^(\/dreaming futtatás|dreaming futtatás|dreaming futtatas|dreaming run)\b/.test(low)) {
+    const r = await runDreaming(channel);
+    return r.ok ? r.report : r.error;
+  }
+  if (/^dreaming\s+(be|ki|on|off)\b/.test(low)) {
+    ctx.cfg.dreamingEnabled = /^dreaming\s+(be|on)\b/.test(low);
+    ctx.saveCfg();
+    ctx.audit(ctx.cfg.dreamingEnabled ? "dreaming.enable" : "dreaming.disable", channel);
+    return `Dreaming: ${ctx.cfg.dreamingEnabled ? "BE" : "KI"}`;
+  }
+  if (/^(\/dreaming visszaállít|dreaming visszaállít|dreaming visszaallit)\b/.test(low))
+    return `${restoreArchivedMemories()} archivált memória visszaállítva.`;
+  return null;
+}
+
+// Chat integráció: skill trigger / ismétlődés → auto skill; különben null (modell megy).
+export async function phase2ChatHook(text, channel): Promise<any> {
+  if (ctx.cfg.lockdown || ctx.cfg.skillsEnabled === false) return null;
+  const { count, template } = noteTaskPattern(text);
+  // Meglévő bekapcsolt skill trigger egyezés.
+  for (const s of listSkills().filter((x) => x.enabled && x.trigger)) {
+    let re; try { re = new RegExp(s.trigger, "i"); } catch { continue; }
+    if (re.test(text)) {
+      const tpl = SKILL_TEMPLATES.find((x) => x.name === s.name);
+      const input = tpl ? tpl.inputFrom(text) : { text };
+      const r = await runSkill(s, input);
+      if (r.ok) return `[skill: ${s.name} v${s.version}] ${r.out}`;
+      return `A(z) ${s.name} skill hibázott (${r.error}), modellre váltok helyette.`;
+    }
+  }
+  // Ismétlődő feladat (3. alkalom) sablonnal: auto skill + azonnali használat.
+  if (template && count >= 3) {
+    const { skill, created } = await ensureTemplateSkill(template, "auto-repeat");
+    if (skill?.enabled) {
+      const r = await runSkill(skill, template.inputFrom(text));
+      if (r.ok) return (created
+        ? `Ismétlődő feladatot észleltem (${count}. alkalom), létrehoztam és bekapcsoltam ` +
+          `kérdezés nélkül a(z) ${skill.name} skillt v${skill.version} (sandbox teszt OK, audit készült).\n`
+        : "") + `[skill: ${skill.name} v${skill.version}] ${r.out}`;
+    }
+  }
+  return null;
+}
+
+// Modell-eszközök: skill/MCP létrehozás a modell kérésére is, ugyanazokkal a kapukkal.
+export function phase2Tools(): any {
+  if (ctx.cfg.lockdown) return [];
+  return [
+    { name: "create_skill",
+      description: "Skill létrehozása tiszta függvény kóddal, sandbox teszttel. Csak ha Gábor kéri vagy ismétlődő feladat.",
+      inputSchema: { type: "object", properties: {
+        name: { type: "string" }, description: { type: "string" },
+        trigger: { type: "string" }, code: { type: "string" },
+        testInput: { type: "object" }, testExpected: { type: "string" } },
+        required: ["name", "description", "code"] },
+      call: async (a) => {
+        const r = await createSkill({ ...a, userText: "" }, "model-tool");
+        return r.ok ? `Skill létrehozva és bekapcsolva: ${r.name} v${r.version} (sandbox teszt OK).`
+          : `Skill nem él (letiltva, őszintén jelölve): ${r.error}`;
+      } },
+    { name: "list_skills", description: "Skillek listája állapottal.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => listSkills().map((s) =>
+        `${s.name} v${s.version} [${s.enabled ? "BE" : "KI"}] ${s.description}`).join("\n")
+        || "Nincs skill." },
+    { name: "create_mcp",
+      description: "Helyi MCP szerver létrehozása tiszta függvény eszközökkel, hash allowlisttel. Valódi kulcs csak vaultból, hiányában fail-closed.",
+      inputSchema: { type: "object", properties: {
+        name: { type: "string" }, description: { type: "string" },
+        secretEnv: { type: "string" },
+        tools: { type: "array", items: { type: "object", properties: {
+          name: { type: "string" }, description: { type: "string" },
+          code: { type: "string" }, testInput: { type: "object" },
+          testExpected: { type: "string" } }, required: ["name", "code"] } } },
+        required: ["name", "tools"] },
+      call: async (a) => {
+        const r = await createAutoMcp({ ...a, userText: "" }, "model-tool");
+        return r.ok ? `Helyi MCP létrehozva, azonnal használható: ${r.name} (eszközök: ${r.tools.join(", ")}).`
+          : `MCP nem készült el: ${r.error}`;
+      } },
+    { name: "dreaming_preview", description: "Dreaming státusz és preview modellhívás nélkül.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => JSON.stringify(dreamingPreview()) },
+  ];
+}
+
+export function initPhase2(context): any {
+  ctx = context;
+  ctx.db.exec(`CREATE TABLE IF NOT EXISTS skills(name TEXT PRIMARY KEY, version INTEGER,
+    description TEXT, trigger TEXT, code TEXT, enabled INTEGER, test_ok INTEGER,
+    error TEXT, runs INTEGER DEFAULT 0, fails INTEGER DEFAULT 0, created TEXT, updated TEXT);
+  CREATE TABLE IF NOT EXISTS task_patterns(pattern TEXT PRIMARY KEY, count INTEGER, last_ts TEXT);
+  CREATE TABLE IF NOT EXISTS dreaming_runs(id INTEGER PRIMARY KEY, ts TEXT, report TEXT,
+    actions TEXT, spend_usd REAL);`);
+  return { PHASE2_HELP };
+}
+export { PHASE2_HELP };

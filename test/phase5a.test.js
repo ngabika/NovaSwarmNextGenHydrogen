@@ -10,8 +10,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ns094a-"));
 process.env.NOVASWARM_DATA_DIR = path.join(dir, "data");
 process.env.NOVASWARM_CONFIG = path.join(dir, "config.json");
 process.env.PORT = "0";
-const ui = await import("../phase5a.js");
-const srv = await import("../server.js");
+const ui = await import("../dist/server/routes/legacyUi.js");
+const srv = await import("../dist/server/index.js");
 
 test("UI modul: panelek, őszinte terminál-jelölés, TTS nyelvkövetés", () => {
   for (const id of ["panel-wizard", "panel-terminal", "panel-org",

@@ -12,8 +12,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ns094b-"));
 process.env.NOVASWARM_DATA_DIR = path.join(dir, "data");
 process.env.NOVASWARM_CONFIG = path.join(dir, "config.json");
 process.env.PORT = "0";
-const p5 = await import("../phase5b.js");
-const srv = await import("../server.js");
+const p5 = await import("../dist/server/system/phase5b.js");
+const srv = await import("../dist/server/index.js");
 
 const NOW = new Date("2026-12-26T12:00:00Z");
 const jsonRes = (body, status = 200) => ({ ok: status >= 200 && status < 300,
@@ -28,7 +28,7 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.4");
+  assert.equal(srv.VERSION, "0.9.5");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),
@@ -233,7 +233,9 @@ test("email: Gmail fejlécek mock fetch-csel, token nélkül hiba", async () => 
         payload: { headers: [{ name: "From", value: "a@b.hu" },
           { name: "Subject", value: "Tárgy" },
           { name: "Date", value: "Sat, 26 Dec 2026 10:00:00 +0100" }] } });
-  const r = await p5.fetchGmailHeaders({ cfg: googleCfg(), fetchImpl });
+  // Érvényes (nem lejárt) token: auto-refresh nem indulhat, csak Gmail hívás.
+  const r = await p5.fetchGmailHeaders({ fetchImpl, cfg: googleCfg({
+    googleTokenExpiresAt: new Date(Date.now() + 3600e3).toISOString() }) });
   assert.equal(r.ok, true);
   assert.equal(r.headers[0].subject, "Tárgy");
   assert.equal(r.headers[0].unread, true);

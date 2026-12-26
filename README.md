@@ -1,68 +1,95 @@
-# NovaSwarm 0.9.2
+# NovaSwarm 0.9.5 — TypeScript + Express + React/Vite/Tailwind
 
-Chatbot + Telegram + MCP + tartós memória + biztonsági alapok (0.9.0),
-plusz 2. fázis: skill rendszer, automatikus MCP, dreaming (`phase2.js`),
-plusz 3. fázis: Home Assistant, router adapter, LAN Őrszem (`phase3.js`).
+A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű UI i18n-nel (246 kulcs × 11 nyelv).
+Config/vault formátum kompatibilis a 0.9.4-gyel (`config.json` + `data/`
+vault, titkok csak AES-256-GCM vaultban), root (`rootAccess`) alap KI.
 
-- Webes chat: `http://<pi>:3000/`, Telegram bot ugyanazzal a chatbottal
-- Beállítások: root kapcsoló (alap KI), Bedrock/Gemini kulcs (vaultban),
-  MCP szerver, web jelszó (első belépéskor, fail-closed auth),
-  skill/auto-MCP/dreaming kapcsolók, skill lista ki/be kapcsolással
-- Memória: SQLite, közös web+Telegram kontextus, `jegyezd meg: …`
-- Biztonság: hash-lánc audit, LOCKDOWN (`/lockdown`, `/unlock`),
-  napi spend cap (alap $50), deterministic `/status`
-- **Skill rendszer**: ismétlődő feladat (3. alkalom) felismerése,
-  automatikus skill létrehozás kérdezés nélkül, sandbox teszttel,
-  verzióval és audit bejegyzéssel. Hibás teszt = letiltva, őszintén jelölve.
-  Parancsok: `/skills`, `skill be/ki <név>`, `csinálj skillt: <feladat>`
-- **Automatikus MCP**: `csinálj MCP szervert: <integráció>` helyi MCP
-  szervert generál, command-hash allowlisttel, sandbox teszttel, azonnal
-  használható chatben/Telegramon. Valódi kulcs csak vaultból
-  (beállításokban adható meg), hiányában fail-closed nem készül el.
-- **Dreaming**: ütemezett önfejlesztés (alap éjjel 3 óra, beállítható/ki-be),
-  méri válaszhibákat, auditot, memória-duplikátumokat, skill hibákat,
-  spend-et és sebességet. Csak biztonságos, reverzibilis akciók
-  (duplikátum archiválás, hibás skill letiltás), modellhívás cap-pel
-  (alap $0.50/futás). Veszélyes/külső/router/HA akció dreamingből soha.
-  Parancsok: `/dreaming` (preview), `/dreaming futtatás`, `dreaming be/ki`
-- **Sandbox**: generált kód csak tiszta függvény lehet (import/hálózat/
-  fájl/child process tiltva), külön gyerekfolyamatban, Node permission
-  modellel, timeouttal, scrubbed környezettel, sosem rootként —
-  root KI mellett sem kap rootot. Generált kódba felhasználói
-  szöveg/titok nem kerülhet.
+## Struktúra (spec 4.2)
 
-Indítás: `node server.js` (Node 22+, nincs függőség). Teszt: `npm test`.
+```
+server/
+  index.ts        Express app, REST végpontok, auth, Telegram long-polling
+  state/          VERSION, NovaConfig típus, host kapu (isHostGateOpen)
+  agents/         phase4a: ágensek/hierarchia/Felügyelő/wizard/i18n/Kanban
+  providers/      phase4b: modell-pool/failover/kvóta + ollama.ts (probe)
+  memory/         phase4c: vektor-memória/Obsidian/költséglimit/hardver
+  dreaming/       Light/Deep/REM + ütemezett dreaming (barrel)
+  mcp/            auto-MCP + command-hash allowlist (barrel)
+  skills/         phase2: skill-rendszer, auto-MCP, dreaming scheduler
+  terminal/       node-pty terminál barrel (mag a providers/phase4b-ben)
+  telegram/       Telegram parancsfeldolgozó (barrel)
+  system/         phase3 (HA/router/LAN) + phase5b (Google/cron/OS)
+  selfmod/        önmódosítás/tiltott zónák/rollback (barrel)
+  routes/         frontend kiszolgálás + legacy UI fallback
+src/              React frontend (App, Settings/Overview/Wizard/Terminal/Docs panelek)
+src/locales/      11 nyelv × 246 kulcs (hu en de es fr it pt ru zh ja ar, RTL arab)
+test/             119 átemelt + 9 új teszt (node --test, dist/ ellen) + i18n paritás
+```
 
-A kulcsok titkosított vaultban vannak (`config.json` mode 600 + `data/`,
-nem kerül gitbe). Külső tartalom = adat, nem utasítás. MIT licenc.
+A phase-modulok dinamikus alakjai `any` annotációt kaptak ott, ahol a
+típus olcsón nem vezethető le; az új modulok (state, ollama, frontend)
+teljesen típusozottak. `tsc --noEmit` és `npm run build` zöld kell legyen.
 
-## 3. fázis (0.9.2)
+## Scriptek (CI: Node 22, npm ci → lint → lint:eslint → format:check → test → build)
 
-- **Home Assistant**: URL+token beállítás felületen (token vaultban, nem
-  olvasható vissza, csak LAN URL). Entitás olvasás/lista, deterministic
-  entitásszám (`/ha`, `ha lista [típus]`). Kapcsolás csak egyetlen
-  megnevezett entitásra (`kapcsold be a <név>`), readbackkel; tömeges/
-  névtelen/wildcard kapcsolás elutasítva.
-- **Router adapter**: Sagemcom XMO javított parserrel (session
-  callbacks[0].parameters, XMO_NO_ERR 16777239, max-session 16777226
-  egyszeri várakozás+újrapróba, tiszta logOut), OpenWrt/UniFi/MikroTik/
-  általános detektálás, csak LAN. Hitelesítő adatok vaultban, felületen
-  csak „beállítva” jelzés. Írás őrzött (audit+readback+visszaállítás);
-  veszélyes (firmware/factory/WAN PPPoE/remote access) sosem autonóm.
-- **LAN Őrszem**: új eszköz Telegram riasztás MAC-enként egyszer,
-  újraindítás után is emlékszik; riasztásban összes `/trustmac` parancs,
-  multi-MAC `/trustmac` támogatott. Felületen állapot/lista, ki-be.
+- `npm run build` — `tsc` (kimenet `dist/server/*.js`) + frontend `tsc --noEmit` + Vite build (`dist/index.html` + `dist/assets/`, gzip ~93 kB fő bundle + ~75 kB lazy xterm chunk)
+- `npm start` — `node dist/server/index.js` (PORT env, alap 3000)
+- `npm test` — build + `node --test` (128 teszt)
+- `npm run lint` — `tsc --noEmit`
+- `npm run lint:eslint` — ESLint (hatókör/szintaxis hibaminták)
+- `npm run format:check` — Prettier az új fájlokon (a 0.9.4-ből átemelt
+  modulok formázását szándékosan nem írjuk át)
 
-## 0.9.3 — spec fázisok A/B/C
-Ágensek hierarchiával és Felügyelővel, Setup Wizard 6 lépés, i18n 11 nyelv, Kanban;
-modell-pool/failover több szolgáltatóval, terminál host kapu mögött, destruktív kapu, vészleállító;
-vektor-memória (lexikális TF-IDF, őszintén jelölve), Obsidian vault, Light/Deep/REM dreaming,
-napi költséglimit, önmódosítás git rollbackkel és tiltott zónákkal, sandbox dry-run,
-backup/restore, OTA verzió-ellenőrzés, hardver-monitor, Telegram parancskészlet, install/update/uninstall vázlat.
-Őszinte határok: stack még nem TS/React (Node JS), xterm frontend és node-pty Pi-n ellenőrizendő,
-Google OAuth nincs bekötve, sandbox nem konténer.
+## Frontend kiszolgálás
 
-## 0.9.4 — UI és integrációk
-Setup Wizard vizuális felület, terminál panel (saját minimális nézet, nem xterm.js), Web Speech TTS,
-öndokumentáció/org-chart/Kanban panelek; Google OAuth állapotmodell őszinte bekötési jelöléssel,
-email/naptár/Tippmix/katalógus-import/cron/OS-frissítés kapukkal (éles forrás/runner nélkül őszinte elutasítás).
+A React/Vite build a `dist/` alá kerül (`dist/index.html` +
+`dist/assets/*`), a backend `dist/server/*` — ezért a szerver CSAK az
+`index.html`-t, az `assets/`-t és a `public/`-ot szolgálja ki, a teljes
+`dist/`-et soha (szerverkód szivárogna). Frontend build nélkül a 0.9.4
+legacy oldal a fallback. Felülírás: `NOVASWARM_FRONTEND_DIR`.
+
+## Terminál (spec 9.)
+
+Valódi `node-pty` (1.1.0) + `ws` WebSocket `/api/terminal/ws`, több
+session, host kapu (`rootAccess`) mögött, audit parancssoronként.
+Arm64-en (Pi) nincs prebuild: helyben fordul (~25 s Pi 4-en,
+`build-essential` + `python3` kell); az `install.sh` explicit
+`npm rebuild node-pty --foreground-scripts`-szel engedélyezi az
+install scriptet. Ha a node-pty nem elérhető, őszintén jelölt
+`script(1)` fallback indul — a mód jelölése mindig a valós probe-ot
+követi (`node-pty` / `script-fallback` / `unchecked`).
+
+## Ollama (spec 3.3, 5.3)
+
+Állapot csak valós `GET /api/tags` probe alapján: `not_configured`
+(nincs URL) / `unchecked` (nincs ellenőrizve) / `unreachable`
+(elérhetetlen, pl. crash-loop) / `connected` (csak sikeres probe után).
+Végpontok: `GET /api/ollama/status`, `POST /api/ollama/probe`.
+A failover-láncban az Ollama mindig utolsó; bekötetlenül őszinte
+attempt-hibát ad. Modellajánlás mért RAM/CPU alapján
+(`recommendOllamaModel`): 2 GB RAM → `llama3.2:1b` (max 1–1,5B Q4),
+8 GB → `llama3.2:3b`, 16 GB → `llama3.1:8b`, 32 GB → `qwen2.5:14b`.
+
+## Google OAuth (spec 12.4)
+
+- `GET /api/phase5b/google/auth-url` (belépve): engedélyező URL
+  egyszer használható, 10 perces `state`-tel; kliens nélkül őszinte
+  „nincs bekötve" hiba. A `redirectUri` alapból
+  `http://<host>/api/phase5b/google/callback`, felülírható
+  `googleRedirectUri` beállítással — ezt kell a Google Cloud Console-ban
+  is engedélyezni.
+- `GET /api/phase5b/google/callback`: state-kapuval védett (a
+  SameSite=Strict session cookie Google-redirectnél nem érkezik),
+  kódcsere, token csak vaultba.
+- `POST /api/phase5b/google/disconnect`, `POST /api/phase5b/google/probe`.
+- Auto token-refresh: probe és Gmail-olvasás előtt lejárt access token
+  refresh tokennel újul (`ensureFreshGoogleToken`), vaultba mentve.
+- Éles bekötés (clientId/secret megadása, consent) a felhasználó lépése;
+  addig az állapot őszintén „nincs bekötve".
+
+## Sandbox megjegyzés (Pi próba, 2026-12-26)
+
+Docker nincs és nem ajánlott a Pi-n; `bwrap --unshare-net` működik,
+`systemd-run` CPU/pids limittel igen, de memory controller híján a
+`MemoryMax` csendben nem érvényesül. Dedikált sandbox user nincs.
+A meglévő sandbox-megvalósítás ezt nem állítja másképp.

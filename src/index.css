@@ -1,60 +1,86 @@
-@import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@layer base {
-  body {
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #f8fafc;
-    color: #0f172a;
-    -webkit-font-smoothing: antialiased;
+html {
+  color-scheme: dark;
+}
+body {
+  @apply bg-ink text-slate-100 font-sans antialiased;
+  background-image:
+    radial-gradient(900px 500px at 15% -10%, rgba(77, 163, 255, 0.16), transparent 60%),
+    radial-gradient(800px 500px at 90% 0%, rgba(124, 92, 255, 0.14), transparent 60%);
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+@layer components {
+  .card {
+    @apply bg-panel/90 border border-line rounded-2xl p-4 sm:p-5 shadow-card backdrop-blur;
   }
-
-  h1, h2, h3, h4 {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    text-wrap: balance;
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl
+      border border-line bg-panel2 text-slate-100 text-sm font-medium
+      hover:border-accent/60 active:scale-[0.98] transition disabled:opacity-50
+      disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2
+      focus-visible:ring-accent/70;
   }
-
-  code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    font-variant-numeric: tabular-nums;
+  .btn-primary {
+    @apply btn border-transparent text-white bg-gradient-to-br from-accent to-accent2
+      hover:brightness-110;
   }
-
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+  .btn-danger {
+    @apply btn border-danger/50 text-red-200 hover:border-danger;
   }
-
-  .dark body {
-    background-color: #020617;
-    color: #f1f5f9;
+  .input {
+    @apply w-full mt-1.5 min-h-[44px] px-3 py-2.5 rounded-xl border border-line bg-panel2
+      text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2
+      focus:ring-accent/70 focus:border-accent/60;
+    font-size: 16px; /* iOS zoom ellen */
   }
-
-  .dark select,
-  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
-  .dark textarea {
-    background-color: #0f172a;
-    color: #f1f5f9;
-    border-color: #334155;
+  .label {
+    @apply block my-3 text-sm text-muted;
   }
-
-  html.font-scale-large {
-    font-size: 112.5%;
+  .note {
+    @apply text-[13px] leading-relaxed text-muted;
   }
-
-  html.font-scale-xl {
-    font-size: 125%;
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-line
+      bg-panel2/80 text-[12px] text-muted whitespace-nowrap;
   }
-
-  html.high-contrast body {
-    filter: contrast(1.12);
+  .chip b {
+    @apply text-slate-100 font-semibold;
   }
-
-  html.high-contrast button:focus-visible,
-  html.high-contrast input:focus-visible,
-  html.high-contrast select:focus-visible,
-  html.high-contrast textarea:focus-visible,
-  html.high-contrast a:focus-visible {
-    outline: 3px solid #0284c7;
-    outline-offset: 2px;
+  .chip-ok {
+    @apply border-emerald-700/60;
+  }
+  .chip-ok b {
+    @apply text-emerald-300;
+  }
+  .chip-warn {
+    @apply border-amber-700/60;
+  }
+  .chip-warn b {
+    @apply text-amber-300;
+  }
+  .chip-danger {
+    @apply border-red-700/70 bg-red-950/50;
+  }
+  .chip-danger b {
+    @apply text-red-300;
+  }
+  .tab-btn {
+    @apply btn rounded-full shrink-0;
+  }
+  .tab-btn[aria-selected="true"] {
+    @apply border-transparent text-white bg-gradient-to-br from-accent to-accent2;
   }
 }
-
+.xterm-viewport {
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

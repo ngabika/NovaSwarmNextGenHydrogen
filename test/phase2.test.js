@@ -8,8 +8,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "novaswarm-p2-test-"));
 process.env.NOVASWARM_DATA_DIR = path.join(tmp, "data");
 process.env.NOVASWARM_CONFIG = path.join(tmp, "config.json");
 fs.writeFileSync(process.env.NOVASWARM_CONFIG, JSON.stringify({}), { mode: 0o600 });
-const srv = await import("../server.js");
-const p2 = await import("../phase2.js");
+const srv = await import("../dist/server/index.js");
+const p2 = await import("../dist/server/skills/phase2.js");
 const { cfg, handleMessage, statusText, mcpTools, executeTool, mcpStopAll,
   memorySave, memorySearch, saveCfg, server } = srv;
 after(() => { mcpStopAll(); server.close?.(); });
@@ -190,7 +190,7 @@ test("API: settings skill/dreaming mezők, /api/skills, /api/dreaming", async ()
     return [r, await r.json().catch(() => ({}))];
   };
   const page = await (await fetch(base + "/")).text();
-  assert.match(page, /NovaSwarm 0\.9\.4/);
+  assert.match(page, /NovaSwarm 0\.9\.5/);
   assert.match(page, /id="rootBadge"/); assert.match(page, /id="skillBadge"/);
   assert.match(page, /id="dreamBadge"/); assert.match(page, /settings-grid/);
   assert.match(page, /\.msg\.me/); assert.match(page, /max-width:640px/);

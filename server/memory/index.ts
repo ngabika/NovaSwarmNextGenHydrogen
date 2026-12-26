@@ -1,12 +1,2 @@
-/** Memory layer: durable preferences, vector search, Obsidian-style vault. */
-export * from './preferences';
-export {
-  addPersistentMemory,
-  computeLocalEmbedding,
-  cosineSimilarity,
-  listObsidianNotes,
-  readVaultNote,
-  searchMemories,
-  stripAccents,
-  writeObsidianNote,
-} from './vectorStore';
+// Vektor-memória, Obsidian, költséglimit, hardver (0.9.4 phase4c).
+export * from "./phase4c.js";

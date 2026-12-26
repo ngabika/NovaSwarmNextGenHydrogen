@@ -18,6 +18,8 @@ echo "Új verzió: $(node -p "require('./package.json').version" 2>/dev/null || 
 
 # Nem-roncsoló migráció: új mezőket a server induláskor ad hozzá meglévő
 # adatok törlése nélkül (CREATE TABLE IF NOT EXISTS / cfg alapértékek).
+npm ci --foreground-scripts
+npm rebuild node-pty --foreground-scripts
 if ! npm test; then
   echo "TESZT HIBA: rollback a frissítés előtti állapotra ($BEFORE)"
   git reset --hard "$BEFORE"

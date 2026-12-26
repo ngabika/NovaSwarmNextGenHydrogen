@@ -1,9 +1,4 @@
-node_modules
-dist
-coverage
-.playwright-cli
-public/assets
+dist/
+node_modules/
 package-lock.json
-*.sqlite*
-*.jsonl
-*.log
+src/locales/

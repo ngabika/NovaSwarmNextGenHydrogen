@@ -13,8 +13,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ns093c-"));
 process.env.NOVASWARM_DATA_DIR = path.join(dir, "data");
 process.env.NOVASWARM_CONFIG = path.join(dir, "config.json");
 process.env.PORT = "0";
-const p4 = await import("../phase4c.js");
-const srv = await import("../server.js");
+const p4 = await import("../dist/server/memory/phase4c.js");
+const srv = await import("../dist/server/index.js");
 
 // ---- server bekötés (élő adat, deterministic, modellhívás nélkül) ----
 test("bekötés: alap költséglimit BE 1 USD, státusz sorok, help", async () => {
