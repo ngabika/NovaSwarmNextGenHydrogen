@@ -7,6 +7,7 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ns092-"));
 process.env.NOVASWARM_DATA_DIR = path.join(dir, "data");
+process.env.NOVASWARM_FRONTEND_DIR = path.join(dir, "no-frontend-build"); // legacy PAGE teszt, build-sorrendtől függetlenül
 process.env.NOVASWARM_CONFIG = path.join(dir, "config.json");
 process.env.PORT = "0";
 const p3 = await import("../dist/server/system/phase3.js");

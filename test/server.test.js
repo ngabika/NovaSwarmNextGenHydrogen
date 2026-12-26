@@ -7,6 +7,7 @@ import path from "node:path";
 // Izolált config+data, hogy teszt sose nyúljon valódi kulcshoz/adathoz.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "novaswarm-test-"));
 process.env.NOVASWARM_DATA_DIR = path.join(tmp, "data");
+process.env.NOVASWARM_FRONTEND_DIR = path.join(tmp, "no-frontend-build"); // legacy PAGE teszt, build-sorrendtől függetlenül
 process.env.NOVASWARM_CONFIG = path.join(tmp, "config.json");
 // Plain kulcs a configban: migrálnia kell vaultba, érték kiírása nélkül.
 fs.writeFileSync(process.env.NOVASWARM_CONFIG,
