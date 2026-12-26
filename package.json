@@ -1,7 +1,7 @@
 {
   "name": "novaswarm",
-  "version": "0.9.9",
-  "description": "NovaSwarm 0.9.9: TypeScript + Express backend, React + Vite + Tailwind frontend, xterm.js + node-pty terminal, Ollama failover, 11-language i18n (UI + server), strict TypeScript, bwrap/systemd-run sandbox, gzip + immutable asset cache. Config/vault format compatible with 0.9.4.",
+  "version": "0.9.10",
+  "description": "NovaSwarm 0.9.10: TypeScript + Express backend, React + Vite + Tailwind frontend, xterm.js + node-pty terminal, Ollama failover, 11-language i18n (UI + server), strict TypeScript, bwrap/systemd-run sandbox, gzip + immutable asset cache. Config/vault format compatible with 0.9.4.",
   "license": "MIT",
   "private": true,
   "type": "module",

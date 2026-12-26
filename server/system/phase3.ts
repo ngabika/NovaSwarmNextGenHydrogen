@@ -247,10 +247,13 @@ export async function haUpdateInstall(target = "all", source = "chat") {
     const body: DynamicRecord = { entity_id: e.entity_id };
     if (HA_CORE_UPDATE_RE.test(e.entity_id)) body.backup = true;
     try {
+      // A HA update.install hívás a telepítés végéig blokkolhat; rövid
+      // timeout + visszaolvasás: ha in_progress, az indulás bizonyított,
+      // a kliens-oldali abort a HA-oldali telepítést nem állítja le.
       const r = await fetchJson(`${v.base}/api/services/update/install`,
         { method: "POST", headers: { authorization: `Bearer ${cfg().haToken}`,
           "content-type": "application/json" }, body: JSON.stringify(body) },
-        30000);
+        15000);
       if (!r.ok) {
         audit("ha.update.fail", `${e.entity_id} ${r.status}`);
         results.push(`- ${a.title || e.entity_id}: sikertelen (HA hiba ${r.status})`);
@@ -260,8 +263,20 @@ export async function haUpdateInstall(target = "all", source = "chat") {
       results.push(`- ${a.title || e.entity_id}: telepítés elindítva ` +
         `(${a.installed_version ?? "?"} → ${a.latest_version ?? "?"})`);
     } catch (err) {
-      audit("ha.update.fail", `${e.entity_id} ${errMsg(err)}`);
-      results.push(`- ${a.title || e.entity_id}: sikertelen (${errMsg(err)})`);
+      let started = false;
+      try {
+        const now = haUpdateEntities(await haStates())
+          .find((s: DynamicRecord) => s.entity_id === e.entity_id);
+        started = !!(now?.attributes?.in_progress || now?.state === "off");
+      } catch {}
+      if (started) {
+        audit("ha.update.install", `${e.entity_id} ${a.installed_version ?? "?"}->${a.latest_version ?? "?"} (${source}, timeout után visszaolvasva)`);
+        results.push(`- ${a.title || e.entity_id}: telepítés elindítva, folyamatban ` +
+          `(${a.installed_version ?? "?"} → ${a.latest_version ?? "?"})`);
+      } else {
+        audit("ha.update.fail", `${e.entity_id} ${errMsg(err)}`);
+        results.push(`- ${a.title || e.entity_id}: sikertelen (${errMsg(err)})`);
+      }
     }
   }
   // Readback: tényleges in_progress/állapot visszaolvasása.

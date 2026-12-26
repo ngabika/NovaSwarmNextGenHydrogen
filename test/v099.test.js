@@ -1,4 +1,4 @@
-// 0.9.9 regresszió: HA frissítés valódi update.install eszközzel.
+// 0.9.10 regresszió: HA frissítés valódi update.install eszközzel.
 // Gábor 2026-12-26: „Frissíts mindent kérlek” → a modell azt állította,
 // update entitás nem telepíthető, majd helyi `ha core update` parancsot
 // futtatott a Pi-n (HA külön gépen van), és Gáborra hárította a feladatot.
@@ -52,7 +52,7 @@ function setup(calls, over = {}) {
   return cfg;
 }
 
-test("verzió 0.9.9", () => assert.equal(VERSION, "0.9.9"));
+test("verzió 0.9.10", () => assert.equal(VERSION, "0.9.10"));
 
 test("HA frissítés ellenőrzés verziókkal, nem csak entitásszám", async () => {
   setup([]);
@@ -95,4 +95,28 @@ test("LOCKDOWN alatt HA frissítés tiltva, hívás nélkül", async () => {
   const calls = []; setup(calls, { lockdown: true });
   assert.match(await p3.haUpdateInstall("all"), /LOCKDOWN/);
   assert.equal(calls.length, 0);
+});
+
+test("update.install timeout: visszaolvasott in_progress = elindítva", async () => {
+  let statesCalls = 0;
+  const cfg = { haUrl: "http://192.168.1.88:8123", haToken: "fixture-token",
+    lockdown: false, lanTrusted: [], lanDevices: [] };
+  const fetchImpl = async (url) => {
+    const json = (data) => ({ ok: true, status: 200,
+      headers: new Headers(), json: async () => data });
+    if (url.endsWith("/api/states")) {
+      statesCalls++;
+      return json(STATES.map((s) => statesCalls > 1 &&
+        s.entity_id === "update.qbittorrent_frissites"
+        ? { ...s, attributes: { ...s.attributes, in_progress: true } } : s));
+    }
+    if (url.endsWith("/api/services/update/install"))
+      throw new Error("The operation was aborted due to timeout");
+    return json({});
+  };
+  p3.initPhase3({ cfg, audit: () => {}, saveCfg: () => {}, DATA: dir,
+    telegramSend: async () => true, fetchImpl });
+  const r = await p3.haUpdateInstall("update.qbittorrent_frissites");
+  assert.match(r, /telepítés elindítva, folyamatban/);
+  assert.doesNotMatch(r, /sikertelen/);
 });
