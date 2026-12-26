@@ -15,5 +15,28 @@
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["server/**/*.ts"]
+  "include": [
+    "server/agents/index.ts",
+    "server/agents/phase4a.ts",
+    "server/dreaming/index.ts",
+    "server/index.ts",
+    "server/mcp/index.ts",
+    "server/memory/index.ts",
+    "server/memory/phase4c.ts",
+    "server/providers/index.ts",
+    "server/providers/ollama.ts",
+    "server/providers/phase4b.ts",
+    "server/routes/frontend.ts",
+    "server/routes/index.ts",
+    "server/routes/legacyUi.ts",
+    "server/selfmod/index.ts",
+    "server/skills/index.ts",
+    "server/skills/phase2.ts",
+    "server/state/index.ts",
+    "server/system/index.ts",
+    "server/system/phase3.ts",
+    "server/system/phase5b.ts",
+    "server/telegram/index.ts",
+    "server/terminal/index.ts"
+  ]
 }

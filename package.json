@@ -18,8 +18,8 @@
     "lint": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json && node scripts/check-i18n.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.app.json",
     "lint:eslint": "eslint server test src",
-    "format:check": "prettier --check package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js src index.html",
-    "format": "prettier --write package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js src index.html"
+    "format:check": "prettier --check package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js index.html src/App.tsx src/components/DocsPanel.tsx src/components/OverviewPanel.tsx src/components/SettingsPanel.tsx src/components/TerminalPanel.tsx src/components/WizardPanel.tsx src/index.css src/lib/api.ts src/lib/i18n.tsx src/lib/tts.ts src/lib/ui.tsx src/main.tsx",
+    "format": "prettier --write package.json tsconfig.server.json tsconfig.app.json eslint.config.js vite.config.ts server/state/index.ts server/providers/ollama.ts server/routes/frontend.ts server/terminal/index.ts test/backend.test.js index.html src/App.tsx src/components/DocsPanel.tsx src/components/OverviewPanel.tsx src/components/SettingsPanel.tsx src/components/TerminalPanel.tsx src/components/WizardPanel.tsx src/index.css src/lib/api.ts src/lib/i18n.tsx src/lib/tts.ts src/lib/ui.tsx src/main.tsx"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",

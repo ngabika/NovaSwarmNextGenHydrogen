@@ -17,5 +17,18 @@
     "target": "ES2022",
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src/App.tsx",
+    "src/components/DocsPanel.tsx",
+    "src/components/OverviewPanel.tsx",
+    "src/components/SettingsPanel.tsx",
+    "src/components/TerminalPanel.tsx",
+    "src/components/WizardPanel.tsx",
+    "src/lib/api.ts",
+    "src/lib/i18n.tsx",
+    "src/lib/tts.ts",
+    "src/lib/ui.tsx",
+    "src/main.tsx",
+    "vite.config.ts"
+  ]
 }

@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  content: ["./index.html", "./src/App.tsx", "./src/components/DocsPanel.tsx", "./src/components/OverviewPanel.tsx", "./src/components/SettingsPanel.tsx", "./src/components/TerminalPanel.tsx", "./src/components/WizardPanel.tsx", "./src/lib/i18n.tsx", "./src/lib/ui.tsx", "./src/main.tsx"],
   theme: {
     extend: {
       colors: {

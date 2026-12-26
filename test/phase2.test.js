@@ -6,6 +6,7 @@ import path from "node:path";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "novaswarm-p2-test-"));
 process.env.NOVASWARM_DATA_DIR = path.join(tmp, "data");
+process.env.NOVASWARM_FRONTEND_DIR = path.join(tmp, "no-frontend-build"); // legacy PAGE teszt, build-sorrendtől függetlenül
 process.env.NOVASWARM_CONFIG = path.join(tmp, "config.json");
 fs.writeFileSync(process.env.NOVASWARM_CONFIG, JSON.stringify({}), { mode: 0o600 });
 const srv = await import("../dist/server/index.js");
