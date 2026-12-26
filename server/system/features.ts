@@ -166,3 +166,118 @@ export function isRouterActivityRequest(text: string): boolean {
     /(mit csináltam|mit csinaltam).{0,30}router/.test(t) ||
     /^router aktivitás/.test(t);
 }
+
+
+// ---- 0.9.18 árfigyelés: URL + célár, ellenőrzéskor az oldalon talált
+// legkisebb pénznemes ár. Őszinte korlát: JS-renderelt árakat a sima
+// letöltés nem lát, ilyenkor „nem találtam árat” a válasz, nem tipp.
+export interface PriceWatch { id: string; url: string; target: number;
+  currency: string; name: string; addedAt: string; lastPrice?: number;
+  lastCheckAt?: string }
+export function parsePriceWatch(text: string): DynamicRecord | null {
+  const t = String(text || "").trim();
+  const m = t.match(/^(?:figyeld az árat|árfigyelés|figyelj árat)[:\s]+(\S+)\s+(?:célár\s*)?([\d\s.]+)\s*(ft|huf|€|eur|\$|usd)?\s*(.*)$/i);
+  if (!m) return null;
+  const target = Number(String(m[2]).replace(/[\s.]/g, ""));
+  if (!/^https?:\/\//i.test(m[1] ?? "") || !(target > 0)) return null;
+  return { url: m[1], target,
+    currency: /€|eur/i.test(m[3] || "") ? "€"
+      : /\$|usd/i.test(m[3] || "") ? "$" : "Ft",
+    name: (m[4] ?? "").trim().slice(0, 80) };
+}
+export function extractPrices(html: string): number[] {
+  const text = String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  const prices: number[] = [];
+  const re = /(\d{1,3}(?:[ .]\d{3})+|\d{3,7})\s*(?:Ft|HUF|€|EUR|\$|USD)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) && prices.length < 50) {
+    const n = Number(String(m[1]).replace(/[ .]/g, ""));
+    if (n >= 100 && n <= 100_000_000) prices.push(n);
+  }
+  return prices;
+}
+function priceWatchFile(dataDir: string) {
+  return path.join(dataDir, "price-watches.json");
+}
+export function listPriceWatches(dataDir: string): PriceWatch[] {
+  try {
+    const v = JSON.parse(fs.readFileSync(priceWatchFile(dataDir), "utf8"));
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function savePriceWatches(dataDir: string, list: PriceWatch[]) {
+  const file = priceWatchFile(dataDir);
+  fs.writeFileSync(file + ".tmp", JSON.stringify(list, null, 2),
+    { mode: 0o600 });
+  fs.renameSync(file + ".tmp", file);
+}
+export function addPriceWatch(dataDir: string,
+    parsed: DynamicRecord): string {
+  const list = listPriceWatches(dataDir);
+  const w: PriceWatch = { id: "pw-" + Date.now().toString(36),
+    url: String(parsed.url), target: Number(parsed.target),
+    currency: String(parsed.currency || "Ft"),
+    name: String(parsed.name || ""), addedAt: new Date().toISOString() };
+  list.push(w);
+  savePriceWatches(dataDir, list);
+  return `🏷️ Árfigyelés beállítva: ${w.name || w.url} — célár ` +
+    `${w.target.toLocaleString("hu-HU")} ${w.currency}. ` +
+    "Ellenőrzés: „árfigyelés ellenőrzés”.";
+}
+export function priceWatchListText(dataDir: string): string {
+  const list = listPriceWatches(dataDir);
+  if (!list.length)
+    return "🏷️ Nincs árfigyelés. Beállítás: „figyeld az árat: " +
+      "https://… 50000 Ft terméknév”.";
+  return "🏷️ Árfigyelések:\n" + list.map((w, i) =>
+    `${i + 1}. ${w.name || w.url} — célár ` +
+    `${w.target.toLocaleString("hu-HU")} ${w.currency}` +
+    (w.lastPrice ? `, utolsó ár ${w.lastPrice.toLocaleString("hu-HU")} ` +
+      `${w.currency} (${w.lastCheckAt || "?"})` : ", még nem ellenőrizve")
+  ).join("\n");
+}
+export async function checkPriceWatches(dataDir: string,
+    fetchFn: typeof fetch = fetch): Promise<string> {
+  const list = listPriceWatches(dataDir);
+  if (!list.length) return priceWatchListText(dataDir);
+  const lines: string[] = [];
+  for (const w of list) {
+    try {
+      const r = await fetchFn(w.url, { signal: AbortSignal.timeout(15000),
+        headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } });
+      const prices = extractPrices(await r.text());
+      w.lastCheckAt = new Date().toISOString();
+      if (!prices.length) {
+        lines.push(`- ${w.name || w.url}: nem találtam árat az oldalon ` +
+          "(lehet JS-renderelt ár, ilyenkor a böngészőben nézem meg).");
+        continue;
+      }
+      w.lastPrice = Math.min(...prices);
+      lines.push(`- ${w.name || w.url}: legkisebb talált ár ` +
+        `${w.lastPrice.toLocaleString("hu-HU")} ${w.currency}, célár ` +
+        `${w.target.toLocaleString("hu-HU")} ${w.currency} — ` +
+        (w.lastPrice <= w.target ? "✅ CÉLÁR ALATT!" : "még felette van."));
+    } catch (e) {
+      lines.push(`- ${w.name || w.url}: ellenőrzés hiba ` +
+        `(${e instanceof Error ? e.message : String(e)}).`);
+    }
+  }
+  savePriceWatches(dataDir, list);
+  return "🏷️ Árfigyelés ellenőrzés:\n" + lines.join("\n");
+}
+
+// ---- 0.9.18 HA riasztás-összegzés a jelentésből: csak a cselekvést
+// igénylő tételek (elérhetetlen, alacsony akku, frissítés).
+export function haAlertSummary(report: string): string {
+  const lines = String(report || "").split("\n");
+  const alerts = lines.filter((l) =>
+    /⚠️|🪫|elérhető frissítés|Alacsony akku|Elérhetetlen/.test(l) &&
+    !/nincs elérhető frissítés|Nincs elérhetetlen/i.test(l));
+  return alerts.length
+    ? "🚨 Home Assistant riasztások:\n" + alerts.join("\n")
+    : "✅ Home Assistant: nincs riasztás (nincs elérhetetlen entitás, " +
+      "alacsony akku vagy elérhető frissítés a jelentés alapján).";
+}

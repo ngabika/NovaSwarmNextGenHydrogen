@@ -1,4 +1,4 @@
-// 0.9.17: közös böngésző a WebUI-n belül. Gábor kérése 2026-12-26:
+// 0.9.18: közös böngésző a WebUI-n belül. Gábor kérése 2026-12-26:
 // „A böngészőt a webui-on keresztül lehessen elérni :)”
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,9 +6,9 @@ import fs from "node:fs";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("verzió 0.9.17", async () => {
+test("verzió 0.9.18", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.17");
+  assert.equal(VERSION, "0.9.18");
 });
 
 test("WebUI: böngésző fül és panel beépítve", () => {
@@ -28,11 +28,11 @@ test("panel: élő kép, átvétel/visszaadás, kattintás, szöveg, görgetés"
   assert.match(panel, /controller: "human"/);
   assert.match(panel, /controller: "novaswarm"/);
   assert.match(panel, /type: "click"/);
-  assert.match(panel, /type: "text"/);
-  assert.match(panel, /key: "Enter"/);
-  assert.match(panel, /key: "Backspace"/);
+  assert.match(panel, /type: "paste"/);
+  assert.match(panel, /"Enter"/);
+  assert.match(panel, /"Backspace"/);
   assert.match(panel, /type: "scroll"/);
-  assert.match(panel, /\/api\/browser\/open/);
+  assert.match(panel, /\/api\/browser\/nav/);
 });
 
 test("szerver: /browser-live a WebUI böngésző fülére irányít", () => {

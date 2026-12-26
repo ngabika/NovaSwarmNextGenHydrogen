@@ -211,7 +211,11 @@ export function parseDailyCron(text: string): DynamicRecord | null {
   const hour = Number(m[1]), minute = Number(m[2] || 0);
   if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;
   let action = (m[3] || "").trim().replace(/^(küldj|csinálj|futtass)\s+/i, "");
-  if (/státusz|statusz|állapot/i.test(action)) action = "/statusz";
+  if (/napi összefoglaló|reggeli összefoglaló|összefoglaló/i.test(action))
+    action = "napi összefoglaló";
+  else if (/árfigyelés|árak/i.test(action)) action = "árfigyelés ellenőrzés";
+  else if (/riasztás/i.test(action)) action = "ha riasztások";
+  else if (/státusz|statusz|állapot/i.test(action)) action = "/statusz";
   else if (/backup|mentés/i.test(action)) action = "/backup most";
   else if (/kanban/i.test(action)) action = "/kanban";
   else if (/frissítés|ota/i.test(action)) action = "/ota";

@@ -191,7 +191,7 @@ test("API: settings skill/dreaming mezők, /api/skills, /api/dreaming", async ()
     return [r, await r.json().catch(() => ({}))];
   };
   const page = await (await fetch(base + "/")).text();
-  assert.match(page, /NovaSwarm 0\.9\.17/);
+  assert.match(page, /NovaSwarm 0\.9\.18/);
   assert.match(page, /id="rootBadge"/); assert.match(page, /id="skillBadge"/);
   assert.match(page, /id="dreamBadge"/); assert.match(page, /settings-grid/);
   assert.match(page, /\.msg\.me/); assert.match(page, /max-width:640px/);

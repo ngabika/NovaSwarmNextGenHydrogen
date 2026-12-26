@@ -44,10 +44,14 @@ import { initPhase4a, phase4aDeterministic, phase4aTools, phase4aStatusLines,
 import { ACTION_FIRST_RULE, ACTION_RETRY_SYSTEM, needsActionRetry,
   webSearch, parseDailyCron } from "./system/action.js";
 import { parseReminder, reminderJob, searchFiles, routerActivityText,
-  isRouterActivityRequest } from "./system/features.js";
+  isRouterActivityRequest, parsePriceWatch, addPriceWatch,
+  priceWatchListText, checkPriceWatches, haAlertSummary }
+  from "./system/features.js";
 import { haReportText } from "./system/phase3.js";
 import { browserOpen, browserRead, browserClick, browserFill,
-  isBrowserRequest, browserScreenshot, browserInput,
+  isBrowserRequest, browserScreenshot, browserInput, browserTabs,
+  browserNewTab, browserCloseTab, browserSwitchTab, browserHistory,
+  browserFind, browserSaveScreenshot, browserDownloads,
   browserState, browserController, setBrowserController }
   from "./system/browser.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
@@ -643,6 +647,61 @@ const ACTION_TOOLS = [
       audit("browser.fill", String(a.field || "").slice(0, 60));
       return browserFill(DATA, String(a.field || ""), String(a.value ?? ""));
     } },
+  { name: "browser_tabs",
+    description: "Böngészőfülek listája címekkel/URL-ekkel, aktív jelöléssel.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => browserTabs(DATA) },
+  { name: "browser_new_tab",
+    description: "Új böngészőfül nyitása, opcionálisan URL-lel vagy kereséssel.",
+    inputSchema: { type: "object", properties: { url: { type: "string" } } },
+    call: async (a: DynamicRecord) => browserNewTab(DATA, String(a.url || "")) },
+  { name: "browser_close_tab",
+    description: "Böngészőfül bezárása sorszám/cím alapján, üresen az aktív fül.",
+    inputSchema: { type: "object", properties: { ref: { type: "string" } } },
+    call: async (a: DynamicRecord) => browserCloseTab(DATA, String(a.ref || "")) },
+  { name: "browser_switch_tab",
+    description: "Váltás másik böngészőfülre sorszám/cím/URL alapján.",
+    inputSchema: { type: "object", properties: { ref: { type: "string" } },
+      required: ["ref"] },
+    call: async (a: DynamicRecord) => browserSwitchTab(DATA, String(a.ref || "")) },
+  { name: "browser_navigate",
+    description: "Böngésző navigáció: back (vissza), forward (előre), reload (frissítés).",
+    inputSchema: { type: "object", properties: {
+      direction: { type: "string", enum: ["back", "forward", "reload"] } },
+      required: ["direction"] },
+    call: async (a: DynamicRecord) => browserHistory(DATA,
+      (["back", "forward", "reload"].includes(String(a.direction))
+        ? String(a.direction) : "reload") as "back" | "forward" | "reload") },
+  { name: "browser_find",
+    description: "Szöveg keresése a böngészőben nyitott oldalon, kontextussal és elemekkel.",
+    inputSchema: { type: "object", properties: { text: { type: "string" } },
+      required: ["text"] },
+    call: async (a: DynamicRecord) => browserFind(DATA, String(a.text || "")) },
+  { name: "browser_screenshot_save",
+    description: "Képernyőkép mentése a böngésző aktuális oldaláról fájlba.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => browserSaveScreenshot(DATA) },
+  { name: "browser_downloads",
+    description: "Böngészőből letöltött fájlok listája.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => browserDownloads(DATA) },
+  { name: "price_watch_add",
+    description: "Árfigyelés beállítása URL + célár alapján. Szöveg formátum: figyeld az árat: URL célár Ft név.",
+    inputSchema: { type: "object", properties: { text: { type: "string" } },
+      required: ["text"] },
+    call: async (a: DynamicRecord) => {
+      const parsed = parsePriceWatch(String(a.text || ""));
+      return parsed ? addPriceWatch(DATA, parsed)
+        : "Árfigyelés nem készült: formátum „figyeld az árat: https://… 50000 Ft név”.";
+    } },
+  { name: "price_watch_check",
+    description: "Árfigyelések ellenőrzése, legkisebb talált ár és célár összevetése.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => checkPriceWatches(DATA) },
+  { name: "ha_alerts",
+    description: "Home Assistant riasztások: elérhetetlen entitások, alacsony akku, elérhető frissítések.",
+    inputSchema: { type: "object", properties: {} },
+    call: async () => haAlertSummary(await haReportText()) },
   { name: "cron_list", description: "Ütemezett feladatok listája.",
     inputSchema: { type: "object", properties: {} },
     call: async () => (cfg.cronJobs || []).length
@@ -990,10 +1049,34 @@ async function actionDeterministic(text: string, channel: string) {
     try {
       if (br.action === "open") return await browserOpen(DATA, String(br.url));
       if (br.action === "read") return await browserRead(DATA);
+      if (br.action === "html") return await browserRead(DATA, true);
+      if (br.action === "tabs") return await browserTabs(DATA);
+      if (br.action === "newtab") return await browserNewTab(DATA, String(br.url || ""));
+      if (br.action === "closetab") return await browserCloseTab(DATA, String(br.ref || ""));
+      if (br.action === "switchtab") return await browserSwitchTab(DATA, String(br.ref || ""));
+      if (br.action === "back" || br.action === "forward" || br.action === "reload")
+        return await browserHistory(DATA, br.action);
+      if (br.action === "find") return await browserFind(DATA, String(br.text || ""));
+      if (br.action === "screenshot") return await browserSaveScreenshot(DATA);
+      if (br.action === "downloads") return browserDownloads(DATA);
       if (br.action === "click") return await browserClick(DATA, String(br.target));
       if (br.action === "fill")
         return await browserFill(DATA, String(br.field), String(br.value));
     } catch (e) { return `Böngésző hiba: ${errMsg(e)}`; }
+  }
+  const pw = parsePriceWatch(t);
+  if (pw) { audit("pricewatch.add", String(pw.url).slice(0, 120));
+    return addPriceWatch(DATA, pw); }
+  if (/^(?:árfigyelés ellenőrzés|ellenőrizd az árakat|ár ellenőrzés)\b/i.test(t)) {
+    audit("pricewatch.check", "ellenőrzés");
+    return checkPriceWatches(DATA);
+  }
+  if (/^(?:árfigyelések|árfigyelés lista)\b/i.test(t))
+    return priceWatchListText(DATA);
+  if (/^(?:ha riasztások|home assistant riasztások|riasztások)\b/i.test(t)) {
+    audit("ha.alerts", "jelentés");
+    try { return haAlertSummary(await haReportText()); }
+    catch (e) { return `Home Assistant riasztás: nem elérhető (${errMsg(e)})`; }
   }
   let m = t.match(/^(?:küldj(?: el)?(?: egy)? telegram(?: üzenetet)?|telegramon küldd el|telegram üzenet)[:\s]+(.+)$/is);
   if (m) return ACTION_TOOLS.find((x) => x.name === "telegram_send")!
@@ -1628,6 +1711,30 @@ app.post("/api/browser/input", wrap(async (req: DynamicRecord, res: DynamicRecor
   await browserInput(DATA, data);
   return sendJson(res, 200, { ok: true, controller: browserController, ...browserState });
 }));
+
+app.post("/api/browser/nav", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const action = String(data.action || "");
+  // Emberi navigáció/fülművelet átvétel alatt is megy (ő irányít),
+  // NovaSwarm művelet csak visszaadás után (browserInput kezeli).
+  audit("browser.nav", action.slice(0, 30));
+  if (browserController === "human")
+    await browserInput(DATA, { type: action, url: data.url, ref: data.ref });
+  else if (action === "back" || action === "forward" || action === "reload")
+    await browserHistory(DATA, action);
+  else if (action === "newtab") await browserNewTab(DATA, String(data.url || ""));
+  else if (action === "closetab") await browserCloseTab(DATA, String(data.ref || ""));
+  else if (action === "switchtab") await browserSwitchTab(DATA, String(data.ref || ""));
+  else if (action === "open") await browserOpen(DATA, String(data.url || ""));
+  else return sendJson(res, 400, { error: "ismeretlen böngésző művelet" });
+  return sendJson(res, 200, { ok: true, controller: browserController, ...browserState });
+}));
+app.post("/api/browser/screenshot-save", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+  audit("browser.screenshot", "mentés");
+  const reply = await browserSaveScreenshot(DATA);
+  return sendJson(res, 200, { ok: true, reply, controller: browserController, ...browserState });
+}));
+app.get("/api/browser/downloads", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, { reply: browserDownloads(DATA) })));
 app.post("/api/lockdown", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   setLockdown(!!data.on, "web");
   return sendJson(res, 200, settingsView());
