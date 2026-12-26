@@ -317,7 +317,7 @@ test("deterministic parancsok + server bekötés (státusz sor, help)", async ()
   assert.match(await p4.phase4bDeterministic("/terminal"), /host kapu KI/);
   assert.equal(await p4.phase4bDeterministic("sima üzenet"), null);
   // server.js minimális bekötés bizonyítéka
-  assert.match(srv.statusText(), /Modellek \(0\.9\.12\)/);
+  assert.match(srv.statusText(), /Modellek \(0\.9\.13\)/);
   assert.match(srv.statusText(), /Terminál: host kapu/);
   assert.equal(typeof srv.phase4bStatus, "function");
   assert.ok(!JSON.stringify(srv.phase4bStatus()).includes("TESTKEY"));

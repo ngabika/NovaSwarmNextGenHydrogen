@@ -428,6 +428,125 @@ export async function routerReadStatus() {
     (hasPw ? "Olvasás fixture/adapter úton; éles beállítást nem módosítok."
            : "Add meg a jelszót a felületen az olvasáshoz.");
 }
+// ---- Teljes router-elemzés (0.9.13): belépés a vaultban tárolt
+// felhasználóval/jelszóval, minden releváns XMO ág olvasása, titkok
+// redaktálva, prioritásos módosítási javaslatokkal. Csak olvasás:
+// beállítást sosem módosít, alkalmazás Gábor döntésére vár.
+export const ROUTER_ANALYZE_XPATHS = [
+  "Device/DeviceInfo", "Device/WiFi/Radio", "Device/WiFi/SSID",
+  "Device/WiFi/AccessPoint", "Device/DHCPv4/Server", "Device/DNS",
+  "Device/NAT", "Device/Firewall", "Device/Management",
+  "Device/UserInterface", "Device/IP", "Device/Hosts",
+  "Device/Services", "Device/Ethernet",
+];
+const SECRET_KEY_RE = /password|passwd|psk|secret|pre.?shared|keypass|wps.?pin|^pin$|credential|token/i;
+export function redactRouterData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactRouterData);
+  if (value && typeof value === "object") {
+    const out: DynamicRecord = {};
+    for (const [k, v] of Object.entries(value as DynamicRecord))
+      out[k] = SECRET_KEY_RE.test(k) && v !== "" && v != null
+        ? "[redaktálva]" : redactRouterData(v);
+    return out;
+  }
+  return value;
+}
+// Érdekes mezők lapos listája egy XMO ágból (kulcs=érték sorok).
+const INTERESTING_RE = /enable|status|channel|bandwidth|width|standard|mode|security|encryption|wpa|wps|ssid|name|version|model|uptime|address|mask|gateway|dns|pool|min|max|lease|upnp|remote|firewall|level|frequency|band|power|noise|client|host|interface|type|protocol|mtu|isolation|broadcast|hidden|auto|dfs|radar|mfp|rekey|wmm|uapsd|beacon|guard|short|long|preamble|aggregation|beam|mu.?mimo|ofdma|twt|bss|roaming|fast.?transition/i;
+export function flattenRouterBranch(value: unknown, prefix = "",
+    rows: string[] = [], depth = 0): string[] {
+  if (rows.length > 220 || depth > 7) return rows;
+  if (Array.isArray(value)) {
+    value.slice(0, 24).forEach((v, i) =>
+      flattenRouterBranch(v, `${prefix}[${i}]`, rows, depth + 1));
+    return rows;
+  }
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value as DynamicRecord)) {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (v && typeof v === "object") flattenRouterBranch(v, p, rows, depth + 1);
+      else if ((INTERESTING_RE.test(k) || v === "[redaktálva]") && v !== "" && v != null)
+        rows.push(`${p}=${String(v).slice(0, 90)}`);
+    }
+    return rows;
+  }
+  if (prefix && value !== "" && value != null)
+    rows.push(`${prefix}=${String(value).slice(0, 90)}`);
+  return rows;
+}
+export function routerRecommendations(allText: string): string[] {
+  const t = allText, low = t.toLowerCase(), rec: string[] = [];
+  const has = (re: RegExp) => re.test(t);
+  if (/tkip/i.test(t))
+    rec.push("🔴 P1 Titkosítás: TKIP is engedélyezett → WPA2-Personal + AES only (vagy WPA3 transition, ha minden kliens bírja). Indok: TKIP elavult, lassítja is a Wi-Fi-t. Kockázat: nagyon régi kliens kieshet; Wi-Fi jelszó nem változik.");
+  else if (/wpa-?wpa2|wpa2?-personal/i.test(t) && !/wpa3/i.test(t))
+    rec.push("🟡 P2 Titkosítás: WPA2 rendben van; WPA3 transition akkor, ha minden kliens támogatja. Kockázat: régi eszközök csatlakozása.");
+  if (/wps[^=\n]*=(true|1|enabled|pushbutton)/i.test(t) ||
+      /pushbutton/i.test(t))
+    rec.push("🔴 P1 WPS be van kapcsolva → kapcsold ki mindkét sávon. Indok: felesleges támadási felület, PIN-es WPS különösen gyenge. Kockázat: új eszköz csak jelszóval csatlakozik.");
+  if (/autochannel[^=\n]*=(true|1)/i.test(t))
+    rec.push("🟡 P2 AutoChannel be → rögzített csatorna (2,4 GHz: 1/6/11 közül a legkevésbé terhelt, 5 GHz: DFS-mentes vagy bevált csatorna). Indok: az automata váltás ledobhatja a klienseket és kiszámíthatatlan. Kockázat: alkalmazáskor rövid Wi-Fi kiesés.");
+  if (/operatingstandards?[^=\n]*=[^\n]*\bb\b/i.test(t) ||
+      /standards?[^=\n]*=[^\n]*802\.11b/i.test(t))
+    rec.push("🟡 P2 Régi 802.11b mód engedélyezett → g/n/ax (2,4 GHz). Indok: a b mód lassítja az egész cellát. Kockázat: csak b-t tudó ősi eszköz nem csatlakozik.");
+  if (/channelwidth[^=\n]*=(auto|40|80\/40)/i.test(t))
+    rec.push("🟡 P2 Csatornaszélesség AUTO → 2,4 GHz-en fix 20 MHz, 5 GHz-en explicit 80 MHz. Indok: 2,4 GHz-en a 40 MHz interferenciát okoz, 5 GHz-en a fix 80 kiszámítható. Kockázat: alkalmazáskor rövid kiesés.");
+  if (/upnp[^=\n]*=(true|1|enabled)/i.test(t))
+    rec.push("🔴 P1 UPnP be → kapcsold ki, ha nincs rá konkrét szükség. Indok: alkalmazások kérdezés nélkül nyithatnak portot befelé. Kockázat: egyes játékok/kamerák kézi portnyitást igényelhetnek.");
+  if (/remote(access|management)?[^=\n]*=(true|1|enabled)/i.test(t))
+    rec.push("🔴 P1 Távoli elérés be → kapcsold ki (vagy csak VPN mögül). Indok: admin felület internet felől felesleges kockázat. Kockázat: kívülről nem éred el a routert.");
+  if (/(guest|hotspot|telekom)[^\n]*enable[^=\n]*=(true|1)/i.test(t) ||
+      /ssid[^=\n]*=(telekom|guest|vendég)/i.test(t))
+    rec.push("🟡 P2 Vendég/Hotspot SSID aktív → ha nem használod, kapcsold ki. Indok: felesleges rádiós terhelés és felület. Kockázat: vendégek nem tudnak arra csatlakozni.");
+  if (/firewall[^=\n]*=(off|disabled|low|0|false)/i.test(t))
+    rec.push("🔴 P1 Tűzfal ki/alacsony → legalább közepes/alapértelmezett szint. Indok: bejövő védelem. Kockázat: ritkán szolgáltatásokat érinthet.");
+  if (!rec.length)
+    rec.push("🟢 A kiolvasott beállítások alapján nincs sürgős módosítási javaslat; a jelenlegi állapot rendben lévőnek látszik.");
+  rec.push("ℹ️ Firmware: frissítést csak szolgáltatói/gyártói forrásból, kézzel jóváhagyva telepíts; automatikusan nem módosítok semmit.");
+  return rec;
+}
+export function formatRouterAnalysis(branches: DynamicRecord): string {
+  const sections: string[] = [], allRows: string[] = [];
+  for (const [xpath, raw] of Object.entries(branches)) {
+    const rows = flattenRouterBranch(redactRouterData(raw));
+    allRows.push(...rows);
+    sections.push(`— ${xpath} (${rows.length} mező)\n` +
+      (rows.length ? rows.slice(0, 60).join("\n") : "(nincs kiolvasható mező)"));
+  }
+  return "Router teljes elemzés (beléptem, csak olvasás, semmit nem módosítottam):\n\n" +
+    "JELENLEGI BEÁLLÍTÁSOK:\n" + sections.join("\n\n") +
+    "\n\nMÓDOSÍTÁSI JAVASLATOK (prioritással, alkalmazás csak Gábor döntésére):\n" +
+    routerRecommendations(allRows.join("\n")).join("\n");
+}
+export async function routerAnalyze(): Promise<string> {
+  const host = cfg().routerHost || "192.168.1.1";
+  if (!isLanHost(host)) return "Router: csak LAN cím engedélyezett.";
+  if (!cfg().routerPassword)
+    return "Router elemzés: nincs jelszó megadva a NovaSwarm beállításokban. Add meg ott (vaultba kerül, chatbe ne írd), és azonnal elemzek.";
+  const actions = ROUTER_ANALYZE_XPATHS.map((xpath, i) =>
+    ({ id: i, method: "getValue", xpath, options: {} }));
+  let data: DynamicRecord;
+  try {
+    data = await sagemcomSession(host, cfg().routerUser || "admin",
+      cfg().routerPassword ?? "", actions, { timeoutMs: 20000 });
+  } catch (e) {
+    const msg = errMsg(e);
+    audit("router.analyze.fail", msg.slice(0, 80));
+    if (/AUTHENTICATION/i.test(msg))
+      return `Router elemzés: beléptem volna a tárolt felhasználóval (${cfg().routerUser || "admin"}), de a router elutasította a tárolt jelszót (XMO_AUTHENTICATION_ERR). ` +
+        "Ez a router admin jelszava kell legyen, nem a Wi-Fi jelszó. Javítsd a NovaSwarm Beállítások → Router jelszó mezőben (vaultba kerül, chatbe ne írd), szólj, és azonnal újra elemzek. Beállítást nem módosítottam.";
+    return `Router elemzés hiba: ${msg}. Beállítást nem módosítottam.`;
+  }
+  const branches: DynamicRecord = {};
+  const acts = data?.reply?.actions || [];
+  ROUTER_ANALYZE_XPATHS.forEach((xpath, i) => {
+    const a = acts[i] || {};
+    const v = a?.callbacks?.[0]?.parameters?.value;
+    branches[xpath] = v ?? { hiba: a?.error?.description || "üres válasz" };
+  });
+  audit("router.analyze", `${host} ágak=${ROUTER_ANALYZE_XPATHS.length}`);
+  return formatRouterAnalysis(branches);
+}
 // Őrzött írás keret: audit + readback + visszaállítás hibánál. Veszélyes tilos.
 export async function guardedRouterWrite(action: string, apply: () => Promise<DynamicRecord>, readback: () => Promise<DynamicRecord>, restore: (before: DynamicRecord) => Promise<unknown>) {
   const bad = validateRouterWrite(action);
@@ -605,6 +724,10 @@ export function phase3Tools() {
     { name: "router_status", description: "Router állapot olvasása (LAN, módosítás nélkül).",
       inputSchema: { type: "object", properties: {} },
       call: async () => routerReadStatus() },
+    { name: "router_analyze",
+      description: "Router TELJES elemzése: belépés a vaultban tárolt felhasználóval/jelszóval, minden beállítás (Wi-Fi sávok/csatorna/szélesség/titkosítás, WPS, vendég/hotspot, DHCP, DNS, NAT, UPnP, távoli elérés, tűzfal, firmware) olvasása és prioritásos módosítási javaslatok. Csak olvasás, nem módosít. Router elemzés/javaslat kérésére EZT hívd, ne mondd meg Gábornak, hogyan lépjen be maga.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => routerAnalyze() },
     { name: "lan_status", description: "LAN Őrszem állapot és eszközlista.",
       inputSchema: { type: "object", properties: {} },
       call: async () => lanStatusText() },
@@ -620,6 +743,11 @@ export async function phase3Deterministic(text: string, channel = "web") {
   }
   if (/^(\/lan|lan őrszem|lan orszem|hálózati eszközök|halozati eszkozok)\b/.test(low))
     return lanStatusText();
+  if (/router/.test(low) &&
+      /(elemez|elemzés|javasol|javaslat|összes beállítás|minden beállítás|nézd át|ellenőrizd át|optimaliz)/.test(low)) {
+    try { return await routerAnalyze(); }
+    catch (e) { return `Router elemzés hiba: ${errMsg(e)}`; }
+  }
   if (/^(\/router|router állapot|router allapot)\b/.test(low)) {
     try { return await routerReadStatus(); }
     catch (e) { return `Router olvasás hiba: ${errMsg(e)}`; }

@@ -1,4 +1,4 @@
-// 0.9.12 cselekvés-első (action-first) szabály — Gábor állandó utasítása
+// 0.9.13 cselekvés-első (action-first) szabály — Gábor állandó utasítása
 // 2026-12-26: „Bármit kérek, majd tőle azt csinálja meg! Ne azt írja
 // vissza hogy hogyan tudom megcsinálni, hanem a novaswarm csinálja meg :)”
 // Amit Gábor kér, azt a NovaSwarm maga végzi el eszközzel/paranccsal/
@@ -109,7 +109,7 @@ export function parseBingHtml(html: string, limit = 5) {
   }
   return out;
 }
-// 0.9.12: a keresőkifejezés tisztítása — a kérés körítése („mi a …,
+// 0.9.13: a keresőkifejezés tisztítása — a kérés körítése („mi a …,
 // és írd le a találat címét”) nem keresőszó; nélküle a Bing irreleváns
 // találatokat adott élesben (2026-12-26 teszt).
 export function cleanSearchQuery(query: string): string {
