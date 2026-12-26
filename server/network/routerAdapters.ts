@@ -444,6 +444,36 @@ export function sagemcomActionValue(reply: SagemcomReply, index: number): unknow
   return reply.reply?.actions?.[index]?.callbacks?.[0]?.parameters?.value;
 }
 
+/**
+ * XMO error classification from the real F@st 5670 (verified 2026-12-21):
+ * success is code 16777239 / description XMO_NO_ERR (some replies use
+ * XMO_REQUEST_NO_ERR); a leftover GUI session answers logIn with code
+ * 16777226 / XMO_MAX_SESSION_COUNT_ERR plus a JWT token but no session.
+ * Treating either as a generic failure misblames the password and can
+ * trigger lockout-causing retries.
+ */
+export const SAGEMCOM_XMO_NO_ERR = 16777239;
+export const SAGEMCOM_XMO_MAX_SESSION = 16777226;
+
+export function isSagemcomSuccess(reply: SagemcomReply): boolean {
+  const err = reply.reply?.error;
+  if (!err) return true;
+  if (err.code === SAGEMCOM_XMO_NO_ERR) return true;
+  const desc = String(err.description || '');
+  return desc === 'XMO_NO_ERR' || desc === 'XMO_REQUEST_NO_ERR' || desc === 'Ok';
+}
+
+export function isSagemcomMaxSession(reply: SagemcomReply): boolean {
+  const err = reply.reply?.error;
+  return err?.code === SAGEMCOM_XMO_MAX_SESSION || err?.description === 'XMO_MAX_SESSION_COUNT_ERR';
+}
+
+export interface SagemcomSessionOptions {
+  /** Wait before the single max-session login retry (default: session timeout). */
+  maxSessionWaitMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -501,7 +531,8 @@ export interface SagemcomSession {
  */
 export async function openSagemcomSession(
   cfg: RouterAdapterConfig,
-  fetchImpl: FetchImpl = defaultFetch
+  fetchImpl: FetchImpl = defaultFetch,
+  options: SagemcomSessionOptions = {}
 ): Promise<SagemcomSession> {
   const v = validateBase(cfg);
   if ('error' in v) throw new Error(v.error.message);
@@ -518,7 +549,11 @@ export async function openSagemcomSession(
   let authToken = '';
   let requestId = -1;
 
-  const send = async (actions: unknown[], priority: boolean): Promise<SagemcomReply> => {
+  const send = async (
+    actions: unknown[],
+    priority: boolean,
+    adoptAuthToken = true
+  ): Promise<SagemcomReply> => {
     requestId += 1;
     const cnonce = randomInt(0, 4294967295);
     const credentialHash = sha512Hex(`${username}:${serverNonce}:${passwordHash}`);
@@ -561,52 +596,82 @@ export async function openSagemcomSession(
       );
     }
     const token = reply.reply?.auth?.token;
-    if (typeof token === 'string' && token) authToken = token;
+    // A failed/max-session logIn also carries a JWT; adopting it would
+    // poison the retry's auth-key, so logIn adopts only after success.
+    if (adoptAuthToken && typeof token === 'string' && token) authToken = token;
     return reply;
   };
 
-  const login = await send(
-    [
-      {
-        id: 0,
-        method: 'logIn',
-        parameters: {
-          user: username,
-          // A GUI 2.1 szövegként küldi ("true"), nem boolean-ként.
-          persistent: 'true',
-          'session-options': {
-            nss: [{ name: 'gtw', uri: 'http://sagemcom.com/gateway-data' }],
-            'context-flags': { 'get-content-name': true, 'local-time': true },
-            'capability-depth': 2,
-            'capability-flags': {
-              name: true,
-              'default-value': false,
-              restriction: true,
-              description: false,
+  const attemptLogin = async () => {
+    const login = await send(
+      [
+        {
+          id: 0,
+          method: 'logIn',
+          parameters: {
+            user: username,
+            // A GUI 2.1 szövegként küldi ("true"), nem boolean-ként.
+            persistent: 'true',
+            'session-options': {
+              nss: [{ name: 'gtw', uri: 'http://sagemcom.com/gateway-data' }],
+              'context-flags': { 'get-content-name': true, 'local-time': true },
+              'capability-depth': 2,
+              'capability-flags': {
+                name: true,
+                'default-value': false,
+                restriction: true,
+                description: false,
+              },
+              'time-format': 'ISO_8601',
+              'jwt-auth': 'true',
             },
-            'time-format': 'ISO_8601',
-            'jwt-auth': 'true',
           },
         },
-      },
-    ],
-    true
-  );
-  const loginParams = login.reply?.actions?.[0]?.callbacks?.[0]?.parameters;
-  const newSessionId = loginParams?.id;
-  const newNonce = loginParams?.nonce;
-  if (
-    (typeof newSessionId !== 'number' && typeof newSessionId !== 'string') ||
-    !newSessionId ||
-    newSessionId === '0' ||
-    typeof newNonce !== 'string' ||
-    !newNonce
-  ) {
-    const desc = login.reply?.error?.description;
-    throw new Error(
-      `Sagemcom bejelentkezés sikertelen${desc ? ` (${desc})` : ''}: ellenőrizd a felhasználónevet/jelszót a vaultban (Telekomnál jellemzően admin). Ismételt sikertelen próbálkozás zárolhat, ezért nem próbálkozom újra automatikusan.`
+      ],
+      true,
+      false
     );
+    if (isSagemcomMaxSession(login)) return { maxSession: true as const };
+    const loginParams = login.reply?.actions?.[0]?.callbacks?.[0]?.parameters;
+    const newSessionId = loginParams?.id;
+    const newNonce = loginParams?.nonce;
+    if (
+      !isSagemcomSuccess(login) ||
+      (typeof newSessionId !== 'number' && typeof newSessionId !== 'string') ||
+      !newSessionId ||
+      newSessionId === '0' ||
+      typeof newNonce !== 'string' ||
+      !newNonce
+    ) {
+      const desc = login.reply?.error?.description;
+      throw new Error(
+        `Sagemcom bejelentkezés sikertelen${desc ? ` (${desc})` : ''}: ellenőrizd a felhasználónevet/jelszót a vaultban (Telekomnál jellemzően admin). Ismételt sikertelen próbálkozás zárolhat, ezért nem próbálkozom újra automatikusan.`
+      );
+    }
+    const token = login.reply?.auth?.token;
+    if (typeof token === 'string' && token) authToken = token;
+    return { maxSession: false as const, sessionId: newSessionId, nonce: newNonce };
+  };
+  let attempt = await attemptLogin();
+  if (attempt.maxSession) {
+    // One leftover session blocks logIn for the ~5 minute session
+    // timeout. Wait it out once and retry exactly once; never hammer.
+    const waitMs = options.maxSessionWaitMs ?? 300_000;
+    const sleep =
+      options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    if (waitMs > 0) await sleep(waitMs);
+    sessionId = '0';
+    serverNonce = '';
+    authToken = '';
+    attempt = await attemptLogin();
+    if (attempt.maxSession) {
+      throw new Error(
+        'Sagemcom bejelentkezés sikertelen (XMO_MAX_SESSION_COUNT_ERR): egy másik munkamenet még aktív a routeren. Jelentkezz ki a router felületéről mindenhol, várj kb. 5 percet, és próbáld újra. A jelszót nem próbálgatom tovább, hogy ne zároljon.'
+      );
+    }
   }
+  const newSessionId = attempt.sessionId;
+  const newNonce = attempt.nonce;
   sessionId = newSessionId;
   serverNonce = newNonce;
   return {
@@ -623,12 +688,13 @@ export async function openSagemcomSession(
 
 async function sagemcomStatus(
   cfg: RouterAdapterConfig,
-  fetchImpl: FetchImpl
+  fetchImpl: FetchImpl,
+  options: SagemcomSessionOptions = {}
 ): Promise<RouterStatus> {
   const v = validateBase(cfg);
   if ('error' in v) return v.error;
   if (!cfg.username || !cfg.password) return notConfigured(cfg.kind, 'a felhasználónév/jelszó');
-  const session = await openSagemcomSession(cfg, fetchImpl);
+  const session = await openSagemcomSession(cfg, fetchImpl, options);
   const send = session.send;
   try {
     const xpaths = [
@@ -642,8 +708,8 @@ async function sagemcomStatus(
       xpaths.map((xpath, id) => ({ id, method: 'getValue', xpath, options: {} })),
       false
     );
-    const errorDesc = reply.reply?.error?.description;
-    if (errorDesc && errorDesc !== 'XMO_REQUEST_NO_ERR' && errorDesc !== 'Ok') {
+    if (!isSagemcomSuccess(reply)) {
+      const errorDesc = reply.reply?.error?.description || String(reply.reply?.error?.code ?? '');
       throw new Error(`Sagemcom XMO hiba: ${errorDesc}`);
     }
     const infoRaw = asRecord(sagemcomActionValue(reply, 0));
@@ -745,13 +811,14 @@ function sanitizeMessage(message: string, password?: string): string {
 
 export async function getRouterStatus(
   cfg: RouterAdapterConfig,
-  fetchImpl: FetchImpl = defaultFetch
+  fetchImpl: FetchImpl = defaultFetch,
+  sagemcomOptions: SagemcomSessionOptions = {}
 ): Promise<RouterStatus> {
   try {
     if (cfg.kind === 'openwrt') return await openWrtStatus(cfg, fetchImpl);
     if (cfg.kind === 'unifi') return await unifiStatus(cfg, fetchImpl);
     if (cfg.kind === 'mikrotik') return await mikrotikStatus(cfg, fetchImpl);
-    if (cfg.kind === 'sagemcom') return await sagemcomStatus(cfg, fetchImpl);
+    if (cfg.kind === 'sagemcom') return await sagemcomStatus(cfg, fetchImpl, sagemcomOptions);
     return await autoStatus(cfg, fetchImpl);
   } catch (err) {
     return {

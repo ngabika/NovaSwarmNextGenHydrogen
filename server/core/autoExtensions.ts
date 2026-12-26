@@ -189,6 +189,20 @@ export interface AutoExtensionOutcome {
   skippedReason?: string;
 }
 
+/** Hungarian label for a skill status enum; never leak raw English. */
+export function skillStatusHu(status: string): string {
+  const labels: Record<string, string> = {
+    verified: 'ellenőrzött',
+    untested: 'teszteletlen',
+    error: 'hibás',
+    disabled: 'kikapcsolt',
+    draft: 'vázlat',
+    rejected: 'elutasított',
+    pending: 'függőben',
+  };
+  return labels[status] || 'ismeretlen';
+}
+
 function creationBlocked(state: NovaSwarmState): string | null {
   if (state.settings.autoExtensionCreationEnabled === false)
     return 'automatikus skill/MCP létrehozás kikapcsolva';
@@ -240,7 +254,7 @@ function createOrUseSkill(
       used: false,
       count,
       name,
-      reportLine: `• Ismétlődő feladat (${count}×): a(z) ${name} skill létezik, de állapota ${existing.status}${existing.enabled === false ? ', kikapcsolva' : ''}, ezért nem futtattam (fail-closed).`,
+      reportLine: `• Ismétlődő feladat (${count}×): a(z) ${name} skill létezik, de állapota ${skillStatusHu(existing.status)}${existing.enabled === false ? ', kikapcsolva' : ''}, ezért nem futtattam (fail-closed).`,
     };
   }
   const skill = createAndValidateSkill(
@@ -514,7 +528,8 @@ export function listAutoExtensions(state: NovaSwarmState = getState()): AutoExte
       name: m.name,
       createdAt: m.lastCheckedAt || '',
       version: '1.0.0',
-      testPassed: m.status !== 'error',
+      // 'untested' is not a passed test; only a connected MCP counts.
+      testPassed: m.status === 'connected',
       enabled: m.enabled !== false,
       filePath: (m.args && m.args[0]) || m.endpointUrl,
       usageCount: m.metrics?.totalCalls ?? 0,

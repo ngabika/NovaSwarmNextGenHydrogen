@@ -727,6 +727,40 @@ export async function runCalendarDayQuery(content: string, now: Date): Promise<L
   };
 }
 
+/** Gmail query for an email ask; "mai" = Budapest calendar day. */
+export function buildEmailSearchQuery(
+  content: string,
+  now: Date = new Date()
+): { query: string; wantsToday: boolean; wantsImportant: boolean; sender: string | null } {
+  const q = norm(content);
+  const sender = parseEmailSender(content);
+  const wantsImportant = /fontos/.test(q);
+  // "ma/mai" only as a standalone word: the old /(ma|mai)/ matched the
+  // "ma" inside "Gmailben", silently narrowing the window to today.
+  const wantsToday = /(^|\s)(ma|mai|mait|maiak)(\s|$|[?.!,])/.test(q);
+  const budapestToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Budapest',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(now)
+    .replaceAll('-', '/');
+  const todayWindow = `after:${budapestToday}`;
+  const query = sender
+    ? `from:(${sender})${wantsToday ? ` ${todayWindow}` : ''}`
+    : /olvasatlan/.test(q)
+      ? 'is:unread in:inbox'
+      : /hatarido/.test(q)
+        ? 'newer_than:7d (határidő OR lejár OR fizetési OR deadline)'
+        : wantsImportant
+          ? `is:important in:inbox ${wantsToday ? todayWindow : 'newer_than:7d'}`
+          : wantsToday
+            ? `in:inbox ${todayWindow}`
+            : 'in:inbox';
+  return { query, wantsToday, wantsImportant, sender };
+}
+
 /** Gmail search: sender-bound, unread count, important filter, no bodies. */
 export async function runEmailSearch(content: string): Promise<LiveToolOutcome> {
   const q = norm(content);
@@ -743,22 +777,8 @@ export async function runEmailSearch(content: string): Promise<LiveToolOutcome> 
       text: 'Levél törzsét/teljes szövegét nem olvasom ki, és előnézetet (snippet) sem adok meg: ez kemény korlát. Csak feladó, tárgy és dátum szinten keresek a postaládádban; a levél tartalmát te tudod megnyitni a Gmailben.',
     };
   }
-  const sender = parseEmailSender(content);
   const wantsUnreadCount = /olvasatlan/.test(q) && /(hany|szama|mennyi)/.test(q);
-  const wantsImportant = /fontos/.test(q);
-  const query = sender
-    ? `from:(${sender})`
-    : /olvasatlan/.test(q)
-      ? 'is:unread in:inbox'
-      : /hatarido/.test(q)
-        ? 'newer_than:7d (határidő OR lejár OR fizetési OR deadline)'
-        : wantsImportant
-          ? // "Fontos levelek" must actually filter: Gmail importance
-            // marker, not just today's inbox (90-round test).
-            `is:important in:inbox ${/(ma|mai)/.test(q) ? 'newer_than:1d' : 'newer_than:7d'}`
-          : /(ma|mai)/.test(q)
-            ? 'in:inbox newer_than:1d'
-            : 'in:inbox';
+  const { query, wantsToday, wantsImportant, sender } = buildEmailSearchQuery(content);
   const res = await executeGoogleWorkspaceTool(GOOGLE_WORKSPACE_MCP_ID, 'search_messages', {
     query,
     maxResults: 10,
@@ -804,8 +824,8 @@ export async function runEmailSearch(content: string): Promise<LiveToolOutcome> 
         : /hatarido/.test(q)
           ? 'Határidőre utaló levelek az elmúlt 7 napból (csak tárgy/feladó alapján, a levéltörzset nem olvastam):'
           : wantsImportant
-            ? `Fontos levelek (Gmail „fontos” jelölés alapján szűrve, ${/(ma|mai)/.test(q) ? 'mai' : 'elmúlt 7 nap'}; feladó + tárgy, törzs nélkül):`
-            : /(ma|mai)/.test(q)
+            ? `Fontos levelek (Gmail „fontos” jelölés alapján szűrve, ${wantsToday ? 'mai' : 'elmúlt 7 nap'}; feladó + tárgy, törzs nélkül):`
+            : wantsToday
               ? 'Mai bejövő levelek (feladó + tárgy, kitalálás nélkül):'
               : 'Bejövő emailek (feladó + tárgy):';
   return {

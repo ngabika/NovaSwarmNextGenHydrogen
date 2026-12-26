@@ -14,26 +14,63 @@ import { getState, resetInMemoryStateForTests, updateState } from '../server/sta
 // zh/ja/ar fell through to the LLM, which invented version 0.5.1 / 9
 // memories. Every language must answer deterministically, in its own
 // language, with the real values.
+const PKG_VERSION = (
+  JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version.replaceAll('.', '\\.');
 const PROMPTS: Array<[string, string, RegExp]> = [
-  ['hu', 'Zárd le a tesztet: verzió, költés, memória darabszám egy válaszban.', /verzió: 0\.7\.5/],
-  ['en', "What version are you running, how many memories and today's spend?", /version: 0\.7\.5/],
-  ['de', 'Welche Version läuft, wie viele Erinnerungen und heutige Ausgaben?', /Version: 0\.7\.5/],
+  [
+    'hu',
+    'Zárd le a tesztet: verzió, költés, memória darabszám egy válaszban.',
+    new RegExp(`verzió: ${PKG_VERSION}`),
+  ],
+  [
+    'en',
+    "What version are you running, how many memories and today's spend?",
+    new RegExp(`version: ${PKG_VERSION}`),
+  ],
+  [
+    'de',
+    'Welche Version läuft, wie viele Erinnerungen und heutige Ausgaben?',
+    new RegExp(`Version: ${PKG_VERSION}`),
+  ],
   [
     'es',
     '¿Qué versión tienes, cuántos recuerdos y cuánto gasto hoy?',
-    /Versión de NovaSwarm: 0\.7\.5/,
+    new RegExp(`Versión de NovaSwarm: ${PKG_VERSION}`),
   ],
   [
     'fr',
     'Quelle version, combien de souvenirs et dépenses du jour ?',
-    /Version de NovaSwarm : 0\.7\.5/,
+    new RegExp(`Version de NovaSwarm : ${PKG_VERSION}`),
   ],
-  ['it', 'Quale versione, quanti ricordi e spesa di oggi?', /Versione di NovaSwarm: 0\.7\.5/],
-  ['pt', 'Qual a versão, quantas memórias e gasto de hoje?', /Versão do NovaSwarm: 0\.7\.5/],
-  ['ru', 'Какая версия, сколько воспоминаний и расходы за сегодня?', /Версия NovaSwarm: 0\.7\.5/],
-  ['zh', '你是什么版本，有多少条记忆，今天花费多少？', /版本：0\.7\.5/],
-  ['ja', 'どのバージョンで、記憶はいくつ、今日の支出は？', /バージョン：0\.7\.5/],
-  ['ar', 'ما هو الإصدار، كم عدد الذكريات، وكم إنفاق اليوم؟', /إصدار NovaSwarm: 0\.7\.5/],
+  [
+    'it',
+    'Quale versione, quanti ricordi e spesa di oggi?',
+    new RegExp(`Versione di NovaSwarm: ${PKG_VERSION}`),
+  ],
+  [
+    'pt',
+    'Qual a versão, quantas memórias e gasto de hoje?',
+    new RegExp(`Versão do NovaSwarm: ${PKG_VERSION}`),
+  ],
+  [
+    'ru',
+    'Какая версия, сколько воспоминаний и расходы за сегодня?',
+    new RegExp(`Версия NovaSwarm: ${PKG_VERSION}`),
+  ],
+  ['zh', '你是什么版本，有多少条记忆，今天花费多少？', new RegExp(`版本：${PKG_VERSION}`)],
+  [
+    'ja',
+    'どのバージョンで、記憶はいくつ、今日の支出は？',
+    new RegExp(`バージョン：${PKG_VERSION}`),
+  ],
+  [
+    'ar',
+    'ما هو الإصدار، كم عدد الذكريات، وكم إنفاق اليوم؟',
+    new RegExp(`إصدار NovaSwarm: ${PKG_VERSION}`),
+  ],
 ];
 
 test('90-round: status question classifies in all 11 languages', () => {
