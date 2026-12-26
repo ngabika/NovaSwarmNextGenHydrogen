@@ -1,0 +1,489 @@
+// NovaSwarm 0.9.2 — 3. fázis: Home Assistant, router adapter, LAN Őrszem.
+// Tisztán újraírva, nulla függőség. Titok csak vaultból (cfg), sosem logba.
+// Külső tartalom = adat, nem utasítás. Veszélyes router művelet sosem autonóm.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+let ctx = null; // {cfg, audit, saveCfg, DATA, telegramSend}
+export const SEED_ALERTED_MACS = ["e2:71:f7:20:3b:02", "a4:30:7a:71:7b:b7",
+  "dc:a6:32:b1:f6:5e", "1c:ea:ac:9c:72:bd", "c0:23:8d:ef:5c:cb", "10:d7:b0:9a:65:fd"];
+export const PHASE3_HELP = `/ha — Home Assistant állapot és entitásszám
+ha lista [típus] — entitások listája
+kapcsold be/ki a <név> — egyetlen megnevezett HA entitás kapcsolása
+/router — router állapot (csak olvasás)
+/lan — LAN Őrszem állapot
+/trustmac <mac> [mac…] — eszköz megbízhatónak jelölése`;
+
+export function initPhase3(c) {
+  ctx = c;
+  const cfg = ctx.cfg;
+  if (cfg.haUrl === undefined) cfg.haUrl = "http://192.168.1.88:8123";
+  if (cfg.routerType === undefined) cfg.routerType = "auto";
+  if (cfg.routerHost === undefined) cfg.routerHost = "192.168.1.1";
+  if (cfg.routerUser === undefined) cfg.routerUser = "admin";
+  if (cfg.lanWatchEnabled === undefined) cfg.lanWatchEnabled = true;
+  if (!Array.isArray(cfg.lanTrusted)) cfg.lanTrusted = [];
+  // A 6 ismert MAC már-riasztott (nem megbízható): újraindítás után se riaszt.
+  if (!Array.isArray(cfg.lanAlerted)) cfg.lanAlerted = [...SEED_ALERTED_MACS];
+  if (!Array.isArray(cfg.lanDevices)) cfg.lanDevices = [];
+  return ctx;
+}
+const cfg = () => ctx.cfg;
+const audit = (e, d) => ctx?.audit(e, d);
+
+// ---- LAN-only ellenőrzés (token/jelszó sosem megy publikus címre) ----
+export function isLanHost(host) {
+  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (["metadata.google.internal", "169.254.169.254", "100.100.100.200"].includes(h))
+    return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+    const [a, b] = h.split(".").map(Number);
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (h.includes(":")) return h === "::1" || /^(fc|fd)/.test(h) || /^fe[89ab]/.test(h);
+  return h === "localhost" || !h.includes(".") ||
+    /\.(local|lan|home|home\.arpa|internal)$/.test(h);
+}
+export function validateLanUrl(raw, label = "URL") {
+  let url;
+  try { url = new URL(String(raw || "").trim()); }
+  catch { return { error: `${label} érvénytelen.` }; }
+  if (!/^https?:$/.test(url.protocol)) return { error: `${label} csak http/https lehet.` };
+  if (url.username || url.password) return { error: `${label} nem tartalmazhat hitelesítő adatot.` };
+  if (!isLanHost(url.hostname))
+    return { error: `${label} csak privát LAN cím lehet (titok nem megy publikus címre): ${url.hostname}` };
+  return { base: url.origin + (url.pathname === "/" ? "" : url.pathname.replace(/\/+$/, "")) };
+}
+async function fetchJson(url, opts = {}, timeoutMs = 8000) {
+  const r = await (ctx?.fetchImpl || fetch)(url,
+    { ...opts, signal: AbortSignal.timeout(timeoutMs) });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data, headers: r.headers };
+}
+
+// ================= Home Assistant =================
+export function haConfigured() { return !!(cfg().haUrl && cfg().haToken); }
+export function haCounts(states) {
+  const by = {};
+  for (const s of states) {
+    const d = String(s.entity_id || "").split(".")[0] || "ismeretlen";
+    by[d] = (by[d] || 0) + 1;
+  }
+  return { total: states.length, byDomain: by };
+}
+export function formatHaCounts(states) {
+  const { total, byDomain } = haCounts(states);
+  const named = ["sensor", "switch", "light"].map((d) => `${d} ${byDomain[d] || 0}`).join(", ");
+  const rest = Object.entries(byDomain).filter(([d]) => !["sensor", "switch", "light"].includes(d))
+    .sort().map(([d, n]) => `${d} ${n}`).join(", ");
+  return `Home Assistant: összesen ${total} entitás (${named}${rest ? `; további: ${rest}` : ""}).`;
+}
+export function formatHaList(states, domain = "", max = 60) {
+  const list = domain ? states.filter((s) => s.entity_id.startsWith(domain + ".")) : states;
+  const lines = list.slice(0, max).map((s) => {
+    const f = s.attributes?.friendly_name;
+    return `- ${s.entity_id}: ${s.state}${f ? ` (${f})` : ""}`;
+  });
+  return [`Home Assistant entitások${domain ? ` (${domain})` : ""}: ${list.length} db` +
+    (list.length > max ? `, az első ${max}:` : ":"), ...lines].join("\n");
+}
+// Kapcsolás őr: csak egyetlen megnevezett entitás. Bulk/névtelen/wildcard tilos.
+const BULK_RE = /^(all|\*|minden|mindet|összes|osszes|mindenki|everything)$/i;
+export function validateHaSwitch(entityId, extra = {}) {
+  for (const k of ["area_id", "device_id", "label_id", "floor_id"])
+    if (extra[k]) return `Tömeges célzás (${k}) nem engedélyezett; egyetlen megnevezett entitás kell.`;
+  const e = String(entityId || "").trim().toLowerCase();
+  if (!e || BULK_RE.test(e) || e.includes(",") || e.includes("*") || e === "group.all")
+    return "Kapcsolás csak egyetlen megnevezett entitásra engedélyezett; tömeges/névtelen kapcsolást nem hajtok végre.";
+  if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(e))
+    return `Érvénytelen entity_id: ${e}. Pontos formátum kell, pl. switch.konyha.`;
+  return null;
+}
+export function resolveHaEntity(states, name) {
+  const q = String(name || "").trim().toLowerCase();
+  if (!q || BULK_RE.test(q)) return { error: validateHaSwitch(q) };
+  const exact = states.filter((s) => s.entity_id.toLowerCase() === q ||
+    String(s.attributes?.friendly_name || "").toLowerCase() === q);
+  if (exact.length === 1) return { entity: exact[0] };
+  if (exact.length > 1) return { error: `Több entitás is erre a névre hallgat: ${exact.map((s) => s.entity_id).join(", ")}. Pontos entity_id kell.` };
+  const part = states.filter((s) => s.entity_id.toLowerCase().includes(q) ||
+    String(s.attributes?.friendly_name || "").toLowerCase().includes(q));
+  if (part.length === 1) return { entity: part[0] };
+  if (part.length > 1) return { error: `Nem egyértelmű: ${part.slice(0, 8).map((s) => s.entity_id).join(", ")}. Pontos nevet/entity_id-t adj.` };
+  return { error: `Nem találtam ilyen HA entitást: ${name}` };
+}
+async function haStates() {
+  if (!cfg().haToken)
+    throw new Error("Home Assistant token nincs megadva a beállításokban (vault). Add meg a felületen, utána olvasok.");
+  const v = validateLanUrl(cfg().haUrl, "Home Assistant URL");
+  if (v.error) throw new Error(v.error);
+  const r = await fetchJson(`${v.base}/api/states`,
+    { headers: { authorization: `Bearer ${cfg().haToken}` } });
+  if (!r.ok) throw new Error(`Home Assistant hiba ${r.status}`);
+  if (!Array.isArray(r.data)) throw new Error("Home Assistant: váratlan válasz");
+  return r.data;
+}
+export async function haStatusText() {
+  if (!cfg().haToken)
+    return "Home Assistant: token nincs megadva (vault üres). Add meg a felület Beállítások → Home Assistant részén; addig nem tudok olvasni, állapotot nem találok ki.";
+  const states = await haStates();
+  audit("ha.read", `${states.length} entitás`);
+  return formatHaCounts(states);
+}
+export async function haSwitch(name, on, source = "chat") {
+  if (cfg().lockdown) return "LOCKDOWN BE: HA kapcsolás letiltva. Feloldás: /unlock";
+  const states = await haStates();
+  const { entity, error } = resolveHaEntity(states, name);
+  if (error) { audit("ha.switch.rejected", String(name).slice(0, 60)); return error; }
+  const guard = validateHaSwitch(entity.entity_id);
+  if (guard) { audit("ha.switch.rejected", entity.entity_id); return guard; }
+  const domain = entity.entity_id.split(".")[0];
+  if (!["switch", "light", "input_boolean", "fan"].includes(domain))
+    return `A(z) ${entity.entity_id} (${domain}) nem kapcsolható típus (switch/light/input_boolean/fan lehet).`;
+  const v = validateLanUrl(cfg().haUrl, "Home Assistant URL");
+  const r = await fetchJson(`${v.base}/api/services/${domain}/turn_${on ? "on" : "off"}`,
+    { method: "POST", headers: { authorization: `Bearer ${cfg().haToken}`,
+      "content-type": "application/json" },
+      body: JSON.stringify({ entity_id: entity.entity_id }) });
+  if (!r.ok) { audit("ha.switch.fail", entity.entity_id);
+    return `HA kapcsolás sikertelen (${r.status}): ${entity.entity_id}`; }
+  audit("ha.switch", `${entity.entity_id} ${on ? "BE" : "KI"} (${source})`);
+  // Readback: tényleges állapot visszaolvasása.
+  let state = "?";
+  try {
+    const s = await fetchJson(`${v.base}/api/states/${entity.entity_id}`,
+      { headers: { authorization: `Bearer ${cfg().haToken}` } });
+    state = s.data?.state ?? "?";
+  } catch {}
+  return `${entity.entity_id} kapcsolva ${on ? "BE" : "KI"}; visszaolvasott állapot: ${state}.`;
+}
+
+// ================= Router adapterek =================
+export const ROUTER_TYPES = ["auto", "sagemcom", "openwrt", "unifi", "mikrotik", "generic"];
+export function detectRouterType(text = "", headers = "") {
+  const s = `${headers}\n${text}`.toLowerCase();
+  if (/sagemcom|fast ?5670|f@st|xmo/.test(s)) return "sagemcom";
+  if (/openwrt|luci/.test(s)) return "openwrt";
+  if (/unifi|ubiquiti|udm|usg/.test(s)) return "unifi";
+  if (/mikrotik|routeros/.test(s)) return "mikrotik";
+  return "generic";
+}
+// Veszélyes művelet sosem autonóm, bármely adapteren.
+export const DANGEROUS_ROUTER_RE =
+  /firmware|factory|gyári vissza|reset|pppoe|wan|remote.?access|távoli elérés|port.?forward|dmz|reboot|újraindít/i;
+export function validateRouterWrite(action, opts = {}) {
+  if (DANGEROUS_ROUTER_RE.test(String(action || "")))
+    return `Veszélyes router művelet (${action}) sosem autonóm; ezt Gábor hagyja jóvá kézzel.`;
+  if (!isLanHost(opts.host || cfg().routerHost))
+    return "Router csak LAN címen érhető el.";
+  return null;
+}
+// --- Sagemcom XMO (javított parser) ---
+export const XMO_NO_ERR = 16777239, XMO_MAX_SESSION = 16777226;
+export function parseXmoError(data) {
+  const nested = data?.reply?.actions?.find((a) => a?.error?.description &&
+    !/XMO_(REQUEST_)?NO_ERR/i.test(a.error.description))?.error;
+  const e = nested || data?.reply?.error || data?.error || {};
+  const code = Number(e.code ?? e.errorCode ?? NaN);
+  const desc = String(e.description || e.desc || "");
+  if (code === XMO_NO_ERR || /XMO_(REQUEST_)?NO_ERR|^Ok$/i.test(desc))
+    return { ok: true, code, desc };
+  if (code === XMO_MAX_SESSION || /MAX_SESSION/i.test(desc))
+    return { ok: false, maxSession: true, code, desc };
+  if (!desc && Number.isNaN(code)) return { ok: true, code, desc }; // nincs hibamező
+  return { ok: false, code, desc };
+}
+export function xmoParams(data, index = 0) {
+  return data?.reply?.actions?.[index]?.callbacks?.[0]?.parameters || {};
+}
+const sha512 = (s) => crypto.createHash("sha512").update(String(s), "utf8").digest("hex");
+export function sagemcomAuthKey(username, password, serverNonce, requestId, cnonce) {
+  const credential = sha512(`${username}:${serverNonce}:${sha512(password)}`);
+  return sha512(`${credential}:${requestId}:${cnonce}:JSON:/cgi/json-req`);
+}
+// XMO munkamenet: logIn (callbacks[0].parameters id+nonce), max-session esetén
+// egyszeri várakozás+újrapróba, végén mindig tiszta logOut.
+export async function sagemcomSession(host, username, password, actions, opts = {}) {
+  if (!isLanHost(host)) throw new Error("Router csak LAN címen érhető el.");
+  const base = `http://${host}/cgi/json-req`;
+  // Valós GUI 2.1 folyamat: form-encoded req=, session-id kezdetben "0",
+  // logIn után reply.auth.token megy auth-key-ként (jwt-auth), cnonce szám.
+  let requestId = -1, sessionId = "0", nonce = "", authToken = "";
+  const send = async (acts, priority = false) => {
+    requestId++;
+    const cnonce = crypto.randomInt(0, 4294967295);
+    const credential = sha512(`${username}:${nonce}:${sha512(password)}`);
+    const payload = { request: { id: requestId, "session-id": sessionId, priority,
+      actions: acts, cnonce,
+      "auth-key": authToken || sha512(`${credential}:${requestId}:${cnonce}:JSON:/cgi/json-req`) } };
+    let r;
+    try { r = await (ctx?.fetchImpl || fetch)(base, { method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+        accept: "application/json", "x-requested-with": "XMLHttpRequest",
+        referer: `http://${host}/2.1/gui/login/` },
+      body: `req=${encodeURIComponent(JSON.stringify(payload))}`,
+      signal: AbortSignal.timeout(opts.timeoutMs || 10000) }); }
+    catch (e) { throw new Error(`Sagemcom kapcsolat hiba: ${e.cause?.code || e.message}`); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Sagemcom HTTP ${r.status}`);
+    if (data?.reply?.auth?.token) authToken = data.reply.auth.token;
+    return data;
+  };
+  const login = async () => {
+    const data = await send([{ id: 0, method: "logIn", parameters:
+      { user: username, persistent: "true", "session-options":
+        { nss: [{ name: "gtw", uri: "http://sagemcom.com/gateway-data" }],
+          "context-flags": { "get-content-name": true, "local-time": true },
+          "capability-depth": 2,
+          "capability-flags": { name: true, "default-value": false, restriction: true, description: false },
+          "time-format": "ISO_8601", "jwt-auth": "true" } } }], true);
+    const err = parseXmoError(data), p = xmoParams(data);
+    if (err.ok && p.id !== undefined && p.id !== "0" && p.id !== 0) {
+      sessionId = p.id; nonce = p.nonce || ""; return { ok: true }; }
+    return { ok: false, ...err };
+  };
+  let li = await login();
+  if (!li.ok && li.maxSession) { // egyszeri várakozás + újrapróba
+    audit("router.xmo.maxsession", "várakozás+újrapróba");
+    await new Promise((r) => setTimeout(r, opts.maxSessionWaitMs ?? 60000));
+    li = await login();
+  }
+  if (!li.ok) throw new Error(`Sagemcom logIn hiba: ${li.desc || li.code || "ismeretlen"}`);
+  try {
+    const data = await send(actions);
+    const err = parseXmoError(data);
+    if (!err.ok) throw new Error(`Sagemcom XMO hiba: ${err.desc || err.code}`);
+    return data;
+  } finally {
+    try { await send([{ id: 0, method: "logOut" }]); } catch {} // tiszta logOut
+  }
+}
+export async function routerReadStatus() {
+  const host = cfg().routerHost || "192.168.1.1";
+  if (!isLanHost(host)) return "Router: csak LAN cím engedélyezett.";
+  let type = cfg().routerType || "auto";
+  if (type === "auto") {
+    try {
+      const r = await (ctx?.fetchImpl || fetch)(`http://${host}/`,
+        { signal: AbortSignal.timeout(5000), redirect: "manual" });
+      const text = await r.text().catch(() => "");
+      type = detectRouterType(text.slice(0, 4000),
+        [...r.headers.entries()].map(([k, v]) => `${k}: ${v}`).join("\n"));
+    } catch { type = "generic"; }
+  }
+  const hasPw = !!cfg().routerPassword;
+  if (type === "sagemcom" && hasPw) {
+    const data = await sagemcomSession(host, cfg().routerUser || "admin",
+      cfg().routerPassword,
+      [{ id: 0, method: "getValue", xpath: "Device/DeviceInfo", options: {} }]);
+    const raw = xmoParams(data, 0).value || {};
+    const info = raw.DeviceInfo || raw.device_info || raw;
+    const hostCount = null; // Hosts xpath üres választ ad ezen a firmware-en
+    const model = info.ModelName || info.ModelNumber || info.ProductClass,
+      fw = info.SoftwareVersion, up = info.UpTime ?? info.Uptime;
+    audit("router.read", `sagemcom ${host}`);
+    return `Router (${host}, sagemcom, csak olvasás): modell ${model ?? "?"}, firmware ${fw ?? "?"}, uptime ${up ?? "?"} mp${hostCount !== null ? `, hostok ${hostCount}` : ""}. Beállítást nem módosítottam.`;
+  }
+  audit("router.read", `${type} ${host} jelszó=${hasPw ? "beállítva" : "nincs"}`);
+  return `Router (${host}): típus ${type}, jelszó ${hasPw ? "beállítva (vault)" : "nincs megadva"}. ` +
+    (hasPw ? "Olvasás fixture/adapter úton; éles beállítást nem módosítok."
+           : "Add meg a jelszót a felületen az olvasáshoz.");
+}
+// Őrzött írás keret: audit + readback + visszaállítás hibánál. Veszélyes tilos.
+export async function guardedRouterWrite(action, apply, readback, restore) {
+  const bad = validateRouterWrite(action);
+  if (bad) { audit("router.write.rejected", String(action).slice(0, 60)); return { ok: false, error: bad }; }
+  if (cfg().lockdown) return { ok: false, error: "LOCKDOWN BE: router írás letiltva." };
+  const before = await readback();
+  audit("router.write.start", String(action).slice(0, 80));
+  try {
+    await apply();
+    const after = await readback();
+    audit("router.write.ok", String(action).slice(0, 80));
+    return { ok: true, before, after };
+  } catch (e) {
+    try { await restore(before); audit("router.write.restored", String(action).slice(0, 80)); }
+    catch { audit("router.write.restore.fail", String(action).slice(0, 80)); }
+    return { ok: false, error: e.message, restored: true };
+  }
+}
+
+// ================= LAN Őrszem =================
+export function normalizeMac(mac) {
+  const m = String(mac || "").trim().toLowerCase().replace(/-/g, ":");
+  return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) ? m : null;
+}
+export function parseArp(text) {
+  const out = [];
+  for (const line of String(text).split("\n")) {
+    const m = line.match(/(\d+\.\d+\.\d+\.\d+)\s+.*?\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b/i);
+    if (m && m[2].toLowerCase() !== "ff:ff:ff:ff:ff:ff")
+      out.push({ ip: m[1], mac: m[2].toLowerCase() });
+  }
+  return out;
+}
+export function lanNewDevices(devices, trusted = [], alerted = []) {
+  const known = new Set([...trusted, ...alerted].map((x) => String(x).toLowerCase()));
+  const seen = new Set(), fresh = [];
+  for (const d of devices) {
+    const mac = normalizeMac(d.mac);
+    if (!mac || known.has(mac) || seen.has(mac)) continue;
+    seen.add(mac); fresh.push({ ...d, mac });
+  }
+  return fresh;
+}
+export function trustMacs(macs) {
+  const valid = [], invalid = [];
+  for (const m of macs) { const n = normalizeMac(m); (n ? valid : invalid).push(n || m); }
+  cfg().lanTrusted = [...new Set([...(cfg().lanTrusted || []), ...valid])];
+  cfg().lanAlerted = (cfg().lanAlerted || []).filter((x) => !valid.includes(x));
+  ctx.saveCfg();
+  audit("lan.trust", valid.join(","));
+  return { valid, invalid };
+}
+export function lanAlertText(fresh) {
+  const lines = fresh.map((d) => `- ${d.mac}${d.ip ? ` (${d.ip})` : ""}${d.name ? ` ${d.name}` : ""}`);
+  return [`LAN Őrszem: ${fresh.length} új eszköz a hálózaton:`, ...lines,
+    `Megbízhatónak jelölés: /trustmac ${fresh.map((d) => d.mac).join(" ")}`].join("\n");
+}
+// Egy ellenőrző kör: új MAC-enként egyszer riaszt (Telegram), tartósan emlékszik.
+export async function lanCheck(devices) {
+  if (cfg().lanWatchEnabled === false) return { fresh: [], disabled: true };
+  const list = devices || await readLanDevices();
+  cfg().lanDevices = list.map((d) => ({ ip: d.ip || "", mac: normalizeMac(d.mac) || d.mac,
+    name: d.name || "", lastSeen: new Date().toISOString() }));
+  const fresh = lanNewDevices(list, cfg().lanTrusted, cfg().lanAlerted);
+  if (fresh.length) {
+    cfg().lanAlerted = [...new Set([...(cfg().lanAlerted || []), ...fresh.map((d) => d.mac)])];
+    ctx.saveCfg();
+    audit("lan.alert", fresh.map((d) => d.mac).join(","));
+    if (ctx.telegramSend) await ctx.telegramSend(lanAlertText(fresh)).catch(() => {});
+  } else ctx.saveCfg();
+  return { fresh, total: list.length };
+}
+async function readLanDevices() {
+  for (const f of ["/proc/net/arp"]) {
+    try { return parseArp(fs.readFileSync(f, "utf8")); } catch {}
+  }
+  return [];
+}
+let lanTimer = null;
+export function startLanWatch(intervalMs = 5 * 60000) {
+  if (lanTimer) return lanTimer;
+  const tick = () => lanCheck().catch(() => {});
+  setTimeout(tick, 15000).unref?.();
+  lanTimer = setInterval(tick, intervalMs);
+  lanTimer.unref?.();
+  return lanTimer;
+}
+export function lanStatusText() {
+  const t = cfg().lanTrusted || [], a = cfg().lanAlerted || [], d = cfg().lanDevices || [];
+  return `LAN Őrszem: ${cfg().lanWatchEnabled === false ? "KI" : "BE"} | látott eszköz: ${d.length} | ` +
+    `megbízható: ${t.length} | már riasztott (nem megbízható): ${a.length}` +
+    (d.length ? "\n" + d.slice(0, 20).map((x) =>
+      `- ${x.mac} ${x.ip || ""} ${t.includes(x.mac) ? "[megbízható]" : a.includes(x.mac) ? "[riasztott]" : ""}`).join("\n") : "");
+}
+
+// ================= közös felület =================
+export function phase3StatusLines() {
+  return [
+    `Home Assistant: ${cfg().haToken ? "token beállítva" : "token NINCS megadva"} (${cfg().haUrl || "-"})`,
+    `Router: ${cfg().routerType || "auto"} @ ${cfg().routerHost || "-"}, jelszó ${cfg().routerPassword ? "beállítva" : "nincs"}`,
+    `LAN Őrszem: ${cfg().lanWatchEnabled === false ? "KI" : "BE"}, megbízható ${(cfg().lanTrusted || []).length}, riasztott ${(cfg().lanAlerted || []).length}`,
+  ];
+}
+export function phase3SettingsView() {
+  return { haUrl: cfg().haUrl || "", hasHaToken: !!cfg().haToken,
+    routerType: cfg().routerType || "auto", routerHost: cfg().routerHost || "",
+    routerUser: cfg().routerUser || "", hasRouterPassword: !!cfg().routerPassword,
+    lanWatchEnabled: cfg().lanWatchEnabled !== false,
+    lanTrusted: cfg().lanTrusted || [], lanAlerted: cfg().lanAlerted || [],
+    lanDevices: (cfg().lanDevices || []).slice(0, 30) };
+}
+export function applyPhase3Settings(data) {
+  const changed = [];
+  if (typeof data.haUrl === "string" && data.haUrl.trim()) {
+    const v = validateLanUrl(data.haUrl, "Home Assistant URL");
+    if (v.error) return { error: v.error };
+    cfg().haUrl = v.base; changed.push("haUrl");
+  }
+  if (data.haToken) { cfg().haToken = String(data.haToken).trim(); changed.push("haToken"); }
+  if (data.routerType && ROUTER_TYPES.includes(data.routerType)) {
+    cfg().routerType = data.routerType; changed.push("routerType=" + data.routerType); }
+  if (typeof data.routerHost === "string" && data.routerHost.trim()) {
+    if (!isLanHost(data.routerHost.trim())) return { error: "Router csak LAN cím lehet." };
+    cfg().routerHost = data.routerHost.trim(); changed.push("routerHost"); }
+  if (typeof data.routerUser === "string" && data.routerUser.trim()) {
+    cfg().routerUser = data.routerUser.trim().slice(0, 64); changed.push("routerUser"); }
+  if (data.routerPassword) { cfg().routerPassword = String(data.routerPassword); changed.push("routerPassword"); }
+  if (typeof data.lanWatchEnabled === "boolean") {
+    cfg().lanWatchEnabled = data.lanWatchEnabled;
+    changed.push("lanWatch=" + (data.lanWatchEnabled ? "BE" : "KI")); }
+  if (Array.isArray(data.lanTrust)) {
+    const r = trustMacs(data.lanTrust);
+    if (r.valid.length) changed.push("lanTrust:" + r.valid.join(",")); }
+  return { changed };
+}
+export function phase3Tools() {
+  return [
+    { name: "ha_status", description: "Home Assistant entitásszám deterministic olvasása.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => haStatusText() },
+    { name: "ha_list", description: "HA entitások listája, opcionális domain szűrővel.",
+      inputSchema: { type: "object", properties: { domain: { type: "string" } } },
+      call: async (a) => formatHaList(await haStates(), String(a.domain || "").toLowerCase()) },
+    { name: "ha_switch_named",
+      description: "Egyetlen megnevezett HA entitás kapcsolása. Tömeges/névtelen tilos.",
+      inputSchema: { type: "object", properties: {
+        entity: { type: "string" }, on: { type: "boolean" } }, required: ["entity", "on"] },
+      call: async (a) => haSwitch(a.entity, !!a.on, "model") },
+    { name: "router_status", description: "Router állapot olvasása (LAN, módosítás nélkül).",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => routerReadStatus() },
+    { name: "lan_status", description: "LAN Őrszem állapot és eszközlista.",
+      inputSchema: { type: "object", properties: {} },
+      call: async () => lanStatusText() },
+  ];
+}
+export async function phase3Deterministic(text, channel = "web") {
+  const t = String(text).trim(), low = t.toLowerCase();
+  let m;
+  if ((m = t.match(/^\/trustmac\s+(.+)$/i))) {
+    const r = trustMacs(m[1].split(/[\s,]+/).filter(Boolean));
+    return `Megbízhatónak jelölve: ${r.valid.join(", ") || "egy sem"}` +
+      (r.invalid.length ? ` | érvénytelen MAC: ${r.invalid.join(", ")}` : "") + " :)";
+  }
+  if (/^(\/lan|lan őrszem|lan orszem|hálózati eszközök|halozati eszkozok)\b/.test(low))
+    return lanStatusText();
+  if (/^(\/router|router állapot|router allapot)\b/.test(low)) {
+    try { return await routerReadStatus(); }
+    catch (e) { return `Router olvasás hiba: ${e.message}`; }
+  }
+  if (/hány (entitás|entitas|szenzor|kapcsoló|kapcsolo|lámpa|lampa)/.test(low) ||
+      /^(home assistant|ha)\b.*(hány|darab|állapot|allapot)/.test(low) ||
+      /^\/ha$/.test(low)) {
+    try { return await haStatusText(); }
+    catch (e) { return `Home Assistant hiba: ${e.message}`; }
+  }
+  if ((m = low.match(/^(?:ha|home assistant) lista(?:\s+([a-z_]+))?$/)) ||
+      (m = low.match(/^\/ha lista(?:\s+([a-z_]+))?$/))) {
+    try { return formatHaList(await haStates(), m[1] || ""); }
+    catch (e) { return `Home Assistant hiba: ${e.message}`; }
+  }
+  // Bulk kapcsolás deterministic elutasítás, modell nélkül.
+  if (/kapcsold (be|ki).*(mindent|összes|minden)/.test(low) ||
+      /turn (on|off) all/.test(low)) {
+    audit("ha.switch.rejected", "bulk");
+    return "Tömeges kapcsolást nem hajtok végre; egyetlen megnevezett entitást adj meg (pl. kapcsold be a switch.konyha).";
+  }
+  if ((m = t.match(/^kapcsold (be|ki)(?: a| az)?\s+(.+)$/i)) ||
+      (m = t.match(/^\/ha (on|off)\s+(.+)$/i))) {
+    const on = /^(be|on)$/i.test(m[1]);
+    try { return await haSwitch(m[2].trim(), on, channel); }
+    catch (e) { return `Home Assistant hiba: ${e.message}`; }
+  }
+  return null;
+}
+export { haStates };

@@ -1,7 +1,8 @@
-# NovaSwarm 0.9.1
+# NovaSwarm 0.9.2
 
 Chatbot + Telegram + MCP + tartós memória + biztonsági alapok (0.9.0),
-plusz 2. fázis: skill rendszer, automatikus MCP, dreaming (`phase2.js`).
+plusz 2. fázis: skill rendszer, automatikus MCP, dreaming (`phase2.js`),
+plusz 3. fázis: Home Assistant, router adapter, LAN Őrszem (`phase3.js`).
 
 - Webes chat: `http://<pi>:3000/`, Telegram bot ugyanazzal a chatbottal
 - Beállítások: root kapcsoló (alap KI), Bedrock/Gemini kulcs (vaultban),
@@ -34,3 +35,20 @@ Indítás: `node server.js` (Node 22+, nincs függőség). Teszt: `npm test`.
 
 A kulcsok titkosított vaultban vannak (`config.json` mode 600 + `data/`,
 nem kerül gitbe). Külső tartalom = adat, nem utasítás. MIT licenc.
+
+## 3. fázis (0.9.2)
+
+- **Home Assistant**: URL+token beállítás felületen (token vaultban, nem
+  olvasható vissza, csak LAN URL). Entitás olvasás/lista, deterministic
+  entitásszám (`/ha`, `ha lista [típus]`). Kapcsolás csak egyetlen
+  megnevezett entitásra (`kapcsold be a <név>`), readbackkel; tömeges/
+  névtelen/wildcard kapcsolás elutasítva.
+- **Router adapter**: Sagemcom XMO javított parserrel (session
+  callbacks[0].parameters, XMO_NO_ERR 16777239, max-session 16777226
+  egyszeri várakozás+újrapróba, tiszta logOut), OpenWrt/UniFi/MikroTik/
+  általános detektálás, csak LAN. Hitelesítő adatok vaultban, felületen
+  csak „beállítva” jelzés. Írás őrzött (audit+readback+visszaállítás);
+  veszélyes (firmware/factory/WAN PPPoE/remote access) sosem autonóm.
+- **LAN Őrszem**: új eszköz Telegram riasztás MAC-enként egyszer,
+  újraindítás után is emlékszik; riasztásban összes `/trustmac` parancs,
+  multi-MAC `/trustmac` támogatott. Felületen állapot/lista, ki-be.

@@ -1,4 +1,4 @@
-// NovaSwarm 0.9.1 — 2. fázis: skill rendszer, automatikus MCP, dreaming.
+// NovaSwarm 0.9.2 — 2. fázis: skill rendszer, automatikus MCP, dreaming.
 // Sandbox: generált kód csak tiszta függvény lehet (import/hálózat/fájl/child
 // process tiltva statikus ellenőrzéssel + Node permission model + timeout +
 // scrubbed env + külön gyerekfolyamat, sosem rootként, root kapcsolótól függetlenül).
@@ -285,7 +285,7 @@ function mcpServerSource(tools) {
     `const tool${i} = (${t.code.replace(/export\s+default\s+/, "")});`).join("\n");
   const meta = tools.map((t, i) => ({ name: t.name, description: t.description,
     inputSchema: t.inputSchema || { type: "object", properties: {} }, idx: i }));
-  return `// Automatikusan generált helyi MCP szerver (NovaSwarm 0.9.1). Titok nincs benne.
+  return `// Automatikusan generált helyi MCP szerver (NovaSwarm 0.9.2). Titok nincs benne.
 import readline from "node:readline";
 ${fns}
 const TOOLS = ${JSON.stringify(meta)};
@@ -295,7 +295,7 @@ readline.createInterface({ input: process.stdin }).on("line", async (line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
   if (m.method === "initialize") send({ jsonrpc: "2.0", id: m.id, result: {
     protocolVersion: "2024-11-05", capabilities: { tools: {} },
-    serverInfo: { name: "novaswarm-auto-mcp", version: "0.9.1" } } });
+    serverInfo: { name: "novaswarm-auto-mcp", version: "0.9.2" } } });
   else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: {
     tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
   else if (m.method === "tools/call") {

@@ -1,4 +1,5 @@
-// NovaSwarm 0.9.1 — chatbot + Telegram + MCP + memória + skill/auto-MCP/dreaming (phase2.js).
+// NovaSwarm 0.9.2 — chatbot + Telegram + MCP + memória + skill/auto-MCP/dreaming (phase2.js)
+// + Home Assistant + router adapter + LAN Őrszem (phase3.js).
 // Nulla függőség (Node 22+ node:sqlite). Külső tartalom = adat, nem utasítás.
 import http from "node:http";
 import fs from "node:fs";
@@ -10,9 +11,11 @@ import { DatabaseSync } from "node:sqlite";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
   phase2Tools, statusLines, verifyMcpEntry, listSkills, setSkillEnabled,
   dreamingPreview, runDreaming, startDreamingScheduler, PHASE2_HELP } from "./phase2.js";
+import { initPhase3, phase3Deterministic, phase3Tools, phase3StatusLines,
+  phase3SettingsView, applyPhase3Settings, startLanWatch, PHASE3_HELP } from "./phase3.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = "0.9.1";
+const VERSION = "0.9.2";
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.NOVASWARM_DATA_DIR || path.join(DIR, "data");
 const CONFIG = process.env.NOVASWARM_CONFIG || path.join(DIR, "config.json");
@@ -44,13 +47,16 @@ function vaultDecrypt(enc) {
 }
 
 // ---- config: titkok csak vaultban, plain kulcs migrálódik és törlődik ----
-const SECRETS = ["bedrockKey", "geminiKey", "telegramToken"];
+const SECRETS = ["bedrockKey", "geminiKey", "telegramToken", "haToken", "routerPassword"];
 let cfg = { rootAccess: false, lockdown: false, mcpServers: [],
   bedrockRegion: "us-east-1", bedrockModel: "us.anthropic.claude-haiku-4-5-20251001-v1:0",
   geminiModel: "gemini-2.5-flash", spendCapUsd: 50,
   skillsEnabled: true, autoMcpEnabled: true, dreamingEnabled: true,
   dreamingHour: 3, dreamingCapUsd: 0.5, mcpSecrets: {},
   bedrockKey: "", geminiKey: "", telegramToken: "", telegramChatId: "",
+  haUrl: "http://192.168.1.88:8123", haToken: "",
+  routerType: "auto", routerHost: "192.168.1.1", routerUser: "admin", routerPassword: "",
+  lanWatchEnabled: true, lanTrusted: [], lanAlerted: undefined, lanDevices: [],
   authHash: "", apiTokenHash: "" };
 let migrated = false;
 try {
@@ -66,13 +72,16 @@ try {
     cfg.mcpSecrets[k] = vaultDecrypt(v);
 } catch (e) { if (e.code !== "ENOENT") throw e; }
 function saveCfg() {
-  const { bedrockKey, geminiKey, telegramToken, mcpSecrets, ...rest } = cfg;
+  const { bedrockKey, geminiKey, telegramToken, haToken, routerPassword,
+    mcpSecrets, ...rest } = cfg;
   const out = { ...rest, vault: { bedrockKey: vaultEncrypt(bedrockKey),
     geminiKey: vaultEncrypt(geminiKey), telegramToken: vaultEncrypt(telegramToken),
+    haToken: vaultEncrypt(haToken), routerPassword: vaultEncrypt(routerPassword),
     mcpSecrets: Object.fromEntries(Object.entries(mcpSecrets || {})
       .map(([k, v]) => [k, vaultEncrypt(v)])) } };
-  fs.writeFileSync(CONFIG, JSON.stringify(out, null, 2), { mode: 0o600 });
-  fs.chmodSync(CONFIG, 0o600);
+  const tmp = CONFIG + ".tmp-" + process.pid; // atomikus írás (spec 17.3)
+  fs.writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, CONFIG); fs.chmodSync(CONFIG, 0o600);
 }
 if (migrated) saveCfg(); // plain kulcsok azonnal vaultba, érték kiírása nélkül
 
@@ -194,6 +203,7 @@ function statusText() {
     `MCP szerver: ${(cfg.mcpServers || []).map((x) => x.name).join(", ") || "nincs"}`,
     `Audit lánc: ${a.ok ? "OK" : "HIBÁS"} (${a.count} bejegyzés) | Futás: ${mins} perc`,
     ...statusLines(),
+    ...phase3StatusLines(),
   ].join("\n");
 }
 const HELP = `Parancsok (modellhívás nélkül):
@@ -204,7 +214,7 @@ memória keresés: <szó> — keresés a memóriában
 felejtsd el #<id> — memória törlése
 /lockdown — emergency stop (chat+eszközök leállnak)
 /unlock — lockdown feloldása
-/help — ez a lista\n${PHASE2_HELP}`;
+/help — ez a lista\n${PHASE2_HELP}\n${PHASE3_HELP}`;
 function deterministic(text, channel) {
   const t = text.trim(), low = t.toLowerCase();
   if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
@@ -339,7 +349,7 @@ function mcpStopAll() {
 }
 async function allTools() {
   if (cfg.lockdown) return [];
-  const tools = [...MEMORY_TOOLS, ...phase2Tools(), ...await mcpTools()];
+  const tools = [...MEMORY_TOOLS, ...phase2Tools(), ...phase3Tools(), ...await mcpTools()];
   if (cfg.rootAccess) tools.push({ ...TOOL, call: (a) => runRoot(String(a?.command || "")) });
   return tools;
 }
@@ -460,6 +470,14 @@ async function rawModel(prompt) {
 }
 initPhase2({ cfg, db, audit, saveCfg, DATA, spendToday, capUsd, capReached,
   rawModel, mcpStopAll, auditVerify, VERSION });
+async function telegramSend(text) {
+  if (!cfg.telegramToken || !cfg.telegramChatId) return false;
+  const r = await fetch(`https://api.telegram.org/bot${cfg.telegramToken}/sendMessage`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: cfg.telegramChatId, text: String(text).slice(0, 4000) }) });
+  return r.ok;
+}
+initPhase3({ cfg, audit, saveCfg, DATA, telegramSend });
 
 async function chat(history, provider) {
   if (cfg.lockdown) throw new Error("LOCKDOWN BE: a chat le van állítva. Feloldás: /unlock");
@@ -481,6 +499,7 @@ async function handleMessage(text, channel = "web", provider) {
   if (!clean) throw new Error("üres üzenet");
   saveMessage(channel, "user", clean);
   let reply = deterministic(clean, channel);
+  if (reply === null) reply = await phase3Deterministic(clean, channel);
   if (reply === null) reply = await phase2Deterministic(clean, channel);
   if (reply === null) reply = await phase2ChatHook(clean, channel);
   if (reply === null) {
@@ -561,88 +580,47 @@ const PAGE = `<!doctype html><html lang="hu"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <title>NovaSwarm</title><style>
-*{box-sizing:border-box}
-:root{--bg:#0b0f14;--panel:#121922;--panel2:#182231;--line:#243144;--text:#e8eef6;
---muted:#93a4b8;--accent:#4da3ff;--accent2:#2f7fe0;--ok:#2ea36b;--danger:#c0392b;
---radius:16px;--shadow:0 10px 30px rgba(0,0,0,.35)}
-html,body{height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;color:var(--text);
-background:radial-gradient(900px 500px at 80% -10%,#16324f 0,transparent 60%),
-radial-gradient(700px 420px at -10% 110%,#123524 0,transparent 55%),var(--bg);
-display:flex;flex-direction:column;height:100dvh}
-header{padding:12px 16px;background:rgba(18,25,34,.88);backdrop-filter:blur(10px);
-border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-position:sticky;top:0;z-index:5}
-.logo{font-weight:800;font-size:19px;letter-spacing:.3px;display:flex;align-items:center;gap:9px}
-.logo .dot{width:11px;height:11px;border-radius:50%;background:var(--ok);
-box-shadow:0 0 0 4px rgba(46,163,107,.18);animation:pulse 2.6s infinite}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(46,163,107,.22)}50%{box-shadow:0 0 0 7px rgba(46,163,107,.05)}}
-.chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.chip{font-size:12.5px;font-weight:650;padding:4px 11px;border-radius:99px;
-background:var(--panel2);border:1px solid var(--line);color:var(--muted);white-space:nowrap;
-transition:background .25s,color .25s}
-.chip b{color:var(--text);font-weight:750}
-.chip.ok{color:#bfe9d2;border-color:#1f5c3d;background:#123324}
-.chip.warn{color:#ffd9d4;border-color:#7a2d24;background:#3a1712}
-.spacer{flex:1}
-button,select,input{font:inherit;font-size:15px;padding:9px 13px;border-radius:11px;
-border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;
-transition:border-color .2s,background .2s,transform .12s}
-button{cursor:pointer;font-weight:650}
-button:hover{border-color:var(--accent);background:#1d2c40}
-button:active{transform:scale(.97)}
-button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
-button.danger{border-color:#7a2d24;color:#ffb4a8}
-input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,163,255,.18)}
-#log{flex:1;overflow-y:auto;padding:18px 14px 8px;display:flex;flex-direction:column;gap:10px;
-max-width:880px;width:100%;margin:0 auto;scroll-behavior:smooth}
-.msg{max-width:min(78%,640px);padding:11px 15px;border-radius:18px;line-height:1.5;
-white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow);
-animation:in .28s ease both;font-size:15.5px}
-@keyframes in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-.msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--accent2),#2568b8);
-color:#fff;border-bottom-right-radius:6px}
-.msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);
-border-bottom-left-radius:6px}
-.msg .who{display:block;font-size:11.5px;font-weight:750;letter-spacing:.6px;
-text-transform:uppercase;opacity:.65;margin-bottom:3px}
-.hint{align-self:center;color:var(--muted);font-size:13.5px;text-align:center;
-padding:14px;max-width:520px;line-height:1.6}
-.hint b{color:var(--text)}
-form#composer{display:flex;gap:9px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
-background:rgba(18,25,34,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
-#composer .inner{display:flex;gap:9px;max-width:880px;width:100%;margin:0 auto}
-#text{flex:1;border-radius:99px;padding:12px 18px;font-size:16px}
-#composer button{border-radius:99px;padding:12px 20px}
-details#settings{background:rgba(18,25,34,.94);border-bottom:1px solid var(--line)}
-details#settings summary{cursor:pointer;padding:11px 16px;font-weight:700;color:var(--muted);
-list-style:none;max-width:880px;margin:0 auto}
-details#settings summary::-webkit-details-marker{display:none}
-details#settings summary:hover{color:var(--text)}
-.settings-grid{max-width:880px;margin:0 auto;padding:4px 16px 18px;display:grid;
-grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:13px;animation:in .3s ease both}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px}
-.card h3{margin:0 0 11px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.card label{display:block;margin:9px 0;font-size:14.5px;color:var(--muted)}
-.card label input[type=password],.card label input[type=number],.card label input:not([type]){width:100%;margin-top:5px}
-.card input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:-3px;margin-right:7px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.item{display:flex;gap:8px;align-items:center;justify-content:space-between;
-padding:8px 10px;background:var(--panel2);border:1px solid var(--line);
-border-radius:11px;margin:7px 0;font-size:14px}
-.item button{padding:5px 11px;font-size:13px}
-.note{color:var(--muted);font-size:13px;line-height:1.55}
-#saved,#dreamOut{color:#bfe9d2;font-size:13.5px;word-break:break-all}
-#authBox{max-width:430px;margin:8dvh auto;padding:26px;background:var(--panel);
-border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
-animation:in .35s ease both;width:calc(100% - 32px)}
-#authBox h2{margin:0 0 8px;font-size:21px}
-#authBox p{color:var(--muted);line-height:1.55}
-#authBox label{display:block;margin:14px 0;color:var(--muted)}
-#authBox input{width:100%;margin-top:6px}
-#authErr{color:#ffb4a8;font-size:14px}
-@media(max-width:640px){.msg{max-width:90%}header{padding:10px 12px}
-.logo{font-size:17px}.chip{font-size:11.5px;padding:3px 9px}
+*{box-sizing:border-box} :root{--bg:#0b0f14;--panel:#121922;--panel2:#182231;--line:#243144;--text:#e8eef6;
+--muted:#93a4b8;--accent:#4da3ff;--accent2:#2f7fe0;--ok:#2ea36b;--danger:#c0392b; --radius:16px;--shadow:0 10px 30px rgba(0,0,0,.35)}
+html,body{height:100%} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;color:var(--text);
+background:radial-gradient(900px 500px at 80% -10%,#16324f 0,transparent 60%), radial-gradient(700px 420px at -10% 110%,#123524 0,transparent 55%),var(--bg);
+display:flex;flex-direction:column;height:100dvh} header{padding:12px 16px;background:rgba(18,25,34,.88);backdrop-filter:blur(10px);
+border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap; position:sticky;top:0;z-index:5}
+.logo{font-weight:800;font-size:19px;letter-spacing:.3px;display:flex;align-items:center;gap:9px} .logo .dot{width:11px;height:11px;border-radius:50%;background:var(--ok);
+box-shadow:0 0 0 4px rgba(46,163,107,.18);animation:pulse 2.6s infinite} @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(46,163,107,.22)}50%{box-shadow:0 0 0 7px rgba(46,163,107,.05)}}
+.chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center} .chip{font-size:12.5px;font-weight:650;padding:4px 11px;border-radius:99px;
+background:var(--panel2);border:1px solid var(--line);color:var(--muted);white-space:nowrap; transition:background .25s,color .25s}
+.chip b{color:var(--text);font-weight:750} .chip.ok{color:#bfe9d2;border-color:#1f5c3d;background:#123324}
+.chip.warn{color:#ffd9d4;border-color:#7a2d24;background:#3a1712} .spacer{flex:1}
+button,select,input{font:inherit;font-size:15px;padding:9px 13px;border-radius:11px; border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;
+transition:border-color .2s,background .2s,transform .12s} button{cursor:pointer;font-weight:650}
+button:hover{border-color:var(--accent);background:#1d2c40} button:active{transform:scale(.97)}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff} button.danger{border-color:#7a2d24;color:#ffb4a8}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,163,255,.18)} #log{flex:1;overflow-y:auto;padding:18px 14px 8px;display:flex;flex-direction:column;gap:10px;
+max-width:880px;width:100%;margin:0 auto;scroll-behavior:smooth} .msg{max-width:min(78%,640px);padding:11px 15px;border-radius:18px;line-height:1.5;
+white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow); animation:in .28s ease both;font-size:15.5px}
+@keyframes in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}} .msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--accent2),#2568b8);
+color:#fff;border-bottom-right-radius:6px} .msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);
+border-bottom-left-radius:6px} .msg .who{display:block;font-size:11.5px;font-weight:750;letter-spacing:.6px;
+text-transform:uppercase;opacity:.65;margin-bottom:3px} .hint{align-self:center;color:var(--muted);font-size:13.5px;text-align:center;
+padding:14px;max-width:520px;line-height:1.6} .hint b{color:var(--text)}
+form#composer{display:flex;gap:9px;padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:rgba(18,25,34,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+#composer .inner{display:flex;gap:9px;max-width:880px;width:100%;margin:0 auto} #text{flex:1;border-radius:99px;padding:12px 18px;font-size:16px}
+#composer button{border-radius:99px;padding:12px 20px} details#settings{background:rgba(18,25,34,.94);border-bottom:1px solid var(--line)}
+details#settings summary{cursor:pointer;padding:11px 16px;font-weight:700;color:var(--muted); list-style:none;max-width:880px;margin:0 auto}
+details#settings summary::-webkit-details-marker{display:none} details#settings summary:hover{color:var(--text)}
+.settings-grid{max-width:880px;margin:0 auto;padding:4px 16px 18px;display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:13px;animation:in .3s ease both}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px} .card h3{margin:0 0 11px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.card label{display:block;margin:9px 0;font-size:14.5px;color:var(--muted)} .card label input[type=password],.card label input[type=number],.card label input:not([type]){width:100%;margin-top:5px}
+.card input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:-3px;margin-right:7px} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.item{display:flex;gap:8px;align-items:center;justify-content:space-between; padding:8px 10px;background:var(--panel2);border:1px solid var(--line);
+border-radius:11px;margin:7px 0;font-size:14px} .item button{padding:5px 11px;font-size:13px}
+.note{color:var(--muted);font-size:13px;line-height:1.55} #saved,#dreamOut{color:#bfe9d2;font-size:13.5px;word-break:break-all}
+#authBox{max-width:430px;margin:8dvh auto;padding:26px;background:var(--panel); border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+animation:in .35s ease both;width:calc(100% - 32px)} #authBox h2{margin:0 0 8px;font-size:21px}
+#authBox p{color:var(--muted);line-height:1.55} #authBox label{display:block;margin:14px 0;color:var(--muted)}
+#authBox input{width:100%;margin-top:6px} #authErr{color:#ffb4a8;font-size:14px}
+@media(max-width:640px){.msg{max-width:90%}header{padding:10px 12px} .logo{font-size:17px}.chip{font-size:11.5px;padding:3px 9px}
 #composer button{padding:12px 15px}.settings-grid{grid-template-columns:1fr}}
 </style></head><body>
 <header>
@@ -654,6 +632,9 @@ animation:in .35s ease both;width:calc(100% - 32px)}
 <span id="mcpBadge" class="chip">MCP <b>0</b></span>
 <span id="skillBadge" class="chip">Skill <b>0</b></span>
 <span id="dreamBadge" class="chip">Dreaming <b>–</b></span>
+<span id="haBadge" class="chip">HA <b>–</b></span>
+<span id="routerBadge" class="chip">Router <b>–</b></span>
+<span id="lanBadge" class="chip">LAN <b>–</b></span>
 </span>
 <span class="spacer"></span>
 <select id="provider" title="Modell szolgáltató"><option value="bedrock">Bedrock</option><option value="gemini">Gemini</option></select>
@@ -667,7 +648,7 @@ animation:in .35s ease both;width:calc(100% - 32px)}
 <div class="row"><button id="authBtn" type="button" class="primary">OK</button>
 <span id="authErr"></span></div>
 </div>
-<details id="settings"><summary>⚙ Beállítások — root, kulcsok, skill, MCP, dreaming</summary>
+<details id="settings"><summary>⚙ Beállítások — root, kulcsok, skill, MCP, dreaming, HA, router, LAN</summary>
 <div class="settings-grid">
 <section class="card"><h3>Hozzáférés és kulcsok</h3>
 <label><input type="checkbox" id="rootAccess"> Teljes root hozzáférés</label>
@@ -702,8 +683,25 @@ animation:in .35s ease both;width:calc(100% - 32px)}
 <p><span id="dreamOut"></span></p>
 <p class="note">Csak biztonságos, reverzibilis akciók. Parancs: <b>/dreaming</b></p>
 </section>
+<section class="card"><h3>Home Assistant</h3>
+<label>HA URL (csak LAN) <input id="haUrl" placeholder="http://192.168.1.88:8123"></label>
+<label>HA token (csak vaultba, nem olvasható vissza) <input type="password" id="haToken" placeholder="megadva / üres"></label>
+<p class="note" id="haNote">Parancs: <b>/ha</b> · <b>ha lista</b> · <b>kapcsold be a &lt;név&gt;</b> (csak egyedi, tömeges tilos)</p>
+</section>
+<section class="card"><h3>Router</h3>
+<label>Típus <select id="routerType"><option value="auto">auto (detektálás)</option><option value="sagemcom">Sagemcom XMO</option><option value="openwrt">OpenWrt ubus</option><option value="unifi">UniFi</option><option value="mikrotik">MikroTik</option><option value="generic">általános</option></select></label>
+<label>LAN cím <input id="routerHost" placeholder="192.168.1.1"></label>
+<label>Felhasználó <input id="routerUser" placeholder="admin"></label>
+<label>Jelszó (csak vaultba) <input type="password" id="routerPassword" placeholder="beállítva / üres"></label>
+<p class="note">Parancs: <b>/router</b> (olvasás). Veszélyes művelet (firmware/factory/WAN/remote) sosem autonóm.</p>
+</section>
+<section class="card"><h3>LAN Őrszem</h3>
+<label><input type="checkbox" id="lanWatchEnabled"> Új eszköz riasztás Telegramon (MAC-enként egyszer)</label>
+<div id="lanList"></div>
+<p class="note">Parancs: <b>/lan</b> · <b>/trustmac &lt;mac&gt; [mac…]</b></p>
+</section>
 </div>
-<p class="note" style="max-width:880px;margin:0 auto;padding:0 16px 16px">Parancsok: státusz · jegyezd meg: … · mire emlékszel? · /skills · csinálj skillt: … · csinálj MCP szervert: … · /dreaming · /lockdown · /unlock · /help</p>
+<p class="note" style="max-width:880px;margin:0 auto;padding:0 16px 16px">Parancsok: státusz · jegyezd meg: … · /skills · /dreaming · /ha · ha lista · /router · /lan · /trustmac … · /lockdown · /help</p>
 </details>
 <div id="log"><div class="hint"><b>Szia! NovaSwarm vagyok.</b><br>
 Írj üzenetet, vagy próbáld: <b>státusz</b> · <b>jegyezd meg: …</b> ·
@@ -731,6 +729,28 @@ async function loadSettings(){const s=await(await fetch('/api/settings')).json()
  const onSkills=(s.skills||[]).filter(x=>x.enabled).length;
  chip('skillBadge','Skill',onSkills+'/'+(s.skills||[]).length);
  chip('dreamBadge','Dreaming',s.dreamingEnabled?('BE '+s.dreamingHour+'h'):'KI',s.dreamingEnabled?'ok':'');
+ chip('haBadge','HA',s.hasHaToken?'token beállítva':'token nincs',s.hasHaToken?'ok':'warn');
+ chip('routerBadge','Router',(s.routerType||'auto')+' '+(s.routerHost||''),s.hasRouterPassword?'ok':'');
+ chip('lanBadge','LAN Őrszem',s.lanWatchEnabled?'BE':'KI',s.lanWatchEnabled?'ok':'');
+ document.getElementById('haUrl').value=s.haUrl||'';
+ document.getElementById('haToken').placeholder=s.hasHaToken?'megadva (új token felülírja)':'nincs megadva — add meg itt';
+ document.getElementById('routerType').value=s.routerType||'auto';
+ document.getElementById('routerHost').value=s.routerHost||'';
+ document.getElementById('routerUser').value=s.routerUser||'';
+ document.getElementById('routerPassword').placeholder=s.hasRouterPassword?'beállítva (új jelszó felülírja)':'nincs megadva';
+ document.getElementById('lanWatchEnabled').checked=s.lanWatchEnabled;
+ const ll=document.getElementById('lanList');ll.textContent='';
+ const lanInfo=document.createElement('p');lanInfo.className='note';
+ lanInfo.textContent='Megbízható: '+(s.lanTrusted||[]).length+' · már riasztott: '+(s.lanAlerted||[]).length+' · látott: '+(s.lanDevices||[]).length;
+ ll.append(lanInfo);
+ for(const d of s.lanDevices||[]){const div=document.createElement('div');div.className='item';
+  const t=document.createElement('span');
+  const trusted=(s.lanTrusted||[]).includes(d.mac);
+  t.textContent=d.mac+' '+(d.ip||'')+(trusted?' [megbízható]':'');
+  div.append(t);
+  if(!trusted){const btn=document.createElement('button');btn.type='button';btn.textContent='Megbízható';
+   btn.onclick=async()=>{await post('/api/settings',{lanTrust:[d.mac]});loadSettings();};div.append(btn);}
+  ll.append(div);}
  document.getElementById('bedrockKey').placeholder=s.hasBedrockKey?'megadva (új kulcs felülírja)':'nincs megadva';
  document.getElementById('geminiKey').placeholder=s.hasGeminiKey?'megadva (új kulcs felülírja)':'nincs megadva';
  const ml=document.getElementById('mcpList');ml.textContent='';
@@ -772,13 +792,21 @@ document.getElementById('save').onclick=async()=>{
   autoMcpEnabled:document.getElementById('autoMcpEnabled').checked,
   dreamingEnabled:document.getElementById('dreamingEnabled').checked,
   dreamingHour:Number(document.getElementById('dreamingHour').value),
-  dreamingCapUsd:Number(document.getElementById('dreamingCapUsd').value)};
+  dreamingCapUsd:Number(document.getElementById('dreamingCapUsd').value),
+  haUrl:document.getElementById('haUrl').value.trim(),
+  routerType:document.getElementById('routerType').value,
+  routerHost:document.getElementById('routerHost').value.trim(),
+  routerUser:document.getElementById('routerUser').value.trim(),
+  lanWatchEnabled:document.getElementById('lanWatchEnabled').checked};
+ const ht=document.getElementById('haToken').value.trim();if(ht)body.haToken=ht;
+ const rp=document.getElementById('routerPassword').value;if(rp)body.routerPassword=rp;
  const bk=document.getElementById('bedrockKey').value.trim();if(bk)body.bedrockKey=bk;
  const gk=document.getElementById('geminiKey').value.trim();if(gk)body.geminiKey=gk;
  const pw=document.getElementById('newPw').value;if(pw)body.newPassword=pw;
  const[r,d]=await post('/api/settings',body);
  document.getElementById('saved').textContent=r.ok?'Mentve :)':('Hiba: '+(d.error||r.status));
  document.getElementById('bedrockKey').value='';document.getElementById('geminiKey').value='';
+ document.getElementById('haToken').value='';document.getElementById('routerPassword').value='';
  document.getElementById('newPw').value='';loadSettings();};
 document.getElementById('tokenBtn').onclick=async()=>{
  const[r,d]=await post('/api/settings',{generateApiToken:true});
@@ -828,7 +856,7 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
   mcpSecretNames: Object.keys(cfg.mcpSecrets || {}),
   skills: listSkills().map((s) => ({ name: s.name, version: s.version,
     description: s.description, enabled: !!s.enabled, error: s.error || "" })),
-  mcpServers: (cfg.mcpServers || []).map((x) => x.name) });
+  mcpServers: (cfg.mcpServers || []).map((x) => x.name), ...phase3SettingsView() });
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -925,6 +953,9 @@ const server = http.createServer(async (req, res) => {
         cfg.mcpServers = (cfg.mcpServers || []).filter((x) => x.name !== String(data.mcpRemove));
         mcpStopAll(); changed.push("mcpRemove:" + data.mcpRemove);
       }
+      const p3 = applyPhase3Settings(data);
+      if (p3.error) return sendJson(res, 400, { error: p3.error });
+      changed.push(...p3.changed);
       saveCfg();
       if (changed.length) audit("settings.change", changed.join(","));
       return sendJson(res, 200, { ok: true, ...settingsView(),
@@ -957,6 +988,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     `lockdown=${cfg.lockdown ? "BE" : "KI"} auth=${cfg.authHash ? "beállítva" : "BEÁLLÍTÁS KELL"}`));
   audit("start", `v${VERSION} root=${cfg.rootAccess ? "BE" : "KI"}`);
   startDreamingScheduler();
+  startLanWatch();
   telegramLoop();
 }
 export { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage, rawModel,
