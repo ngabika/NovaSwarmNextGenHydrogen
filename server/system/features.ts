@@ -26,7 +26,7 @@ export function parseReminder(text: string, now = new Date()): DynamicRecord | n
     mm = rest.match(/^(ma|holnap|holnapután)?\s*(reggel|délelőtt|délben|délután|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)?\s*[:,-]?\s*(.+)$/i);
     if (!mm || !/kor|órakor|\d[:.]\d{2}/i.test(rest)) return null;
     let hour = Number(mm[3]); const minute = Number(mm[4] || 0);
-    // 0.9.22: napszak (délután 3 = 15:00).
+    // 0.9.23: napszak (délután 3 = 15:00).
     if (/délután|este/.test(mm[2] || "") && hour < 12) hour += 12;
     if (/délben/.test(mm[2] || "") && hour < 11) hour += 12;
     if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;
@@ -183,7 +183,7 @@ export function parsePriceWatch(text: string): DynamicRecord | null {
   const t = String(text || "").trim();
   const m = t.match(/^(?:figyeld az árat|árfigyelés|figyelj árat)[:\s]+(\S+)\s+(?:célár\s*)?([\d\s.]+)\s*(ft|huf|€|eur|\$|usd)?\s*(.*)$/i);
   if (!m) return null;
-  // 0.9.22: tizedes ár nem ezres (19.99 € nem 1999 €).
+  // 0.9.23: tizedes ár nem ezres (19.99 € nem 1999 €).
   const rawTarget = String(m[2]).trim();
   const target = /^\d{1,3}([ .]\d{3})+$/.test(rawTarget)
     ? Number(rawTarget.replace(/[ .]/g, ""))
@@ -278,7 +278,7 @@ export async function checkPriceWatches(dataDir: string,
         lines.push(`- ${w.name || w.url}: ellenőrzés hiba (HTTP ${r.status}), árat nem frissítettem.`);
         continue;
       }
-      // 0.9.22: csak a figyelt pénznem árai számítanak.
+      // 0.9.23: csak a figyelt pénznem árai számítanak.
       const prices = extractPricePairs(await r.text())
         .filter((p) => p.currency === w.currency).map((p) => p.amount);
       w.lastCheckAt = new Date().toISOString();

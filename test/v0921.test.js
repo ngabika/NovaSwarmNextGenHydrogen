@@ -64,7 +64,7 @@ const cases = [
   ["visszaszámlálás 2099-01-01", /még \d+ nap/],
   ["50 funkció", /50\. Visszaszámlálás/],
 ];
-test("0.9.22: 50 funkció lista és parancsok", () => {
+test("0.9.23: 50 funkció lista és parancsok", () => {
   assert.equal(ROUND50_FEATURES.length, 50);
   for (const [input, re] of cases) {
     const out = round50Deterministic(input);
@@ -72,7 +72,7 @@ test("0.9.22: 50 funkció lista és parancsok", () => {
     assert.match(out, re, `${input} -> ${out}`);
   }
 });
-test("0.9.22: magyar számformátum és hibás bemenet", () => {
+test("0.9.23: magyar számformátum és hibás bemenet", () => {
   assert.equal(parseHuNumber("1.234,56"), 1234.56);
   assert.equal(parseHuNumber("6,5"), 6.5);
   assert.equal(parseHuNumber("abc"), null);
@@ -81,7 +81,7 @@ test("0.9.22: magyar számformátum és hibás bemenet", () => {
   assert.equal(round50Deterministic("szia, hogy vagy"), null);
 });
 
-test("0.9.22 hibajavítások: ár, naptár, emlékeztető, fájl, HA, böngésző", async () => {
+test("0.9.23 hibajavítások: ár, naptár, emlékeztető, fájl, HA, böngésző", async () => {
   const feat = await import("../dist/server/system/features.js");
   const plus = await import("../dist/server/system/plus.js");
   const phase3 = await import("../dist/server/system/phase3.js");

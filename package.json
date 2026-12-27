@@ -1,7 +1,7 @@
 {
   "name": "novaswarm",
-  "version": "0.9.22",
-  "description": "NovaSwarm 0.9.22: 50 új funkció, 50+ hibajavítás audit alapján, közös böngésző, fájlkezelő, HA/router/LAN, TypeScript + Express + React/Vite/Tailwind, 11-language i18n.",
+  "version": "0.9.23",
+  "description": "NovaSwarm 0.9.23: 50 új funkció, 50+ hibajavítás audit alapján, közös böngésző, fájlkezelő, HA/router/LAN, TypeScript + Express + React/Vite/Tailwind, 11-language i18n.",
   "license": "MIT",
   "private": true,
   "type": "module",

@@ -40,7 +40,7 @@ const DEFLECTION_PATTERNS: RegExp[] = [
 ];
 export function isDeflectionReply(text: string): boolean {
   const t = String(text || "");
-  // 0.9.22: kész-jelentés nem hárítás, nem futtatunk újra eszközt.
+  // 0.9.23: kész-jelentés nem hárítás, nem futtatunk újra eszközt.
   if (/^(kész|megcsináltam|bekapcsoltam|kikapcsoltam|elküldtem|telepítettem|frissítettem|beállítottam)\b/i.test(t.trim()))
     return false;
   return DEFLECTION_PATTERNS.some((re) => re.test(t)) ||
@@ -149,7 +149,7 @@ export function hitsRelevant(query: string,
   const words = query.toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
     .filter((w) => (w.length >= 4 || /^[a-z0-9]{2,3}$/.test(w)) &&
       !["legfrissebb", "friss", "hírek", "hír", "ma", "mai", "az", "a"].includes(w));
-  // 0.9.22: rövid lekérdezés sem fogad el bármilyen találatot.
+  // 0.9.23: rövid lekérdezés sem fogad el bármilyen találatot.
   if (!words.length) return false;
   const titles = hits.map((h) => h.title.toLowerCase()).join(" ");
   return words.some((w) => titles.includes(w.slice(0, Math.max(4, w.length - 2))));

@@ -69,7 +69,7 @@ export function normalizeBrowserUrl(raw: string): string {
   const s = String(raw || "").trim();
   if (!s) return "about:blank";
   if (/^about:blank$/i.test(s)) return "about:blank";
-  // 0.9.22: veszélyes sémák nem nyithatók, keresés lesz belőlük.
+  // 0.9.23: veszélyes sémák nem nyithatók, keresés lesz belőlük.
   if (/^(javascript|data|vbscript|file|chrome|view-source):/i.test(s))
     return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
   if (/^https?:\/\//i.test(s)) return new URL(s).toString();
@@ -228,7 +228,7 @@ async function waitLoad(tab: Tab, timeoutMs = 9000,
     try {
       const st = await evaluate<DynamicRecord>(tab,
         "({state: document.readyState, url: location.href})");
-      // 0.9.22: régi oldal complete állapota nem bizonyíték; új URL
+      // 0.9.23: régi oldal complete állapota nem bizonyíték; új URL
       // esetén megvárjuk, hogy az URL is átálljon, és complete legyen.
       const urlOk = !expectedUrl || expectedUrl === "about:blank" ||
         String(st.url || "").startsWith(expectedUrl.split("#")[0] ?? "") ||
@@ -318,7 +318,7 @@ export async function browserNewTab(dataDir: string, rawUrl = "",
   const g = humanGuard("nyitok új fület", actor); if (g) return g;
   const tab = await createTab(dataDir,
     rawUrl ? normalizeBrowserUrl(rawUrl) : "about:blank");
-  // 0.9.22 éles hiba: új fül válasza about:blank volt betöltés előtt.
+  // 0.9.23 éles hiba: új fül válasza about:blank volt betöltés előtt.
   if (rawUrl) await waitLoad(tab).catch(() => null);
   return formatSnapshot(await snapshot(tab), "új fül");
 }

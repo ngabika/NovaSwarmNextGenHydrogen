@@ -388,7 +388,7 @@ function deterministic(text: string, channel: string) {
   if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
       /mennyi memóri|root (állapot|be van|ki van)/.test(low)) return statusText();
   if (/^(\/help|segítség|segitseg|parancsok)\b/.test(low)) return helpText();
-  // 0.9.22 hibajavítás: „lockdown ki” előbb a lockdown-ágra futott.
+  // 0.9.23 hibajavítás: „lockdown ki” előbb a lockdown-ágra futott.
   if (/^(\/unlock|unlock|lockdown ki|lockdown feloldás|feloldás|feloldas)(?:\s|$)/.test(low))
     return setLockdown(false, channel), serverT(cfg)("srv.lockdownOff");
   if (/^(\/lockdown|\/stop|lockdown|vészleállás|veszleallas)(?:\s|$)/.test(low))
@@ -447,7 +447,7 @@ function runCommand(command: string): Promise<string> {
       env: { ...process.env, HOME: "/root" } },
       (err, stdout, stderr) => resolve(
         `$ ${command}\n[exit ${err?.code ?? 0}]\n${stdout}` +
-        // 0.9.22: sudo bash .bashrc engedély-zaj kiszűrése a kimenetből.
+        // 0.9.23: sudo bash .bashrc engedély-zaj kiszűrése a kimenetből.
         `${String(stderr || "").replace(/^.*\.bashrc:.*(Engedély megtagadva|Permission denied).*\n?/gm, "")}`
           .slice(0, 8000)));
   });
@@ -1256,7 +1256,7 @@ async function handleMessage(text: string, channel = "web", provider?: string) {
       .catch(() => false);
     audit("telegram.mirror.request", mid ? `message_id=${mid}` : "hiba");
   }
-  // 0.9.22: lockdown alatt mellékhatásos deterministic ág nem fut,
+  // 0.9.23: lockdown alatt mellékhatásos deterministic ág nem fut,
   // csak olvasó státusz/help és feloldás.
   let reply: string | null = null;
   if (cfg.lockdown && !/^(\/unlock|unlock|lockdown ki|feloldás|\/status|státusz|statusz|állapot|\/help|segítség|fájlok|naptár események|ha jelentés|ha frissítések|router aktivitás|biztonsági jelentés|időjárás|kanban|szálak|cron|árfigyelések|50 funkció)(?:\s|$)/i.test(clean))
@@ -1362,7 +1362,7 @@ async function telegramLoop() {
           const transcript = await transcribeAudio(cfg, buf,
             msg.voice ? "audio/ogg" : (msg.audio.mime_type || "audio/mpeg"));
           await telegramSend(`🎙️ Átirat: ${transcript}`);
-          // 0.9.22: átírási hiba nem parancs, nem futtatjuk.
+          // 0.9.23: átírási hiba nem parancs, nem futtatjuk.
           if (/^(Nincs Gemini kulcs|Gemini hiba|A modell nem adott|Hangfájl túl nagy)/.test(transcript)) continue;
           const reply = await handleMessage(transcript, "telegram");
           const mid = await telegramSend(reply).catch(() => false);
@@ -1407,7 +1407,7 @@ function verifyPassword(pw: string, stored: string) {
   const [salt, hash] = stored.split(":");
   const got = crypto.scryptSync(String(pw), Buffer.from(salt ?? "", "hex"), 64);
   const expected = Buffer.from(hash ?? "", "hex");
-  // 0.9.22: csonka hash nem dobhat kivételt timingSafeEqual-ben.
+  // 0.9.23: csonka hash nem dobhat kivételt timingSafeEqual-ben.
   return expected.length === got.length &&
     crypto.timingSafeEqual(got, expected);
 }
@@ -1921,7 +1921,7 @@ app.post("/api/lockdown", wrap(async (req: DynamicRecord, res: DynamicRecord, da
   return sendJson(res, 200, settingsView());
 }));
 app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
-      // 0.9.22: atomi settings — hiba esetén cfg visszaáll.
+      // 0.9.23: atomi settings — hiba esetén cfg visszaáll.
       const cfgSnapshot = structuredClone(cfg);
       const failSettings = (msg: string) => {
         for (const k of Object.keys(cfg)) delete cfg[k];
@@ -2006,7 +2006,7 @@ app.get("/api/files", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
 app.get("/api/files/download", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
   try {
     const rel = String(req.query.path || "");
-    // 0.9.22: ugyanaz a titokszűrés, mint a fájlkezelőben (.ssh stb.).
+    // 0.9.23: ugyanaz a titokszűrés, mint a fájlkezelőben (.ssh stb.).
     if (isSecretName(rel))
       return sendJson(res, 403, { error: "titokfájl nem tölthető le" });
     const full = resolveHomePath(rel);

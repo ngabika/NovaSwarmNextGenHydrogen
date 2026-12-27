@@ -45,7 +45,7 @@ export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; pro
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
   calendar: { label: "Naptár",
     scope: "https://www.googleapis.com/auth/calendar.events",
-    probeUrl: "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1" }, // 0.9.22: calendar.events scope ehhez elég
+    probeUrl: "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1" }, // 0.9.23: calendar.events scope ehhez elég
   drive: { label: "Drive",
     scope: "https://www.googleapis.com/auth/drive.metadata.readonly",
     probeUrl: "https://www.googleapis.com/drive/v3/about?fields=user" },
@@ -360,7 +360,7 @@ function parseIcsDate(value: unknown, params = "") {
   const utcMs = Date.UTC(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1),
     +(h ?? 0), +(mi ?? 0), +(s ?? 0));
   if (z) return new Date(utcMs).toISOString();
-  // 0.9.22: TZID időzóna figyelembevétele (Intl eltolás-számítással).
+  // 0.9.23: TZID időzóna figyelembevétele (Intl eltolás-számítással).
   const tz = /TZID=([^;:]+)/i.exec(params)?.[1]?.replace(/^"|"$/g, "");
   if (tz) {
     try {
@@ -419,7 +419,7 @@ export function parseIcs(text: string) {
 export function upcomingEvents(events: DynamicRecord[] = [], now = new Date(), limit = 10) {
   const out: DynamicRecord[] = [];
   for (const e of events) {
-    // 0.9.22: ismétlődő esemény következő előfordulásai (DAILY/WEEKLY/
+    // 0.9.23: ismétlődő esemény következő előfordulásai (DAILY/WEEKLY/
     // MONTHLY/YEARLY, INTERVAL, COUNT/UNTIL alapokkal).
     const freq = /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(e.rrule || "")?.[1]
       ?.toUpperCase();

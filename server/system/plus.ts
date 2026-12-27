@@ -286,7 +286,7 @@ export function resolveHomePath(rel: string, root = os.homedir()): string {
   const full = path.resolve(root, "." + path.sep + clean.replace(/^\/+/, ""));
   if (full !== root && !full.startsWith(root + path.sep))
     throw new Error("útvonal a home könyvtáron kívülre mutat");
-  // 0.9.22: symlink-kiszökés ellen a valós útvonalat is ellenőrizzük
+  // 0.9.23: symlink-kiszökés ellen a valós útvonalat is ellenőrizzük
   // (létező cél, vagy írásnál a legközelebbi létező szülő).
   try {
     const realRoot = fs.realpathSync(root);
@@ -397,7 +397,7 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
   const text = (d.candidates?.[0]?.content?.parts || [])
     .map((p: DynamicRecord) => p.text || "").join("").trim();
   if (text) return text;
-  // 0.9.22 éles hiba: üres válasz (thinking/finishReason) — egyszer
+  // 0.9.23 éles hiba: üres válasz (thinking/finishReason) — egyszer
   // újrapróbáljuk, utána őszinte okkal jelentünk.
   const reason = String(d.candidates?.[0]?.finishReason || "ismeretlen");
   if (!geminiInlineRetried.has(base64.slice(0, 64))) {
@@ -468,7 +468,7 @@ export function parseCalendarAdd(text: string, now = new Date()):
   if (dm) {
     let hour = Number(dm[3]); const minute = Number(dm[4] || 0);
     if (hour > 23 || minute > 59) return null;
-    // 0.9.22: napszak alkalmazása (délután 3 = 15:00, nem 03:00).
+    // 0.9.23: napszak alkalmazása (délután 3 = 15:00, nem 03:00).
     if (/délután|este/.test(dm[2] || "") && hour < 12) hour += 12;
     if (/délben/.test(dm[2] || "") && hour < 11) hour += 12;
     at = new Date(now);
@@ -483,7 +483,7 @@ export function parseCalendarAdd(text: string, now = new Date()):
     if (!iso) return null;
     if (Number(iso[2]) > 23 || Number(iso[3]) > 59) return null;
     at = new Date(`${iso[1]}T${String(iso[2]).padStart(2, "0")}:${iso[3]}:00`);
-    // 0.9.22: érvénytelen dátum (2026-02-31) nem gördül át márciusra.
+    // 0.9.23: érvénytelen dátum (2026-02-31) nem gördül át márciusra.
     if (at.toISOString().slice(0, 10) !== iso[1] &&
         `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}` !== iso[1])
       return null;

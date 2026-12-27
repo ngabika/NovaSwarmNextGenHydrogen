@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-test("0.9.22 audit javítások", async () => {
+test("0.9.23 audit javítások", async () => {
   const phase3 = await import("../dist/server/system/phase3.js");
   const action = await import("../dist/server/system/action.js");
   const phase2 = await import("../dist/server/skills/phase2.js");

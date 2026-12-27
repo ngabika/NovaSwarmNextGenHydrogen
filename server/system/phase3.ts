@@ -55,7 +55,7 @@ export async function fetchWithRetry(url: string, opts: DynamicRecord = {}, { re
 // ---- LAN-only ellenőrzés (token/jelszó sosem megy publikus címre) ----
 export function isLanHost(host: string) {
   const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
-  // 0.9.22: numerikus álcázott címek (010.0.0.1, 134744072) tiltva.
+  // 0.9.23: numerikus álcázott címek (010.0.0.1, 134744072) tiltva.
   if (/^\d+$/.test(h) || /^0x[0-9a-f]+$/i.test(h)) return false;
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) &&
       h.split(".").some((o) => (o.length > 1 && o.startsWith("0")) ||
@@ -68,7 +68,7 @@ export function isLanHost(host: string) {
       (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
   }
   if (h.includes(":")) return h === "::1" || /^(fc|fd)/.test(h) || /^fe[89ab]/.test(h);
-  // 0.9.22: egyetlen címke (pl. „evil”) nem automatikusan LAN,
+  // 0.9.23: egyetlen címke (pl. „evil”) nem automatikusan LAN,
   // DNS-rebinding ellen csak localhost és LAN utótag engedélyezett.
   return h === "localhost" ||
     /\.(local|lan|home|home\.arpa|internal)$/.test(h);
@@ -133,7 +133,7 @@ export function resolveHaEntity(states: DynamicRecord[], name: string): DynamicR
   // Magyar ragozás tűrése: névelő és tárgyrag (-t) levágása, hogy
   // „kapcsold fel a konyha kapcsolót” is a Konyha kapcsolóra találjon.
   const rawQ = String(name || "").trim().toLowerCase().replace(/^(a|az)\s+/, "");
-  // 0.9.22: tárgyrag csak akkor vágódik, ha eredetiben nincs találat
+  // 0.9.23: tárgyrag csak akkor vágódik, ha eredetiben nincs találat
   // (pl. „light” név vége nem rag).
   const q = states.some((s: DynamicRecord) =>
     s.entity_id.toLowerCase() === rawQ ||
@@ -448,6 +448,29 @@ export async function sagemcomSession(host: string, username: string, password: 
   }
   if (!li.ok) throw new Error(`Sagemcom logIn hiba: ${li.desc || li.code || "ismeretlen"}`);
   try {
+    // A Fast5670AX firmware több getValue akciót egy kérésben üres
+    // JSON-nal dob el (élesben mérve 2026-12-27); áganként külön
+    // kérés ugyanabban a munkamenetben, válaszok összefűzve.
+    if (actions.length > 1) {
+      const merged: DynamicRecord[] = [];
+      let last: DynamicRecord = {};
+      for (const act of actions) {
+        const d = await send([act]);
+        const e = parseXmoError(d);
+        // Ágankénti hiba (pl. XMO_UNKNOWN_PATH_ERR) ne vigye el az
+        // egész elemzést: a hibás ág őszintén jelölve kerül be.
+        if (!e.ok || !(d?.reply?.actions || []).length) {
+          merged.push({ id: act.id, error: { description:
+            e.desc || "üres válasz" }, callbacks: [] });
+          if (d?.reply) last = d;
+          continue;
+        }
+        merged.push(...(d?.reply?.actions || []));
+        last = d;
+      }
+      if (last.reply) last.reply.actions = merged;
+      return last;
+    }
     const data = await send(actions);
     const err = parseXmoError(data);
     if (!err.ok) throw new Error(`Sagemcom XMO hiba: ${err.desc || err.code}`);
@@ -492,10 +515,10 @@ export async function routerReadStatus() {
 // redaktálva, prioritásos módosítási javaslatokkal. Csak olvasás:
 // beállítást sosem módosít, alkalmazás Gábor döntésére vár.
 export const ROUTER_ANALYZE_XPATHS = [
-  "Device/DeviceInfo", "Device/WiFi/Radio", "Device/WiFi/SSID",
-  "Device/WiFi/AccessPoint", "Device/DHCPv4/Server", "Device/DNS",
-  "Device/NAT", "Device/Firewall", "Device/Management",
-  "Device/UserInterface", "Device/IP", "Device/Hosts",
+  "Device/DeviceInfo", "Device/WiFi/Radios", "Device/WiFi/SSIDs",
+  "Device/WiFi/AccessPoints", "Device/DHCPv4/Server", "Device/DNS",
+  "Device/NAT", "Device/Firewall",
+  "Device/ManagementServer", "Device/UserInterface", "Device/IP", "Device/Hosts",
   "Device/Services", "Device/Ethernet",
 ];
 const SECRET_KEY_RE = /password|passwd|passphrase|psk|secret|pre.?shared|shared.?key|encryption.?key|private.?key|auth.?key|keypass|wps.?pin|^pin$|^key$|credential|token/i;
@@ -569,8 +592,10 @@ export function formatRouterAnalysis(branches: DynamicRecord): string {
   for (const [xpath, raw] of Object.entries(branches)) {
     const rows = flattenRouterBranch(redactRouterData(raw));
     allRows.push(...rows);
+    const hiba = (raw as DynamicRecord)?.hiba;
     sections.push(`— ${xpath} (${rows.length} mező)\n` +
-      (rows.length ? rows.slice(0, 60).join("\n") : "(nincs kiolvasható mező)"));
+      (rows.length ? rows.slice(0, 60).join("\n")
+        : hiba ? `(hiba: ${hiba})` : "(nincs kiolvasható mező)"));
   }
   return "Router teljes elemzés (beléptem, csak olvasás, semmit nem módosítottam):\n\n" +
     "JELENLEGI BEÁLLÍTÁSOK:\n" + sections.join("\n\n") +
@@ -716,7 +741,7 @@ export async function lanCheck(devices?: DynamicRecord[]) {
   cfg().lanDevices = seen.map((d) => ({ ...d, lastSeen: new Date().toISOString() }));
   const fresh = lanNewDevices(list, cfg().lanTrusted ?? [], cfg().lanAlerted ?? []);
   if (fresh.length) {
-    // 0.9.22: csak sikeres küldés után jelöljük riasztottnak.
+    // 0.9.23: csak sikeres küldés után jelöljük riasztottnak.
     let sent = !ctx!.telegramSend;
     if (ctx!.telegramSend) {
       try { sent = !!(await ctx!.telegramSend(lanAlertText(fresh))); }
@@ -778,7 +803,7 @@ export function phase3SettingsView(): DynamicRecord {
     lanDevices: (cfg().lanDevices || []).slice(0, 30) };
 }
 export function applyPhase3Settings(data: DynamicRecord): DynamicRecord {
-  // 0.9.22: minden validáció mutáció előtt (atomi alkalmazás).
+  // 0.9.23: minden validáció mutáció előtt (atomi alkalmazás).
   if (typeof data.haUrl === "string" && data.haUrl.trim()) {
     const v = validateLanUrl(data.haUrl, "Home Assistant URL");
     if (v.error) return { error: v.error };

@@ -17,7 +17,7 @@ import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.22";
+export const PHASE4B_VERSION = "0.9.23";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
 export const phase4bHelp = (cfg?: NovaConfig) =>
@@ -575,7 +575,7 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
       return () => session.listeners.delete(fn); } };
 }
 export function writeTerminal(id: string | number, data: string) {
-  // 0.9.22: lockdown/host gate kikapcsolva meglévő session sem írható.
+  // 0.9.23: lockdown/host gate kikapcsolva meglévő session sem írható.
   if (ctx?.cfg?.lockdown) return { ok: false, error: "LOCKDOWN BE" };
   if (!hostGateOpen()) return { ok: false, error: "host kapu KI" };
   const s = sessions.get(String(id));
@@ -716,7 +716,7 @@ export function requestApproval(command: string, source = "agent") {
   if (!op) return { ok: true, needsApproval: false };
   const id = crypto.randomBytes(8).toString("hex");
   pendingApprovals.set(id, { id, op: op.id, label: op.label,
-    // 0.9.22: jóváhagyás csak ugyanarra a parancsra érvényes.
+    // 0.9.23: jóváhagyás csak ugyanarra a parancsra érvényes.
     commandHash: crypto.createHash("sha256").update(command).digest("hex"),
     command: scrubSecrets(command).slice(0, 300), source,
     createdAt: nowMs(), expiresAt: nowMs() + 10 * 60000, status: "pending" });

@@ -166,7 +166,7 @@ export async function createSkill(spec: DynamicRecord, source = "auto"): Promise
   const name = slug(spec.name);
   if (!name) return { ok: false, error: "hibás skill név" };
   const trigger = String(spec.trigger || "");
-  // 0.9.22: ReDoS trigger elutasítása (beágyazott kvantor).
+  // 0.9.23: ReDoS trigger elutasítása (beágyazott kvantor).
   if (trigger.length > 200 || /\([^)]*[+*][^)]*\)[+*]/.test(trigger) ||
       /\(\?:[^)]*[+*][^)]*\)[+*]/.test(trigger))
     return { ok: false, error: "skill trigger túl összetett (ReDoS védelem)" };
@@ -206,7 +206,7 @@ export async function runSkill(skill: DynamicRecord, input: unknown) {
   const file = path.join(skillDir(), skill.name + ".mjs");
   if (!fs.existsSync(file)) fs.writeFileSync(file, skill.code, { mode: 0o600 });
   const r = await sandboxRun(file, input || {});
-  // 0.9.22: egymást követő hibák; siker nulláz.
+  // 0.9.23: egymást követő hibák; siker nulláz.
   ctx!.db!.prepare(r.ok
     ? "UPDATE skills SET runs=runs+1, fails=0 WHERE name=?"
     : "UPDATE skills SET runs=runs+1, fails=fails+1 WHERE name=?")
@@ -395,7 +395,7 @@ Válaszolj KIZÁRÓLAG JSON-nal: {"name":"rovid-mcp","description":"...","tools"
 
 // Command-hash allowlist ellenőrzés MCP indítás előtt (server.js hívja).
 export function verifyMcpEntry(srv: DynamicRecord) {
-  // 0.9.22: shell operátoros parancs nem allowlistelhető.
+  // 0.9.23: shell operátoros parancs nem allowlistelhető.
   if (/[;|&`$><\n]/.test(String(srv.command || "")))
     return { ok: false, error: `MCP (${srv.name}) shell operátoros parancs nem engedélyezett` };
   if (!srv.hash) {
@@ -661,7 +661,7 @@ export async function phase2ChatHook(text: string, channel: string) {
       const r = await runSkill(s, input);
       if (r.ok) return `[skill: ${s.name} v${s.version}] ${r.out}`;
       ctx?.audit?.("skill.fallback_model", s.name);
-      return null; // 0.9.22: valóban modellre váltunk
+      return null; // 0.9.23: valóban modellre váltunk
     }
   }
   // Ismétlődő feladat (3. alkalom) sablonnal: auto skill + azonnali használat.

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const act = await import("../dist/server/system/action.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.22", () => assert.equal(VERSION, "0.9.22"));
+test("verzió 0.9.23", () => assert.equal(VERSION, "0.9.23"));
 
 test("cleanSearchQuery leveszi a kérés körítését", () => {
   assert.equal(

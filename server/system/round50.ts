@@ -1,4 +1,4 @@
-// 0.9.22: 50 új determinisztikus funkció (Gábor kérése 2026-12-26).
+// 0.9.23: 50 új determinisztikus funkció (Gábor kérése 2026-12-26).
 // Minden funkció magyar paranccsal érhető el modellhívás nélkül,
 // hibás bemenetre őszinte hibát ad, nem tippel. Lista: „50 funkció”.
 import crypto from "node:crypto";

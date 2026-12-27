@@ -201,7 +201,7 @@ export async function runSandboxed(opts: RunSandboxedOptions): Promise<DynamicRe
         `), gyengébb izolációra fallback`;
   }
 
-  // 0.9.22 fail-closed: ha izoláció elérhető volt, de minden réteg
+  // 0.9.23 fail-closed: ha izoláció elérhető volt, de minden réteg
   // hibázott, nem futtatjuk újra izoláció nélkül (gyermek stderr
   // befolyásolhatta a réteghibának látszó kimenetet).
   if (attempts.length)
