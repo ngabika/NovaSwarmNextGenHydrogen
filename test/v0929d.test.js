@@ -75,11 +75,11 @@ test("467 skill/MCP fejlesztői útmutató", () => {
 });
 
 test("468 strukturált changelog formázás és ellenőrzés", () => {
-  const ok = formatStructuredChangelog({ version: "0.9.29",
+  const ok = formatStructuredChangelog({ version: "0.9.30",
     date: "2026-12-27", sections: { added: ["GYIK kereső"],
       fixed: ["Naplózási hiba"] } });
   assert.equal(ok.ok, true);
-  assert.match(ok.markdown, /## 0\.9\.29 — 2026-12-27/);
+  assert.match(ok.markdown, /## 0\.9\.30 — 2026-12-27/);
   assert.match(ok.markdown, /### Újdonságok/);
   const bad = validateChangelogEntry({ version: "x", sections:
     { removed: ["Régi API"] }, breaking: true });
@@ -129,12 +129,12 @@ test("474 roadmap dátumígéret nélkül, dátumra figyelmeztet", () => {
 });
 
 test("475 kétnyelvű kiadási jegyzet paritás-ellenőrzéssel", () => {
-  const ok = bilingualReleaseNotes({ version: "0.9.29",
+  const ok = bilingualReleaseNotes({ version: "0.9.30",
     hu: ["Új GYIK"], en: ["New FAQ"] });
   assert.equal(ok.parity, true);
   assert.match(ok.markdown, /## Magyar/);
   assert.match(ok.markdown, /## English/);
-  const bad = bilingualReleaseNotes({ version: "0.9.29",
+  const bad = bilingualReleaseNotes({ version: "0.9.30",
     hu: ["Egy", "Kettő"], en: ["One"] });
   assert.equal(bad.parity, false);
   assert.ok(bad.problems.some((p) => /eltér/.test(p)));

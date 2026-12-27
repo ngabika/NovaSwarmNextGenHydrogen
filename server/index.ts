@@ -73,6 +73,11 @@ import { handleRound501b, PROPOSALS_501B } from "./system/round501b.js";
 import { handleRound501c, PROPOSALS_501C } from "./system/round501c.js";
 import { handleRound501d, PROPOSALS_501D } from "./system/round501d.js";
 import { handleRound501e, PROPOSALS_501E } from "./system/round501e.js";
+import { handleRound502a, PROPOSALS_502A } from "./system/round502a.js";
+import { handleRound502b, PROPOSALS_502B } from "./system/round502b.js";
+import { handleRound502c, PROPOSALS_502C } from "./system/round502c.js";
+import { handleRound502d, PROPOSALS_502D } from "./system/round502d.js";
+import { handleRound502e, PROPOSALS_502E } from "./system/round502e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -1332,7 +1337,9 @@ async function actionDeterministic(text: string, channel: string) {
     const base = [...PROPOSALS_A, ...PROPOSALS_B, ...PROPOSALS_C,
       ...PROPOSALS_D, ...PROPOSALS_E] as { id: number; status: string }[];
     const over = new Map([...PROPOSALS_501A, ...PROPOSALS_501B,
-      ...PROPOSALS_501C, ...PROPOSALS_501D, ...PROPOSALS_501E]
+      ...PROPOSALS_501C, ...PROPOSALS_501D, ...PROPOSALS_501E,
+      ...PROPOSALS_502A, ...PROPOSALS_502B, ...PROPOSALS_502C,
+      ...PROPOSALS_502D, ...PROPOSALS_502E]
       .map((x) => [x.id, x.status]));
     const all = base.map((x) => ({ status: over.get(x.id) ?? x.status }));
     const by: Record<string, number> = {};
@@ -1343,7 +1350,9 @@ async function actionDeterministic(text: string, channel: string) {
       ". Ami Google bekötést, router alkalmazást, banki belépést, fizetést " +
       "vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
   }
-  const r500 = handleRound501a(t) ?? handleRound501b(t) ??
+  const r500 = handleRound502a(t) ?? handleRound502b(t) ??
+    handleRound502c(t) ?? handleRound502d(t) ?? handleRound502e(t) ??
+    handleRound501a(t) ?? handleRound501b(t) ??
     handleRound501c(t) ?? handleRound501d(t) ?? handleRound501e(t) ??
     handleRound500a(t) ?? handleRound500b(t, { dataDir: DATA }) ??
     handleRound500c(t, { costUsd: spendToday().usd }) ??
