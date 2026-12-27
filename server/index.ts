@@ -82,6 +82,11 @@ import { handleRound502b, PROPOSALS_502B } from "./system/round502b.js";
 import { handleRound502c, PROPOSALS_502C } from "./system/round502c.js";
 import { handleRound502d, PROPOSALS_502D } from "./system/round502d.js";
 import { handleRound502e, PROPOSALS_502E } from "./system/round502e.js";
+import { handleRound1693a, marveenSummary } from "./system/round1693a.js";
+import { handleRound1693b, litellmSummary1693b } from "./system/round1693b.js";
+import { handleRound1693c, openclawSummary } from "./system/round1693c.js";
+import { handleRound1693d, claudeCodeSummary } from "./system/round1693d.js";
+import { handleRound1693e } from "./system/round1693e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -1383,6 +1388,18 @@ async function actionDeterministic(text: string, channel: string) {
       ". Ami Google bekötést, router alkalmazást, banki belépést, fizetést " +
       "vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
   }
+  // 0.9.33: Marveen/LiteLLM/OpenClaw/Claude Code 1693 funkció MCP/skill formában.
+  if (/^(?:1693 funkció|1693 funkcio|projektek státusz|projektek statusz|összes funkció státusz)$/i.test(t)) {
+    audit("round1693.status", "1693");
+    const fmt=(n: string, x: { total: number; byStatus: Record<string, number> }) => n+" "+x.total+" tétel: "+Object.entries(x.byStatus).map(([k,v])=>k+" "+v).join(", ");
+    return [fmt("Marveen",marveenSummary()),fmt("LiteLLM",litellmSummary1693b()),
+      fmt("OpenClaw",openclawSummary()),fmt("Claude Code",claudeCodeSummary())].join("\n")+
+      "\nAmi külső fiókot, tokent, jóváhagyást vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
+  }
+  const r1693 = /^\/(help|status|skills|dreaming|ha|router|lan|lockdown|unlock|mcp|kanban|modell|keres|memoria|veszleallito|google)\b/i.test(t) ? null :
+    handleRound1693a(t) ?? handleRound1693b(t) ??
+    handleRound1693c(t) ?? handleRound1693d(t) ?? handleRound1693e(t);
+  if (r1693 !== null) { audit("round1693", t.slice(0, 40)); return r1693; }
   const r500 = handleRound502a(t) ?? handleRound502b(t) ??
     handleRound502c(t) ?? handleRound502d(t) ?? handleRound502e(t) ??
     handleRound501a(t) ?? handleRound501b(t) ??
