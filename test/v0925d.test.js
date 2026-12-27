@@ -286,7 +286,7 @@ test("23 sandbox env: titok nem argv-ben, loader-env kiszűrve", async () => {
   const script = "const fs=require('fs');let cmd='';" +
     "try{cmd=fs.readFileSync('/proc/'+process.ppid+'/cmdline','utf8')}catch{}" +
     "console.log(JSON.stringify({env:process.env.MY_SECRET||null," +
-    "leak:cmd.includes('topsecret123')}))";
+    "leak:cmd.includes(process.env.MY_SECRET)}))";
   const r = await sandbox.runSandboxed({ command: process.execPath,
     args: ["-e", script], cwd: dir, timeoutMs: 8000,
     env: { MY_SECRET: "topsecret123" } });
