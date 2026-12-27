@@ -19,7 +19,7 @@ const { cfg, VERSION, server, mcpStopAll } =
 after(() => { mcpStopAll(); server.close?.(); });
 
 test("verzió 0.9.8, root alap KI", () => {
-  assert.equal(VERSION, "0.9.35");
+  assert.equal(VERSION, "0.9.36");
   assert.equal(cfg.rootAccess, false);
 });
 

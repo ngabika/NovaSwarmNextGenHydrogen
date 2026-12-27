@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.35
+# NovaSwarm 0.9.36
 
 Saját, önállóan futtatható AI ügynökplatform Raspberry Pi-re (és bármilyen
 Node 22-t futtató gépre). TypeScript + Express backend, React/Vite/Tailwind
@@ -62,16 +62,21 @@ is így érhetők el, ahol lehet.
   memoria, ugynokok, naptar-helyi — egyenként ki/be kapcsolhatók.
 
 ### Google MCP
-Beépített **google** MCP 21 eszközzel, 10 szolgáltatásra:
+Beépített **google** MCP 33 eszközzel, 22 OAuth szolgáltatásra:
 Gmail (keresés, olvasás, küldés, kuka), Naptár, Kontaktok, Drive, Docs,
-Sheets, Slides, Tasks, Forms, Fotók, plusz általános `google_api` minden
-további `*.googleapis.com` szolgáltatáshoz.
+Sheets, Slides, Tasks, Forms, Fotók, YouTube, YouTube Analytics,
+Drive Activity, Chat, Meet, Analytics, Search Console, Books,
+Photos Picker, Workspace Events, Classroom, Blogger, plusz általános
+`google_api` minden további `*.googleapis.com` szolgáltatáshoz.
+Gemini API kulcsot, Firebase Cloud Messaging service accountot,
+Workspace/Gmail MCP remote bekötést igényel — őszinte státusszal.
 
 Bekötés (a te lépésed, saját Google Cloud projekttel):
 1. WebUI → Beállítások → Google: redirect URI kimásolása a gombbal.
 2. Google Cloud: OAuth consent screen, saját fiók test userként,
-   10 API engedélyezése (Gmail, Calendar, People, Drive, Docs, Sheets,
-   Slides, Tasks, Forms, Photos Library).
+   API-k engedélyezése (Gmail, Calendar, People, Drive, Docs, Sheets,
+   Slides, Tasks, Forms, Photos Library, YouTube, Chat, Meet, Analytics,
+   Search Console, Books, Classroom, Blogger és a többi ingyenes).
 3. OAuth Web kliens létrehozása a másolt redirect URI-val.
 4. Client ID és Secret csak a NovaSwarm felületén, majd
    „Google bekötése” és minden scope engedélyezése.
@@ -138,7 +143,7 @@ visszavonáshoz a Google-fiókban is vond vissza a hozzáférést.
 ## Őszinte korlátok
 
 - Google éles bekötés a te lépésed saját OAuth klienssel; addig az
-  állapot őszintén „nincs bekötve” (0/10 szolgáltatás).
+  állapot őszintén „nincs bekötve” (0/22 szolgáltatás).
 - Router optimalizálás alkalmazása csak külön döntésedre, Wi-Fi kieséssel
   járó ablakban, readback-kel. Elemzés és terv alkalmazás nélkül megy.
 - Csatornák (Slack, Discord, WhatsApp stb.) és connectors (NAV, Billingo,

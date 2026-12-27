@@ -29,7 +29,7 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.35");
+  assert.equal(srv.VERSION, "0.9.36");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),
@@ -46,7 +46,7 @@ test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", asy
   assert.match(await srv.handleMessage("/tippmix fogadj a hazai csapatra",
     "telegram"), /nem adok fel automatikusan/);
   assert.match(await srv.handleMessage("/help", "web"), /\/tippmix/);
-  assert.match(srv.statusText(), /Google: 0\/10 szolgáltatás csatlakozva/);
+  assert.match(srv.statusText(), /Google: 0\/22 szolgáltatás csatlakozva/);
   assert.match(srv.statusText(), /OS frissítés: csak jóváhagyás/);
 });
 test("bekötés: Google titok és ICS URL csak vaultban, configban plain nincs", () => {
@@ -65,7 +65,7 @@ test("bekötés: Google titok és ICS URL csak vaultban, configban plain nincs",
   assert.doesNotMatch(view, /SECRET-VALUE-1|ACCESS-VALUE-1|secret-ics-token/);
   assert.equal(srv.phase5bStatus().hasGoogleAccessToken, true);
   // Token megléte önmagában NEM csatlakozva (probe nélkül).
-  assert.match(srv.statusText(), /Google: 0\/10/);
+  assert.match(srv.statusText(), /Google: 0\/22/);
   srv.cfg.googleClientSecret = ""; srv.cfg.googleAccessToken = "";
   srv.cfg.calendarIcsUrl = ""; srv.cfg.googleClientId = ""; srv.saveCfg();
 });
@@ -133,7 +133,7 @@ test("google: probe csak sikeres valós hívás után mond csatlakozvát", async
     return jsonRes({}); };
   const ok = await p5.probeGoogleServices({ cfg: googleCfg(),
     fetchImpl: okFetch, now: NOW });
-  assert.equal(seen.length, 10);
+  assert.equal(seen.length, 22);
   assert.match(seen[0][1].authorization, /^Bearer /);
   assert.equal(ok.status.services.every((s) => s.connected), true);
   assert.match(p5.googleStatusText(googleCfg(), NOW),

@@ -25,12 +25,12 @@ const cfg = (over = {}) => ({ mcpServers: [], lockdown: false,
   googleScopes: p5.ALL_GOOGLE_SCOPES, ...over });
 
 test("verzió 0.9.32, Google MCP bejegyzés az MCP listában", async () => {
-  assert.equal(srv.VERSION, "0.9.35");
+  assert.equal(srv.VERSION, "0.9.36");
   const entry = (srv.cfg.mcpServers || []).find((x) => x.builtin === "google");
   assert.ok(entry, "google MCP bejegyzés megvan");
   assert.match(entry.description, /Gmail.*Kontaktok/);
   assert.match(await srv.handleMessage("google mcp", "web"),
-    /Google MCP: BE kapcsolva.*21 eszköz/);
+    /Google MCP: BE kapcsolva.*33 eszköz/);
 });
 
 test("google mcp: eszközlista minden szolgáltatásra", () => {
@@ -43,7 +43,7 @@ test("google mcp: eszközlista minden szolgáltatásra", () => {
     "google__slides_read", "google__tasks_list", "google__forms_read",
     "google__photos_list", "google__google_api"])
     assert.ok(names.includes(n), n);
-  assert.equal(tools.length, 21);
+  assert.equal(tools.length, 33);
 });
 
 test("google mcp: kontakt és gmail keresés mock fetch-csel", async () => {
@@ -122,7 +122,7 @@ test("google: auth URL minden scope-pal", () => {
     "auth/contacts", "auth/drive", "auth/documents", "auth/spreadsheets",
     "auth/presentations", "auth/tasks", "forms.body", "photoslibrary"])
     assert.match(scope, new RegExp(part.replace(".", "\\.")));
-  assert.equal(Object.keys(p5.GOOGLE_SERVICES).length, 10);
+  assert.equal(Object.keys(p5.GOOGLE_SERVICES).length, 22);
 });
 
 const bm = await import("../dist/server/system/builtinMcp.js");

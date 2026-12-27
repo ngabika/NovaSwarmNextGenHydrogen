@@ -42,7 +42,7 @@ export function initPhase5b(c: PhaseContext) {
 // ================= 12.4 Google OAuth2 állapotmodell =================
 // Szolgáltatásonként saját scope és valós, olcsó ellenőrző végpont (probe).
 // 0.9.32 Google MCP: minden szolgáltatás, scope mező szóközzel elválasztott lista.
-export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string }> = {
+export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string; probeMethod?: string; probeBody?: string }> = {
   gmail: { label: "Gmail",
     scope: "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send",
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
@@ -73,7 +73,53 @@ export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; pro
   photos: { label: "Fotók",
     scope: "https://www.googleapis.com/auth/photoslibrary.readonly",
     probeUrl: "https://photoslibrary.googleapis.com/v1/mediaItems?pageSize=1" },
+  youtube: { label: "YouTube",
+    scope: "https://www.googleapis.com/auth/youtube.readonly",
+    probeUrl: "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true" },
+  youtubeAnalytics: { label: "YouTube Analytics",
+    scope: "https://www.googleapis.com/auth/yt-analytics.readonly",
+    probeUrl: "https://youtubeanalytics.googleapis.com/v2/reports?ids=channel%3D%3DMINE&startDate=2026-01-01&endDate=2026-01-02&metrics=views" },
+  driveActivity: { label: "Drive Activity",
+    scope: "https://www.googleapis.com/auth/drive.activity.readonly",
+    probeUrl: "https://driveactivity.googleapis.com/v2/activity:query",
+    probeMethod: "POST", probeBody: "{\"pageSize\":1}" },
+  chat: { label: "Google Chat",
+    scope: "https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly",
+    probeUrl: "https://chat.googleapis.com/v1/spaces?pageSize=1" },
+  meet: { label: "Google Meet",
+    scope: "https://www.googleapis.com/auth/meetings.space.readonly",
+    probeUrl: "https://meet.googleapis.com/v2/conferenceRecords?pageSize=1" },
+  analytics: { label: "Google Analytics",
+    scope: "https://www.googleapis.com/auth/analytics.readonly",
+    probeUrl: "https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=1" },
+  searchConsole: { label: "Search Console",
+    scope: "https://www.googleapis.com/auth/webmasters.readonly",
+    probeUrl: "https://www.googleapis.com/webmasters/v3/sites" },
+  books: { label: "Google Books",
+    scope: "https://www.googleapis.com/auth/books",
+    probeUrl: "https://www.googleapis.com/books/v1/mylibrary/bookshelves" },
+  photosPicker: { label: "Photos Picker",
+    scope: "https://www.googleapis.com/auth/photospicker.mediaitems.readonly",
+    probeUrl: "https://photospicker.googleapis.com/v1/sessions?pageSize=1" },
+  workspaceEvents: { label: "Workspace Events",
+    scope: "https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/meetings.space.readonly",
+    probeUrl: "https://workspaceevents.googleapis.com/v1/subscriptions?pageSize=1&filter=event_types%3A%22google.workspace.chat.message.v1.created%22" },
+  classroom: { label: "Google Classroom",
+    scope: "https://www.googleapis.com/auth/classroom.courses.readonly",
+    probeUrl: "https://classroom.googleapis.com/v1/courses?pageSize=1" },
+  blogger: { label: "Blogger",
+    scope: "https://www.googleapis.com/auth/blogger.readonly",
+    probeUrl: "https://www.googleapis.com/blogger/v3/users/self/blogs" },
 };
+// 0.9.36: engedélyezett, de nem felhasználói OAuth-probe-bal beköthető API-k.
+// Őszinte státusz: kulcs/service account/remote MCP kell, nem hamisítunk csatlakozást.
+export const GOOGLE_EXTRA_SERVICES = [
+  { label: "Gemini API", state: "api_key_required", note: "Gemini kulcs a vaultban/providerben" },
+  { label: "Firebase Cloud Messaging", state: "service_account_required", note: "service account kell" },
+  { label: "Workspace MCP", state: "remote_mcp_gated", note: "remote MCP bekötés külön jóváhagyással" },
+  { label: "Gmail MCP", state: "remote_mcp_gated", note: "remote MCP bekötés külön jóváhagyással" },
+] as const;
+
 export const googleScopeList = (service: string) =>
   (GOOGLE_SERVICES[service]?.scope || "").split(/\s+/).filter(Boolean);
 export const ALL_GOOGLE_SCOPES = [...new Set(
@@ -304,7 +350,8 @@ export async function probeGoogleService(service: string, { cfg, fetchImpl,
     return { service, connected: false, status: null,
       error: "nincs fetch bekötve az ellenőrzéshez" };
   try {
-    const r = await f(svc.probeUrl, { method: "GET",
+    const r = await f(svc.probeUrl, { method: svc.probeMethod || "GET",
+      ...(svc.probeBody ? { body: svc.probeBody } : {}),
       headers: { authorization: `Bearer ${c.googleAccessToken}` } });
     if (r.ok) return { service, connected: true, status: r.status, error: null };
     return { service, connected: false, status: r.status,

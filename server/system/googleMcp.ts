@@ -4,12 +4,14 @@
 // válaszba/auditba sosem kerül. Küldés/törlés csak jóváhagyással.
 import { errMsg } from "../state/index.js";
 import type { NovaConfig, DynamicRecord } from "../state/index.js";
-import { ensureFreshGoogleToken, googleStatus } from "./phase5b.js";
+import { ensureFreshGoogleToken, googleStatus, GOOGLE_EXTRA_SERVICES } from "./phase5b.js";
 
 export const GOOGLE_MCP_NAME = "google";
 export const GOOGLE_MCP_DESCRIPTION =
   "Google MCP: Gmail, Naptár, Kontaktok, Drive, Docs, Sheets, Slides, " +
-  "Tasks, Forms és Fotók elérése OAuth bekötés után. Küldés és törlés " +
+  "Tasks, Forms, Fotók, YouTube, Chat, Meet, Analytics, Search Console, " +
+  "Books, Classroom, Blogger és további engedélyezett Google API-k OAuth " +
+  "bekötés után. Küldés és törlés " +
   "csak jóváhagyással fut.";
 
 export function ensureGoogleMcpEntry(cfg: NovaConfig) {
@@ -87,6 +89,30 @@ export const GOOGLE_MCP_TOOLS: ToolDef[] = [
     properties: { id: S }, required: ["id"] },
   { name: "photos_list", description: "Google Fotók legutóbbi elemeinek listája.",
     properties: { limit: N } },
+  { name: "youtube_channel", description: "Saját YouTube csatorna adatai.",
+    properties: {} },
+  { name: "youtube_analytics", description: "YouTube Analytics nézettség jelentés.",
+    properties: { start: S, end: S } },
+  { name: "drive_activity", description: "Drive Activity legutóbbi tevékenységek.",
+    properties: { limit: N } },
+  { name: "chat_spaces", description: "Google Chat terek listája.",
+    properties: { limit: N } },
+  { name: "meet_conferences", description: "Google Meet konferenciák listája.",
+    properties: { limit: N } },
+  { name: "analytics_accounts", description: "Google Analytics fiók-összefoglalók.",
+    properties: {} },
+  { name: "searchconsole_sites", description: "Search Console webhelyek listája.",
+    properties: {} },
+  { name: "books_shelves", description: "Google Books könyvespolcok listája.",
+    properties: {} },
+  { name: "photos_picker_sessions", description: "Photos Picker munkamenetek listája.",
+    properties: { limit: N } },
+  { name: "workspace_events", description: "Workspace Events feliratkozások listája.",
+    properties: { limit: N } },
+  { name: "classroom_courses", description: "Google Classroom kurzusok listája.",
+    properties: { limit: N } },
+  { name: "blogger_blogs", description: "Blogger blogok listája.",
+    properties: {} },
   { name: "google_api", description: "Általános Google API hívás googleapis.com végpontra, minden további szolgáltatáshoz. Nem-GET jóváhagyással.",
     write: true, properties: { method: S, url: S,
       body: { type: "object" }, approved: B }, required: ["url"] },
@@ -300,6 +326,52 @@ export async function callGoogleMcpTool(name: string, args: DynamicRecord = {},
       return out("Google Fotók", await googleFetch(cfg, F,
         "https://photoslibrary.googleapis.com/v1/mediaItems?" +
         new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)) })));
+    case "youtube_channel":
+      return out("YouTube csatorna", await googleFetch(cfg, F,
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true"));
+    case "youtube_analytics":
+      return out("YouTube Analytics", await googleFetch(cfg, F,
+        "https://youtubeanalytics.googleapis.com/v2/reports?" +
+        new URLSearchParams({ ids: "channel==MINE",
+          startDate: String(args.start || "2026-01-01"),
+          endDate: String(args.end || "2026-12-31"), metrics: "views" })));
+    case "drive_activity":
+      return out("Drive Activity", await googleFetch(cfg, F,
+        "https://driveactivity.googleapis.com/v2/activity:query",
+        { method: "POST", body: JSON.stringify({ pageSize: clampLimit(args.limit, 10) }) }));
+    case "chat_spaces":
+      return out("Google Chat terek", await googleFetch(cfg, F,
+        "https://chat.googleapis.com/v1/spaces?" +
+        new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)) })));
+    case "meet_conferences":
+      return out("Google Meet konferenciák", await googleFetch(cfg, F,
+        "https://meet.googleapis.com/v2/conferenceRecords?" +
+        new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)) })));
+    case "analytics_accounts":
+      return out("Google Analytics", await googleFetch(cfg, F,
+        "https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=20"));
+    case "searchconsole_sites":
+      return out("Search Console", await googleFetch(cfg, F,
+        "https://www.googleapis.com/webmasters/v3/sites"));
+    case "books_shelves":
+      return out("Google Books", await googleFetch(cfg, F,
+        "https://www.googleapis.com/books/v1/mylibrary/bookshelves"));
+    case "photos_picker_sessions":
+      return out("Photos Picker", await googleFetch(cfg, F,
+        "https://photospicker.googleapis.com/v1/sessions?" +
+        new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)) })));
+    case "workspace_events":
+      return out("Workspace Events", await googleFetch(cfg, F,
+        "https://workspaceevents.googleapis.com/v1/subscriptions?" +
+        new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)),
+          filter: 'event_types:"google.workspace.chat.message.v1.created"' })));
+    case "classroom_courses":
+      return out("Google Classroom", await googleFetch(cfg, F,
+        "https://classroom.googleapis.com/v1/courses?" +
+        new URLSearchParams({ pageSize: String(clampLimit(args.limit, 20)) })));
+    case "blogger_blogs":
+      return out("Blogger", await googleFetch(cfg, F,
+        "https://www.googleapis.com/blogger/v3/users/self/blogs"));
     case "google_api": {
       let u: URL;
       try { u = new URL(String(args.url || "")); }
@@ -334,11 +406,12 @@ export function googleMcpStatusText(cfg: NovaConfig) {
   return [
     `Google MCP: ${entry.enabled === false ? "KI kapcsolva" : "BE kapcsolva"} ` +
       `az MCP menüben, ${GOOGLE_MCP_TOOLS.length} eszköz ` +
-      "(Gmail, Naptár, Kontaktok, Drive, Docs, Sheets, Slides, Tasks, Forms, Fotók).",
+      "(Gmail, Naptár, Kontaktok, Drive, Docs, Sheets, Slides, Tasks, Forms, Fotók, YouTube, Chat, Meet, Analytics, Search Console, Books, Classroom, Blogger).",
     `OAuth állapot: ${g.auth.state}; ellenőrzött szolgáltatás: ` +
       `${connected}/${g.services.length}.`,
     ...g.services.map((s) => `- ${s.label}: ${s.state}` +
       `${s.scopeGranted ? " (scope megvan)" : " (scope még nincs meg)"}`),
+    ...GOOGLE_EXTRA_SERVICES.map((x) => `- ${x.label}: ${x.state} (${x.note})`),
     connected === g.services.length
       ? "Minden Google szolgáltatás bekötve és ellenőrizve :)"
       : "Bekötés: Beállítások → Google: saját Google Cloud OAuth kliens " +
