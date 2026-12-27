@@ -25,7 +25,12 @@ function TermView({
 }: {
   active: boolean;
   onState: (s: Partial<TabState>) => void;
-  register: (api: { clear: () => void; ctrlC: () => void; kill: () => void }) => void;
+  register: (api: {
+    clear: () => void;
+    ctrlC: () => void;
+    kill: () => void;
+    refit: () => void;
+  }) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
@@ -61,16 +66,19 @@ function TermView({
       } catch {
         return;
       }
+      // Szerver mezők (id/mode/error) nem vihetnek ANSI/OSC vezérlést
+      // a terminálba (pl. OSC 52 clipboard írás).
+      const clean = (v: unknown) => String(v ?? "").replace(/[\x00-\x1f\x7f]/g, "");
       if (m.type === "created") {
         serverId = m.id ?? null;
         onState({ serverId, mode: m.mode ?? null, connected: true });
-        term.writeln(`[${tRef.current("terminal.connected")}: ${m.id} · ${m.mode}]`);
+        term.writeln(`[${tRef.current("terminal.connected")}: ${clean(m.id)} · ${clean(m.mode)}]`);
         term.focus();
       } else if (m.type === "data" && m.data) {
         term.write(m.data);
       } else if (m.type === "error") {
         term.writeln(
-          `[${tRef.current("common.error")}: ${m.error ?? tRef.current("common.unknown")}]`,
+          `[${tRef.current("common.error")}: ${clean(m.error) || tRef.current("common.unknown")}]`,
         );
         onState({ connected: false });
       }
@@ -94,6 +102,16 @@ function TermView({
     });
     ro.observe(host);
     register({
+      refit: () => {
+        // Rejtett fülről visszatérve a méret elavult lehet (ablak
+        // átméretezés közben), fókusz is elveszett.
+        try {
+          fit.fit();
+        } catch {
+          /* méret még 0 */
+        }
+        term.focus();
+      },
       clear: () => term.clear(),
       ctrlC: () => send({ type: "write", data: "\x03" }),
       kill: () => {
@@ -134,7 +152,10 @@ export default function TerminalPanel() {
   const [activeKey, setActiveKey] = useState<number | null>(null);
   const seq = useRef(0);
   const apis = useRef(
-    new Map<number, { clear: () => void; ctrlC: () => void; kill: () => void }>(),
+    new Map<
+      number,
+      { clear: () => void; ctrlC: () => void; kill: () => void; refit: () => void }
+    >(),
   );
 
   const refreshStatus = useCallback(async () => {
@@ -159,13 +180,16 @@ export default function TerminalPanel() {
   const closeTab = (key: number) => {
     apis.current.get(key)?.kill();
     apis.current.delete(key);
-    setTabs((prev) => {
-      const next = prev.filter((x) => x.key !== key);
-      if (activeKey === key) setActiveKey(next[next.length - 1]?.key ?? null);
-      return next;
-    });
+    // Mellékhatás (setActiveKey) nem futhat state-updaterben:
+    // StrictMode kétszer hívhatja, render közbeni setState-t okoz.
+    const next = tabs.filter((x) => x.key !== key);
+    setTabs(next);
+    if (activeKey === key) setActiveKey(next[next.length - 1]?.key ?? null);
     setTimeout(() => void refreshStatus(), 300);
   };
+  useEffect(() => {
+    if (activeKey !== null) apis.current.get(activeKey)?.refit();
+  }, [activeKey]);
 
   return (
     <section className="card">
@@ -204,7 +228,7 @@ export default function TerminalPanel() {
             <button
               type="button"
               className="btn !rounded-s-none !px-2.5"
-              aria-label={t("terminal.closeSession")}
+              aria-label={`${t("terminal.closeSession")}: ${t("terminal.session")} ${i + 1}`}
               onClick={() => closeTab(tab.key)}
             >
               ×
@@ -222,9 +246,11 @@ export default function TerminalPanel() {
         <TermView
           key={tab.key}
           active={activeKey === tab.key}
-          onState={(s) =>
-            setTabs((prev) => prev.map((x) => (x.key === tab.key ? { ...x, ...s } : x)))
-          }
+          onState={(s) => {
+            setTabs((prev) => prev.map((x) => (x.key === tab.key ? { ...x, ...s } : x)));
+            // A session lista ne maradjon elavult csatlakozás/zárás után.
+            if ("connected" in s) setTimeout(() => void refreshStatus(), 300);
+          }}
           register={(api) => apis.current.set(tab.key, api)}
         />
       ))}

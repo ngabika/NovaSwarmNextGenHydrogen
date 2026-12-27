@@ -99,7 +99,7 @@ test("gzip + cache: hash-elt asset immutable, index no-cache", async () => {
   fs.mkdirSync(path.join(root, "dist", "assets"), { recursive: true });
   fs.mkdirSync(path.join(root, "public"), { recursive: true });
   const js = "console.log('novaswarm');\n".repeat(2000); // ~50 kB
-  fs.writeFileSync(path.join(root, "dist", "assets", "index-AbC123.js"), js);
+  fs.writeFileSync(path.join(root, "dist", "assets", "index-AbC12345.js"), js);
   fs.writeFileSync(path.join(root, "dist", "index.html"),
     "<html><body>" + "NovaSwarm ".repeat(200) + "</body></html>");
   const app = express();
@@ -108,7 +108,7 @@ test("gzip + cache: hash-elt asset immutable, index no-cache", async () => {
   await new Promise((resolve) => server.on("listening", resolve));
   const port = server.address().port;
   try {
-    const gz = await rawGet(port, "/assets/index-AbC123.js",
+    const gz = await rawGet(port, "/assets/index-AbC12345.js",
       { "Accept-Encoding": "gzip" });
     assert.equal(gz.status, 200);
     assert.equal(gz.headers["content-encoding"], "gzip");
@@ -118,7 +118,7 @@ test("gzip + cache: hash-elt asset immutable, index no-cache", async () => {
       `gzip ${gz.body.length} << nyers ${js.length}`);
     assert.equal(zlib.gunzipSync(gz.body).toString(), js);
 
-    const plain = await rawGet(port, "/assets/index-AbC123.js");
+    const plain = await rawGet(port, "/assets/index-AbC12345.js");
     assert.equal(plain.headers["content-encoding"], undefined);
     assert.equal(plain.body.length, js.length);
 

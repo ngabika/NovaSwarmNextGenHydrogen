@@ -1,7 +1,7 @@
 // Egységes állapot (spec 3.1): egyetlen cfg objektum az igazság-forrás.
 // A config.json + data/ vault formátum kompatibilis a 0.9.4-gyel:
 // titkok csak a vault mezőben, AES-256-GCM-mel titkosítva (server/index.ts).
-export const VERSION = "0.9.24" as const;
+export const VERSION = "0.9.25" as const;
 
 /**
  * Dinamikus határ-objektum: JSON-ból, SQLite-sorból vagy felhasználói
@@ -153,17 +153,46 @@ export interface PhaseContext {
   [key: string]: unknown;
 }
 
-/** catch-ág unknown hibájának üzenete, funkcióváltozás nélkül. */
+/**
+ * catch-ág unknown hibájának üzenete. Sosem dob: null-prototípusú
+ * objektum, dobó getter/Proxy vagy nem-string message esetén is
+ * őszinte, általános üzenetet ad (a hibakezelő maga nem hibázhat).
+ */
 export function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  try {
+    if (e instanceof Error) {
+      const m: unknown = e.message;
+      return typeof m === "string" && m ? m : "ismeretlen hiba";
+    }
+    if (typeof e === "string") return e || "ismeretlen hiba";
+    if (e === null || e === undefined) return "ismeretlen hiba";
+    const s = String(e);
+    return s && s !== "[object Object]" ? s : "ismeretlen hiba";
+  } catch {
+    return "ismeretlen hiba";
+  }
 }
 
-/** catch-ág unknown hibájának Node hibakódja, ha van. */
+/** catch-ág unknown hibájának Node hibakódja, ha van. Sosem dob. */
 export function errCode(e: unknown): string | undefined {
-  return (e as NodeJS.ErrnoException | null)?.code;
+  try {
+    const code: unknown = (e as NodeJS.ErrnoException | null)?.code;
+    return typeof code === "string" && code ? code : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-/** A host kapu egyetlen ellenőrzési pontja: cfg.rootAccess (spec 8.2). */
-export function isHostGateOpen(cfg: Pick<NovaConfig, "rootAccess">): boolean {
-  return cfg.rootAccess === true;
+/**
+ * A host kapu egyetlen ellenőrzési pontja: cfg.rootAccess (spec 8.2).
+ * Hiányzó/érvénytelen cfg vagy dobó getter esetén fail-closed: zárva.
+ */
+export function isHostGateOpen(
+  cfg: Pick<NovaConfig, "rootAccess"> | null | undefined,
+): boolean {
+  try {
+    return cfg?.rootAccess === true;
+  } catch {
+    return false;
+  }
 }

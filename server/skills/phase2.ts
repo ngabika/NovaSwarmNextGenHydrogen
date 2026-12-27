@@ -36,8 +36,12 @@ export function validateCode(code: string, userText = "") {
   // Felhasználói szöveg nem kerülhet a kódba: 12+ karakteres egybefüggő részlet sem.
   const u = String(userText || "").trim();
   if (u.length >= 12) {
-    for (let i = 0; i + 12 <= u.length; i += 6)
-      if (c.includes(u.slice(i, i + 12)))
+    // Minden eltolást ellenőrzünk (a 6-os lépés kihagyta pl. a 3-tól
+    // induló részletet), a kód 12-gramjaival lineáris időben.
+    const grams = new Set<string>();
+    for (let i = 0; i + 12 <= c.length; i++) grams.add(c.slice(i, i + 12));
+    for (let i = 0; i + 12 <= u.length; i++)
+      if (grams.has(u.slice(i, i + 12)))
         return "felhasználói szöveg kerülne a generált kódba, elutasítva";
   }
   return null;
@@ -97,17 +101,29 @@ const CALC_CODE = `export default function (input) {
       const r = parseTerm(); v = op === "+" ? v + r : v - r; } return v; }
   function parseTerm() { let v = parseFactor();
     while (peek() === "*" || peek() === "/" || peek() === "%") { const op = tokens[pos++];
+      // Utótag-százalék: "50%" = 0.5, "50%+10" = 10.5; szám előtt modulo.
+      if (op === "%" && !/^[0-9(]/.test(tokens[pos] || "")) { v = v / 100; continue; }
       const r = parseFactor(); v = op === "*" ? v * r : op === "/" ? v / r : v % r; } return v; }
   function parseFactor() { const t = tokens[pos++];
-    if (t === "(") { const v = parseExpr(); if (tokens[pos] === ")") pos++; return v; }
+    if (t === "(") { const v = parseExpr();
+      if (tokens[pos] !== ")") throw new Error("hibás kifejezés"); pos++; return v; }
     if (t === "-") return -parseFactor();
     if (t === "+") return parseFactor();
     const n = Number(t); if (Number.isNaN(n)) throw new Error("hibás kifejezés"); return n; }
   const result = parseExpr();
+  if (pos < tokens.length) throw new Error("hibás kifejezés");
   if (!Number.isFinite(result)) return "Az eredmény nem véges szám.";
   const rounded = Math.round(result * 1e10) / 1e10;
   return expr.replace(/\\s+/g, " ") + " = " + rounded;
 }`;
+// Parancs-előtag levágása kettősponttal és anélkül is:
+// „fordítsd meg alma” -> „alma”, nem a teljes parancsot fordítjuk meg.
+function skillPayload(t: string, cmd: RegExp): string {
+  const s = String(t || "").trim();
+  const i = s.search(/[:：]/);
+  if (i >= 0 && cmd.test(s.slice(0, i))) return s.slice(i + 1).trim();
+  return s.replace(cmd, "").trim();
+}
 export const SKILL_TEMPLATES = [
   { name: "szamologep", kind: "calc", description: "Aritmetikai kifejezés kiszámolása",
     trigger: "(számolj|szamolj|mennyi|számold ki|szamold ki)",
@@ -121,21 +137,24 @@ export const SKILL_TEMPLATES = [
   return words + " szó, " + t.length + " karakter.";
 }`,
     testInput: { text: "egy ketto harom" }, testExpected: "3 szó",
-    inputFrom: (t: string) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+    inputFrom: (t: string) => ({ text: skillPayload(t,
+      /^(?:hány szó|hany szo|szavak száma|szószáml\S*|szoszaml\S*)\s*(?:van\s+)?(?:ebben\s+)?[:：]?\s*/i) }) },
   { name: "nagybetusito", kind: "upper", description: "Szöveg nagybetűsítése",
     trigger: "(nagybetűs|nagybetus|csupa nagy)",
     code: `export default function (input) {
   return String(input.text || "").toUpperCase();
 }`,
     testInput: { text: "alma" }, testExpected: "ALMA",
-    inputFrom: (t: string) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+    inputFrom: (t: string) => ({ text: skillPayload(t,
+      /^(?:nagybetűs\S*|nagybetus\S*|csupa nagy\S*)\s*[:：]?\s*/i) }) },
   { name: "szovegfordito", kind: "reverse", description: "Szöveg megfordítása",
     trigger: "(fordítsd meg|forditsd meg|visszafelé|visszafele)",
     code: `export default function (input) {
   return [...String(input.text || "")].reverse().join("");
 }`,
     testInput: { text: "alma" }, testExpected: "amla",
-    inputFrom: (t: string) => ({ text: t.replace(/^.*?[:：]\s*/, "") }) },
+    inputFrom: (t: string) => ({ text: skillPayload(t,
+      /^(?:fordítsd meg|forditsd meg|visszafelé|visszafele)\s*[:：]?\s*/i) }) },
   { name: "datumido", kind: "datetime", description: "Aktuális dátum és idő (Budapest)",
     trigger: "(milyen nap van|hány óra|hany ora|dátum|datum|mennyi az idő)",
     code: `export default function () {

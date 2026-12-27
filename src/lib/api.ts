@@ -214,14 +214,29 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     r = await fetch(url, {
       credentials: "same-origin",
-      headers: init?.body ? { "content-type": "application/json" } : undefined,
       ...init,
+      // A hívó saját fejlécét nem írhatja felül a JSON content-type,
+      // és fordítva: a sorrend miatt korábban az init.headers teljesen
+      // elnyelte a content-type-ot (vagy az nyelte el a hívóét).
+      headers: {
+        ...(init?.body ? { "content-type": "application/json" } : {}),
+        ...((init?.headers as Record<string, string> | undefined) ?? {}),
+      },
     });
   } catch {
     throw new ApiError(0, "");
   }
-  const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!r.ok) throw new ApiError(r.status, String(data.error || ""));
+  const data = (r.status === 204 ? {} : await r.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  if (!r.ok)
+    throw new ApiError(
+      r.status,
+      // Csak string hibát fogadunk el; objektum "[object Object]"-ként
+      // félrevezetné az errorKey illesztést.
+      typeof data.error === "string" ? data.error : "",
+    );
   return data as T;
 }
 export const apiGet = <T>(url: string) => request<T>(url);
@@ -249,7 +264,7 @@ export function errorKey(e: unknown): { key: string; status?: number } {
     [/nincs ilyen skill/i, "errors.skillNotFound"],
     [/sorrend-kapu|wizard már kész/i, "errors.wizardOrder"],
     [/nincs ilyen oldal/i, "errors.notFound"],
-    [/kell|kötelező|érvénytelen|ismeretlen|nem lehet|csak LAN|0-100|http/i, "errors.invalidValue"],
+    [/kell|kötelező|érvénytelen|ismeretlen|nem lehet|csak LAN|0-100/i, "errors.invalidValue"],
   ];
   for (const [re, key] of rules) if (re.test(s)) return { key, status: e.status };
   return { key: "errors.generic", status: e.status };

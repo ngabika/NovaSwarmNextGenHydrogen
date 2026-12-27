@@ -137,7 +137,7 @@ test("5 backup végrehajtó+lastBackupAt, OTA GitHub forrás+ETag perzisztálás
   const ota = await p4c.otaCheckConfigured({ fetchImpl: async (url, opts) => ({
     ok: true, status: 200,
     headers: new Headers({ etag: '"abc"' }),
-    json: async () => ({ tag_name: "v0.9.25" }) }) });
+    json: async () => ({ tag_name: "v0.9.99" }) }) });
   assert.equal(ota.ok, true); assert.equal(ota.updateAvailable, true);
   assert.equal(cfg.otaCache.etag, '"abc"');
   const ota2 = await p4c.otaCheckConfigured({ fetchImpl: async (url, opts) => {
@@ -145,8 +145,8 @@ test("5 backup végrehajtó+lastBackupAt, OTA GitHub forrás+ETag perzisztálás
     return { ok: false, status: 304, headers: new Headers(),
       json: async () => ({}) };
   } });
-  assert.equal(ota2.fromCache, true); assert.equal(ota2.latestVersion, "0.9.25");
-  assert.equal(p4c.selfDocumentation().version, "0.9.24");
+  assert.equal(ota2.fromCache, true); assert.equal(ota2.latestVersion, "0.9.99");
+  assert.equal(p4c.selfDocumentation().version, "0.9.25");
 });
 
 test("6 cron valós runner + CRUD modell + runDue", async () => {
@@ -190,7 +190,7 @@ test("8 MCP kézi hash nélkül fail-closed, generált version 0.9.23", async ()
   assert.equal(r.ok, true, r.error);
   const entry = cfg.mcpServers.find((x) => x.name === "szamologep-mcp");
   const src = fs.readFileSync(entry.command.split(" ").pop(), "utf8");
-  assert.match(src, /0\.9\.24/);
+  assert.match(src, /0\.9\.25/);
   assert.equal(p2.verifyMcpEntry(entry).ok, true);
 });
 

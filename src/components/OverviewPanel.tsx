@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiGet, apiPost } from "../lib/api";
 import type { OrgNode, Phase4a, Phase4bStatus, Phase4cStatus, Phase5bStatus } from "../lib/api";
-import { useI18n } from "../lib/i18n";
+import { LANG_META, useI18n } from "../lib/i18n";
 import { fmtBytes, useErrorText } from "../lib/ui";
 
 const COLS = ["todo", "in_progress", "done"] as const;
@@ -9,7 +9,8 @@ const COLS = ["todo", "in_progress", "done"] as const;
 function OrgTree({ nodes }: { nodes: OrgNode[] }) {
   const { t } = useI18n();
   if (!nodes.length) return <p className="note">{t("overview.noAgents")}</p>;
-  const render = (list: OrgNode[]) => (
+  // Hibás/körkörös org-adat ne okozzon végtelen rekurziót és lefagyást.
+  const render = (list: OrgNode[], depth = 0, seen = new Set<number>()) => (
     <ul className="ms-4 border-s border-line ps-4 space-y-2">
       {list.map((n) => (
         <li key={n.id}>
@@ -29,7 +30,10 @@ function OrgTree({ nodes }: { nodes: OrgNode[] }) {
               {n.model ? ` · ${n.model}` : ""}
             </span>
           </span>
-          {n.children.length > 0 && render(n.children)}
+          {n.children.length > 0 &&
+            depth < 12 &&
+            !seen.has(n.id) &&
+            render(n.children, depth + 1, new Set([...seen, n.id]))}
         </li>
       ))}
     </ul>
@@ -38,7 +42,7 @@ function OrgTree({ nodes }: { nodes: OrgNode[] }) {
 }
 
 export default function OverviewPanel() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const errText = useErrorText();
   const [a, setA] = useState<Phase4a | null>(null);
   const [c, setC] = useState<Phase4cStatus | null>(null);
@@ -49,6 +53,8 @@ export default function OverviewPanel() {
   const [kStatus, setKStatus] = useState<string>("todo");
   const [agentName, setAgentName] = useState("");
   const [agentRole, setAgentRole] = useState("");
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [ra, rc, rm, r5] = await Promise.allSettled([
@@ -61,8 +67,23 @@ export default function OverviewPanel() {
     if (rc.status === "fulfilled") setC(rc.value);
     if (rm.status === "fulfilled") setM(rm.value);
     if (r5.status === "fulfilled") setS5(r5.value);
-    const failed = [ra, rc, rm, r5].find((r) => r.status === "rejected");
-    setErr(failed && failed.status === "rejected" ? errText(failed.reason) : "");
+    const firstFailed = [ra, rc, rm, r5].find((r) => r.status === "rejected");
+    setErr(firstFailed && firstFailed.status === "rejected" ? errText(firstFailed.reason) : "");
+    // Sikertelen végpont szakasza ne mutasson örökké "Betöltés…"-t.
+    setFailed(
+      new Set(
+        (
+          [
+            ["a", ra],
+            ["c", rc],
+            ["m", rm],
+            ["s5", r5],
+          ] as const
+        )
+          .filter(([, r]) => r.status === "rejected")
+          .map(([k]) => k),
+      ),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -70,14 +91,20 @@ export default function OverviewPanel() {
   }, [load]);
 
   const act = async (fn: () => Promise<unknown>) => {
+    // Dupla kattintás ne hozzon létre duplikált ágenst/kártyát.
+    if (busy) return;
+    setBusy(true);
     setErr("");
     try {
       await fn();
       await load();
     } catch (e) {
       setErr(errText(e));
+    } finally {
+      setBusy(false);
     }
   };
+  const unavailable = <p className="note">{t("overview.unavailable")}</p>;
 
   const colLabel = (col: string) =>
     col === "todo"
@@ -108,7 +135,11 @@ export default function OverviewPanel() {
         <section className="card">
           <h3 className="font-semibold mb-2">{t("overview.agents")}</h3>
           {!a ? (
-            <p className="note">{t("common.loading")}</p>
+            failed.has("a") ? (
+              unavailable
+            ) : (
+              <p className="note">{t("common.loading")}</p>
+            )
           ) : (
             <>
               <p className="note mb-2">
@@ -190,7 +221,10 @@ export default function OverviewPanel() {
                     <button
                       type="button"
                       className="btn-danger !min-h-[38px]"
-                      onClick={() => void act(() => apiPost("/api/agents", { agentDelete: x.id }))}
+                      onClick={() => {
+                        if (window.confirm(`${t("files.confirmDelete")} ${x.name}`))
+                          void act(() => apiPost("/api/agents", { agentDelete: x.id }));
+                      }}
                     >
                       {t("common.delete")}
                     </button>
@@ -240,7 +274,11 @@ export default function OverviewPanel() {
             </button>
           </div>
           {!a ? (
-            <p className="note">{t("common.loading")}</p>
+            failed.has("a") ? (
+              unavailable
+            ) : (
+              <p className="note">{t("common.loading")}</p>
+            )
           ) : (
             <div className="grid gap-3 sm:grid-cols-3">
               {COLS.map((col, ci) => (
@@ -274,7 +312,7 @@ export default function OverviewPanel() {
                           <button
                             type="button"
                             className="btn !min-h-[36px] !px-2.5"
-                            aria-label={t("common.moveBack")}
+                            aria-label={`${t("common.moveBack")}: ${card.title}`}
                             onClick={() =>
                               void act(() =>
                                 apiPost("/api/kanban", {
@@ -290,7 +328,7 @@ export default function OverviewPanel() {
                           <button
                             type="button"
                             className="btn !min-h-[36px] !px-2.5"
-                            aria-label={t("common.moveForward")}
+                            aria-label={`${t("common.moveForward")}: ${card.title}`}
                             onClick={() =>
                               void act(() =>
                                 apiPost("/api/kanban", {
@@ -305,10 +343,11 @@ export default function OverviewPanel() {
                         <button
                           type="button"
                           className="btn-danger !min-h-[36px] !px-2.5 ms-auto"
-                          aria-label={t("common.delete")}
-                          onClick={() =>
-                            void act(() => apiPost("/api/kanban", { delete: card.id }))
-                          }
+                          aria-label={`${t("common.delete")}: ${card.title}`}
+                          onClick={() => {
+                            if (window.confirm(`${t("files.confirmDelete")} ${card.title}`))
+                              void act(() => apiPost("/api/kanban", { delete: card.id }));
+                          }}
                         >
                           ×
                         </button>
@@ -324,7 +363,11 @@ export default function OverviewPanel() {
         <section className="card">
           <h3 className="font-semibold mb-2">{t("overview.hardware")}</h3>
           {!hw || !cost ? (
-            <p className="note">{t("common.loading")}</p>
+            failed.has("c") ? (
+              unavailable
+            ) : (
+              <p className="note">{t("common.loading")}</p>
+            )
           ) : (
             <dl className="text-sm space-y-2">
               <div>
@@ -341,10 +384,19 @@ export default function OverviewPanel() {
                   {hw.ram.usedRatio !== null && ` (${Math.round(hw.ram.usedRatio * 100)}%)`}
                 </dd>
                 {hw.ram.usedRatio !== null && (
-                  <div className="h-2 rounded-full bg-panel2 mt-1 overflow-hidden">
+                  <div
+                    className="h-2 rounded-full bg-panel2 mt-1 overflow-hidden"
+                    role="progressbar"
+                    aria-label={t("overview.ram")}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(Math.max(0, Math.min(100, hw.ram.usedRatio * 100)))}
+                  >
                     <div
                       className="h-full bg-gradient-to-r from-accent to-accent2"
-                      style={{ width: `${Math.min(100, hw.ram.usedRatio * 100)}%` }}
+                      style={{
+                        width: `${Math.max(0, Math.min(100, hw.ram.usedRatio * 100))}%`,
+                      }}
                     />
                   </div>
                 )}
@@ -383,11 +435,20 @@ export default function OverviewPanel() {
                   · {cost.state}
                 </dd>
                 {cost.enabled && cost.limitUsd > 0 && (
-                  <div className="h-2 rounded-full bg-panel2 mt-1 overflow-hidden">
+                  <div
+                    className="h-2 rounded-full bg-panel2 mt-1 overflow-hidden"
+                    role="progressbar"
+                    aria-label={t("overview.costLimit")}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(
+                      Math.max(0, Math.min(100, (cost.spentUsd / cost.limitUsd) * 100)),
+                    )}
+                  >
                     <div
                       className={`h-full ${cost.spentUsd >= cost.limitUsd ? "bg-red-500" : "bg-emerald-500"}`}
                       style={{
-                        width: `${Math.min(100, (cost.spentUsd / cost.limitUsd) * 100)}%`,
+                        width: `${Math.max(0, Math.min(100, (cost.spentUsd / cost.limitUsd) * 100))}%`,
                       }}
                     />
                   </div>
@@ -409,7 +470,11 @@ export default function OverviewPanel() {
         <section className="card">
           <h3 className="font-semibold mb-2">{t("overview.models")}</h3>
           {!m ? (
-            <p className="note">{t("common.loading")}</p>
+            failed.has("m") ? (
+              unavailable
+            ) : (
+              <p className="note">{t("common.loading")}</p>
+            )
           ) : (
             <div className="text-sm space-y-3">
               <p className="note">
@@ -436,7 +501,13 @@ export default function OverviewPanel() {
               ))}
               <p className="note">
                 {t("overview.modelRefresh")}: {t("overview.lastRefresh")}{" "}
-                {m.modelRefresh.lastAt || "—"} · {t("overview.nextRefresh")} {m.modelRefresh.nextAt}{" "}
+                {m.modelRefresh.lastAt && !Number.isNaN(Date.parse(m.modelRefresh.lastAt))
+                  ? new Date(m.modelRefresh.lastAt).toLocaleString(LANG_META[lang].bcp47)
+                  : "—"}{" "}
+                · {t("overview.nextRefresh")}{" "}
+                {m.modelRefresh.nextAt && !Number.isNaN(Date.parse(m.modelRefresh.nextAt))
+                  ? new Date(m.modelRefresh.nextAt).toLocaleString(LANG_META[lang].bcp47)
+                  : "—"}{" "}
                 · {t("terminal.hostGate")}:{" "}
                 {m.terminal.hostGateOpen ? t("common.on") : t("common.off")} ·{" "}
                 {t("overview.emergencyStop")}:{" "}

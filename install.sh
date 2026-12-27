@@ -5,9 +5,21 @@
 # azt csak --apply kapcsolóval, explicit kérésre.
 set -euo pipefail
 cd "$(dirname "$0")"
-APPLY=0; [ "${1:-}" = "--apply" ] && APPLY=1
+APPLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --apply) APPLY=1 ;;
+    # Elgépelt kapcsoló ne fusson némán dry-run-ként (vagy fordítva).
+    *) echo "HIBA: ismeretlen kapcsoló: $arg (használat: install.sh [--apply])"; exit 2 ;;
+  esac
+done
 
 command -v node >/dev/null || { echo "HIBA: Node.js 22+ kell"; exit 1; }
+command -v npm >/dev/null || { echo "HIBA: npm kell (Node.js mellé települ)"; exit 1; }
+if [ "$APPLY" = 1 ]; then
+  command -v sudo >/dev/null || { echo "HIBA: --apply-hoz sudo kell"; exit 1; }
+  command -v systemctl >/dev/null || { echo "HIBA: --apply-hoz systemctl kell"; exit 1; }
+fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge 22 ] || { echo "HIBA: Node $NODE_MAJOR van, 22+ kell"; exit 1; }
 command -v git >/dev/null || echo "FIGYELEM: git nincs (önmódosítás/rollback nem működik)"
@@ -19,18 +31,26 @@ for tool in python3 make g++; do
 done
 
 CORES="$(nproc 2>/dev/null || echo 1)"
-RAM_GB="$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)"
-echo "Hardver: ${CORES} mag, ${RAM_GB} GB RAM"
+# MB-ban mérünk: a "6 GB"-os gép MemTotal-ja ~5,7 GB, egész GB-ra vágva
+# kisebb modellt ajánlottunk volna a kelleténél.
+RAM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
+case "$RAM_MB" in ''|*[!0-9]*) RAM_MB=0 ;; esac
+echo "Hardver: ${CORES} mag, $((RAM_MB / 1024)) GB RAM"
 # 2 GB RAM (Pi 4): max 1-1,5B Q4 modell fér el kényelmesen.
-if [ "$RAM_GB" -ge 24 ]; then MODEL="qwen2.5:14b";
-elif [ "$RAM_GB" -ge 12 ]; then MODEL="llama3.1:8b";
-elif [ "$RAM_GB" -ge 6 ]; then MODEL="llama3.2:3b";
+if [ "$RAM_MB" -ge 22000 ]; then MODEL="qwen2.5:14b";
+elif [ "$RAM_MB" -ge 11000 ]; then MODEL="llama3.1:8b";
+elif [ "$RAM_MB" -ge 5500 ]; then MODEL="llama3.2:3b";
 else MODEL="llama3.2:1b"; fi
 echo "Ajánlott lokális Ollama modell: $MODEL (telepítés: ollama pull $MODEL)"
 
 mkdir -p data memory-vault public
-chmod 700 data
-[ -f .gitignore ] || printf 'data/\nconfig.json\n.env\nmemory-vault/\nnode_modules/\ndist/\n' > .gitignore
+chmod 700 data memory-vault
+# Meglévő .gitignore-ból is pótoljuk a titok-mintákat, különben a
+# config/vault véletlenül commitolható lenne.
+touch .gitignore
+for pat in 'data/' 'config.json' '.env' 'memory-vault/' 'node_modules/' 'dist/'; do
+  grep -qxF "$pat" .gitignore || printf '%s\n' "$pat" >> .gitignore
+done
 
 # Függőségek + TypeScript build. A node-pty install scriptjét explicit
 # engedélyezzük/futtatjuk (npm allowScripts figyelmeztetés elkerülésére
@@ -39,14 +59,19 @@ npm ci --foreground-scripts
 npm rebuild node-pty --foreground-scripts
 npm run build
 
+# USER cronból/konténerből hiányozhat (set -u miatt az egész telepítés
+# a build után omlott össze); szóköz/% a path-ban systemd-escape-et kér.
+RUN_USER="${USER:-$(id -un)}"
+sd_escape() { printf '%s' "$1" | sed 's/%/%%/g; s/\\/\\\\/g; s/"/\\"/g'; }
 UNIT="[Unit]
 Description=NovaSwarm
 After=network-online.target
+Wants=network-online.target
 [Service]
-WorkingDirectory=$PWD
-ExecStart=$(command -v node) dist/server/index.js
+WorkingDirectory=\"$(sd_escape "$PWD")\"
+ExecStart=\"$(sd_escape "$(command -v node)")\" dist/server/index.js
 Restart=on-failure
-User=$USER
+User=$RUN_USER
 [Install]
 WantedBy=multi-user.target"
 if [ "$APPLY" = 1 ]; then

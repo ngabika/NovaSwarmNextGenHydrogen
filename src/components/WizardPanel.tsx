@@ -33,6 +33,7 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
   const [customName, setCustomName] = useState("");
   const [customRole, setCustomRole] = useState("");
   const [customPrompt, setCustomPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +59,10 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
   }, [load]);
 
   const post = async (body: Record<string, unknown>) => {
+    // Dupla kattintás a Tovább gombra sorrend-kapu hibát mutatott
+    // sikeres lépés után is.
+    if (busy) return false;
+    setBusy(true);
     setErr("");
     try {
       await apiPost("/api/wizard", body);
@@ -67,6 +72,8 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
     } catch (e) {
       setErr(errText(e));
       return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -84,7 +91,7 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
       <p className="note mb-3">{t("wizard.note")}</p>
       <ol className="flex flex-wrap gap-1.5 mb-4">
         {w.steps.map((s, i) => {
-          const done = w.done || i < w.completed.length;
+          const done = w.done || w.completed.includes(s);
           const now = !w.done && s === w.stepName;
           return (
             <li
@@ -107,7 +114,9 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
       <div className="h-2 rounded-full bg-panel2 overflow-hidden mb-4" aria-hidden>
         <div
           className="h-full bg-gradient-to-r from-accent to-accent2 transition-all"
-          style={{ width: `${(w.completed.length / Math.max(1, w.steps.length)) * 100}%` }}
+          style={{
+            width: `${Math.min(100, (w.done ? 1 : w.completed.length / Math.max(1, w.steps.length)) * 100)}%`,
+          }}
         />
       </div>
 
@@ -134,8 +143,20 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
           <button
             type="button"
             className="btn-danger"
-            onClick={() => {
-              if (confirm(t("wizard.resetConfirm"))) void post({ reset: true });
+            onClick={async () => {
+              if (!confirm(t("wizard.resetConfirm"))) return;
+              if (await post({ reset: true })) {
+                // Újrakezdés után a régi bemutatkozás/kulcsmezők ne
+                // maradjanak kitöltve a következő futáshoz.
+                setIntro("");
+                setApiKey("");
+                setTgToken("");
+                setTgChatId("");
+                setCustomName("");
+                setCustomRole("");
+                setCustomPrompt("");
+                setArchetype(null);
+              }
             }}
           >
             {t("wizard.reset")}
@@ -178,6 +199,7 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
             <select
               className="input"
               value={provider}
+              disabled={ollamaOnly}
               onChange={(e) => setProvider(e.target.value)}
             >
               {["gemini", "openai", "anthropic", "openrouter", "bedrock"].map((p) => (
@@ -194,6 +216,7 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
               type="password"
               className="input"
               autoComplete="off"
+              disabled={ollamaOnly}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
@@ -228,8 +251,9 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
           <button
             type="button"
             className="btn-primary"
+            disabled={busy}
             onClick={async () => {
-              await post(
+              const ok = await post(
                 ollamaOnly
                   ? {
                       step: "provider",
@@ -239,7 +263,8 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
                     }
                   : { step: "provider", provider, apiKey: apiKey.trim() },
               );
-              setApiKey("");
+              // Hibánál a hosszú kulcsot ne kelljen újra beírni.
+              if (ok) setApiKey("");
             }}
           >
             {t("common.next")}
@@ -271,9 +296,14 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
             <button
               type="button"
               className="btn-primary"
+              disabled={busy}
               onClick={async () => {
-                await post({ step: "telegram", token: tgToken.trim(), chatId: tgChatId.trim() });
-                setTgToken("");
+                const ok = await post({
+                  step: "telegram",
+                  token: tgToken.trim(),
+                  chatId: tgChatId.trim(),
+                });
+                if (ok) setTgToken("");
               }}
             >
               {t("common.save")}
@@ -293,6 +323,7 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
           <p className="note mb-2">{t("wizard.introNote")}</p>
           <textarea
             className="input min-h-[120px]"
+            aria-label={t("wizard.step.intro")}
             placeholder={t("wizard.introPlaceholder")}
             value={intro}
             onChange={(e) => setIntro(e.target.value)}
@@ -367,8 +398,13 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
           <button
             type="button"
             className="btn-primary"
+            disabled={busy}
             onClick={() => {
-              if (customName.trim() || customPrompt.trim())
+              // Fél kitöltött saját ágens (csak név vagy csak prompt)
+              // korábban üres mezővel ment a szerverre.
+              if (Boolean(customName.trim()) !== Boolean(customPrompt.trim()))
+                setErr(t("wizard.chooseArchetype"));
+              else if (customName.trim() && customPrompt.trim())
                 void post({
                   step: "firstAgent",
                   name: customName.trim(),
@@ -403,7 +439,11 @@ export default function WizardPanel({ onChanged }: { onChanged: () => Promise<vo
             </button>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <p className="note" role="alert">
+          {t("errors.generic")} ({w.stepName || t("common.unknown")})
+        </p>
+      )}
       {err && (
         <p role="alert" className="mt-3 text-sm text-red-300">
           {err}

@@ -38,13 +38,23 @@ export async function fetchWithRetry(url: string, opts: DynamicRecord = {}, { re
   const doFetch = fetchImpl || ctx?.fetchImpl || fetch;
   const wait = sleep || ctx?.sleep ||
     ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  // 0.9.25: érvénytelen retries (NaN/negatív) nem dobhat undefined-et,
+  // és minden próba friss timeout-signalt kaphat (signalFactory), különben
+  // az első próba AbortSignal.timeout-ja a retry-t is azonnal eldobná.
+  const maxRetries = Number.isFinite(Number(retries))
+    ? Math.min(10, Math.max(0, Math.floor(Number(retries)))) : 3;
   let lastErr;
-  for (let i = 0; i <= retries; i++) {
-    try { return await doFetch(url, opts); }
+  for (let i = 0; i <= maxRetries; i++) {
+    try {
+      const attemptOpts = typeof opts.signalFactory === "function"
+        ? { ...opts, signal: opts.signalFactory() } : opts;
+      if (attemptOpts !== opts) delete attemptOpts.signalFactory;
+      return await doFetch(url, attemptOpts);
+    }
     catch (e) {
       lastErr = e;
       const code = (e as DynamicRecord).cause?.code || errCode(e) || "";
-      if (!/ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(code) || i === retries)
+      if (!/ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(code) || i === maxRetries)
         throw e;
       await wait(baseMs * 2 ** i);
     }
@@ -54,7 +64,23 @@ export async function fetchWithRetry(url: string, opts: DynamicRecord = {}, { re
 
 // ---- LAN-only ellenőrzés (token/jelszó sosem megy publikus címre) ----
 export function isLanHost(host: string) {
-  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+  let h = String(host || "").trim().toLowerCase();
+  // 0.9.25: host:port is érvényes router-cím (nem szabványos port),
+  // de csak érvényes porttal; a záró pont (localhost. / router.local.)
+  // FQDN-forma, nem publikus cím.
+  const bracketed = h.match(/^\[([^\]]+)\](?::(\d{1,5}))?$/);
+  if (bracketed) {
+    if (bracketed[2] !== undefined &&
+        (Number(bracketed[2]) < 1 || Number(bracketed[2]) > 65535))
+      return false;
+    h = bracketed[1] ?? "";
+  } else if ((h.match(/:/g) || []).length === 1) {
+    const [name = "", port = ""] = h.split(":");
+    if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+      return false;
+    h = name;
+  }
+  h = h.replace(/\.$/, "");
   // 0.9.23: numerikus álcázott címek (010.0.0.1, 134744072) tiltva.
   if (/^\d+$/.test(h) || /^0x[0-9a-f]+$/i.test(h)) return false;
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) &&
@@ -109,12 +135,18 @@ export function formatHaCounts(states: DynamicRecord[]) {
 }
 export function formatHaList(states: DynamicRecord[], domain = "", max = 60) {
   max = Math.min(500, Math.max(1, Math.floor(max) || 60));
-  const list = domain ? states.filter((s: DynamicRecord) => s.entity_id.startsWith(domain + ".")) : states;
+  // 0.9.25: hibás (entity_id nélküli) állapot nem dobhat kivételt,
+  // a domain szűrő kisbetűsítve, záró pont nélkül értendő.
+  const dom = String(domain || "").trim().toLowerCase().replace(/\.$/, "");
+  const valid = (states || []).filter((s: DynamicRecord) =>
+    typeof s?.entity_id === "string" && s.entity_id.includes("."));
+  const list = dom ? valid.filter((s: DynamicRecord) =>
+    s.entity_id.toLowerCase().startsWith(dom + ".")) : valid;
   const lines = list.slice(0, max).map((s: DynamicRecord) => {
     const f = s.attributes?.friendly_name;
     return `- ${s.entity_id}: ${s.state}${f ? ` (${f})` : ""}`;
   });
-  return [`Home Assistant entitások${domain ? ` (${domain})` : ""}: ${list.length} db` +
+  return [`Home Assistant entitások${dom ? ` (${dom})` : ""}: ${list.length} db` +
     (list.length > max ? `, az első ${max}:` : ":"), ...lines].join("\n");
 }
 // Kapcsolás őr: csak egyetlen megnevezett entitás. Bulk/névtelen/wildcard tilos.
@@ -133,19 +165,25 @@ export function resolveHaEntity(states: DynamicRecord[], name: string): DynamicR
   // Magyar ragozás tűrése: névelő és tárgyrag (-t) levágása, hogy
   // „kapcsold fel a konyha kapcsolót” is a Konyha kapcsolóra találjon.
   const rawQ = String(name || "").trim().toLowerCase().replace(/^(a|az)\s+/, "");
+  const valid = (states || []).filter((s: DynamicRecord) =>
+    typeof s?.entity_id === "string");
   // 0.9.23: tárgyrag csak akkor vágódik, ha eredetiben nincs találat
-  // (pl. „light” név vége nem rag).
-  const q = states.some((s: DynamicRecord) =>
-    s.entity_id.toLowerCase() === rawQ ||
-    String(s.attributes?.friendly_name || "").toLowerCase() === rawQ)
-    ? rawQ : rawQ.replace(/t$/, "");
+  // (pl. „light” név vége nem rag). 0.9.25: a magyar tárgyrag a szóvégi
+  // a/e hangot megnyújtja (lámpa→lámpát, mese→mesét), ezért a levágott
+  // alak á→a / é→e végű változata is jelölt.
+  const noT = rawQ.replace(/t$/, "");
+  const variants = [...new Set([rawQ, noT,
+    noT.replace(/á$/, "a").replace(/é$/, "e")])].filter(Boolean);
+  const q = variants[0] ?? "";
   if (!q || BULK_RE.test(q)) return { error: validateHaSwitch(q) };
-  const exact = states.filter((s: DynamicRecord) => s.entity_id.toLowerCase() === q ||
-    String(s.attributes?.friendly_name || "").toLowerCase() === q);
+  const exact = valid.filter((s: DynamicRecord) => variants.some((v) =>
+    s.entity_id.toLowerCase() === v ||
+    String(s.attributes?.friendly_name || "").toLowerCase() === v));
   if (exact.length === 1) return { entity: exact[0] };
   if (exact.length > 1) return { error: `Több entitás is erre a névre hallgat: ${exact.map((s: DynamicRecord) => s.entity_id).join(", ")}. Pontos entity_id kell.` };
-  const part = states.filter((s: DynamicRecord) => s.entity_id.toLowerCase().includes(q) ||
-    String(s.attributes?.friendly_name || "").toLowerCase().includes(q));
+  const part = valid.filter((s: DynamicRecord) => variants.some((v) =>
+    s.entity_id.toLowerCase().includes(v) ||
+    String(s.attributes?.friendly_name || "").toLowerCase().includes(v)));
   if (part.length === 1) return { entity: part[0] };
   if (part.length > 1) return { error: `Nem egyértelmű: ${part.slice(0, 8).map((s: DynamicRecord) => s.entity_id).join(", ")}. Pontos nevet/entity_id-t adj.` };
   return { error: `Nem találtam ilyen HA entitást: ${name}` };
@@ -229,15 +267,18 @@ export async function haSwitch(name: string, on: boolean, source = "chat") {
   if (!r.ok) { audit("ha.switch.fail", entity.entity_id);
     return `HA kapcsolás sikertelen (${r.status}): ${entity.entity_id}`; }
   audit("ha.switch", `${entity.entity_id} ${on ? "BE" : "KI"} (${source})`);
-  // Readback: tényleges állapot visszaolvasása.
-  let state = "?";
+  // Readback: tényleges állapot visszaolvasása. 0.9.25: sikertelen
+  // visszaolvasásnál nem állítjuk, hogy a kapcsolás megtörtént.
+  let state = "";
   try {
     const s = await fetchJson(`${v.base}/api/states/${entity.entity_id}`,
       { headers: { authorization: `Bearer ${cfg().haToken}` } });
-    state = s.data?.state ?? "?";
+    if (s.ok && typeof s.data?.state === "string") state = s.data.state;
   } catch {}
   const expected = on ? "on" : "off";
-  return state === expected || state === "?"
+  if (!state)
+    return `⚠️ ${entity.entity_id} kapcsolási parancs elküldve (${on ? "BE" : "KI"}), de a visszaolvasás nem sikerült — a tényleges állapotot nem tudtam ellenőrizni.`;
+  return state === expected
     ? `${entity.entity_id} kapcsolva ${on ? "BE" : "KI"}; visszaolvasott állapot: ${state}.`
     : `⚠️ ${entity.entity_id} kapcsolási parancs elküldve (${on ? "BE" : "KI"}), de visszaolvasott állapot: ${state} — még nem állt át vagy nem sikerült.`;
 }
@@ -364,10 +405,14 @@ export function detectRouterType(text = "", headers = "") {
   if (/mikrotik|routeros/.test(s)) return "mikrotik";
   return "generic";
 }
-// Veszélyes művelet sosem autonóm, bármely adapteren.
+// Veszélyes művelet sosem autonóm, bármely adapteren. 0.9.25: a rövid
+// angol szavak szóhatárral illeszkednek („preset”/„wlan” nem veszélyes),
+// viszont a DNS/DHCP/tűzfal/UPnP/jelszó/SSH/VPN/NAT módosítás is az.
 export const DANGEROUS_ROUTER_RE =
-  /firmware|factory|gyári vissza|reset|pppoe|wan|remote.?access|távoli elérés|port.?forward|dmz|reboot|újraindít/i;
+  /\b(firmware|factory|reset|pppoe|wan|dmz|reboot|dns|dhcp|upnp|ssh|telnet|vpn|nat|vlan|bridge|password|admin|firewall)\b|gyári vissza|remote.?access|távoli elérés|port.?forward|újraindít|tűzfal|jelszó|portnyitás/i;
 export function validateRouterWrite(action: string, opts: DynamicRecord = {}) {
+  if (!String(action || "").trim())
+    return "Üres router művelet nem hajtható végre.";
   if (DANGEROUS_ROUTER_RE.test(String(action || "")))
     return `Veszélyes router művelet (${action}) sosem autonóm; ezt Gábor hagyja jóvá kézzel.`;
   if (!isLanHost(opts.host || cfg().routerHost || ""))
@@ -418,7 +463,8 @@ export async function sagemcomSession(host: string, username: string, password: 
         accept: "application/json", "x-requested-with": "XMLHttpRequest",
         referer: `http://${host}/2.1/gui/login/` },
       body: `req=${encodeURIComponent(JSON.stringify(payload))}`,
-      signal: AbortSignal.timeout(opts.timeoutMs || 10000) },
+      // 0.9.25: próbánként friss timeout (retry ne örökölje az abortot).
+      signalFactory: () => AbortSignal.timeout(opts.timeoutMs || 10000) },
       { retries: opts.retries ?? 3, baseMs: opts.retryBaseMs ?? 500,
         sleep: opts.sleep, fetchImpl: opts.fetchImpl }); }
     catch (e) { throw new Error(`Sagemcom kapcsolat hiba: ${(e as DynamicRecord).cause?.code || errMsg(e)}`); }
@@ -465,7 +511,12 @@ export async function sagemcomSession(host: string, username: string, password: 
           if (d?.reply) last = d;
           continue;
         }
-        merged.push(...(d?.reply?.actions || []));
+        // 0.9.25: áganként pontosan egy válasz kerül a listába (id
+        // alapján, vagy az első), különben a több akciós válasz
+        // eltolná a következő ágak xpath-hozzárendelését.
+        const acts = d?.reply?.actions || [];
+        merged.push(acts.find((a: DynamicRecord) => a?.id === act.id) ??
+          acts[0]);
         last = d;
       }
       if (last.reply) last.reply.actions = merged;
@@ -521,7 +572,9 @@ export const ROUTER_ANALYZE_XPATHS = [
   "Device/ManagementServer", "Device/UserInterface", "Device/IP", "Device/Hosts",
   "Device/Services", "Device/Ethernet",
 ];
-const SECRET_KEY_RE = /password|passwd|passphrase|psk|secret|pre.?shared|shared.?key|encryption.?key|private.?key|auth.?key|keypass|wps.?pin|^pin$|^key$|credential|token/i;
+// 0.9.25: WPAKey/SecurityKey/WEPKey/NetworkKey is titok — a „key”
+// bármely kulcsnévben redaktál (túl-redaktálás biztonságosabb a szivárgásnál).
+const SECRET_KEY_RE = /password|passwd|passphrase|psk|secret|pre.?shared|key|wps.?pin|^pin$|credential|token/i;
 export function redactRouterData(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactRouterData);
   if (value && typeof value === "object") {
@@ -545,6 +598,9 @@ export function flattenRouterBranch(value: unknown, prefix = "",
   }
   if (value && typeof value === "object") {
     for (const [k, v] of Object.entries(value as DynamicRecord)) {
+      // 0.9.25: a sor-korlát a cikluson belül is érvényes (egy lapos,
+      // sokmezős ág sem termelhet korlátlan kimenetet).
+      if (rows.length > 220) return rows;
       const p = prefix ? `${prefix}.${k}` : k;
       if (v && typeof v === "object") flattenRouterBranch(v, p, rows, depth + 1);
       else if ((INTERESTING_RE.test(k) || v === "[redaktálva]") && v !== "" && v != null)
@@ -557,14 +613,24 @@ export function flattenRouterBranch(value: unknown, prefix = "",
   return rows;
 }
 export function routerRecommendations(allText: string): string[] {
-  const t = allText, low = t.toLowerCase(), rec: string[] = [];
+  // 0.9.25: képesség-mezők (…Supported/…Capable) nem jelenlegi beállítás:
+  // „UPnPSupported=true” vagy „EncryptionModesSupported=TKIP,AES” nem
+  // jelent bekapcsolt UPnP-t / engedélyezett TKIP-et.
+  const t = String(allText || "").split("\n")
+    .filter((ln) => !/(supported|capable|capability)[^=\n]*=/i.test(ln))
+    .join("\n");
+  const low = t.toLowerCase(), rec: string[] = [];
   const has = (re: RegExp) => re.test(t);
   if (/tkip/i.test(t))
     rec.push("🔴 P1 Titkosítás: TKIP is engedélyezett → WPA2-Personal + AES only (vagy WPA3 transition, ha minden kliens bírja). Indok: TKIP elavult, lassítja is a Wi-Fi-t. Kockázat: nagyon régi kliens kieshet; Wi-Fi jelszó nem változik.");
   else if (/wpa-?wpa2|wpa2?-personal/i.test(t) && !/wpa3/i.test(t))
     rec.push("🟡 P2 Titkosítás: WPA2 rendben van; WPA3 transition akkor, ha minden kliens támogatja. Kockázat: régi eszközök csatlakozása.");
-  if (/wps[^=\n]*=(true|1|enabled|pushbutton)/i.test(t) ||
-      /pushbutton/i.test(t))
+  // 0.9.25: a WPS mód-mező (ConfigMethodsEnabled=PushButton) önmagában,
+  // kikapcsolt WPS mellett nem riasztás; engedélyező mező kell hozzá.
+  if (/wps[^=\n]*(enable|enabled|status)[^=\n]*=(true|1|enabled)/i.test(t) ||
+      (/configmethods[^=\n]*=.*pushbutton/i.test(t) &&
+        !/wps[^=\n]*(enable|enabled)[^=\n]*=(false|0|disabled)/i.test(t) &&
+        /wps[^=\n]*=(true|1|enabled)/i.test(t)))
     rec.push("🔴 P1 WPS be van kapcsolva → kapcsold ki mindkét sávon. Indok: felesleges támadási felület, PIN-es WPS különösen gyenge. Kockázat: új eszköz csak jelszóval csatlakozik.");
   if (/autochannel[^=\n]*=(true|1)/i.test(t))
     rec.push("🟡 P2 AutoChannel be → rögzített csatorna (2,4 GHz: 1/6/11 közül a legkevésbé terhelt, 5 GHz: DFS-mentes vagy bevált csatorna). Indok: az automata váltás ledobhatja a klienseket és kiszámíthatatlan. Kockázat: alkalmazáskor rövid Wi-Fi kiesés.");
@@ -626,6 +692,10 @@ function routerSnapshotDiff(branches: DynamicRecord): string {
   try {
     const file = path.join(ctx?.DATA || ".", "router-snapshot.json");
     const rows = routerSnapshotRows(branches);
+    // 0.9.25: üres (minden ág hibás) elemzés nem írhatja felül a jó
+    // pillanatképet, különben a változásfigyelés némán újraindul.
+    if (!rows.length)
+      return "\n\nVÁLTOZÁSFIGYELÉS: az elemzés nem adott kiolvasható mezőt, a korábbi pillanatképet megtartottam.";
     let prev: DynamicRecord | null = null;
     try { prev = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
     fs.writeFileSync(file, JSON.stringify(
@@ -681,9 +751,15 @@ export async function guardedRouterWrite(action: string, apply: () => Promise<Dy
     audit("router.write.ok", String(action).slice(0, 80));
     return { ok: true, before, after };
   } catch (e) {
+    // 0.9.25: a visszaállítás eredménye őszinte — sikertelen restore
+    // nem jelenthető restored:true-ként.
+    let restored = true, restoreErr = "";
     try { await restore(before); audit("router.write.restored", String(action).slice(0, 80)); }
-    catch { audit("router.write.restore.fail", String(action).slice(0, 80)); }
-    return { ok: false, error: errMsg(e), restored: true };
+    catch (re) { restored = false; restoreErr = errMsg(re);
+      audit("router.write.restore.fail", String(action).slice(0, 80)); }
+    return { ok: false, restored,
+      error: errMsg(e) + (restored ? "" :
+        `; VISSZAÁLLÍTÁS IS SIKERTELEN: ${restoreErr}`) };
   }
 }
 
@@ -694,16 +770,26 @@ export function normalizeMac(mac: string) {
   return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) ? m : null;
 }
 export function parseArp(text: string) {
-  const out: DynamicRecord[] = [];
+  const out: DynamicRecord[] = [], seenMac = new Set<string>();
   for (const line of String(text).split("\n")) {
     const m = line.match(/(\d+\.\d+\.\d+\.\d+)\s+.*?\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b/i);
-    if (m && normalizeMac(m[2] ?? "")) // zero/broadcast MAC kiszűrve
-      out.push({ ip: m[1], mac: (m[2] ?? "").toLowerCase() });
+    if (!m) continue;
+    // 0.9.25: érvénytelen IP (999.x) nem eszköz; egy MAC egyszer szerepel
+    // (több IP mögött is), különben duplán riaszt/listáz az Őrszem.
+    if ((m[1] ?? "").split(".").some((o) => Number(o) > 255)) continue;
+    const mac = normalizeMac(m[2] ?? ""); // zero/broadcast MAC kiszűrve
+    if (mac && !seenMac.has(mac)) {
+      seenMac.add(mac);
+      out.push({ ip: m[1], mac });
+    }
   }
   return out;
 }
 export function lanNewDevices(devices: DynamicRecord[], trusted: string[] = [], alerted: string[] = []) {
-  const known = new Set([...trusted, ...alerted].map((x) => String(x).toLowerCase()));
+  // 0.9.25: a tárolt MAC-ok normalizálva (kötőjeles/nagybetűs alak is
+  // ismertnek számít, nem riaszt újra).
+  const known = new Set([...trusted, ...alerted]
+    .map((x) => normalizeMac(String(x))).filter(Boolean));
   const seen = new Set<string>(), fresh: DynamicRecord[] = [];
   for (const d of devices) {
     const mac = normalizeMac(d.mac);
@@ -804,6 +890,31 @@ export function phase3SettingsView(): DynamicRecord {
 }
 export function applyPhase3Settings(data: DynamicRecord): DynamicRecord {
   // 0.9.23: minden validáció mutáció előtt (atomi alkalmazás).
+  // 0.9.25: típus-hibás mező (pl. objektum tokenként) nem kerülhet
+  // „[object Object]”-ként a vaultba; érvénytelen routerType/lanTrust
+  // hiba, nem néma kihagyás. Üres string továbbra is „nem változik”
+  // (a felület minden mentéskor küldi), explicit null törli a titkot.
+  for (const k of ["haUrl", "routerHost", "routerUser"])
+    if (data[k] !== undefined && typeof data[k] !== "string")
+      return { error: `${k} csak szöveg lehet.` };
+  for (const k of ["haToken", "routerPassword"])
+    if (data[k] !== undefined && data[k] !== null &&
+        typeof data[k] !== "string")
+      return { error: `${k} csak szöveg lehet.` };
+  if (data.routerType !== undefined &&
+      !ROUTER_TYPES.includes(data.routerType))
+    return { error: `Érvénytelen routerType: ${String(data.routerType)}` };
+  if (data.lanWatchEnabled !== undefined &&
+      typeof data.lanWatchEnabled !== "boolean")
+    return { error: "lanWatchEnabled csak boolean lehet." };
+  if (data.lanTrust !== undefined) {
+    if (!Array.isArray(data.lanTrust))
+      return { error: "lanTrust csak lista lehet." };
+    const badMac = data.lanTrust.filter((m: unknown) =>
+      !normalizeMac(String(m)));
+    if (badMac.length)
+      return { error: `Érvénytelen MAC a lanTrust listában: ${badMac.join(", ")}` };
+  }
   if (typeof data.haUrl === "string" && data.haUrl.trim()) {
     const v = validateLanUrl(data.haUrl, "Home Assistant URL");
     if (v.error) return { error: v.error };
@@ -811,25 +922,35 @@ export function applyPhase3Settings(data: DynamicRecord): DynamicRecord {
   if (typeof data.routerHost === "string" && data.routerHost.trim() &&
       !isLanHost(data.routerHost.trim()))
     return { error: "Router csak LAN cím lehet." };
-  const changed = [];
+  const changed: string[] = [];
   if (typeof data.haUrl === "string" && data.haUrl.trim()) {
     const v = validateLanUrl(data.haUrl, "Home Assistant URL");
     if (v.error) return { error: v.error };
     cfg().haUrl = v.base; changed.push("haUrl");
   }
-  if (data.haToken) { cfg().haToken = String(data.haToken).trim(); changed.push("haToken"); }
-  if (data.routerType && ROUTER_TYPES.includes(data.routerType)) {
+  if (data.haToken === null) {
+    if (cfg().haToken) { cfg().haToken = ""; changed.push("haToken:törölve"); }
+  } else if (typeof data.haToken === "string" && data.haToken.trim()) {
+    cfg().haToken = data.haToken.trim(); changed.push("haToken");
+  }
+  if (data.routerType) {
     cfg().routerType = data.routerType; changed.push("routerType=" + data.routerType); }
   if (typeof data.routerHost === "string" && data.routerHost.trim()) {
-    if (!isLanHost(data.routerHost.trim())) return { error: "Router csak LAN cím lehet." };
     cfg().routerHost = data.routerHost.trim(); changed.push("routerHost"); }
   if (typeof data.routerUser === "string" && data.routerUser.trim()) {
     cfg().routerUser = data.routerUser.trim().slice(0, 64); changed.push("routerUser"); }
-  if (data.routerPassword) { cfg().routerPassword = String(data.routerPassword).trim(); changed.push("routerPassword"); }
+  if (data.routerPassword === null) {
+    if (cfg().routerPassword) {
+      cfg().routerPassword = ""; changed.push("routerPassword:törölve"); }
+  } else if (typeof data.routerPassword === "string" &&
+      data.routerPassword.trim()) {
+    cfg().routerPassword = data.routerPassword.trim();
+    changed.push("routerPassword");
+  }
   if (typeof data.lanWatchEnabled === "boolean") {
     cfg().lanWatchEnabled = data.lanWatchEnabled;
     changed.push("lanWatch=" + (data.lanWatchEnabled ? "BE" : "KI")); }
-  if (Array.isArray(data.lanTrust)) {
+  if (Array.isArray(data.lanTrust) && data.lanTrust.length) {
     const r = trustMacs(data.lanTrust);
     if (r.valid.length) changed.push("lanTrust:" + r.valid.join(",")); }
   return { changed };

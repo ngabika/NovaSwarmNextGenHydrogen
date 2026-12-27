@@ -56,6 +56,7 @@
   "common.close": "关闭",
   "common.configured": "已配置",
   "common.copied": "已复制",
+  "common.copyFailed": "复制失败——请手动选择并复制。",
   "common.copy": "复制",
   "common.create": "创建",
   "common.delete": "删除",

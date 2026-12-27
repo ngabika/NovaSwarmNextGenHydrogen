@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { apiGet, apiPost } from "./lib/api";
 import type { Me, Settings } from "./lib/api";
-import { LANGS, LANG_META, isLang, useI18n } from "./lib/i18n";
+import { LANGS, LANG_META, isLang, safeStorage, useI18n } from "./lib/i18n";
 import type { Lang } from "./lib/i18n";
 import { speak, stopSpeaking, ttsSupported } from "./lib/tts";
 import { useErrorText } from "./lib/ui";
@@ -94,12 +94,22 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [authPw, setAuthPw] = useState("");
   const [authErr, setAuthErr] = useState("");
-  const [tts, setTts] = useState(() => localStorage.getItem("ns-tts") === "1");
+  const [tts, setTts] = useState(() => safeStorage.get("ns-tts") === "1");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [chatErr, setChatErr] = useState("");
+  const stickBottom = useRef(true);
   const msgSeq = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
 
   const loadSettings = useCallback(async () => {
     const s = await apiGet<Settings>("/api/settings");
+    // Részleges/hibás szerverválasz ne döntse össze a fejlécet (.length/.filter).
+    s.skills = Array.isArray(s.skills) ? s.skills : [];
+    s.mcpServers = Array.isArray(s.mcpServers) ? s.mcpServers : [];
+    s.mcpSecretNames = Array.isArray(s.mcpSecretNames) ? s.mcpSecretNames : [];
+    s.lanTrusted = Array.isArray(s.lanTrusted) ? s.lanTrusted : [];
+    s.lanAlerted = Array.isArray(s.lanAlerted) ? s.lanAlerted : [];
+    s.lanDevices = Array.isArray(s.lanDevices) ? s.lanDevices : [];
     setSettings(s);
     // Ha a felhasználó nem választott nyelvet ezen az eszközön, a szerver
     // nyelve (wizard/settings) az irányadó.
@@ -111,7 +121,15 @@ export default function App() {
       const m = await apiGet<Me>("/api/me");
       setMe(m);
       if (m.authenticated) await loadSettings();
-      else setSettings(null);
+      else {
+        // Kijelentkezett állapotban az előző munkamenet üzenetei/beállításai
+        // nem maradhatnak a memóriában (közös gép, lejárt session).
+        setSettings(null);
+        setMessages([]);
+        setThreads([]);
+        setTotal(0);
+        setDraft("");
+      }
     } catch (e) {
       setAuthErr(errText(e));
     }
@@ -122,7 +140,10 @@ export default function App() {
   }, [boot]);
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+    // Csak akkor ugrunk az aljára, ha a felhasználó ott volt: régebbi
+    // üzenetek betöltése vagy Telegram-üzenet olvasás közben nem ránthat el.
+    if (stickBottom.current)
+      logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, tab]);
 
   // 0.9.24: teljes Telegram–WebUI szinkron: előzmény betöltése,
@@ -177,31 +198,47 @@ export default function App() {
     return () => clearInterval(timer);
   }, [me?.authenticated, loadHistory, mergeHistory]);
   const switchThread = async (th: string) => {
-    const d = await apiPost<HistoryResp>("/api/threads", { thread: th });
-    threadRef.current = d.thread;
-    setThread(d.thread);
-    setMessages([]);
-    mergeHistory(d, true);
+    setChatErr("");
+    try {
+      const d = await apiPost<HistoryResp>("/api/threads", { thread: th });
+      threadRef.current = d.thread;
+      setThread(d.thread);
+      stickBottom.current = true;
+      setMessages([]);
+      mergeHistory(d, true);
+    } catch (e) {
+      // Korábban kezeletlen rejection volt: a select némán visszaugrott.
+      setChatErr(errText(e));
+    }
   };
   const loadOlder = async () => {
     const first = messages.find((m) => m.id > 0);
     if (!first) return;
-    const d = await apiGet<HistoryResp>(
-      `/api/messages?thread=${encodeURIComponent(threadRef.current)}` +
-        `&before=${first.id}&limit=200`,
-    );
-    mergeHistory(d);
+    setChatErr("");
+    stickBottom.current = false;
+    try {
+      const d = await apiGet<HistoryResp>(
+        `/api/messages?thread=${encodeURIComponent(threadRef.current)}` +
+          `&before=${first.id}&limit=200`,
+      );
+      mergeHistory(d);
+    } catch (e) {
+      setChatErr(errText(e));
+    }
   };
 
   const toggleTts = (on: boolean) => {
     setTts(on);
-    localStorage.setItem("ns-tts", on ? "1" : "0");
+    safeStorage.set("ns-tts", on ? "1" : "0");
     if (!on) stopSpeaking();
     else speak(t("tts.testText"), lang);
   };
 
   const doAuth = async () => {
-    if (!me) return;
+    // Dupla Enter/kattintás ne számítson két hibás próbálkozásnak
+    // (rate-limit) és ne indítson két setupot.
+    if (!me || authBusy) return;
+    setAuthBusy(true);
     setAuthErr("");
     try {
       await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw });
@@ -217,6 +254,8 @@ export default function App() {
       await boot();
     } catch (e) {
       setAuthErr(errText(e));
+    } finally {
+      setAuthBusy(false);
     }
   };
 
@@ -246,6 +285,9 @@ export default function App() {
       if (tts) speak(d.reply, lang);
       await loadSettings().catch(() => undefined);
     } catch (e) {
+      // A begépelt szöveg ne vesszen el hibánál: vissza a mezőbe,
+      // ha közben nem írt újat a felhasználó.
+      setDraft((cur) => cur || text);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === waitId ? { ...m, text: `${t("common.error")}: ${errText(e)}` } : m,
@@ -259,7 +301,14 @@ export default function App() {
   if (!me) {
     return (
       <main className="mx-auto max-w-md px-4 py-16 text-center">
-        <p className="note">{authErr || t("common.loading")}</p>
+        <p className="note" role={authErr ? "alert" : undefined}>
+          {authErr || t("common.loading")}
+        </p>
+        {authErr && (
+          <button type="button" className="btn mt-4" onClick={() => void boot()}>
+            {t("common.refresh")}
+          </button>
+        )}
         <div className="mt-4 flex justify-center">
           <LanguageSelect />
         </div>
@@ -297,11 +346,12 @@ export default function App() {
                 className="input"
                 autoComplete={me.setupRequired ? "new-password" : "current-password"}
                 value={authPw}
+                disabled={authBusy}
                 onChange={(e) => setAuthPw(e.target.value)}
               />
             </label>
             <div className="flex items-center gap-3 flex-wrap">
-              <button type="submit" className="btn-primary">
+              <button type="submit" className="btn-primary" disabled={authBusy || !authPw}>
                 {me.setupRequired ? t("auth.setupButton") : t("auth.loginButton")}
               </button>
               {authErr && (
@@ -429,14 +479,32 @@ export default function App() {
           </button>
         </div>
         <nav className="flex gap-2 overflow-x-auto pt-3 pb-1" role="tablist" aria-label="NovaSwarm">
-          {tabs.map((x) => (
+          {tabs.map((x, i) => (
             <button
               key={x.id}
+              id={`tab-${x.id}`}
               type="button"
               role="tab"
               aria-selected={tab === x.id}
+              aria-controls={`panel-${x.id}`}
+              tabIndex={tab === x.id ? 0 : -1}
               className="tab-btn"
               onClick={() => setTab(x.id)}
+              onKeyDown={(e) => {
+                // Tablist minta: nyilakkal/Home/End-del is lehessen lépkedni,
+                // RTL-ben a nyíl iránya fordul.
+                const rtl = document.documentElement.dir === "rtl";
+                let j: number | null = null;
+                if (e.key === "ArrowRight") j = i + (rtl ? -1 : 1);
+                else if (e.key === "ArrowLeft") j = i + (rtl ? 1 : -1);
+                else if (e.key === "Home") j = 0;
+                else if (e.key === "End") j = tabs.length - 1;
+                if (j === null) return;
+                e.preventDefault();
+                const next = tabs[(j + tabs.length) % tabs.length]!;
+                setTab(next.id);
+                document.getElementById(`tab-${next.id}`)?.focus();
+              }}
             >
               {x.icon} {x.label}
             </button>
@@ -444,7 +512,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="pt-4">
+      <main className="pt-4" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "chat" && (
           <section
             className="card !p-0 overflow-hidden flex flex-col"
@@ -480,8 +548,22 @@ export default function App() {
                 </button>
               )}
               <span className="text-xs text-muted">{t("chat.syncHint")}</span>
+              {chatErr && (
+                <span role="alert" className="text-xs text-red-300">
+                  {chatErr}
+                </span>
+              )}
             </div>
-            <div ref={logRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+            <div
+              ref={logRef}
+              role="log"
+              aria-label={t("nav.chat")}
+              className="flex-1 overflow-y-auto p-4 space-y-3"
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                stickBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              }}
+            >
               {!messages.length && (
                 <div className="note max-w-[560px] mx-auto text-center pt-8">
                   <b className="text-slate-100 text-base">{t("chat.greeting")}</b>
@@ -511,10 +593,15 @@ export default function App() {
                               ? t("chat.sourceTelegram")
                               : m.channel === "cron"
                                 ? t("chat.sourceCron")
-                                : t("chat.sourceWeb")
+                                : m.channel === "web"
+                                  ? t("chat.sourceWeb")
+                                  : // Ismeretlen csatornát nem címkézünk WebUI-nak.
+                                    m.channel
                           }`
                         : ""}
-                      {m.ts ? ` · ${new Date(m.ts).toLocaleString(lang)}` : ""}
+                      {m.ts && !Number.isNaN(Date.parse(m.ts))
+                        ? ` · ${new Date(m.ts).toLocaleString(LANG_META[lang].bcp47)}`
+                        : ""}
                     </span>
                     {m.text}
                   </div>
@@ -549,12 +636,16 @@ export default function App() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
-              <label className="btn cursor-pointer" title={t("chat.image")}>
+              <label
+                className="btn cursor-pointer focus-within:ring-2 focus-within:ring-accent/70"
+                title={t("chat.image")}
+              >
                 🖼️
                 <input
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  aria-label={t("chat.image")}
+                  className="sr-only"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
@@ -577,12 +668,22 @@ export default function App() {
                       let bin = "";
                       for (let i = 0; i < buf.length; i += 32768)
                         bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+                      const question = draft.trim();
                       await apiPost<{ reply: string }>("/api/vision", {
                         base64: btoa(bin),
                         mime: f.type || "image/jpeg",
-                        question: draft.trim(),
+                        question,
                       });
-                      setMessages((prev) => prev.filter((m) => !m.pending));
+                      // Csak a saját optimista buborékokat töröljük, és a
+                      // kérdés csak siker után tűnik el a mezőből.
+                      setMessages((prev) =>
+                        prev.filter(
+                          (m) =>
+                            m.id !== waitId &&
+                            !(m.pending && m.id < 0 && m.text === `🖼️ ${f.name}`),
+                        ),
+                      );
+                      setDraft((cur) => (cur.trim() === question ? "" : cur));
                       await loadHistory(threadRef.current).catch(() => undefined);
                     } catch (err) {
                       setMessages((prev) =>

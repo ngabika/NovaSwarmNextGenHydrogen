@@ -17,7 +17,7 @@ import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.24";
+export const PHASE4B_VERSION = "0.9.25";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
 export const phase4bHelp = (cfg?: NovaConfig) =>
@@ -93,10 +93,15 @@ export function removeProviderKey(provider: string, index: number): DynamicRecor
 }
 // Round-robin: minden hívás a következő kulcsot adja; index cfg-ben
 // perzisztál (nem titok), így újraindítás után sem ugyanaz indul.
+// Sérült (negatív/tört) perzisztált index sem adhat undefined kulcsot.
+const keyIndex = (provider: string, len: number) => {
+  const raw = Math.floor(Number(cfg().providerKeyIndex?.[provider]) || 0);
+  return ((raw % len) + len) % len;
+};
 export function nextKey(provider: string) {
   const keys = getKeys(provider);
   if (!keys.length) return null;
-  const i = (Number(cfg().providerKeyIndex![provider]) || 0) % keys.length;
+  const i = keyIndex(provider, keys.length);
   cfg().providerKeyIndex![provider] = (i + 1) % keys.length;
   ctx!.saveCfg?.();
   return { key: keys[i], index: i, poolSize: keys.length }; // BELSŐ: key nem logolható
@@ -105,7 +110,7 @@ export function poolStatus() {
   return Object.fromEntries(PROVIDERS.map((p) => [p, {
     poolSize: getKeys(p).length,
     nextIndex: getKeys(p).length
-      ? (Number(cfg().providerKeyIndex![p]) || 0) % getKeys(p).length : null,
+      ? keyIndex(p, getKeys(p).length) : null,
     configured: p === "ollama" ? !!cfg().ollamaUrl : getKeys(p).length > 0,
     ...(p === "ollama" ? { state: ollamaStatus(cfg()).state } : {}),
   }]));
@@ -231,14 +236,21 @@ export async function discoverModels(provider: string, { freeOnly = false }: Dyn
 }
 
 // ================= heti frissítés + manuális prioritás (11.3) =================
+const refreshIntervalDays = () => {
+  const d = Number(cfg().modelRefresh?.intervalDays);
+  return Number.isFinite(d) && d > 0 ? d : 7;
+};
 export function refreshDue(at = nowMs()) {
-  const { lastAt, intervalDays } = cfg().modelRefresh ?? {};
-  if (!lastAt) return true;
-  return at - Date.parse(lastAt) >= (intervalDays || 7) * 864e5;
+  const { lastAt } = cfg().modelRefresh ?? {};
+  const last = lastAt ? Date.parse(lastAt) : NaN;
+  if (!Number.isFinite(last)) return true; // sérült időpont: frissítendő
+  return at - last >= refreshIntervalDays() * 864e5;
 }
 export function nextRefreshAt() {
-  const { lastAt, intervalDays } = cfg().modelRefresh ?? {};
-  return lastAt ? new Date(Date.parse(lastAt) + (intervalDays || 7) * 864e5).toISOString() : null;
+  const { lastAt } = cfg().modelRefresh ?? {};
+  const last = lastAt ? Date.parse(lastAt) : NaN;
+  return Number.isFinite(last)
+    ? new Date(last + refreshIntervalDays() * 864e5).toISOString() : null;
 }
 export async function refreshModels(source = "manual"): Promise<DynamicRecord> {
   const results: Record<string, DynamicRecord> = {};
@@ -265,7 +277,9 @@ export function startModelRefreshScheduler(checkMs = 3600e3) {
 export function setManualPriority(provider: string, modelIds: string[]): DynamicRecord {
   if (!PROVIDERS.includes(provider))
     return { ok: false, error: "ismeretlen szolgáltató" };
-  const list = (modelIds || []).map(String).filter(Boolean);
+  if (!Array.isArray(modelIds))
+    return { ok: false, error: "modellista tömb kell legyen" };
+  const list = [...new Set(modelIds.map(String).filter(Boolean))];
   if (list.length) cfg().modelPriority![provider] = list;
   else delete cfg().modelPriority![provider];
   ctx!.saveCfg?.();
@@ -338,7 +352,8 @@ export function parseQuotaHeaders(headers: DynamicRecord) {
   const remaining = get("x-ratelimit-remaining-requests") ??
     get("x-ratelimit-remaining") ??
     get("anthropic-ratelimit-requests-remaining");
-  if (remaining === null || remaining === undefined) return null;
+  if (remaining === null || remaining === undefined ||
+      !Number.isFinite(Number(remaining))) return null;
   return { remaining: Number(remaining),
     limit: Number(get("x-ratelimit-limit-requests") ??
       get("x-ratelimit-limit") ??
@@ -771,6 +786,11 @@ export function emergencyStop(source = "user"): DynamicRecord {
   return { ok: true, ...(cfg().emergencyStop as DynamicRecord) };
 }
 export function emergencyResume(source = "user"): DynamicRecord {
+  // Nem aktív vészleállító feloldása nem oldhat fel más okból
+  // (pl. kézi /lockdown) bekapcsolt lockdownt.
+  if (!(cfg().emergencyStop as DynamicRecord)?.active)
+    return { ok: true, ...(cfg().emergencyStop as DynamicRecord),
+      active: false, unchanged: true };
   cfg().emergencyStop = { ...(cfg().emergencyStop as DynamicRecord), active: false,
     agentsStopped: false, mcpStopped: false };
   ctx?.setLockdown?.(false, "emergency-resume:" + source);
@@ -839,9 +859,14 @@ export function applyPhase4bSettings(data: DynamicRecord): DynamicRecord {
     if (order.length) { cfg().providerOrder! = order;
       changed.push("providerOrder=" + order.join(">")); }
   }
-  if (typeof data.ollamaUrl === "string" && data.ollamaUrl.trim()) {
-    cfg().ollamaUrl = data.ollamaUrl.trim().replace(/\/+$/, "");
-    changed.push("ollamaUrl"); }
+  if (typeof data.ollamaUrl === "string") {
+    // Üres értékkel leválasztható az Ollama (korábban nem lehetett).
+    const url = data.ollamaUrl.trim().replace(/\/+$/, "");
+    if (url !== cfg().ollamaUrl) {
+      cfg().ollamaUrl = url;
+      changed.push("ollamaUrl");
+    }
+  }
   if (typeof data.ollamaModel === "string") {
     cfg().ollamaModel = data.ollamaModel.trim(); changed.push("ollamaModel"); }
   if (data.modelPriority?.provider) {

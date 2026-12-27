@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiGet, apiPost } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useErrorText } from "../lib/ui";
+import { fmtBytes, useErrorText } from "../lib/ui";
 
 interface Entry {
   name: string;
@@ -20,17 +20,26 @@ export default function FilesPanel() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async (path: string) => {
+    // Gyors mappaváltásnál a későn érkező régi válasz nem írhatja felül
+    // az új mappa listáját (feltöltési cél is elcsúszna).
+    const seq = ++loadSeq.current;
     setErr("");
+    setMsg("");
     try {
       const d = await apiGet<{ dir: string; entries: Entry[] }>(
         `/api/files?path=${encodeURIComponent(path)}`,
       );
+      if (seq !== loadSeq.current) return;
       setDir(d.dir === "." ? "" : d.dir);
-      setEntries(d.entries);
+      setEntries(Array.isArray(d.entries) ? d.entries : []);
+      setLoaded(true);
     } catch (e) {
-      setErr(errText(e));
+      if (seq === loadSeq.current) setErr(errText(e));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -39,6 +48,8 @@ export default function FilesPanel() {
   }, [load]);
 
   const upload = async (file: File) => {
+    if (busy) return;
+    setBusy(true);
     setErr("");
     setMsg("");
     try {
@@ -51,10 +62,12 @@ export default function FilesPanel() {
         path: target,
         base64: btoa(bin),
       });
-      setMsg(`${file.name} ✓`);
       await load(dir);
+      setMsg(`${file.name} ✓`);
     } catch (e) {
       setErr(errText(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -82,11 +95,13 @@ export default function FilesPanel() {
             ⬆ {t("files.up")}
           </button>
         )}
-        <label className="btn cursor-pointer">
+        <label className="btn cursor-pointer focus-within:ring-2 focus-within:ring-accent/70">
           ⬆ {t("files.upload")}
           <input
             type="file"
-            className="hidden"
+            aria-label={t("files.upload")}
+            disabled={busy}
+            className="sr-only"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void upload(f);
@@ -101,13 +116,15 @@ export default function FilesPanel() {
           </span>
         )}
       </div>
-      {!entries.length && <p className="note">{t("files.empty")}</p>}
+      {/* Betöltés/hiba alatt nem állítjuk, hogy üres a könyvtár. */}
+      {!loaded && !err && <p className="note">{t("common.loading")}</p>}
+      {loaded && !entries.length && <p className="note">{t("files.empty")}</p>}
       <ul className="divide-y divide-line/50">
         {entries.map((e) => (
           <li key={e.path} className="flex items-center gap-2 py-2 flex-wrap">
             <span className="flex-1 min-w-[180px] break-all">
               {e.dir ? "📁" : "📄"} {e.name}
-              {e.size !== null && <span className="note"> ({Math.round(e.size / 1024)} KB)</span>}
+              {e.size !== null && <span className="note"> ({fmtBytes(e.size)})</span>}
             </span>
             {e.dir ? (
               <button type="button" className="btn" onClick={() => void load(e.path)}>

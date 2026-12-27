@@ -60,6 +60,14 @@ export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 let lastGoogleProbe: DynamicRecord | null = null; // {at, results:{service:{connected,status,error}}}
 export const GOOGLE_PROBE_FRESH_MS = 60 * 60 * 1000;
 
+/** Token lejárat ms-ban, vagy null ha hiányzik/érvénytelen. Érvénytelen
+ *  lejárat sosem számít frissnek. */
+export function googleTokenExpiryMs(cfg: NovaConfig): number | null {
+  const raw = cfgOf(cfg).googleTokenExpiresAt;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const ms = typeof raw === "number" ? raw : new Date(raw).getTime();
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
 export function googleAuthState(cfg: NovaConfig, now = new Date()) {
   const c = cfgOf(cfg);
   const hasClientId = !!String(c.googleClientId || "").trim();
@@ -67,8 +75,10 @@ export function googleAuthState(cfg: NovaConfig, now = new Date()) {
   const hasRefreshToken = !!c.googleRefreshToken;
   const hasAccessToken = !!c.googleAccessToken;
   const expiresAt = c.googleTokenExpiresAt || null;
-  const expired = hasAccessToken && expiresAt &&
-    new Date(expiresAt).getTime() <= now.getTime();
+  const expiryMs = googleTokenExpiryMs(c);
+  // Access token érvényes lejárat nélkül lejártként kezelendő.
+  const expired = hasAccessToken &&
+    (expiryMs === null || expiryMs <= now.getTime());
   let state: string;
   if (!hasClientId || !hasClientSecret) state = "not_configured";
   else if (!hasAccessToken && !hasRefreshToken) state = "not_connected";
@@ -81,7 +91,8 @@ export function googleAuthState(cfg: NovaConfig, now = new Date()) {
     connected: false };
 }
 export function googleServiceStatus(service: string, cfg: NovaConfig, now = new Date()) {
-  const svc = GOOGLE_SERVICES[service];
+  const svc = Object.hasOwn(GOOGLE_SERVICES, service)
+    ? GOOGLE_SERVICES[service] : undefined;
   if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
   const auth = googleAuthState(cfg, now);
   const probe = lastGoogleProbe?.results?.[service] || null;
@@ -131,7 +142,9 @@ export function buildGoogleAuthUrl({ clientId, redirectUri,
     return { ok: false, error: "nincs Google OAuth clientId beállítva" };
   if (!String(redirectUri || "").trim())
     return { ok: false, error: "redirectUri kell az OAuth folyamathoz" };
-  const scopes = services.map((s: string) => GOOGLE_SERVICES[s]?.scope).filter(Boolean);
+  const scopes = (Array.isArray(services) ? services : [])
+    .map((s: string) => Object.hasOwn(GOOGLE_SERVICES, s)
+      ? GOOGLE_SERVICES[s]?.scope : undefined).filter(Boolean);
   if (!scopes.length) return { ok: false, error: "nincs érvényes szolgáltatás" };
   const u = new URL(GOOGLE_AUTH_URL);
   u.searchParams.set("client_id", String(clientId).trim());
@@ -159,10 +172,16 @@ async function googleTokenRequest(params: DynamicRecord, fetchImpl: typeof fetch
     return { ok: false, status: r.status,
       error: `Google token-kérés sikertelen (${r.status})` +
         (data.error ? `: ${String(data.error).slice(0, 80)}` : "") };
+  const expiresInSec = data.expires_in === undefined ? 3600
+    : Number(data.expires_in);
+  if (!Number.isFinite(expiresInSec) || expiresInSec <= 0 ||
+      expiresInSec > 30 * 86400)
+    return { ok: false, status: r.status,
+      error: "Google token-kérés sikertelen: érvénytelen expires_in" };
   return { ok: true, status: r.status,
     accessToken: data.access_token,
     refreshToken: data.refresh_token || "",
-    expiresInSec: Number(data.expires_in) || 3600,
+    expiresInSec,
     scopes: String(data.scope || "").split(/\s+/).filter(Boolean) };
 }
 export async function exchangeGoogleCode({ code, clientId, clientSecret,
@@ -185,13 +204,25 @@ export async function refreshGoogleAccessToken({ refreshToken, clientId,
 // mentéskor. Érték sosem kerül auditba/válaszba.
 export function storeGoogleTokens(tokens: DynamicRecord, cfg: NovaConfig, now = new Date()) {
   const c = cfgOf(cfg);
-  if (!tokens?.accessToken) return { ok: false, error: "nincs access token" };
-  c.googleAccessToken = String(tokens.accessToken);
-  if (tokens.refreshToken) c.googleRefreshToken = String(tokens.refreshToken);
-  c.googleTokenExpiresAt = new Date(now.getTime() +
-    (Number(tokens.expiresInSec) || 3600) * 1000).toISOString();
+  if (!tokens?.accessToken || typeof tokens.accessToken !== "string")
+    return { ok: false, error: "nincs access token" };
+  if (tokens.refreshToken !== undefined && tokens.refreshToken !== "" &&
+      typeof tokens.refreshToken !== "string")
+    return { ok: false, error: "érvénytelen refresh token" };
+  const expiresInSec = tokens.expiresInSec === undefined ? 3600
+    : Number(tokens.expiresInSec);
+  // Negatív/óriási/NaN élettartam: elutasítva, cfg érintetlen marad.
+  if (!Number.isFinite(expiresInSec) || expiresInSec <= 0 ||
+      expiresInSec > 30 * 86400 || !Number.isFinite(now?.getTime?.()))
+    return { ok: false, error: "érvénytelen token-élettartam (expiresInSec)" };
+  const expiresAt = new Date(now.getTime() + expiresInSec * 1000);
+  if (!Number.isFinite(expiresAt.getTime()))
+    return { ok: false, error: "érvénytelen token-élettartam (expiresInSec)" };
+  c.googleAccessToken = tokens.accessToken;
+  if (tokens.refreshToken) c.googleRefreshToken = tokens.refreshToken;
+  c.googleTokenExpiresAt = expiresAt.toISOString();
   if (Array.isArray(tokens.scopes) && tokens.scopes.length)
-    c.googleScopes = [...tokens.scopes];
+    c.googleScopes = tokens.scopes.filter((x: unknown) => typeof x === "string");
   lastGoogleProbe = null; // új token = újra ellenőrizendő, nem "csatlakozva"
   audit("google.tokens.stored", "token vaultba mentve (érték nélkül)");
   return { ok: true, expiresAt: c.googleTokenExpiresAt,
@@ -203,10 +234,11 @@ export function storeGoogleTokens(tokens: DynamicRecord, cfg: NovaConfig, now = 
 export async function ensureFreshGoogleToken({ cfg, fetchImpl,
   now = new Date(), marginMs = 60000 }: DynamicRecord = {}) {
   const c = cfgOf(cfg);
-  const expiresAt = c.googleTokenExpiresAt
-    ? new Date(c.googleTokenExpiresAt).getTime() : null;
-  if (c.googleAccessToken &&
-      (!expiresAt || expiresAt - now.getTime() > marginMs))
+  const expiresAt = googleTokenExpiryMs(c);
+  const margin = Number.isFinite(Number(marginMs)) && Number(marginMs) >= 0
+    ? Number(marginMs) : 60000;
+  if (c.googleAccessToken && expiresAt !== null &&
+      expiresAt - now.getTime() > margin)
     return { ok: true, refreshed: false, expiresAt: c.googleTokenExpiresAt || null };
   if (!c.googleRefreshToken || !c.googleClientId || !c.googleClientSecret)
     return { ok: false, refreshed: false,
@@ -234,7 +266,8 @@ export function disconnectGoogle(cfg: NovaConfig) {
 // Token nélkül fetch sem indul, az állapot őszintén "nincs bekötve".
 export async function probeGoogleService(service: string, { cfg, fetchImpl,
   now = new Date() }: DynamicRecord = {}) {
-  const svc = GOOGLE_SERVICES[service];
+  const svc = Object.hasOwn(GOOGLE_SERVICES, service)
+    ? GOOGLE_SERVICES[service] : undefined;
   if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
   const c = cfgOf(cfg);
   const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl, now });
@@ -350,13 +383,24 @@ export function emailText(result: DynamicRecord, query = "") {
 }
 
 // ================= ICS naptár olvasás =================
+function validYmd(y: number, mo: number, d: number): boolean {
+  if (mo < 1 || mo > 12 || d < 1) return false;
+  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  return d <= dim;
+}
 function parseIcsDate(value: unknown, params = "") {
   const v = String(value || "").trim();
   let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (m) return new Date(Date.UTC(+(m[1] ?? 0), +(m[2] ?? 1) - 1, +(m[3] ?? 1))).toISOString();
+  if (m) {
+    if (!validYmd(+m[1]!, +m[2]!, +m[3]!)) return null;
+    return new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!)).toISOString();
+  }
   m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, z] = m;
+  // Érvénytelen komponens (feb. 30., 24:60) nem göröghet át érvényesre.
+  if (!validYmd(+(y ?? 0), +(mo ?? 0), +(d ?? 0)) ||
+      +(h ?? 0) > 23 || +(mi ?? 0) > 59 || +(s ?? 0) > 59) return null;
   const utcMs = Date.UTC(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1),
     +(h ?? 0), +(mi ?? 0), +(s ?? 0));
   if (z) return new Date(utcMs).toISOString();
@@ -397,7 +441,7 @@ export function parseIcs(text: string) {
       if (cur?.start) events.push({ uid: cur.uid || "",
         summary: cur.summary || "(nincs cím)", start: cur.start,
         end: cur.end || null, location: cur.location || "",
-        rrule: cur.rrule || "",
+        rrule: cur.rrule || "", exdates: cur.exdates || [],
         description: (cur.description || "").slice(0, 500) });
       cur = null; continue;
     }
@@ -413,40 +457,167 @@ export function parseIcs(text: string) {
     else if (name === "DTSTART") cur.start = parseIcsDate(value, params.join(";"));
     else if (name === "DTEND") cur.end = parseIcsDate(value, params.join(";"));
     else if (name === "RRULE") cur.rrule = value.trim();
+    else if (name === "EXDATE") {
+      cur.exdates = cur.exdates || [];
+      for (const part of value.split(",")) {
+        const raw = part.trim();
+        if (/^\d{8}$/.test(raw) && validYmd(+raw.slice(0, 4),
+            +raw.slice(4, 6), +raw.slice(6, 8)))
+          cur.exdates.push(
+            `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`);
+        else {
+          const iso = parseIcsDate(raw, params.join(";"));
+          if (iso) cur.exdates.push(iso);
+        }
+      }
+    }
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
+const BYDAY_INDEX: Record<string, number> = { MO: 0, TU: 1, WE: 2, TH: 3,
+  FR: 4, SA: 5, SU: 6 }; // hétfő = 0
 export function upcomingEvents(events: DynamicRecord[] = [], now = new Date(), limit = 10) {
   const out: DynamicRecord[] = [];
-  for (const e of events) {
-    // 0.9.23: ismétlődő esemény következő előfordulásai (DAILY/WEEKLY/
-    // MONTHLY/YEARLY, INTERVAL, COUNT/UNTIL alapokkal).
-    const freq = /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(e.rrule || "")?.[1]
-      ?.toUpperCase();
-    if (!freq) { if (new Date(e.end || e.start) >= now) out.push(e); continue; }
-    const interval = Math.max(1,
-      Number(/INTERVAL=(\d+)/i.exec(e.rrule)?.[1] || 1));
-    const count = Number(/COUNT=(\d+)/i.exec(e.rrule)?.[1] || 366);
-    const untilRaw = /UNTIL=([0-9TZ]+)/i.exec(e.rrule)?.[1];
-    const until = untilRaw ? parseIcsDate(untilRaw) : null;
-    const dur = e.end ? new Date(e.end).getTime() - new Date(e.start).getTime() : 0;
-    let cur = new Date(e.start);
-    for (let i = 0; i < Math.min(count, 366); i++) {
-      if (until && cur > new Date(until)) break;
-      if (cur.getTime() + dur >= now.getTime())
-        out.push({ ...e, start: cur.toISOString(),
-          end: dur ? new Date(cur.getTime() + dur).toISOString() : e.end });
+  const horizon = now.getTime() + 366 * 86400000;
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!e || typeof e !== "object") continue;
+    const startDate = new Date(e.start);
+    if (!Number.isFinite(startDate.getTime())) continue;
+    const exdates = new Set<string>(Array.isArray(e.exdates)
+      ? e.exdates.map(String) : []);
+    const isExcluded = (d: Date): boolean => {
+      if (exdates.has(d.toISOString())) return true;
+      const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return exdates.has(local) || exdates.has(d.toISOString().slice(0, 10));
+    };
+    const dur = e.end && Number.isFinite(new Date(e.end).getTime())
+      ? new Date(e.end).getTime() - startDate.getTime() : 0;
+    const pushOcc = (d: Date) => {
+      if (isExcluded(d)) return;
+      if (d.getTime() + Math.max(0, dur) >= now.getTime())
+        out.push({ ...e, start: d.toISOString(),
+          end: dur ? new Date(d.getTime() + dur).toISOString() : e.end });
+    };
+    const rrule = String(e.rrule || "");
+    const parts: Record<string, string> = {};
+    for (const kv of rrule.split(";")) {
+      const i = kv.indexOf("=");
+      if (i > 0) parts[kv.slice(0, i).trim().toUpperCase()] =
+        kv.slice(i + 1).trim().toUpperCase();
+    }
+    const freq = parts.FREQ;
+    if (!freq || !["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(freq)) {
+      if (new Date(e.end || e.start) >= now && !isExcluded(startDate))
+        out.push(e);
+      continue;
+    }
+    const interval = Math.min(366, Math.max(1,
+      Number.parseInt(parts.INTERVAL || "1", 10) || 1));
+    const countRaw = Number.parseInt(parts.COUNT || "", 10);
+    const count = Number.isFinite(countRaw) && countRaw > 0
+      ? countRaw : Number.POSITIVE_INFINITY;
+    const until = parts.UNTIL ? parseIcsDate(parts.UNTIL) : null;
+    const untilMs = until ? new Date(until).getTime() : null;
+    // BYDAY tokenek: MO, 1MO, -1FR ...
+    const byday = (parts.BYDAY || "").split(",").map((t) => t.trim())
+      .map((t) => {
+        const m = t.match(/^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/);
+        return m ? { ord: m[1] ? Number(m[1]) : 0,
+          day: BYDAY_INDEX[m[2]!]! } : null;
+      }).filter((x): x is { ord: number; day: number } => x !== null);
+    const atTime = (y: number, mo: number, d: number) => new Date(y, mo, d,
+      startDate.getHours(), startDate.getMinutes(), startDate.getSeconds(),
+      startDate.getMilliseconds());
+    const mondayIdx = (d: Date) => (d.getDay() + 6) % 7;
+    // Havi/éves lépés az eredeti naphoz horgonyozva, hónap végére
+    // vágva: jan. 31. -> feb. 28. -> márc. 31. (nincs drift).
+    const addMonthsAnchored = (months: number) => {
+      const total = startDate.getFullYear() * 12 + startDate.getMonth() + months;
+      const y = Math.floor(total / 12), mo = total % 12;
+      const dim = new Date(y, mo + 1, 0).getDate();
+      return atTime(y, mo, Math.min(startDate.getDate(), dim));
+    };
+    // Jelöltek kronologikusan; a DTSTART mindig az első előfordulás.
+    function* candidates(): Generator<Date> {
+      let emittedStart = false;
+      const startOnce = function* (): Generator<Date> {
+        if (!emittedStart) { emittedStart = true; yield startDate; }
+      };
+      if (freq === "DAILY" || (freq === "WEEKLY" && !byday.length)) {
+        const step = freq === "DAILY" ? interval : 7 * interval;
+        for (let k = 0; k < 5000; k++) {
+          const d = new Date(startDate);
+          d.setDate(d.getDate() + step * k);
+          if (freq === "DAILY" && byday.length && k > 0 &&
+              !byday.some((b) => b.day === mondayIdx(d))) {
+            if (d.getTime() > horizon && d.getTime() > now.getTime()) return;
+            continue;
+          }
+          yield d;
+        }
+        return;
+      }
+      if (freq === "WEEKLY") {
+        const monday = new Date(startDate);
+        monday.setDate(monday.getDate() - mondayIdx(startDate));
+        const days = [...new Set(byday.map((b) => b.day))].sort((a, b) => a - b);
+        for (let w = 0; w < 600; w++) {
+          const weekCands: Date[] = [];
+          for (const day of days) {
+            const d = atTime(monday.getFullYear(), monday.getMonth(),
+              monday.getDate() + w * 7 * interval + day);
+            if (d >= startDate) weekCands.push(d);
+          }
+          if (w === 0 && !weekCands.some((d) => d.getTime() === startDate.getTime()))
+            yield* startOnce();
+          else emittedStart = true;
+          yield* weekCands;
+        }
+        return;
+      }
+      if (freq === "MONTHLY" || freq === "YEARLY") {
+        const stepMonths = freq === "MONTHLY" ? interval : 12 * interval;
+        for (let k = 0; k < 600; k++) {
+          if (!byday.length) { yield addMonthsAnchored(stepMonths * k); continue; }
+          // BYDAY a hónapban (évesnél az induló hónapban, BYMONTH nélkül
+          // ez a gyakorlatban használt alak).
+          const base = addMonthsAnchored(stepMonths * k);
+          const y = base.getFullYear(), mo = base.getMonth();
+          const dim = new Date(y, mo + 1, 0).getDate();
+          const monthCands: Date[] = [];
+          for (const b of byday) {
+            const hits: number[] = [];
+            for (let d = 1; d <= dim; d++)
+              if (mondayIdx(atTime(y, mo, d)) === b.day) hits.push(d);
+            const chosen = b.ord === 0 ? hits
+              : b.ord > 0 ? hits.slice(b.ord - 1, b.ord)
+              : hits.slice(b.ord, b.ord + 1 || undefined);
+            for (const d of chosen) {
+              const cand = atTime(y, mo, d);
+              if (cand >= startDate) monthCands.push(cand);
+            }
+          }
+          monthCands.sort((a, b) => a.getTime() - b.getTime());
+          if (k === 0 && !monthCands.some((d) => d.getTime() === startDate.getTime()))
+            yield* startOnce();
+          else emittedStart = true;
+          yield* monthCands;
+        }
+        return;
+      }
+    }
+    let generated = 0;
+    for (const cand of candidates()) {
+      if (generated >= count || generated >= 5000) break;
+      if (untilMs !== null && cand.getTime() > untilMs) break;
+      generated++;
+      pushOcc(cand);
       if (out.length > 500) break;
-      const next = new Date(cur);
-      if (freq === "DAILY") next.setDate(next.getDate() + interval);
-      else if (freq === "WEEKLY") next.setDate(next.getDate() + 7 * interval);
-      else if (freq === "MONTHLY") next.setMonth(next.getMonth() + interval);
-      else next.setFullYear(next.getFullYear() + interval);
-      cur = next;
-      if (cur.getTime() > now.getTime() + 366 * 86400000) break;
+      // Horizonton túl legfeljebb az első jövőbeli előfordulást tartjuk.
+      if (cand.getTime() > horizon) break;
     }
   }
-  return out.sort((a, b) => a.start.localeCompare(b.start))
+  return out.sort((a, b) => String(a.start).localeCompare(String(b.start)))
     .slice(0, Math.min(100, Math.max(1, limit || 10)));
 }
 // ICS URL injektálva; URL nélkül őszinte "nincs bekötve", fetch sem indul.
@@ -549,13 +720,24 @@ export function refuseAutoBet() {
 
 // ================= 12.3 Külső katalógus-import =================
 export const DANGEROUS_COMMAND_PATTERNS = [
-  { label: "gyökér rekurzív törlés", re: /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)\s+\/(\s|$)/i },
-  { label: "letöltés pipe shellbe", re: /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba)?sh\b/i },
-  { label: "base64 dekódolás pipe shellbe", re: /base64\s+(-d|--decode)[^|]*\|\s*(ba)?sh\b/i },
+  // Rekurzív+force törlés gyökérre/home-ra/aktuális mappára, bármilyen
+  // flag-sorrendben, /*, //, ~, $HOME, . alakban is.
+  { label: "gyökér rekurzív törlés",
+    re: /\brm\b(?=[^;&|]*\s(?:-[a-z]*r[a-z]*|--recursive\b))(?=[^;&|]*\s(?:-[a-z]*f[a-z]*|--force\b))[^;&|]*\s['"]?(?:\/(?:\*|\.)?|~|\$\{?HOME\}?|\.|\*)(?:['"\s;&|]|$)/i },
+  { label: "letöltés pipe shellbe/interpreterbe",
+    re: /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(?:(?:ba|z|da|k|fi)?sh|python\d*(?:\.\d+)?|perl|ruby|node|php)\b/i },
+  { label: "letöltés process-substitution/subshell végrehajtás",
+    re: /(?:\b(?:ba|z|da)?sh\b[^;&|]*<\(\s*(?:curl|wget)\b|\$\(\s*(?:curl|wget)\b|`\s*(?:curl|wget)\b)/i },
+  { label: "base64 dekódolás pipe shellbe/interpreterbe",
+    re: /base64\s+(?:-d|--decode)[^|]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da)?sh|python\d*|perl|ruby|node|php)\b/i },
   { label: "fájlrendszer formázás", re: /\bmkfs(\.\w+)?\b/i },
   { label: "nyers lemezírás", re: /\bdd\b[^;]*\bof=\/dev\//i },
   { label: "fork bomba", re: /:\s*\(\s*\)\s*\{[^}]*:\s*\|\s*:/ },
-  { label: "jogosultság mindenre", re: /\bchmod\s+(-R\s+)?777\s+\//i },
+  // chmod -R 777 bárhová, chmod 777 -R /, a+rwx rekurzívan.
+  { label: "jogosultság mindenre",
+    re: /\bchmod\b(?=[^;&|]*\s(?:-R\b|--recursive\b))[^;&|]*\b(?:777|a\+rwx|ugo\+rwx)\b|\bchmod\b[^;&|]*\b777\b[^;&|]*\s['"]?(?:\/|~|\$\{?HOME\}?)(?:['"\s;&|]|$)/i },
+  { label: "find törlés/végrehajtás",
+    re: /\bfind\b[^;&|]*\s(?:-delete\b|-exec(?:dir)?\s+(?:sudo\s+)?(?:rm|sh|bash)\b)/i },
   { label: "reverse shell", re: /\bnc\b[^;]*\s-e\s/i },
   { label: "eval távoli/tetszőleges kód", re: /\beval\b/i },
   { label: "leállítás/újraindítás", re: /\b(shutdown|reboot|poweroff|halt)\b/i },
@@ -631,20 +813,35 @@ export function importCatalogTemplate({ template, approved = false,
 }
 
 // ================= 16.5 Cron végrehajtó logika =================
+const isRecord = (v: unknown): v is DynamicRecord =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+function safeValidateCronJob(job: unknown) {
+  if (!isRecord(job)) return { ok: false, errors: ["érvénytelen feladat"] };
+  try { return validateCronJob(job); }
+  catch { return { ok: false, errors: ["érvénytelen feladat"] }; }
+}
 export function scheduleCronJob(job: DynamicRecord, now = new Date()) {
-  const next = nextCronRun(job, now);
+  if (!isRecord(job)) return job;
+  let next: Date | null = null;
+  try { next = nextCronRun(job, now); } catch { next = null; }
   job.nextRunAt = next ? next.toISOString() : null;
   return job;
 }
 export function cronDue(job: DynamicRecord, now = new Date()) {
-  if (!job || job.enabled === false) return false;
-  if (!validateCronJob(job).ok) return false;
+  if (!isRecord(job) || job.enabled === false) return false;
+  if (!safeValidateCronJob(job).ok) return false;
   if (job.schedule?.type === "manual") return false;
-  if (job.nextRunAt) return new Date(job.nextRunAt) <= now;
+  if (job.nextRunAt) {
+    const t = new Date(job.nextRunAt).getTime();
+    return Number.isFinite(t) && t <= now.getTime();
+  }
   // nextRunAt nélkül a legutóbbi futásból számolunk; ha az sincs, még
   // nem esedékes (előbb ütemezni kell), nem futtatunk találomra.
   if (job.lastRunAt) {
-    const next = nextCronRun(job, new Date(job.lastRunAt));
+    const last = new Date(job.lastRunAt);
+    if (!Number.isFinite(last.getTime())) return false;
+    let next: Date | null = null;
+    try { next = nextCronRun(job, last); } catch { return false; }
     return !!next && next <= now;
   }
   return false;
@@ -674,12 +871,14 @@ async function executeCronJob(job: DynamicRecord, { runner, now, auditFn }: Dyna
 // nem fut és nem jelölődik lefutottnak (őszinte kihagyás).
 export async function runDueCronJobs({ jobs, cfg, now = new Date(),
   runner, auditFn }: DynamicRecord = {}) {
-  const list = jobs || cfgOf(cfg).cronJobs || [];
+  const list = Array.isArray(jobs) ? jobs
+    : Array.isArray(cfgOf(cfg).cronJobs) ? cfgOf(cfg).cronJobs! : [];
   const run = runner === undefined ? ctx?.cronRunner : runner;
   const results: DynamicRecord[] = [];
   for (const job of list) {
-    const v = validateCronJob(job);
-    if (!v.ok) { results.push({ id: job.id || null, name: job.name || "?",
+    const v = safeValidateCronJob(job);
+    if (!v.ok) { results.push({ id: isRecord(job) ? job.id || null : null,
+      name: isRecord(job) ? job.name || "?" : "?",
       status: "invalid", errors: v.errors }); continue; }
     if (!cronDue(job, now)) continue;
     if (typeof run !== "function") {
@@ -695,7 +894,7 @@ export async function runDueCronJobs({ jobs, cfg, now = new Date(),
 }
 export async function runCronJobNow(job: DynamicRecord, { now = new Date(), runner,
   auditFn }: DynamicRecord = {}) {
-  const v = validateCronJob(job || {});
+  const v = safeValidateCronJob(job);
   if (!v.ok) return { ok: false, status: "invalid", errors: v.errors };
   const run = runner === undefined ? ctx?.cronRunner : runner;
   if (typeof run !== "function")
@@ -713,7 +912,9 @@ export const OS_UPDATE_PLANS: Record<string, string[][]> = {
 };
 // Csak előkészítés: pontos parancslista, futtatás nélkül.
 export function prepareOsUpdate({ distro = "apt" }: DynamicRecord = {}) {
-  const steps = OS_UPDATE_PLANS[distro];
+  const steps = typeof distro === "string" &&
+    Object.hasOwn(OS_UPDATE_PLANS, distro)
+    ? OS_UPDATE_PLANS[distro] : undefined;
   if (!steps) return { ok: false,
     error: `ismeretlen csomagkezelő: ${distro} (${Object.keys(OS_UPDATE_PLANS).join("/")})` };
   return { ok: true, distro, executed: false,
@@ -732,7 +933,12 @@ export function osUpdateText(plan: DynamicRecord) {
 export async function runOsUpdate({ plan, distro = "apt", approved = false,
   hostGate = false, runner, auditFn }: DynamicRecord = {}) {
   const log = auditFn || audit;
-  const p = plan?.ok ? plan : prepareOsUpdate({ distro });
+  // A hívó által adott terv lépéseit SOSEM hajtjuk végre: a tervet
+  // mindig a whitelistből származtatjuk újra (csak a distro neve
+  // vehető át a hívó tervéből), így injektált argv nem futhat.
+  const wantedDistro = typeof distro === "string" && distro !== "apt"
+    ? distro : (typeof plan?.distro === "string" ? plan.distro : distro);
+  const p: DynamicRecord = prepareOsUpdate({ distro: wantedDistro });
   if (!p.ok) return { ok: false, executed: false, error: p.error };
   if (approved !== true) {
     log("os.update.refused", "jóváhagyás hiányzik");
@@ -869,44 +1075,71 @@ export function phase5bSettingsView(cfg?: NovaConfig, now = new Date()): Dynamic
 const isHttpUrl = (u: unknown) => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
 export function applyPhase5bSettings(data: DynamicRecord = {}, cfg?: NovaConfig): DynamicRecord {
   const c = cfgOf(cfg);
-  const changed = [];
-  if (typeof data.googleClientId === "string" &&
-      data.googleClientId.trim() !== (c.googleClientId || "")) {
-    c.googleClientId = data.googleClientId.trim().slice(0, 200);
-    changed.push("googleClientId");
-  }
-  if (typeof data.googleRedirectUri === "string" &&
-      data.googleRedirectUri.trim() !== (c.googleRedirectUri || "")) {
-    if (data.googleRedirectUri.trim() && !isHttpUrl(data.googleRedirectUri))
-      return { error: "a googleRedirectUri http(s) URL kell legyen", changed };
-    c.googleRedirectUri = data.googleRedirectUri.trim().slice(0, 500);
-    changed.push("googleRedirectUri");
+  if (!isRecord(data)) return { error: "érvénytelen beállítás", changed: [] };
+  // Atomikus: előbb minden mezőt validálunk, csak utána módosítunk.
+  // Hiba esetén a cfg teljesen érintetlen (nincs részleges módosítás,
+  // titok sem cserélődik egy hibás URL miatt jelentett hiba mellett).
+  const pending: Array<[string, unknown]> = [];
+  const changed: string[] = [];
+  const stage = (key: string, value: unknown) => {
+    pending.push([key, value]);
+    if (!changed.includes(key)) changed.push(key);
+  };
+  const stringField = (key: string): string | null | undefined => {
+    // undefined = nincs megadva, null = hibás típus
+    if (data[key] === undefined) return undefined;
+    return typeof data[key] === "string" ? data[key] : null;
+  };
+  const clientId = stringField("googleClientId");
+  if (clientId === null)
+    return { error: "a googleClientId szöveg kell legyen", changed: [] };
+  if (clientId !== undefined && clientId.trim() !== (c.googleClientId || ""))
+    stage("googleClientId", clientId.trim().slice(0, 200));
+  const redirect = stringField("googleRedirectUri");
+  if (redirect === null)
+    return { error: "a googleRedirectUri szöveg kell legyen", changed: [] };
+  if (redirect !== undefined && redirect.trim() !== (c.googleRedirectUri || "")) {
+    if (redirect.trim() && !isHttpUrl(redirect))
+      return { error: "a googleRedirectUri http(s) URL kell legyen", changed: [] };
+    stage("googleRedirectUri", redirect.trim().slice(0, 500));
   }
   // Írás-only titkok: érték befelé mehet, kifelé sosem; changed csak nevet ad.
   for (const k of ["googleClientSecret", "googleRefreshToken",
       "googleAccessToken", "calendarIcsUrl"]) {
-    if (typeof data[k] === "string" && data[k].trim()) {
-      if (k === "calendarIcsUrl" && !isHttpUrl(data[k]) &&
-          !/^webcal:\/\//i.test(data[k].trim()))
-        return { error: "az ICS URL http(s) vagy webcal kell legyen", changed };
-      c[k] = data[k].trim(); changed.push(k);
-      if (k === "googleAccessToken") lastGoogleProbe = null;
+    const v = stringField(k);
+    if (v === null) return { error: `a(z) ${k} szöveg kell legyen`, changed: [] };
+    if (v !== undefined && v.trim()) {
+      if (k === "calendarIcsUrl" && !isHttpUrl(v) &&
+          !/^webcal:\/\//i.test(v.trim()))
+        return { error: "az ICS URL http(s) vagy webcal kell legyen", changed: [] };
+      stage(k, v.trim());
     }
-  }
-  if (data.googleDisconnect === true) {
-    disconnectGoogle(c); changed.push("googleDisconnect");
   }
   for (const k of ["tippmixSourceUrl", "catalogUrl"]) {
-    if (typeof data[k] === "string" && data[k].trim() !== (c[k] || "")) {
-      if (data[k].trim() && !isHttpUrl(data[k]))
-        return { error: `a(z) ${k} http(s) URL kell legyen`, changed };
-      c[k] = data[k].trim().slice(0, 500); changed.push(k);
+    const v = stringField(k);
+    if (v === null) return { error: `a(z) ${k} szöveg kell legyen`, changed: [] };
+    if (v !== undefined && v.trim() !== (c[k] || "")) {
+      if (v.trim() && !isHttpUrl(v))
+        return { error: `a(z) ${k} http(s) URL kell legyen`, changed: [] };
+      stage(k, v.trim().slice(0, 500));
     }
   }
-  if (Array.isArray(data.googleScopes)) {
-    const known = new Set(Object.values(GOOGLE_SERVICES).map((s) => s.scope));
-    c.googleScopes = data.googleScopes.filter((s) => known.has(s));
-    changed.push("googleScopes");
+  if (data.googleScopes !== undefined) {
+    if (!Array.isArray(data.googleScopes) ||
+        !data.googleScopes.every((x: unknown) => typeof x === "string"))
+      return { error: "a googleScopes szöveglista kell legyen", changed: [] };
+    const known = new Set(Object.values(GOOGLE_SERVICES).map((x) => x.scope));
+    stage("googleScopes", data.googleScopes.filter((x: string) => known.has(x)));
+  }
+  const disconnect = data.googleDisconnect === true;
+  // Minden valid: most alkalmazzuk egyben.
+  for (const [k, v] of pending) {
+    c[k] = v;
+    if (k === "googleAccessToken") lastGoogleProbe = null;
+  }
+  if (disconnect) {
+    disconnectGoogle(c);
+    if (!changed.includes("googleDisconnect")) changed.push("googleDisconnect");
   }
   return { changed };
 }

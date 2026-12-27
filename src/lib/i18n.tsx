@@ -56,28 +56,53 @@ interface I18nCtx {
 }
 const Ctx = createContext<I18nCtx | null>(null);
 
+// localStorage elérése dobhat (letiltott tároló, sandboxolt iframe,
+// privát mód egyes böngészőkben) — ez nem viheti el az egész UI-t.
+export const safeStorage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* tároló nélkül a választás csak erre a munkamenetre él */
+    }
+  },
+};
+
 function initialLang(): Lang {
-  const saved = localStorage.getItem("ns-lang");
+  const saved = safeStorage.get("ns-lang");
   if (isLang(saved)) return saved;
-  const nav = navigator.language?.slice(0, 2).toLowerCase();
-  return isLang(nav) ? nav : "hu";
+  // A böngésző preferencia-listáját végig kell nézni: ha az első nyelv
+  // nem támogatott (pl. nl), a második (pl. de) még az lehet.
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const pref of prefs) {
+    const nav = pref?.slice(0, 2).toLowerCase();
+    if (isLang(nav)) return nav;
+  }
+  return "hu";
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
   const [chosenLang, setChosenLang] = useState<Lang | null>(() => {
-    const saved = localStorage.getItem("ns-lang");
+    const saved = safeStorage.get("ns-lang");
     return isLang(saved) ? saved : null;
   });
 
   const setLang = useCallback((l: Lang) => {
-    localStorage.setItem("ns-lang", l);
+    safeStorage.set("ns-lang", l);
     setChosenLang(l);
     setLangState(l);
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = LANG_META[lang].bcp47;
     document.documentElement.dir = LANG_META[lang].dir;
   }, [lang]);
 

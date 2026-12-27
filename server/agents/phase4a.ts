@@ -158,8 +158,12 @@ export function listAgents(): DynamicRecord[] {
     .all().map((r) => agentRow(r) as DynamicRecord);
 }
 export function getAgent(idOrName: string | number) {
-  const r = Number.isInteger(Number(idOrName)) && String(idOrName).trim() !== "" &&
-      !/[a-záéíóöőúüű]/i.test(String(idOrName))
+  // Csak a tisztán egész szám az id; „1.0”, „+1”, „-1” ágensnév lehet,
+  // nem az 1-es id-jű ágensre mutat (korábban elérhetetlen nevet adott).
+  const isId = typeof idOrName === "number"
+    ? Number.isInteger(idOrName)
+    : /^\d+$/.test(String(idOrName ?? "").trim());
+  const r = isId
     ? db().prepare("SELECT * FROM agents WHERE id=?").get(Number(idOrName))
     : db().prepare("SELECT * FROM agents WHERE name=? COLLATE NOCASE").get(String(idOrName || ""));
   return agentRow(r) || null;
@@ -205,7 +209,11 @@ export function updateAgent(idOrName: string | number, patch: DynamicRecord = {}
   if (!a) return err(`nincs ilyen ágens: ${idOrName}`);
   if (patch.name !== undefined && !String(patch.name).trim())
     return err("ágensnév nem lehet üres");
-  if (a.technical && (patch.active === false || patch.name !== undefined || patch.supervisorId !== undefined))
+  if (patch.name !== undefined && /^\d+$/.test(String(patch.name).trim()))
+    return err("tisztán numerikus ágensnév nem engedélyezett");
+  if (a.technical && ((patch.active !== undefined && patch.active !== true) ||
+      patch.name !== undefined || patch.supervisorId !== undefined ||
+      patch.supervisor !== undefined))
     return err("a Felügyelő állandó technikai szerep: nem deaktiválható, nem nevezhető át, nincs felettese");
   if (patch.name && String(patch.name).trim().toLowerCase() !== a.name.toLowerCase()
       && getAgent(String(patch.name).trim()))
@@ -245,7 +253,22 @@ export function orgChart() {
   const roots: DynamicRecord[] = [];
   for (const a of byId.values()) {
     const parent = a.supervisorId != null ? byId.get(a.supervisorId) : null;
-    if (parent && parent.id !== a.id) parent.children.push(a); else roots.push(a);
+    // Sérült (ciklikus) hierarchiában a ciklust záró él gyökér lesz:
+    // különben az ágensek eltűnnek a fából, és a körkörös children
+    // JSON-serializálása is elszállna.
+    let cyclic = false;
+    if (parent) {
+      const seen = new Set<unknown>();
+      let cur: DynamicRecord | null | undefined = parent;
+      while (cur && !seen.has(cur.id)) {
+        if (cur.id === a.id) { cyclic = true; break; }
+        seen.add(cur.id);
+        cur = cur.supervisorId != null ? byId.get(cur.supervisorId) : null;
+      }
+    }
+    if (parent && parent.id !== a.id && !cyclic)
+      parent.children.push(a);
+    else roots.push(a);
   }
   return roots;
 }
@@ -658,7 +681,9 @@ export function wizardAdvance(step: string, payload: DynamicRecord = {}): Dynami
       if (payload.ollamaModel) cfg().ollamaModel = String(payload.ollamaModel).slice(0, 200);
       detail = "ollama-only";
     } else {
-      const field = PROVIDERS[payload.provider];
+      // __proto__/constructor nem szolgáltató (örökölt tulajdonság).
+      const field = Object.hasOwn(PROVIDERS, payload.provider)
+        ? PROVIDERS[payload.provider] : undefined;
       if (!field) return err(`szolgáltató kell (${Object.keys(PROVIDERS).join(", ")}) vagy ollamaOnly: true`);
       const key = String(payload.apiKey || "").trim();
       if (!key && !cfg()[field])

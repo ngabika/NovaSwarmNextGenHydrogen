@@ -23,8 +23,13 @@ export function parseReminder(text: string, now = new Date()): DynamicRecord | n
     at = new Date(now.getTime() + ms);
     rest = (mm[3] ?? "").trim();
   } else {
-    mm = rest.match(/^(ma|holnap|holnapután)?\s*(reggel|délelőtt|délben|délután|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)?\s*[:,-]?\s*(.+)$/i);
-    if (!mm || !/kor|órakor|\d[:.]\d{2}/i.test(rest)) return null;
+    // 0.9.25: az időjelölésnek (-kor/órakor vagy ÓÓ:PP) ténylegesen
+    // szerepelnie kell, különben a regex backtrackelve „kor”/„30”
+    // szövegű emlékeztetőt gyártott tárgy nélkül („holnap 9-kor”).
+    mm = rest.match(/^(ma|holnap|holnapután)?\s*(reggel|délelőtt|délben|délután|este)?\s*(?:(\d{1,2})(?:[:.](\d{2}))?\s*(?:-kor|órakor|kor)|(\d{1,2})[:.](\d{2}))\s*[:,-]?\s*(.+)$/i);
+    if (!mm) return null;
+    // A két idő-alak csoportjai egységesítve: óra=3|5, perc=4|6.
+    mm = [mm[0], mm[1], mm[2], mm[3] ?? mm[5], mm[4] ?? mm[6], mm[7]] as unknown as RegExpMatchArray;
     let hour = Number(mm[3]); const minute = Number(mm[4] || 0);
     // 0.9.23: napszak (délután 3 = 15:00).
     if (/délután|este/.test(mm[2] || "") && hour < 12) hour += 12;
@@ -54,14 +59,22 @@ export function reminderJob(parsed: DynamicRecord): DynamicRecord {
 // korláttal, titok- és rendszerkönyvtárak kihagyásával. Csak olvasás.
 const SKIP_DIRS = new Set(["node_modules", ".git", ".ssh", ".gnupg",
   ".aws", ".cache", "dist", "__pycache__"]);
+// 0.9.25: .envrc, auth.json, config.yaml/toml/ini és kubeconfig is
+// titokfájl (korábban kereshető volt a nevük).
 const SECRET_FILE_RE =
-  /(^\.env($|\.)|\.env$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|config[^/]*\.json$|password|jelszo|jelszó|ren-key|ren-session|api[-_]?key|token|session|\.netrc$|\.npmrc$|authorized_keys$|ns-[^/]*(token|key|session))/i;
+  /(^\.env($|\.)|\.env$|^\.envrc$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|config[^/]*\.(json|ya?ml|toml|ini)$|^auth\.json$|^kubeconfig$|password|jelszo|jelszó|ren-key|ren-session|api[-_]?key|token|session|\.netrc$|\.npmrc$|authorized_keys$|ns-[^/]*(token|key|session))/i;
+const foldHu = (s: string) => s.toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export function searchFiles(query: string,
     opts: DynamicRecord = {}): string {
-  const q = String(query || "").trim().toLowerCase();
+  const q = foldHu(String(query || "").trim());
   if (!q) return "Fájlkeresés: üres keresőszó.";
   const root = opts.root || os.homedir();
-  const maxHits = opts.maxHits ?? 30, maxDepth = opts.maxDepth ?? 6;
+  // 0.9.25: érvénytelen korlát nem adhat „nincs találat”-ot 0 vizsgálattal.
+  const maxHits = Number.isFinite(Number(opts.maxHits)) && Number(opts.maxHits) >= 1
+    ? Math.min(200, Math.floor(Number(opts.maxHits))) : 30;
+  const maxDepth = Number.isFinite(Number(opts.maxDepth)) && Number(opts.maxDepth) >= 0
+    ? Math.min(12, Math.floor(Number(opts.maxDepth))) : 6;
   const hits: string[] = [];
   let scanned = 0;
   const walk = (dir: string, depth: number) => {
@@ -78,7 +91,9 @@ export function searchFiles(query: string,
         if (!SKIP_DIRS.has(e.name) && !e.name.startsWith("."))
           walk(full, depth + 1);
       } else if (e.isFile() && !SECRET_FILE_RE.test(e.name) &&
-          e.name.toLowerCase().includes(q)) {
+          // 0.9.25: ékezet nélküli keresés is talál („jelentes” →
+          // „jelentés.pdf”).
+          foldHu(e.name).includes(q)) {
         let size = "?";
         try { size = `${Math.round(fs.statSync(full).size / 1024)} KB`; }
         catch {}
@@ -104,8 +119,11 @@ export function searchFiles(query: string,
 // Router jelszó mezőben megadja.
 export function sanitizeRouterPath(raw: unknown): string {
   const p = String(raw || "/").split("?")[0]?.split("#")[0]?.slice(0, 200) || "/";
+  // 0.9.25: JWT/reset-token szegmens is redaktálva (nem csak hex):
+  // hosszú, betű+szám kevert szegmens útvonalban szinte mindig token.
   return p.split("/").map((seg) =>
-    seg.length >= 24 && /^[0-9a-fA-F._-]+$/.test(seg) ? "[redacted]" : seg)
+    seg.length >= 20 && /^[A-Za-z0-9._~%+-]+$/.test(seg) &&
+    /[A-Za-z]/.test(seg) && /\d/.test(seg) ? "[redacted]" : seg)
     .join("/") || "/";
 }
 const ROUTER_EVENT_HU: Record<string, string> = {
@@ -119,8 +137,18 @@ const ROUTER_EVENT_HU: Record<string, string> = {
 export function routerActivityText(logPath: string, limit = 15): string {
   let lines: string[] = [];
   try {
-    lines = fs.readFileSync(logPath, "utf8").trim().split("\n")
-      .filter(Boolean);
+    // 0.9.25: csak a napló vége olvasódik (max 256 KB), egy korlátlanul
+    // növő JSONL nem töltheti meg a Pi memóriáját.
+    const fd = fs.openSync(logPath, "r");
+    try {
+      const size = fs.fstatSync(fd).size;
+      const take = Math.min(size, 256 * 1024);
+      const buf = Buffer.alloc(take);
+      fs.readSync(fd, buf, 0, take, size - take);
+      let text = buf.toString("utf8");
+      if (take < size) text = text.slice(text.indexOf("\n") + 1);
+      lines = text.trim().split("\n").filter(Boolean);
+    } finally { fs.closeSync(fd); }
   } catch {
     return "Router aktivitás: még nincs napló. A továbbítás a Pi-n fut " +
       "(Tailscale 100.84.36.126:18080 → router), amint megnyitod a " +
@@ -132,16 +160,24 @@ export function routerActivityText(logPath: string, limit = 15): string {
     try {
       const r = JSON.parse(ln) as DynamicRecord;
       // Csak ismert metaadat-mezők, minden más eldobva (titokvédelem).
-      events.push({ at: String(r.at || ""), method: String(r.method || "?").slice(0, 10),
+      // 0.9.25: ismeretlen event-érték sem kerül ki nyersen (a napló
+      // tartalma adat, nem megbízható szöveg).
+      const ev = String(r.event || "page");
+      events.push({ at: String(r.at || ""),
+        method: /^[A-Z]{2,10}$/.test(String(r.method || ""))
+          ? String(r.method) : "?",
         path: sanitizeRouterPath(r.path), status: Number(r.status) || 0,
         responseBytes: Number(r.responseBytes) || 0,
-        event: String(r.event || "page") });
+        event: ROUTER_EVENT_HU[ev] ? ev : "page" });
     } catch { /* hibás sor kihagyva */ }
   }
   if (!events.length)
     return "Router aktivitás: a napló üres, még nem volt esemény a " +
       "továbbításon keresztül. Jelszót nem naplózok és nem látok.";
-  const last = events.slice(-Math.min(100, Math.max(1, limit || 15)));
+  // 0.9.25: NaN limit nem jelenthet „minden eseményt”.
+  const lim = Number.isFinite(Number(limit)) && Number(limit) >= 1
+    ? Math.min(100, Math.floor(Number(limit))) : 15;
+  const last = events.slice(-lim);
   const fmt = (e: DynamicRecord) => {
     const parsed = e.at ? new Date(e.at) : null;
     const when = parsed && !Number.isNaN(parsed.getTime())
@@ -151,14 +187,17 @@ export function routerActivityText(logPath: string, limit = 15): string {
       ` (${e.responseBytes} bájt válasz)`;
   };
   const logins = events.filter((e) => String(e.event).startsWith("login_attempt"));
+  // 0.9.25: az összesítő a vizsgált ablakot mondja, nem állítja a
+  // teljes naplóról azt, amit csak az utolsó 200 sorból tud.
+  const windowNote = lines.length > events.length
+    ? `, a napló utolsó ${events.length} eseményét vizsgáltam` : "";
   return [
-    `Router felületi aktivitás (utolsó ${last.length} esemény, összesen ` +
-      `${events.length} a naplóban):`,
+    `Router felületi aktivitás (utolsó ${last.length} esemény${windowNote}):`,
     ...last.map(fmt),
     logins.length
-      ? `Belépési kísérletek: ${logins.length} db, utolsó: ` +
+      ? `Belépési kísérletek: ${logins.length} db a vizsgált ablakban, utolsó: ` +
         `${ROUTER_EVENT_HU[logins[logins.length - 1]?.event] || ""}.`
-      : "Belépési kísérlet még nem volt a naplóban.",
+      : "Belépési kísérlet nem volt a vizsgált ablakban.",
     "Amit látok: idő, metódus, útvonal, státusz, válaszméret, " +
       "belépési esemény. Amit nem látok és nem rögzítek: jelszó, " +
       "token, süti, kérés/válasz tartalma.",
@@ -179,16 +218,45 @@ export function isRouterActivityRequest(text: string): boolean {
 export interface PriceWatch { id: string; url: string; target: number;
   currency: string; name: string; addedAt: string; lastPrice?: number;
   lastCheckAt?: string }
+// 0.9.25: árfigyelés csak publikus http(s) URL-re — a szerveroldali
+// letöltés nem érhet el LAN/metadata címet (SSRF), hitelesítő adatot
+// tartalmazó URL sem tárolható.
+export function isPublicPriceUrl(raw: unknown): boolean {
+  let url: URL;
+  try { url = new URL(String(raw || "")); } catch { return false; }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password)
+    return false;
+  const h = url.hostname.toLowerCase().replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (!h || h === "localhost" ||
+      /\.(local|lan|home|home\.arpa|internal)$/.test(h)) return false;
+  if (/^\d+$/.test(h) || /^0x[0-9a-f]+$/i.test(h)) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+    const o = h.split(".").map(Number);
+    if (o.some((n) => n > 255)) return false;
+    const [a = 0, b = 0] = o;
+    return !(a === 0 || a === 10 || a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) ||
+      a >= 224);
+  }
+  if (h.includes(":")) // IPv6: csak globális unicast (2000::/3)
+    return /^[23][0-9a-f]{3}:/.test(h);
+  return h.includes(".");
+}
 export function parsePriceWatch(text: string): DynamicRecord | null {
   const t = String(text || "").trim();
-  const m = t.match(/^(?:figyeld az árat|árfigyelés|figyelj árat)[:\s]+(\S+)\s+(?:célár\s*)?([\d\s.]+)\s*(ft|huf|€|eur|\$|usd)?\s*(.*)$/i);
+  // 0.9.25: a célár egyetlen szám-token (ezres csoportokkal vagy
+  // tizedessel, magyar vesszővel is: 19,99 €), a számmal kezdődő
+  // terméknév („2 db-os csomag”) nem olvad bele a célárba.
+  const m = t.match(/^(?:figyeld az árat|árfigyelés|figyelj árat)[:\s]+(\S+)\s+(?:célár\s*)?(\d{1,3}(?:[ .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(ft|huf|€|eur|\$|usd)?\s*(.*)$/i);
   if (!m) return null;
-  // 0.9.23: tizedes ár nem ezres (19.99 € nem 1999 €).
   const rawTarget = String(m[2]).trim();
-  const target = /^\d{1,3}([ .]\d{3})+$/.test(rawTarget)
-    ? Number(rawTarget.replace(/[ .]/g, ""))
+  const target = /^\d{1,3}([ .]\d{3})+(,\d{1,2})?$/.test(rawTarget)
+    ? Number(rawTarget.replace(/[ .]/g, "").replace(",", "."))
     : Number(rawTarget.replace(/\s/g, "").replace(",", "."));
-  if (!/^https?:\/\//i.test(m[1] ?? "") || !(target > 0)) return null;
+  if (!isPublicPriceUrl(m[1]) || !(target > 0) ||
+      !Number.isFinite(target)) return null;
   return { url: m[1], target,
     currency: /€|eur/i.test(m[3] || "") ? "€"
       : /\$|usd/i.test(m[3] || "") ? "$" : "Ft",
@@ -196,28 +264,48 @@ export function parsePriceWatch(text: string): DynamicRecord | null {
 }
 export interface ExtractedPrice { amount: number; currency: string }
 export function extractPricePairs(html: string): ExtractedPrice[] {
+  // 0.9.25: HTML-entitások dekódolva — „12&nbsp;990 Ft” nem 990 Ft,
+  // „19,99 &euro;” is ár. Az &amp; utoljára, dupla dekódolás ellen.
   const text = String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ");
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const n = parseInt(hex, 16);
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : " ";
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const n = Number(dec);
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : " ";
+    })
+    .replace(/&nbsp;/gi, "\u00a0").replace(/&euro;/gi, "€")
+    .replace(/&dollar;/gi, "$").replace(/&pound;/gi, "£")
+    .replace(/&quot;/gi, '"').replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
   const out: ExtractedPrice[] = [];
-  const amount = (raw: string): number => {
+  const amount = (raw: string, currency: string): number => {
     const s = raw.trim();
-    if (/^\d{1,3}([ .]\d{3})+(,\d{1,2})?$/.test(s))
-      return Number(s.replace(/[ .]/g, "").replace(",", "."));
+    // 0.9.25: amerikai formátum csak dollárnál ($1,299.99 nem 1,29 $);
+    // €/Ft esetén a vessző tizedesjel marad.
+    if (currency === "$" && /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s))
+      return Number(s.replace(/,/g, ""));
+    if (/^\d{1,3}([\s.]\d{3})+(,\d{1,2})?$/.test(s))
+      return Number(s.replace(/[\s.]/g, "").replace(",", "."));
     return Number(s.replace(/\s/g, "").replace(",", "."));
   };
   const cur = (c: string) => /€|eur/i.test(c) ? "€" : /\$|usd/i.test(c) ? "$" : "Ft";
-  const suffix = /(\d{1,3}(?:[ .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(Ft|HUF|€|EUR|\$|USD)/gi;
-  const prefix = /(€|EUR|\$|USD)\s*(\d{1,3}(?:[ .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)/gi;
+  const num = String.raw`\d{1,3}(?:[\s.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
+  const suffix = new RegExp(`(${num})\\s*(Ft|HUF|€|EUR|\\$|USD)`, "gi");
+  const prefix = new RegExp(`(€|EUR|\\$|USD)\\s*(${num})`, "gi");
   let m: RegExpExecArray | null;
   while ((m = suffix.exec(text)) && out.length < 50) {
-    const n = amount(m[1] ?? "");
-    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: cur(m[2] ?? "") });
+    const c = cur(m[2] ?? ""), n = amount(m[1] ?? "", c);
+    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: c });
   }
   while ((m = prefix.exec(text)) && out.length < 50) {
-    const n = amount(m[2] ?? "");
-    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: cur(m[1] ?? "") });
+    const c = cur(m[1] ?? ""), n = amount(m[2] ?? "", c);
+    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: c });
   }
   return out;
 }
@@ -242,11 +330,23 @@ function savePriceWatches(dataDir: string, list: PriceWatch[]) {
 }
 export function addPriceWatch(dataDir: string,
     parsed: DynamicRecord): string {
+  // 0.9.25: a tárolás sem bízik a hívóban — belső URL / érvénytelen
+  // célár nem kerülhet a listába (ellenőrzéskor SSRF lenne).
+  const target = Number(parsed.target);
+  if (!isPublicPriceUrl(parsed.url) || !(target > 0) ||
+      !Number.isFinite(target))
+    return "🏷️ Árfigyelést nem állítottam be: csak publikus http(s) " +
+      "URL és pozitív célár adható meg (belső/LAN cím nem figyelhető).";
   const list = listPriceWatches(dataDir);
-  const w: PriceWatch = { id: "pw-" + Date.now().toString(36),
-    url: String(parsed.url), target: Number(parsed.target),
-    currency: String(parsed.currency || "Ft"),
-    name: String(parsed.name || ""), addedAt: new Date().toISOString() };
+  const curRaw = String(parsed.currency || "Ft");
+  const w: PriceWatch = {
+    id: "pw-" + Date.now().toString(36) + "-" +
+      Math.floor(Math.random() * 1e6).toString(36),
+    url: String(parsed.url), target,
+    currency: /€|eur/i.test(curRaw) ? "€"
+      : /\$|usd/i.test(curRaw) ? "$" : "Ft",
+    name: String(parsed.name || "").slice(0, 80),
+    addedAt: new Date().toISOString() };
   list.push(w);
   savePriceWatches(dataDir, list);
   return `🏷️ Árfigyelés beállítva: ${w.name || w.url} — célár ` +
@@ -260,9 +360,9 @@ export function priceWatchListText(dataDir: string): string {
       "https://… 50000 Ft terméknév”.";
   return "🏷️ Árfigyelések:\n" + list.map((w, i) =>
     `${i + 1}. ${w.name || w.url} — célár ` +
-    `${w.target.toLocaleString("hu-HU")} ${w.currency}` +
-    (w.lastPrice ? `, utolsó ár ${w.lastPrice.toLocaleString("hu-HU")} ` +
-      `${w.currency} (${w.lastCheckAt || "?"})` : ", még nem ellenőrizve")
+    `${Number(w.target || 0).toLocaleString("hu-HU")} ${w.currency || "Ft"}` +
+    (w.lastPrice ? `, utolsó ár ${Number(w.lastPrice).toLocaleString("hu-HU")} ` +
+      `${w.currency || "Ft"} (${w.lastCheckAt || "?"})` : ", még nem ellenőrizve")
   ).join("\n");
 }
 export async function checkPriceWatches(dataDir: string,
@@ -271,6 +371,11 @@ export async function checkPriceWatches(dataDir: string,
   if (!list.length) return priceWatchListText(dataDir);
   const lines: string[] = [];
   for (const w of list) {
+    // 0.9.25: kézzel szerkesztett/régi lista belső URL-je sem töltődik le.
+    if (!isPublicPriceUrl(w.url)) {
+      lines.push(`- ${w.name || w.url}: nem publikus URL, ellenőrzést nem futtattam (SSRF-védelem).`);
+      continue;
+    }
     try {
       const r = await fetchFn(w.url, { signal: AbortSignal.timeout(15000),
         headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } });
@@ -278,8 +383,19 @@ export async function checkPriceWatches(dataDir: string,
         lines.push(`- ${w.name || w.url}: ellenőrzés hiba (HTTP ${r.status}), árat nem frissítettem.`);
         continue;
       }
+      // 0.9.25: átirányítás belső címre nem dolgozható fel, és a
+      // válaszméret korlátozott (óriás oldal nem tölti meg a memóriát).
+      if (r.url && !isPublicPriceUrl(r.url)) {
+        lines.push(`- ${w.name || w.url}: átirányítás nem publikus címre, árat nem frissítettem.`);
+        continue;
+      }
+      const declared = Number(r.headers?.get?.("content-length") || 0);
+      if (declared > 2_000_000) {
+        lines.push(`- ${w.name || w.url}: túl nagy válasz (${declared} bájt), árat nem frissítettem.`);
+        continue;
+      }
       // 0.9.23: csak a figyelt pénznem árai számítanak.
-      const prices = extractPricePairs(await r.text())
+      const prices = extractPricePairs((await r.text()).slice(0, 1_000_000))
         .filter((p) => p.currency === w.currency).map((p) => p.amount);
       w.lastCheckAt = new Date().toISOString();
       if (!prices.length) {
@@ -305,9 +421,19 @@ export async function checkPriceWatches(dataDir: string,
 // igénylő tételek (elérhetetlen, alacsony akku, frissítés).
 export function haAlertSummary(report: string): string {
   const lines = String(report || "").split("\n");
-  const alerts = lines.filter((l) =>
-    /⚠️|🪫|elérhető frissítés|Alacsony akku|Elérhetetlen/.test(l) &&
-    !/nincs elérhető frissítés|Nincs elérhetetlen|^[^0-9]*0\s+(elérhetetlen|riasztás)/i.test(l));
+  const alerts: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] ?? "";
+    if (!(/⚠️|🪫|elérhető frissítés|Alacsony akku|Elérhetetlen/.test(l) &&
+        !/nincs elérhető frissítés|Nincs elérhetetlen|^[^0-9]*0\s+(elérhetetlen|riasztás)/i.test(l)))
+      continue;
+    alerts.push(l);
+    // 0.9.25: a frissítés-fejléc után a konkrét tételek („- Core: 1 → 2”)
+    // is az összegzésbe tartoznak, különben nem derül ki, mi frissíthető.
+    if (/elérhető frissítés/.test(l))
+      while (i + 1 < lines.length && /^- /.test(lines[i + 1] ?? ""))
+        alerts.push(lines[++i] ?? "");
+  }
   return alerts.length
     ? "🚨 Home Assistant riasztások:\n" + alerts.join("\n")
     : "✅ Home Assistant: nincs riasztás (nincs elérhetetlen entitás, " +

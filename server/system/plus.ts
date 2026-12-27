@@ -26,7 +26,9 @@ const WMO_HU: Record<number, string> = {
   99: "zivatar jégesővel",
 };
 export const wmoHu = (code: unknown) =>
-  WMO_HU[Number(code)] || `ismeretlen időjárási kód (${code})`;
+  code === null || code === undefined || code === ""
+    ? "ismeretlen időjárás"
+    : WMO_HU[Number(code)] || `ismeretlen időjárási kód (${code})`;
 
 export async function weatherText(
   place = "Budapest Újpest",
@@ -36,16 +38,29 @@ export async function weatherText(
   if (typeof f !== "function") return "Időjárás: nincs fetch bekötve.";
   try {
     let lat = 47.562, lon = 19.093, name = "Budapest, Újpest";
-    const q = String(place || "").trim();
-    if (q && !/budapest|újpest|ujpest/i.test(q)) {
+    let tz = "Europe/Budapest";
+    const q = String(place || "").trim().slice(0, 100);
+    // 0.9.25: csak a pontos otthoni hely nem keres geokódot („Újpest,
+    // Szeged” vagy „Budapest III. kerület” nem Újpest), és minden
+    // hívás timeoutot kap, nem lóghat korlátlanul.
+    const homePlace = /^(budapest[,\s]+)?(újpest|ujpest)$|^budapest$/i.test(q);
+    if (q && !homePlace) {
       const gr = await f("https://geocoding-api.open-meteo.com/v1/search?" +
-        new URLSearchParams({ name: q, count: "1", language: "hu" }));
+        new URLSearchParams({ name: q, count: "1", language: "hu" }),
+        { signal: AbortSignal.timeout(10000) });
       if (!gr.ok) return `Időjárás: helykeresés sikertelen (${gr.status}).`;
       const gd = (await gr.json().catch(() => ({}))) as DynamicRecord;
       const hit = gd.results?.[0];
       if (!hit) return `Időjárás: nem találtam ilyen helyet: ${q}`;
-      lat = hit.latitude; lon = hit.longitude;
-      name = [hit.name, hit.admin1, hit.country].filter(Boolean).join(", ");
+      lat = Number(hit.latitude); lon = Number(hit.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+          Math.abs(lat) > 90 || Math.abs(lon) > 180)
+        return `Időjárás: érvénytelen koordináta a helykeresésből: ${q}`;
+      // 0.9.25: a napi bontás/napkelte a hely saját időzónájában értendő.
+      if (typeof hit.timezone === "string" && hit.timezone)
+        tz = hit.timezone;
+      name = [hit.name, hit.admin1, hit.country].filter(Boolean)
+        .join(", ").replace(/[\r\n]+/g, " ");
     }
     const url = "https://api.open-meteo.com/v1/forecast?" +
       new URLSearchParams({
@@ -54,23 +69,26 @@ export async function weatherText(
           "weather_code,wind_speed_10m,precipitation",
         daily: "weather_code,temperature_2m_max,temperature_2m_min," +
           "precipitation_probability_max,sunrise,sunset",
-        timezone: "Europe/Budapest", forecast_days: "3",
+        timezone: tz, forecast_days: "3",
       });
-    const r = await f(url);
+    const r = await f(url, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) return `Időjárás: Open-Meteo hiba (${r.status}).`;
     const d = (await r.json().catch(() => ({}))) as DynamicRecord;
     const c = d.current || {}, daily = d.daily || {};
+    // 0.9.25: hiányzó mező „?” — nem „undefined °C”.
+    const num = (v: unknown) =>
+      v === null || v === undefined || v === "" ? "?" : String(v);
     const day = (i: number, label: string) =>
       daily.time?.[i]
         ? `${label}: ${wmoHu(daily.weather_code?.[i])}, ` +
-          `${daily.temperature_2m_min?.[i]}–${daily.temperature_2m_max?.[i]} °C, ` +
+          `${num(daily.temperature_2m_min?.[i])}–${num(daily.temperature_2m_max?.[i])} °C, ` +
           `csapadék esély ${daily.precipitation_probability_max?.[i] ?? "?"}%`
         : "";
     return [
       `🌦️ Időjárás — ${name} (Open-Meteo, ${String(c.time || "").replace("T", " ")})`,
-      `Most: ${c.temperature_2m} °C (hőérzet ${c.apparent_temperature} °C), ` +
-        `${wmoHu(c.weather_code)}, páratartalom ${c.relative_humidity_2m}%, ` +
-        `szél ${c.wind_speed_10m} km/h, csapadék ${c.precipitation} mm`,
+      `Most: ${num(c.temperature_2m)} °C (hőérzet ${num(c.apparent_temperature)} °C), ` +
+        `${wmoHu(c.weather_code)}, páratartalom ${num(c.relative_humidity_2m)}%, ` +
+        `szél ${num(c.wind_speed_10m)} km/h, csapadék ${num(c.precipitation)} mm`,
       day(0, "Ma"), day(1, "Holnap"), day(2, "Holnapután"),
       daily.sunrise?.[0]
         ? `Napkelte ${String(daily.sunrise[0]).slice(11, 16)}, ` +
@@ -134,7 +152,12 @@ export function formatSecurityReport(input: {
         ? ` — ${exposed.slice(0, 20).map((p) =>
             `${p.proto}/${p.port} (${p.addr})`).join(", ")}`
         : ""),
-    risky.length
+    // 0.9.25: üres portlista (ss hiba/hiány) nem bizonyíték a
+    // biztonságra — nem kap ✅-t.
+    !input.ports.length
+      ? "⚠️ A Pi figyelő portjait nem tudtam lekérdezni (üres lista), " +
+        "ezért nyitott érzékeny portról nem tudok nyilatkozni."
+      : risky.length
       ? `⚠️ Érzékeny szolgáltatás elérhető a hálózaton: ` +
         risky.map((p) => `${p.port} ${RISKY_PORTS[Number(p.port)]}`)
           .join(", ") +
@@ -196,6 +219,9 @@ export async function securityReport(cfg: NovaConfig): Promise<string> {
     h.openPorts = open.sort((a, b) => a - b);
   }));
   const findings: string[] = [];
+  if (!ports.length)
+    findings.push("A Pi portlistája üres (ss nem futott vagy hibázott): " +
+      "a jelentés port-része nem teljes.");
   if (cfg.rootAccess)
     findings.push("Root hozzáférés BE van kapcsolva (Gábor beállítása): " +
       "a NovaSwarm parancsot futtathat, audit naplózva.");
@@ -228,6 +254,8 @@ export function haSuggestions(states: DynamicRecord[]): HaSuggestion[] {
         "automatizmusban érdemes elérhetetlenség-riasztást beállítani." });
   for (const x of states.filter((s) =>
     s.attributes?.device_class === "battery" &&
+    // 0.9.25: feszültségben (V) mérő akku-szenzor 3,9-es értéke nem 3,9%.
+    !/^[a-z]*v$/i.test(String(s.attributes?.unit_of_measurement || "%")) &&
     Number.isFinite(Number(s.state)) && Number(s.state) <= 20).slice(0, 5))
     out.push({ title: `Alacsony akku: ${name(x)} ${x.state}%`,
       detail: "Elemcsere/töltés javasolt; riasztás 20% alatt automatizálható." });
@@ -243,9 +271,12 @@ export function haSuggestions(states: DynamicRecord[]): HaSuggestion[] {
       detail: `${x.attributes?.installed_version || "?"} → ` +
         `${x.attributes?.latest_version || "?"}; telepítés: „frissíts mindent”.` });
   for (const x of states.filter((s) =>
-    /^climate\./.test(s.entity_id) && s.state !== "off" &&
-    s.state !== "unavailable").slice(0, 3))
-    out.push({ title: `Fűtés aktív: ${name(x)}`,
+    /^climate\./.test(s.entity_id) &&
+    // 0.9.25: hűtés nem „fűtés”, unknown állapot nem aktív klíma.
+    ["heat", "cool", "heat_cool", "auto", "dry", "fan_only"]
+      .includes(String(s.state))).slice(0, 3))
+    out.push({ title: `${x.state === "cool" ? "Hűtés" :
+      x.state === "heat" ? "Fűtés" : "Klíma"} aktív: ${name(x)}`,
       detail: `Mód: ${x.state}, célhőmérséklet: ` +
         `${x.attributes?.temperature ?? "?"} °C, aktuális: ` +
         `${x.attributes?.current_temperature ?? "?"} °C. ` +
@@ -258,7 +289,9 @@ export function haSuggestions(states: DynamicRecord[]): HaSuggestion[] {
     return Number.isFinite(watts) && watts > 500;
   });
   for (const x of power.slice(0, 3))
-    out.push({ title: `Magas fogyasztás: ${name(x)} ${x.state} W`,
+    // 0.9.25: kW-ban mért érték nem „2 W”-ként jelenik meg.
+    out.push({ title: `Magas fogyasztás: ${name(x)} ${x.state} ` +
+        `${x.attributes?.unit_of_measurement || "W"}`,
       detail: "Ellenőrizd, mi fogyaszt ennyit; küszöb-riasztás javasolt." });
   return out.slice(0, 20);
 }
@@ -274,10 +307,12 @@ export function haSuggestionsText(states: DynamicRecord[]): string {
 }
 
 // ================= Fájlkezelő (home, titokvédelem) =================
+// 0.9.25: .envrc, auth.json, config.yaml/toml/ini, kubeconfig és a
+// .git könyvtár (remote URL-ben token lehet) is titok.
 const SECRET_RE =
-  /(^\.env($|\.)|\.env$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|config\.json$|password|jelszo|jelszó|ren-key|ren-session|\.npmrc|\.netrc|\.pypirc|api[-_]?key|token|config[^/]*\.json$|ns-[^/]*(token|key|session)|session|^\.(bashrc|zshrc|profile|bash_profile)$|authorized_keys$|known_hosts$)/i;
+  /(^\.env($|\.)|\.env$|^\.envrc$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|password|jelszo|jelszó|ren-key|ren-session|\.npmrc|\.netrc|\.pypirc|api[-_]?key|token|config[^/]*\.(json|ya?ml|toml|ini)$|^auth\.json$|^kubeconfig$|ns-[^/]*(token|key|session)|session|^\.(bashrc|zshrc|profile|bash_profile)$|authorized_keys$|known_hosts$)/i;
 const SECRET_DIRS = new Set([".ssh", ".gnupg", ".aws", ".config", ".kube",
-  ".docker", ".mozilla", ".password-store"]);
+  ".docker", ".mozilla", ".password-store", ".git"]);
 export const isSecretName = (name: string) =>
   String(name || "").split(/[\\/]/).some((seg) =>
     SECRET_DIRS.has(seg.toLowerCase()) || SECRET_RE.test(seg));
@@ -296,17 +331,26 @@ export function resolveHomePath(rel: string, root = os.homedir()): string {
     const realProbe = fs.realpathSync(probe);
     if (realProbe !== realRoot && !realProbe.startsWith(realRoot + path.sep))
       throw new Error("útvonal symlinken keresztül a home-on kívülre mutat");
+    // 0.9.25: ártatlan nevű symlink titokfájlra/könyvtárra mutatva sem
+    // olvasható/írható (link.txt → .ssh/id_rsa, linkdir → .ssh).
+    const relReal = path.relative(realRoot, realProbe);
+    if (relReal && isSecretName(relReal))
+      throw new Error("titokfájl nem érhető el a fájlkezelőből");
   } catch (e) {
-    if (e instanceof Error && /symlinken/.test(e.message)) throw e;
+    if (e instanceof Error && /symlinken|titokfájl/.test(e.message)) throw e;
   }
   return full;
 }
 export function listHomeFiles(rel = "", root = os.homedir()): DynamicRecord {
   const dir = resolveHomePath(rel, root);
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
+  // 0.9.25: rendezés a csonkolás előtt (különben readdir-sorrendben
+  // tűntek el fájlok), és a csonkolás ténye/összes darabszám jelentve.
+  const all = fs.readdirSync(dir, { withFileTypes: true })
     .filter((e) => !isSecretName(e.name) && e.name !== ".ssh" &&
       e.name !== ".gnupg" && e.name !== "node_modules")
-    .slice(0, 300)
+    .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) ||
+      a.name.localeCompare(b.name));
+  const entries = all.slice(0, 300)
     .map((e) => {
       let size: number | null = null, mtime = "";
       try {
@@ -316,19 +360,22 @@ export function listHomeFiles(rel = "", root = os.homedir()): DynamicRecord {
       } catch { /* eltűnt bejegyzés */ }
       return { name: e.name, dir: e.isDirectory(), size, mtime,
         path: path.relative(root, path.join(dir, e.name)) };
-    })
-    .sort((a, b) => Number(b.dir) - Number(a.dir) ||
-      a.name.localeCompare(b.name));
-  return { dir: path.relative(root, dir) || ".", entries };
+    });
+  return { dir: path.relative(root, dir) || ".", entries,
+    total: all.length, truncated: all.length > entries.length };
 }
 export function fileListText(rel = "", root = os.homedir()): string {
   try {
     const r = listHomeFiles(rel, root);
     if (!r.entries.length) return `📁 ~/${r.dir}: üres (titokfájlok kihagyva).`;
-    return [`📁 ~/${r.dir} (${r.entries.length} bejegyzés, titokfájlok kihagyva):`,
-      ...r.entries.slice(0, 60).map((e: DynamicRecord) =>
+    const shown = r.entries.slice(0, 60);
+    const hidden = (r.total ?? r.entries.length) - shown.length;
+    return [`📁 ~/${r.dir} (${r.total ?? r.entries.length} bejegyzés, titokfájlok kihagyva):`,
+      ...shown.map((e: DynamicRecord) =>
         `${e.dir ? "📁" : "📄"} ${e.name}` +
-        (e.size !== null ? ` (${Math.round(e.size / 1024)} KB)` : ""))]
+        (e.size !== null ? ` (${Math.round(e.size / 1024)} KB)` : "")),
+      // 0.9.25: a 60 feletti rész nem tűnik el némán.
+      ...(hidden > 0 ? [`… további ${hidden} bejegyzés`] : [])]
       .join("\n");
   } catch (e) { return `Fájlkezelő hiba: ${errMsg(e)}`; }
 }
@@ -339,10 +386,23 @@ export function readHomeTextFile(rel: string, root = os.homedir(),
   const full = resolveHomePath(rel, root);
   const st = fs.statSync(full);
   if (!st.isFile()) throw new Error("nem fájl");
-  const buf = fs.readFileSync(full).subarray(0, maxBytes);
+  // 0.9.25: csak maxBytes olvasódik be — egy GB-os fájl előnézete nem
+  // töltheti meg a memóriát. Érvénytelen korlát alapértékre esik.
+  const cap = Number.isFinite(Number(maxBytes)) && Number(maxBytes) >= 1
+    ? Math.min(1024 * 1024, Math.floor(Number(maxBytes))) : 65536;
+  const buf = Buffer.alloc(Math.min(st.size, cap));
+  const fd = fs.openSync(full, "r");
+  try {
+    let off = 0;
+    while (off < buf.length) {
+      const n = fs.readSync(fd, buf, off, buf.length - off, off);
+      if (!n) break;
+      off += n;
+    }
+  } finally { fs.closeSync(fd); }
   if (buf.includes(0)) throw new Error("bináris fájl, szövegként nem olvasható");
   return buf.toString("utf8") +
-    (st.size > maxBytes ? `\n…[csonkolva: ${maxBytes} / ${st.size} bájt]` : "");
+    (st.size > cap ? `\n…[csonkolva: ${cap} / ${st.size} bájt]` : "");
 }
 export function writeHomeFile(rel: string, data: Buffer,
     root = os.homedir()): string {
@@ -352,7 +412,17 @@ export function writeHomeFile(rel: string, data: Buffer,
     throw new Error("fájl túl nagy (max 25 MB)");
   const full = resolveHomePath(rel, root);
   fs.mkdirSync(path.dirname(full), { recursive: true });
-  fs.writeFileSync(full, data);
+  // 0.9.25: atomi írás (tmp + rename) 0600 joggal — félbeszakadt írás
+  // nem hagy csonka fájlt, feltöltött fájl nem világ-olvasható.
+  const tmp = path.join(path.dirname(full),
+    `.ns-tmp-${process.pid}-${Math.floor(Math.random() * 1e9).toString(36)}`);
+  try {
+    fs.writeFileSync(tmp, data, { mode: 0o600 });
+    fs.renameSync(tmp, full);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch { /* tmp már nincs */ }
+    throw e;
+  }
   return path.relative(root, full);
 }
 export function deleteHomeFile(rel: string, root = os.homedir()): string {
@@ -376,6 +446,10 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
       "nem elérhető (helyi whisper/tesseract nincs telepítve a Pi-n). " +
       "Add meg a kulcsot a Beállításokban, utána működik.";
   const model = String(cfg.geminiModel || "gemini-2.5-flash");
+  // 0.9.25: a modellnév URL-útvonalba kerül — „../../” alak nem
+  // irányíthatja át a kérést más API-útvonalra.
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(model))
+    return "Gemini hiba: érvénytelen modellnév a beállításokban.";
   let r: Response;
   try {
     r = await fetchImpl(
@@ -411,6 +485,10 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
 export async function transcribeAudio(cfg: NovaConfig, buf: Buffer,
     mime = "audio/ogg",
     fetchImpl: typeof fetch = globalThis.fetch): Promise<string> {
+  // 0.9.25: üres/hibás típusú bemenet nem megy ki API-hívásként.
+  if (!buf?.length) return "Gemini hiba: üres hangfájl, nincs mit átírni.";
+  if (!/^audio\/[a-z0-9.+-]+(;.*)?$/i.test(String(mime || "")))
+    return `Gemini hiba: nem támogatott hangformátum (${mime}).`;
   if (buf.length > 15 * 1024 * 1024)
     return "Hangfájl túl nagy átíráshoz (max 15 MB).";
   return geminiInline(cfg,
@@ -421,6 +499,9 @@ export async function transcribeAudio(cfg: NovaConfig, buf: Buffer,
 export async function describeImage(cfg: NovaConfig, buf: Buffer,
     mime = "image/jpeg", question = "",
     fetchImpl: typeof fetch = globalThis.fetch): Promise<string> {
+  if (!buf?.length) return "Gemini hiba: üres kép, nincs mit felismerni.";
+  if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/i.test(String(mime || "")))
+    return `Gemini hiba: nem támogatott képformátum (${mime}).`;
   if (buf.length > 10 * 1024 * 1024)
     return "Kép túl nagy felismeréshez (max 10 MB).";
   return geminiInline(cfg,
@@ -440,22 +521,30 @@ export async function googleCalendarEvents(cfg: NovaConfig,
     return "Naptár: Google nincs bekötve. Bekötés: Beállítások → Google " +
       "(saját Google Cloud projekt OAuth kliens, titok csak a felületen). " +
       (fresh.error ? `(${fresh.error})` : "");
+  // 0.9.25: tört/érvénytelen limit nem megy ki maxResults=10.5-ként,
+  // a hívás timeoutot kap.
+  const lim = Number.isFinite(Number(limit)) && Number(limit) >= 1
+    ? Math.min(50, Math.floor(Number(limit))) : 10;
   const url = "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
     new URLSearchParams({ timeMin: new Date().toISOString(),
-      maxResults: String(Math.min(50, Math.max(1, limit || 10))),
+      maxResults: String(lim),
       singleEvents: "true", orderBy: "startTime" });
   const r = await fetchImpl(url,
-    { headers: { authorization: `Bearer ${cfg.googleAccessToken}` } });
+    { headers: { authorization: `Bearer ${cfg.googleAccessToken}` },
+      signal: AbortSignal.timeout(15000) });
   const d = (await r.json().catch(() => ({}))) as DynamicRecord;
   if (!r.ok) return `Naptár hiba (${r.status}): ` +
     String(d.error?.message || "").slice(0, 200);
-  const items = d.items || [];
+  // 0.9.25: törölt esemény nem közelgő esemény; cím/helyszín egy sor.
+  const clean = (v: unknown) => String(v || "").replace(/[\r\n]+/g, " ");
+  const items = (d.items || []).filter((e: DynamicRecord) =>
+    e.status !== "cancelled");
   if (!items.length) return "📅 Naptár: nincs közelgő esemény.";
   return ["📅 Közelgő naptáresemények:",
     ...items.map((e: DynamicRecord) =>
       `- ${String(e.start?.dateTime || e.start?.date || "")
-        .slice(0, 16).replace("T", " ")} | ${e.summary || "(nincs cím)"}` +
-      (e.location ? ` | ${e.location}` : ""))].join("\n");
+        .slice(0, 16).replace("T", " ")} | ${clean(e.summary) || "(nincs cím)"}` +
+      (e.location ? ` | ${clean(e.location)}` : ""))].join("\n");
 }
 export function parseCalendarAdd(text: string, now = new Date()):
     DynamicRecord | null {
@@ -464,7 +553,13 @@ export function parseCalendarAdd(text: string, now = new Date()):
   if (!m) return null;
   let rest = (m[1] ?? "").trim();
   let at: Date | null = null;
-  const dm = rest.match(/^(ma|holnap|holnapután)\s+(?:(reggel|délelőtt|délben|délután|este)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor)?\s*[:,-]?\s*(.+)$/i);
+  // 0.9.25: cím nélküli „holnap 9-kor” nem gyárt „kor” című eseményt:
+  // vagy explicit időjelölés (-kor/órakor/ÓÓ:PP) + cím, vagy csupasz
+  // óra + cím kell, a cím nem kezdődhet időjelöléssel.
+  const dmRaw = rest.match(/^(ma|holnap|holnapután)\s+(?:(reggel|délelőtt|délben|délután|este)\s+)?(?:(\d{1,2})(?:[:.](\d{2}))?\s*(?:-kor|órakor|kor)|(\d{1,2})[:.](\d{2})|(\d{1,2})(?=\s+(?!(?:-kor|órakor|kor)\b)))\s*[:,-]?\s*(.+)$/i);
+  const dm = dmRaw ? [dmRaw[0], dmRaw[1], dmRaw[2],
+    dmRaw[3] ?? dmRaw[5] ?? dmRaw[7], dmRaw[4] ?? dmRaw[6],
+    dmRaw[8]] as unknown as RegExpMatchArray : null;
   if (dm) {
     let hour = Number(dm[3]); const minute = Number(dm[4] || 0);
     if (hour > 23 || minute > 59) return null;
@@ -484,7 +579,9 @@ export function parseCalendarAdd(text: string, now = new Date()):
     if (Number(iso[2]) > 23 || Number(iso[3]) > 59) return null;
     at = new Date(`${iso[1]}T${String(iso[2]).padStart(2, "0")}:${iso[3]}:00`);
     // 0.9.23: érvénytelen dátum (2026-02-31) nem gördül át márciusra.
-    if (at.toISOString().slice(0, 10) !== iso[1] &&
+    // 0.9.25: 2026-13-01 Invalid Date — toISOString() kivételt dobna,
+    // ezért előbb NaN-ellenőrzés, utána helyi komponens-egyezés.
+    if (Number.isNaN(at.getTime()) ||
         `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}` !== iso[1])
       return null;
     rest = (iso[4] ?? "").trim();
@@ -502,7 +599,7 @@ export async function googleCalendarAdd(cfg: NovaConfig,
       "Beállítások → Google (titok csak a felületen, chatbe ne írd).";
   const r = await fetchImpl(
     "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-    { method: "POST",
+    { method: "POST", signal: AbortSignal.timeout(15000),
       headers: { authorization: `Bearer ${cfg.googleAccessToken}`,
         "content-type": "application/json" },
       body: JSON.stringify({ summary: ev.summary,

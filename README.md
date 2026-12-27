@@ -1,5 +1,6 @@
-# NovaSwarm 0.9.24 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.25 — TypeScript + Express + React/Vite/Tailwind
 
+0.9.25: újabb 50 determinisztikus funkció („újabb 50 funkció” parancs) és 112 hibajavítás öt terület auditja alapján (index/auth/szinkron, HA/router/LAN/Google/hang/kép, böngésző/ágens/skill/memória/szolgáltató, round50/ICS/sandbox, WebUI/telepítő).
 0.9.24: 50 új determinisztikus funkció („50 funkció” parancs: számítások, átváltások, szöveg-, dátum-, hálózati és biztonsági eszközök magyar paranccsal) és 50 hibajavítás (lockdown ki, fájlkezelő titok/symlink, árfigyelés tizedes/pénznem, naptár napszak, böngésző átvétel/kattintás, HA/router/LAN, jóváhagyás parancshoz kötés, API korlátok).
 
 0.9.24: teljes éles funkcióteszt Gábor hangján Telegramon látható kérésekkel; javítások: képfelismerés üres Gemini-válasz (thinkingBudget/maxOutputTokens + újrapróbálás finishReason-nel), böngésző új fül betöltés előtti about:blank válasz, titokfájl-szűrés bővítése (config backup/session/key nevek), parancskimenet .bashrc zaj szűrése, cron következő futás helyi időben.

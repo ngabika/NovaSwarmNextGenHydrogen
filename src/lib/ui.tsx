@@ -46,5 +46,10 @@ export function Toggle({
   );
 }
 
-export const fmtBytes = (b: number) =>
-  b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : `${(b / 2 ** 20).toFixed(0)} MB`;
+export const fmtBytes = (b: number) => {
+  if (!Number.isFinite(b) || b < 0) return "—";
+  if (b >= 2 ** 30) return `${(b / 2 ** 30).toFixed(1)} GB`;
+  if (b >= 2 ** 20) return `${(b / 2 ** 20).toFixed(0)} MB`;
+  if (b >= 1024) return `${(b / 1024).toFixed(0)} KB`;
+  return `${Math.round(b)} B`;
+};

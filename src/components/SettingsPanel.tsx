@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPost } from "../lib/api";
 import type { DreamingPreview, Settings } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -47,9 +47,12 @@ export default function SettingsPanel({
   const [cronAction, setCronAction] = useState("/status");
   const [mcpSecretName, setMcpSecretName] = useState("");
   const [mcpSecretValue, setMcpSecretValue] = useState("");
+  const [mcpOut, setMcpOut] = useState("");
+  const [busy, setBusy] = useState(false);
+  const prevServerForm = useRef<Record<string, unknown> | null>(null);
 
   useEffect(() => {
-    setForm({
+    const serverForm = {
       rootAccess: settings.rootAccess,
       skillsEnabled: settings.skillsEnabled,
       autoMcpEnabled: settings.autoMcpEnabled,
@@ -61,21 +64,51 @@ export default function SettingsPanel({
       routerHost: settings.routerHost || "",
       routerUser: settings.routerUser || "",
       lanWatchEnabled: settings.lanWatchEnabled,
+    };
+    const prev = prevServerForm.current;
+    prevServerForm.current = serverForm;
+    // Mentetlen szerkesztést nem írhat felül egy háttér-reload
+    // (skill kapcsolás, nyelvváltás, chat utáni settings frissítés):
+    // csak a felhasználó által nem érintett mezők szinkronizálódnak.
+    setForm((cur) => {
+      if (!prev) return serverForm;
+      const next = { ...cur };
+      for (const k of Object.keys(serverForm) as Array<keyof typeof serverForm>) {
+        if (cur[k] === prev[k]) (next as Record<string, unknown>)[k] = serverForm[k];
+      }
+      return next;
     });
   }, [settings]);
 
   const run = async (fn: () => Promise<string>) => {
+    // Dupla kattintás: két mentés / két token-generálás (az első token
+    // azonnal érvénytelen lenne) / két törlés ellen.
+    if (busy) return;
+    setBusy(true);
     setErr("");
     setMsg("");
     try {
       setMsg(await fn());
     } catch (e) {
       setErr(errText(e));
+    } finally {
+      setBusy(false);
     }
   };
 
   const save = () =>
     run(async () => {
+      // A number mezők min/max attribútuma gépelésnél nem kényszerít:
+      // üres mező NaN, 99-es óra is elment volna a szerverre.
+      if (
+        !Number.isInteger(form.dreamingHour) ||
+        form.dreamingHour < 0 ||
+        form.dreamingHour > 23 ||
+        !Number.isFinite(form.dreamingCapUsd) ||
+        form.dreamingCapUsd < 0 ||
+        form.dreamingCapUsd > 5
+      )
+        throw new Error(t("errors.invalidValue"));
       const body: Record<string, unknown> = { ...form };
       if (secrets.haToken.trim()) body.haToken = secrets.haToken.trim();
       if (secrets.routerPassword) body.routerPassword = secrets.routerPassword;
@@ -173,11 +206,29 @@ export default function SettingsPanel({
               <button
                 type="button"
                 className="btn !min-h-[36px] !px-3 ms-1"
-                onClick={() =>
-                  void navigator.clipboard
-                    ?.writeText(apiToken)
-                    .then(() => setMsg(t("common.copied")))
-                }
+                onClick={async () => {
+                  // LAN-on http:// címen a Clipboard API nem elérhető
+                  // (nem secure context): fallback + őszinte hiba kell,
+                  // nem néma semmi.
+                  try {
+                    if (navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(apiToken);
+                    } else {
+                      const ta = document.createElement("textarea");
+                      ta.value = apiToken;
+                      ta.style.position = "fixed";
+                      ta.style.opacity = "0";
+                      document.body.append(ta);
+                      ta.select();
+                      const ok = document.execCommand("copy");
+                      ta.remove();
+                      if (!ok) throw new Error("copy");
+                    }
+                    setMsg(t("common.copied"));
+                  } catch {
+                    setErr(t("common.copyFailed"));
+                  }
+                }}
               >
                 {t("common.copy")}
               </button>
@@ -241,13 +292,14 @@ export default function SettingsPanel({
                 <button
                   type="button"
                   className="btn-danger shrink-0 !min-h-[38px]"
-                  onClick={() =>
+                  onClick={() => {
+                    if (!window.confirm(`${t("files.confirmDelete")} ${name}`)) return;
                     void run(async () => {
                       await apiPost("/api/settings", { mcpRemove: name });
                       await reload();
                       return `${t("common.saved")} :)`;
-                    })
-                  }
+                    });
+                  }}
                 >
                   {t("common.delete")}
                 </button>
@@ -290,6 +342,9 @@ export default function SettingsPanel({
                 });
                 setMcpName("");
                 setMcpCommand("");
+                // A jóváhagyás egy szerverre szólt: a következő ne legyen
+                // véletlenül előre jóváhagyva.
+                setMcpApproved(false);
                 await reload();
                 return `${t("settings.mcpSaved")} :)`;
               })
@@ -310,7 +365,7 @@ export default function SettingsPanel({
                 const d = await apiGet<{ tools: Array<{ name: string }>; limit: string }>(
                   "/api/mcp/tools",
                 );
-                setOpsOut(
+                setMcpOut(
                   `${t("settings.mcpTools")}: ${d.tools.map((x) => x.name).join(", ") || "—"} · ${d.limit}`,
                 );
                 return "";
@@ -319,6 +374,7 @@ export default function SettingsPanel({
           >
             {t("settings.mcpTools")}
           </button>
+          {mcpOut && <p className="note mt-2 break-words">{mcpOut}</p>}
           <label className="label">
             {t("settings.mcpSecretName")}
             <input
@@ -350,6 +406,7 @@ export default function SettingsPanel({
                   mcpSecret: { name: mcpSecretName.trim(), value: mcpSecretValue },
                 });
                 setMcpSecretValue("");
+                setMcpSecretName("");
                 await reload();
                 return `${t("settings.mcpSecretSaved")} :)`;
               })
@@ -508,7 +565,9 @@ export default function SettingsPanel({
           </p>
           <div>
             {(settings.lanDevices || []).map((d) => {
-              const trusted = (settings.lanTrusted || []).includes(d.mac);
+              const trusted = (settings.lanTrusted || []).some(
+                (m) => m.toLowerCase() === d.mac.toLowerCase(),
+              );
               return (
                 <div
                   key={d.mac}
@@ -605,7 +664,8 @@ export default function SettingsPanel({
             className="btn"
             onClick={() =>
               void run(async () => {
-                if (!cronName.trim()) throw new Error(t("errors.requiredFields"));
+                if (!cronName.trim() || !cronAction.trim())
+                  throw new Error(t("errors.requiredFields"));
                 await apiPost("/api/cron", {
                   job: {
                     name: cronName.trim(),
@@ -675,9 +735,19 @@ function GoogleSection({
   const [redirectUri, setRedirectUri] = useState("");
   const [status, setStatus] = useState("");
   const g = settings as unknown as Record<string, unknown>;
+  const prevGoogle = useRef<{ id: string; uri: string } | null>(null);
+  const googleRef = useRef({ clientId, redirectUri });
+  googleRef.current = { clientId, redirectUri };
   useEffect(() => {
-    setClientId(String(g.googleClientId || ""));
-    setRedirectUri(String(g.googleRedirectUri || ""));
+    const next = {
+      id: String(g.googleClientId || ""),
+      uri: String(g.googleRedirectUri || ""),
+    };
+    const prev = prevGoogle.current;
+    prevGoogle.current = next;
+    // Háttér-reload ne írja felül a mentetlen Google mezőket.
+    if (!prev || googleRef.current.clientId === prev.id) setClientId(next.id);
+    if (!prev || googleRef.current.redirectUri === prev.uri) setRedirectUri(next.uri);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
   const saveGoogle = () =>
@@ -692,14 +762,27 @@ function GoogleSection({
       await reload();
       return "Google ✓";
     });
-  const connect = () =>
-    run(async () => {
-      const d = await apiGet<{ url?: string; redirectUri?: string }>(
-        "/api/phase5b/google/auth-url",
-      );
-      if (d.url) window.open(d.url, "_blank", "noopener");
-      return `${t("settings.googleRedirect")}: ${d.redirectUri || ""}`;
+  const connect = () => {
+    // Az ablakot a kattintás gesztusában kell nyitni, különben a
+    // popup-blocker az await utáni window.open-t elnyeli.
+    const win = window.open("", "_blank", "noopener");
+    return run(async () => {
+      try {
+        const d = await apiGet<{ url?: string; redirectUri?: string }>(
+          "/api/phase5b/google/auth-url",
+        );
+        // Csak https célra navigálunk (javascript:/data: URL-t nem nyitunk).
+        const url = d.url ? new URL(d.url) : null;
+        if (!url || url.protocol !== "https:") throw new Error(t("errors.invalidValue"));
+        if (win) win.location.href = url.href;
+        else window.open(url.href, "_blank", "noopener");
+        return `${t("settings.googleRedirect")}: ${d.redirectUri || ""}`;
+      } catch (e) {
+        win?.close();
+        throw e;
+      }
     });
+  };
   const probe = () =>
     run(async () => {
       const d = await apiPost<Record<string, unknown>>("/api/phase5b/google/probe", {});
@@ -708,12 +791,14 @@ function GoogleSection({
       await reload();
       return text;
     });
-  const disconnect = () =>
-    run(async () => {
+  const disconnect = () => {
+    if (!window.confirm(`${t("files.confirmDelete")} Google`)) return Promise.resolve();
+    return run(async () => {
       await apiPost("/api/phase5b/google/disconnect", {});
       await reload();
       return "Google ✕";
     });
+  };
   return (
     <div className="space-y-3">
       <label className="label">

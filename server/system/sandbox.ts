@@ -9,6 +9,7 @@
 // A visszaadott mode/isolation MINDIG a ténylegesen használt szintet
 // mondja, sosem erősebbet a valósnál. Ez nem konténer.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { errMsg } from "../state/index.js";
@@ -96,19 +97,51 @@ export interface RunSandboxedOptions {
 interface RawResult { ok: boolean; exitCode: number | null;
   stdout: string; stderr: string; timedOut: boolean; spawnError?: string }
 
+/** 0/NaN/negatív/2^31 fölötti timeout nem ölhet azonnal és nem
+ *  kapcsolhatja ki a védelmet: érvénytelen -> alapértelmezés, felül
+ *  5 percre korlátozva. */
+export function normalizeSandboxTimeout(timeoutMs?: number): number {
+  const t = Number(timeoutMs);
+  if (!Number.isFinite(t) || t <= 0) return 10000;
+  return Math.min(300000, Math.max(50, Math.round(t)));
+}
+// Loader-/runtime-befecskendező env kulcsok sosem mehetnek át, a PATH
+// rögzített: a hívó env-je a gyereket szolgálja, nem a sandbox binárist.
+const ENV_KEY_OK = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ENV_KEY_BLOCKED = /^(LD_|DYLD_|NODE_OPTIONS$|NODE_PATH$|PYTHONPATH$|PYTHONSTARTUP$|RUBYOPT$|PERL5OPT$|BASH_ENV$|ENV$|ZDOTDIR$)/;
+export function scrubSandboxEnv(cwd: string,
+    extra?: Record<string, string>): Record<string, string> {
+  const env: Record<string, string> = { LANG: "C.UTF-8",
+    TZ: "Europe/Budapest", HOME: path.resolve(cwd) };
+  for (const [k, v] of Object.entries(extra ?? {})) {
+    if (!ENV_KEY_OK.test(k) || ENV_KEY_BLOCKED.test(k)) continue;
+    if (typeof v !== "string" || v.includes("\0")) continue;
+    env[k] = v;
+  }
+  env.PATH = "/usr/bin:/bin";
+  return env;
+}
 function runRaw(file: string, args: string[], opts: RunSandboxedOptions,
   env: Record<string, string>): Promise<RawResult> {
   return new Promise((resolve) => {
     let out = "", err = "", done = false, timedOut = false;
-    const proc = spawn(file, args, { cwd: opts.cwd, env,
+    // detached: saját process group, hogy timeout/kimenet-túlcsordulás
+    // esetén az unoka folyamatok is meghaljanak, ne csak a közvetlen gyerek.
+    const proc = spawn(file, args, { cwd: opts.cwd, env, detached: true,
       stdio: ["pipe", "pipe", "pipe"] });
+    const killTree = () => {
+      try {
+        if (proc.pid) process.kill(-proc.pid, "SIGKILL");
+        else proc.kill("SIGKILL");
+      } catch { try { proc.kill("SIGKILL"); } catch {} }
+    };
     const finish = (r: RawResult) => { if (!done) { done = true; resolve(r); } };
     const timer = setTimeout(() => {
       timedOut = true;
-      try { proc.kill("SIGKILL"); } catch {}
-    }, opts.timeoutMs ?? 10000);
-    proc.stdout.on("data", (d) => { out += d; if (out.length > (1 << 20)) proc.kill("SIGKILL"); });
-    proc.stderr.on("data", (d) => { err += d; if (err.length > (1 << 20)) proc.kill("SIGKILL"); });
+      killTree();
+    }, normalizeSandboxTimeout(opts.timeoutMs));
+    proc.stdout.on("data", (d) => { out += d; if (out.length > (1 << 20)) killTree(); });
+    proc.stderr.on("data", (d) => { err += d; if (err.length > (1 << 20)) killTree(); });
     proc.on("error", (e) => { clearTimeout(timer);
       finish({ ok: false, exitCode: null, stdout: out, stderr: err,
         timedOut, spawnError: errMsg(e) }); });
@@ -121,7 +154,7 @@ function runRaw(file: string, args: string[], opts: RunSandboxedOptions,
 }
 
 function bwrapArgs(opts: RunSandboxedOptions,
-  env: Record<string, string>, withProc = true): string[] {
+  _env: Record<string, string>, withProc = true): string[] {
   const cwd = path.resolve(opts.cwd);
   const args = ["--die-with-parent", "--unshare-all"];
   if (opts.network) args.push("--share-net");
@@ -135,27 +168,31 @@ function bwrapArgs(opts: RunSandboxedOptions,
   for (const dir of extra)
     if (fs.existsSync(dir)) args.push("--ro-bind-try", dir, dir);
   if (withProc) args.push("--proc", "/proc");
+  // Nincs --clearenv/--setenv: az env értékek (titok is lehet köztük)
+  // nem kerülhetnek argv-be (/proc/<pid>/cmdline más usernek is látszik).
+  // A gyerek a spawn scrubbed env-jét örökli (systemd módban az
+  // EnvironmentFile-on át kapja meg, lásd lent).
   args.push("--dev", "/dev", "--tmpfs", "/tmp",
-    "--bind", cwd, cwd, "--chdir", cwd, "--clearenv");
-  for (const [k, v] of Object.entries(env)) args.push("--setenv", k, v);
+    "--bind", cwd, cwd, "--chdir", cwd);
   args.push("--", opts.command, ...(opts.args ?? []));
   return args;
 }
 
-const SYSTEMD_FAIL = /Failed to (connect|start|create)|Access denied|Interactive authentication required|System has not been booted|Connection (timed out|refused)|not authorized|Permission denied.*systemd/i;
-const BWRAP_FAIL = /^bwrap:|Creating new namespace failed|bwrap: .*Operation not permitted/m;
-
 /**
  * Parancs futtatása a legerősebb elérhető izolációval, őszinte
- * mode/isolation jelöléssel. A fallback csak az izolációs réteg
- * bizonyított hibájánál lép életbe, a parancs saját hibájánál nem.
+ * mode/isolation jelöléssel.
+ *
+ * A réteg működését ártalmatlan probe-paranccsal (/bin/true) ellenőrizzük
+ * ELŐRE, és a valódi parancs pontosan EGYSZER fut le a kiválasztott
+ * módban. Így a gyerek stderr-je nem tudja réteghibának álcázva magát
+ * gyengébb izolációra lefokoztatni és duplán lefuttatni a parancsot.
+ * Ha minden elérhető réteg probe-ja hibázik: fail-closed, a parancs
+ * izoláció nélkül nem fut le.
  */
 export async function runSandboxed(opts: RunSandboxedOptions): Promise<DynamicRecord> {
   const status = sandboxStatus();
   const network = !!opts.network;
-  const env: Record<string, string> = { PATH: "/usr/bin:/bin",
-    LANG: "C.UTF-8", TZ: "Europe/Budapest", HOME: path.resolve(opts.cwd),
-    ...(opts.env ?? {}) };
+  const env = scrubSandboxEnv(opts.cwd, opts.env);
   const bwrap = which("bwrap");
   const systemdRun = which("systemd-run");
   let fallbackReason: string | null = null;
@@ -168,48 +205,114 @@ export async function runSandboxed(opts: RunSandboxedOptions): Promise<DynamicRe
     ...(r.spawnError ? { error: r.spawnError } : {}),
   });
 
-  // Kísérletek sorrendben; proc-mount tiltás esetén proc nélkül is
-  // megpróbáljuk, mielőtt gyengébb módra esnénk vissza.
   interface Attempt { mode: SandboxMode; file: string; args: string[] }
-  const attempts: Attempt[] = [];
-  if (status.preferredMode === "systemd-run+bwrap" && bwrap && systemdRun)
-    for (const withProc of [true, false])
-      attempts.push({ mode: "systemd-run+bwrap", file: systemdRun,
+  // systemd módban az env nem mehet argv-be (-E): 0600-ás EnvironmentFile
+  // adja át (privát temp könyvtárban, futás után törölve). Újsoros érték
+  // esetén a systemd mód kimarad, bwrap örökli az env-et közvetlenül.
+  let envFileDir: string | null = null;
+  let envFile: string | null = null;
+  const envHasNewline = Object.values(env).some((v) => v.includes("\n"));
+  const makeEnvFile = (): string | null => {
+    if (envFile) return envFile;
+    try {
+      envFileDir = fs.mkdtempSync(path.join(os.tmpdir(), "ns-sandbox-env-"));
+      fs.chmodSync(envFileDir, 0o700);
+      envFile = path.join(envFileDir, "env");
+      const body = Object.entries(env)
+        .map(([k, v]) => `${k}="${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`)
+        .join("\n") + "\n";
+      fs.writeFileSync(envFile, body, { mode: 0o600 });
+      return envFile;
+    } catch { return null; }
+  };
+  const cleanupEnvFile = () => {
+    if (envFileDir) {
+      try { fs.rmSync(envFileDir, { recursive: true, force: true }); } catch {}
+      envFileDir = null; envFile = null;
+    }
+  };
+
+  const buildAttempt = (mode: SandboxMode, withProc: boolean,
+      cmd: RunSandboxedOptions): Attempt | null => {
+    if (mode === "systemd-run+bwrap") {
+      if (!bwrap || !systemdRun || envHasNewline) return null;
+      const ef = makeEnvFile();
+      if (!ef) return null;
+      return { mode, file: systemdRun,
         args: ["--wait", "--pipe", "--collect", "--quiet",
           "-p", `User=${SANDBOX_USER}`, "-p", "CPUQuota=20%",
           "-p", "TasksMax=64", "-p", "MemoryMax=256M",
-          "-E", `PATH=${env.PATH}`,
-          "--", bwrap, ...bwrapArgs(opts, env, withProc)] });
-  if (status.preferredMode !== "none" && bwrap)
-    for (const withProc of [true, false])
-      attempts.push({ mode: "bwrap", file: bwrap,
-        args: bwrapArgs(opts, env, withProc) });
-
-  for (const attempt of attempts) {
-    const r = await runRaw(attempt.file, attempt.args, opts, env);
-    const layerFailed = !!r.spawnError ||
-      ((SYSTEMD_FAIL.test(r.stderr) || BWRAP_FAIL.test(r.stderr)) &&
-        !r.stdout);
-    if (!layerFailed) {
-      // Azonos mód proc nélküli újrapróbálása nem fallback.
-      if (attempt.mode === attempts[0]?.mode) fallbackReason = null;
-      return finish(attempt.mode, r);
+          "-p", `EnvironmentFile=${ef}`,
+          "--", bwrap, ...bwrapArgs(cmd, env, withProc)] };
     }
-    if (!fallbackReason)
-      fallbackReason = `${attempt.mode} mód nem indult (` +
-        (r.spawnError || r.stderr.trim().split("\n")[0] || "ismeretlen hiba") +
-        `), gyengébb izolációra fallback`;
-  }
+    if (mode === "bwrap") {
+      if (!bwrap) return null;
+      return { mode, file: bwrap, args: bwrapArgs(cmd, env, withProc) };
+    }
+    return null;
+  };
 
-  // 0.9.23 fail-closed: ha izoláció elérhető volt, de minden réteg
-  // hibázott, nem futtatjuk újra izoláció nélkül (gyermek stderr
-  // befolyásolhatta a réteghibának látszó kimenetet).
-  if (attempts.length)
-    return { ok: false, exitCode: null, stdout: "",
-      stderr: "Sandbox réteg nem indult, parancs nem futott le izoláció nélkül.",
-      timedOut: false, mode: "none", networkIsolated: false,
-      isolation: "nem futott (fail-closed)",
-      ...(fallbackReason ? { fallbackReason } : {}) };
-  const r = await runRaw(opts.command, opts.args ?? [], opts, env);
-  return finish("none", r);
+  try {
+    const modes: SandboxMode[] = [];
+    if (status.preferredMode === "systemd-run+bwrap")
+      modes.push("systemd-run+bwrap", "bwrap");
+    else if (status.preferredMode === "bwrap") modes.push("bwrap");
+
+    if (modes.length) {
+      const probeBin = which("true");
+      let selected: { mode: SandboxMode; withProc: boolean } | null = null;
+      let firstMode: SandboxMode | null = null;
+      for (const mode of modes) {
+        for (const withProc of [true, false]) {
+          const probeOpts: RunSandboxedOptions = { command: probeBin ?? "",
+            args: [], cwd: opts.cwd, network: opts.network,
+            timeoutMs: 5000, stdin: "", bindRo: opts.bindRo };
+          const attempt = buildAttempt(mode, withProc, probeOpts);
+          if (!attempt) continue;
+          if (!firstMode) firstMode = mode;
+          if (!probeBin) { selected = { mode, withProc }; break; }
+          const probe = await runRaw(attempt.file, attempt.args,
+            probeOpts, env);
+          if (!probe.spawnError && probe.exitCode === 0 && !probe.timedOut) {
+            selected = { mode, withProc };
+            break;
+          }
+          if (mode !== firstMode && !fallbackReason)
+            fallbackReason = `${firstMode} mód nem indult (probe hiba), ` +
+              "gyengébb izolációra fallback";
+          else if (mode === firstMode && modes.length > 1 && !fallbackReason)
+            fallbackReason = `${mode} mód nem indult (` +
+              (probe.spawnError ||
+                probe.stderr.trim().split("\n")[0] || "probe hiba") +
+              "), gyengébb izolációra fallback";
+        }
+        if (selected) break;
+      }
+      if (!selected) {
+        // Fail-closed: elérhető izoláció volt, de egyik réteg sem indult.
+        return { ok: false, exitCode: null, stdout: "",
+          stderr: "Sandbox réteg nem indult, parancs nem futott le izoláció nélkül.",
+          timedOut: false, mode: "none", networkIsolated: false,
+          isolation: "nem futott (fail-closed)",
+          ...(fallbackReason ? { fallbackReason } : {}) };
+      }
+      if (selected.mode === firstMode) fallbackReason = null;
+      const attempt = buildAttempt(selected.mode, selected.withProc, opts);
+      if (!attempt)
+        return { ok: false, exitCode: null, stdout: "",
+          stderr: "Sandbox réteg nem indult, parancs nem futott le izoláció nélkül.",
+          timedOut: false, mode: "none", networkIsolated: false,
+          isolation: "nem futott (fail-closed)",
+          ...(fallbackReason ? { fallbackReason } : {}) };
+      // A valódi parancs pontosan egyszer fut, a kimenete alapján
+      // nincs lefokozás és nincs újrapróbálás.
+      const r = await runRaw(attempt.file, attempt.args, opts, env);
+      return finish(selected.mode, r);
+    }
+
+    const r = await runRaw(opts.command, opts.args ?? [], opts, env);
+    return finish("none", r);
+  } finally {
+    cleanupEnvFile();
+  }
 }

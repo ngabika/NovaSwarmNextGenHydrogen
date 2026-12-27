@@ -29,6 +29,12 @@ export function parseHuNumber(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
   let s = String(raw ?? "").trim().replace(/\s+/g, "");
   if (!s) return null;
+  // Tudományos jelölés egy számként: 1e6, 1,5e-3 (nem két külön paraméter).
+  const sci = s.match(/^(-?\d+(?:[.,]\d+)?)[eE]([+-]?\d+)$/);
+  if (sci) {
+    const n = Number(`${sci[1]!.replace(",", ".")}e${sci[2]}`);
+    return Number.isFinite(n) ? n : null;
+  }
   // Magyar ezres elválasztó pont + tizedes vessző: 1.234,56
   if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   else s = s.replace(",", ".");
@@ -36,15 +42,28 @@ export function parseHuNumber(raw: unknown): number | null {
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
+// Számként látszó, de érvénytelen/túlcsorduló token: nem szabad csendben
+// kihagyni, mert az a következő paramétereket eltolná. Ilyenkor az egész
+// parancs hibás adatot kap (a wrapper kapja el).
+class BadNumberToken extends Error {}
 const nums = (s: string): number[] => {
   // Ezres elválasztó csak nem törhető szóköz lehet; a sima szóköz
   // két külön számot választ el (100 125 nem 100125).
   let t = String(s);
   for (let i = 0; i < 5; i++) t = t.replace(/(\d)[\u00a0\u202f](\d{3})(?!\d)/g, "$1$2");
-  return (t.match(/-?\d[\d.]*(?:,\d+)?/g) || [])
-    .map((x) => parseHuNumber(x)).filter((x): x is number => x !== null);
+  return (t.match(/-?\d[\d.]*(?:,\d+)?(?:[eE][+-]?\d+)?/g) || [])
+    .map((x) => {
+      const v = parseHuNumber(x);
+      if (v === null) throw new BadNumberToken(x);
+      return v;
+    });
 };
 export const fmt = (n: number, digits = 2): string => {
+  if (!Number.isFinite(n)) return String(n);
+  // Óriási érték tudományos alakban, nem 300 jegyű számsorként.
+  if (Math.abs(n) >= 1e21)
+    return n.toExponential(Math.min(digits, 6)).replace(".", ",")
+      .replace(/,?0+e/, "e");
   const s = n.toLocaleString("hu-HU", { maximumFractionDigits: digits,
     minimumFractionDigits: 0 }).replace(/[\u00a0\u202f]/g, " ");
   // Magyar tagolás 1000-től is (3000 -> 3 000), egységesen.
@@ -98,12 +117,32 @@ function convertUnit(rest: string, table: Record<string, number>,
   if (!m) return err(usage);
   const n = parseHuNumber(m[1]), from = (m[2] ?? "").toLowerCase(),
     to = (m[3] ?? "").toLowerCase();
-  if (n === null || !(from in table) || !(to in table))
+  if (n === null || n < 0 || !Object.hasOwn(table, from) ||
+      !Object.hasOwn(table, to))
     return err(`${usage} (ismert mértékegységek: ${Object.keys(table).join(", ")})`);
-  return `${fmt(n, 6)} ${from} = ${fmt(n * table[from]! / table[to]!, 6)} ${to}`;
+  const out = n * table[from]! / table[to]!;
+  if (!Number.isFinite(out)) return err(usage);
+  return `${fmt(n, 6)} ${from} = ${fmt(out, 6)} ${to}`;
 }
 
+const TEXT_ECHO = /^(hash|sha256|base64|url|json|szöveg|nagybetű|kisbetű|címbetű|ékezet|slug|jelszó erősség)/i;
 export function round50Deterministic(text: string): string | null {
+  try {
+    const out = round50Inner(text);
+    // Számoló parancs sosem adhat NaN/Infinity eredményt érvényesként.
+    if (out && /(?:NaN|Infinity|∞)/.test(out) &&
+        !TEXT_ECHO.test(String(text || "").trim()))
+      return err("a számok túl nagyok vagy érvénytelenek ehhez a számításhoz");
+    return out;
+  } catch (e) {
+    if (e instanceof BadNumberToken)
+      return err("érvénytelen vagy túl nagy szám a parancsban");
+    if (e instanceof RangeError)
+      return err("a számok túl nagyok vagy érvénytelenek ehhez a számításhoz");
+    throw e;
+  }
+}
+function round50Inner(text: string): string | null {
   const t = String(text || "").trim();
   const low = t.toLowerCase();
   let m: RegExpMatchArray | null;
@@ -119,7 +158,7 @@ export function round50Deterministic(text: string): string | null {
   // 1 ÁFA
   if ((rest = after(/^áfa\s+(.+)$/i)) !== null) {
     const n = nums(rest), rate = n[1] ?? 27;
-    if (!n.length || !(rate >= 0 && rate < 100)) return err("áfa bruttó 12700 [27] vagy áfa nettó 10000 [27]");
+    if (!n.length || n[0]! < 0 || !(rate >= 0 && rate < 100)) return err("áfa bruttó 12700 [27] vagy áfa nettó 10000 [27]");
     if (/nettó|netto/i.test(rest))
       return `ÁFA (${fmt(rate)}%): nettó ${ft(n[0]!)} + áfa ${ft(n[0]! * rate / 100)} = bruttó ${ft(n[0]! * (1 + rate / 100))}.`;
     return `ÁFA (${fmt(rate)}%): bruttó ${ft(n[0]!)} = nettó ${ft(n[0]! / (1 + rate / 100))} + áfa ${ft(n[0]! - n[0]! / (1 + rate / 100))}.`;
@@ -127,7 +166,7 @@ export function round50Deterministic(text: string): string | null {
   // 2 kedvezmény
   if ((rest = after(/^kedvezmény\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (n.length < 2 || n[1]! < 0 || n[1]! > 100) return err("kedvezmény 20000 15%");
+    if (n.length < 2 || n[0]! < 0 || n[1]! < 0 || n[1]! > 100) return err("kedvezmény 20000 15%");
     return `Kedvezmény: ${ft(n[0]!)} − ${fmt(n[1]!)}% (${ft(n[0]! * n[1]! / 100)}) = ${ft(n[0]! * (1 - n[1]! / 100))}.`;
   }
   // 3 százalékos változás
@@ -140,31 +179,40 @@ export function round50Deterministic(text: string): string | null {
   // 4 osztás főre
   if ((rest = after(/^(?:osztás|ossz el|számla osztás)\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (n.length < 2 || !Number.isInteger(n[1]) || n[1]! < 1) return err("osztás 12000 4 fő");
+    if (n.length < 2 || n[0]! < 0 || !Number.isInteger(n[1]) || n[1]! < 1) return err("osztás 12000 4 fő");
     return `Osztás: ${ft(n[0]!)} / ${n[1]} fő = ${ft(n[0]! / n[1]!)} fejenként.`;
   }
   // 5 borravaló
   if ((rest = after(/^borravaló\s+(.+)$/i)) !== null) {
     const n = nums(rest), pct = n[1] ?? 10;
-    if (!n.length || pct < 0 || pct > 100) return err("borravaló 8500 10%");
+    if (!n.length || n[0]! < 0 || pct < 0 || pct > 100) return err("borravaló 8500 10%");
     return `Borravaló ${fmt(pct)}%: ${ft(n[0]! * pct / 100)}, összesen ${ft(n[0]! * (1 + pct / 100))}.`;
   }
   // 6 hitel
   if ((rest = after(/^(?:hitel|törlesztő)\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (n.length < 3 || n[0]! <= 0 || n[1]! < 0 || n[2]! <= 0) return err("hitel 5000000 7% 20 év");
-    const months = Math.round(n[2]! * 12), r = n[1]! / 100 / 12;
+    const months = Math.round((n[2] ?? 0) * 12);
+    if (n.length < 3 || n[0]! <= 0 || n[1]! < 0 || n[1]! > 100 ||
+        months < 1 || months > 1200)
+      return err("hitel 5000000 7% 20 év (kamat 0–100%, futamidő legalább 1 hónap, legfeljebb 100 év)");
+    const r = n[1]! / 100 / 12;
     const pay = r === 0 ? n[0]! / months
       : n[0]! * r / (1 - Math.pow(1 + r, -months));
+    if (!Number.isFinite(pay) || pay <= 0) return err("hitel 5000000 7% 20 év");
     return `Hitel: ${ft(n[0]!)}, ${fmt(n[1]!)}% éves kamat, ${fmt(n[2]!)} év (${months} hó) → havi törlesztő ${ft(pay)}, összes visszafizetés ${ft(pay * months)}, kamat ${ft(pay * months - n[0]!)}.`;
   }
   // 7 kamatos kamat
   if ((rest = after(/^(?:kamatos kamat|megtakarítás)\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (n.length < 3 || n[0]! < 0 || n[2]! < 0) return err("megtakarítás 1000000 5% 10 év [havi 50000]");
-    const monthly = n[3] ?? 0, r = n[1]! / 100 / 12, months = Math.round(n[2]! * 12);
-    let bal = n[0]!;
-    for (let i = 0; i < months; i++) bal = bal * (1 + r) + monthly;
+    const monthly = n[3] ?? 0, months = Math.round((n[2] ?? 0) * 12);
+    if (n.length < 3 || n[0]! < 0 || n[1]! < 0 || n[1]! > 100 ||
+        n[2]! < 0 || months > 1200 || monthly < 0)
+      return err("megtakarítás 1000000 5% 10 év [havi 50000] (kamat 0–100%, legfeljebb 100 év, havi befizetés nem negatív)");
+    const r = n[1]! / 100 / 12;
+    const growth = Math.pow(1 + r, months);
+    const bal = n[0]! * growth +
+      (r === 0 ? monthly * months : monthly * (growth - 1) / r);
+    if (!Number.isFinite(bal)) return err("megtakarítás 1000000 5% 10 év [havi 50000]");
     const paid = n[0]! + monthly * months;
     return `Megtakarítás: kezdő ${ft(n[0]!)}, ${fmt(n[1]!)}%/év, ${fmt(n[2]!)} év${monthly ? `, havi ${ft(monthly)}` : ""} → ${ft(bal)} (befizetés ${ft(paid)}, kamat ${ft(bal - paid)}).`;
   }
@@ -184,15 +232,19 @@ export function round50Deterministic(text: string): string | null {
   // 10 BMI
   if ((rest = after(/^bmi\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (n.length < 2 || n[0]! <= 0 || n[1]! <= 0) return err("bmi 85 kg 180 cm");
-    const h = n[1]! > 3 ? n[1]! / 100 : n[1]!, bmi = n[0]! / (h * h);
+    // 3-nál nagyobb érték cm, kisebb méter; mindkettőnek életszerűnek
+    // kell lennie (3,01 nem 3,01 cm és nem 3,01 m).
+    const h = (n[1] ?? 0) > 3 ? (n[1] ?? 0) / 100 : (n[1] ?? 0);
+    if (n.length < 2 || n[0]! <= 0 || n[0]! > 1000 || h < 0.5 || h > 2.72)
+      return err("bmi 85 kg 180 cm (magasság 50–272 cm vagy 0,5–2,72 m)");
+    const bmi = n[0]! / (h * h);
     const cat = bmi < 18.5 ? "sovány" : bmi < 25 ? "normál" : bmi < 30 ? "túlsúlyos" : "elhízott";
     return `BMI: ${fmt(n[0]!)} kg, ${fmt(h * 100, 0)} cm → ${fmt(bmi, 1)} (${cat}). Tájékoztató jellegű.`;
   }
   // 11 víz
   if ((rest = after(/^(?:vízbevitel|mennyi vizet)\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (!n.length || n[0]! <= 0) return err("vízbevitel 85 kg");
+    if (!n.length || n[0]! <= 0 || n[0]! > 1000) return err("vízbevitel 85 kg");
     return `Napi vízbevitel ajánlás ${fmt(n[0]!)} kg-ra: kb. ${fmt(n[0]! * 0.035, 1)} liter (35 ml/kg, tájékoztató).`;
   }
   // 12 alvásciklus
@@ -245,7 +297,7 @@ export function round50Deterministic(text: string): string | null {
   // 17 sebesség
   if ((rest = after(/^sebesség\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (!n.length) return err("sebesség 90 km/h vagy sebesség 25 m/s");
+    if (!n.length || n[0]! < 0) return err("sebesség 90 km/h vagy sebesség 25 m/s");
     return /m\/s/i.test(rest)
       ? `Sebesség: ${fmt(n[0]!)} m/s = ${fmt(n[0]! * 3.6)} km/h.`
       : `Sebesség: ${fmt(n[0]!)} km/h = ${fmt(n[0]! / 3.6)} m/s.`;
@@ -255,13 +307,16 @@ export function round50Deterministic(text: string): string | null {
     const n = nums(rest);
     if (!n.length) return err("hőmérséklet 25 c vagy hőmérséklet 77 f");
     if (/\bf\b|fahrenheit/i.test(rest)) {
+      if (n[0]! < -459.67) return err("hőmérséklet 77 f (abszolút nulla: -459,67 °F)");
       const c = (n[0]! - 32) * 5 / 9;
       return `Hőmérséklet: ${fmt(n[0]!)} °F = ${fmt(c, 1)} °C = ${fmt(c + 273.15, 1)} K.`;
     }
     if (/\bk\b|kelvin/i.test(rest)) {
+      if (n[0]! < 0) return err("hőmérséklet 300 k (kelvin nem lehet negatív)");
       const c = n[0]! - 273.15;
       return `Hőmérséklet: ${fmt(n[0]!)} K = ${fmt(c, 1)} °C = ${fmt(c * 9 / 5 + 32, 1)} °F.`;
     }
+    if (n[0]! < -273.15) return err("hőmérséklet 25 c (abszolút nulla: -273,15 °C)");
     return `Hőmérséklet: ${fmt(n[0]!)} °C = ${fmt(n[0]! * 9 / 5 + 32, 1)} °F = ${fmt(n[0]! + 273.15, 1)} K.`;
   }
   // 19-23 mértékegységek
@@ -281,7 +336,7 @@ export function round50Deterministic(text: string): string | null {
   // 25 teljesítmény
   if ((rest = after(/^teljesítmény\s+(.+)$/i)) !== null) {
     const n = nums(rest);
-    if (!n.length) return err("teljesítmény 110 kw vagy teljesítmény 150 le");
+    if (!n.length || n[0]! < 0) return err("teljesítmény 110 kw vagy teljesítmény 150 le");
     return /\ble\b|lóerő/i.test(rest)
       ? `Teljesítmény: ${fmt(n[0]!)} LE = ${fmt(n[0]! * 0.7355, 1)} kW.`
       : `Teljesítmény: ${fmt(n[0]!)} kW = ${fmt(n[0]! / 0.7355, 1)} LE.`;
@@ -302,7 +357,7 @@ export function round50Deterministic(text: string): string | null {
   // 28 vízköltség
   if ((rest = after(/^vízköltség\s+(.+)$/i)) !== null) {
     const n = nums(rest), price = n[1] ?? 1000;
-    if (!n.length || n[0]! < 0) return err("vízköltség 5000 liter 1000 ft/m3");
+    if (!n.length || n[0]! < 0 || price < 0) return err("vízköltség 5000 liter 1000 ft/m3");
     return `Vízköltség: ${fmt(n[0]!, 0)} liter = ${fmt(n[0]! / 1000)} m³, ${ft(price)}/m³ mellett ${ft(n[0]! / 1000 * price)}.`;
   }
   // 29 kalória mozgás
@@ -315,7 +370,7 @@ export function round50Deterministic(text: string): string | null {
   // 30 lépés
   if ((rest = after(/^lépés\s+(.+)$/i)) !== null) {
     const n = nums(rest), kg = n[1] ?? 80;
-    if (!n.length || n[0]! < 0) return err("lépés 10000 85 kg");
+    if (!n.length || n[0]! < 0 || kg <= 0) return err("lépés 10000 85 kg");
     const km = n[0]! * 0.00075;
     return `Lépés: ${fmt(n[0]!, 0)} lépés ≈ ${fmt(km)} km, kb. ${fmt(km * kg * 0.9, 0)} kcal (${fmt(kg)} kg, becslés).`;
   }
@@ -357,8 +412,18 @@ export function round50Deterministic(text: string): string | null {
   if ((rest = after(/^base64 kódolás[:\s]+(.+)$/is)) !== null)
     return `Base64: ${Buffer.from(rest, "utf8").toString("base64")}`;
   if ((rest = after(/^base64 dekódolás[:\s]+(.+)$/is)) !== null) {
-    if (!/^[A-Za-z0-9+/=\s]+$/.test(rest)) return "Base64 dekódolás: hibás Base64 szöveg.";
-    return `Dekódolva: ${Buffer.from(rest.replace(/\s/g, ""), "base64").toString("utf8")}`;
+    const compact = rest.replace(/\s/g, "");
+    // Szigorú kanonikus Base64: helyes padding, hossz 4 többszöröse,
+    // vissza-kódolva azonos (a Buffer leniens dekódolója nem elég).
+    if (!compact ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(compact))
+      return "Base64 dekódolás: hibás Base64 szöveg.";
+    const bytes = Buffer.from(compact, "base64");
+    if (bytes.toString("base64") !== compact)
+      return "Base64 dekódolás: hibás Base64 szöveg (nem kanonikus).";
+    try {
+      return `Dekódolva: ${new TextDecoder("utf-8", { fatal: true }).decode(bytes)}`;
+    } catch { return "Base64 dekódolás: a tartalom nem érvényes UTF-8 szöveg."; }
   }
   // 37 URL kódolás
   if ((rest = after(/^url kódolás[:\s]+(.+)$/is)) !== null)
@@ -379,8 +444,14 @@ export function round50Deterministic(text: string): string | null {
     return `Szöveg: ${rest.length} karakter, ${words} szó, ${sentences} mondat, olvasási idő kb. ${fmt(words / 200, 1)} perc.`;
   }
   // 40 szöveg átalakítás
-  if ((rest = after(/^szöveg fordítva[:\s]+(.+)$/is)) !== null)
-    return [...rest].reverse().join("");
+  if ((rest = after(/^szöveg fordítva[:\s]+(.+)$/is)) !== null) {
+    // Graféma-egységek (ZWJ emoji, zászló, kombináló ékezet egyben marad).
+    const seg = typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter("hu", { granularity: "grapheme" })
+          .segment(rest)].map((x) => x.segment)
+      : [...rest];
+    return seg.reverse().join("");
+  }
   if ((rest = after(/^nagybetű[:\s]+(.+)$/is)) !== null) return rest.toLocaleUpperCase("hu-HU");
   if ((rest = after(/^kisbetű[:\s]+(.+)$/is)) !== null) return rest.toLocaleLowerCase("hu-HU");
   if ((rest = after(/^címbetű[:\s]+(.+)$/is)) !== null)
@@ -398,22 +469,42 @@ export function round50Deterministic(text: string): string | null {
     const ok = parts.length === 4 && parts.every((p) =>
       /^\d{1,3}$/.test(p) && Number(p) <= 255 && String(Number(p)) === p);
     if (!ok) return `IP ellenőrzés: „${ip}” nem érvényes IPv4 cím.`;
-    const [a, b] = parts.map(Number) as [number, number];
-    const priv = a === 10 || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || a === 127;
-    return `IP ellenőrzés: ${ip} érvényes IPv4, ${priv ? "privát/helyi" : "nyilvános"} cím.`;
+    const [a, b, c] = parts.map(Number) as [number, number, number];
+    const kind =
+      a === 0 ? "speciális (0.0.0.0/8, nem nyilvános)"
+      : a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ? "privát/helyi"
+      : a === 127 ? "loopback (helyi)"
+      : a === 169 && b === 254 ? "link-local (helyi)"
+      : a === 100 && b >= 64 && b <= 127 ? "CGNAT (megosztott, nem nyilvános)"
+      : (a === 192 && b === 0 && c === 2) ||
+        (a === 198 && b === 51 && c === 100) ||
+        (a === 203 && b === 0 && c === 113)
+        ? "dokumentációs (TEST-NET, nem nyilvános)"
+      : a === 198 && (b === 18 || b === 19) ? "benchmark (nem nyilvános)"
+      : a === 192 && b === 0 && c === 0 ? "speciális (192.0.0.0/24, nem nyilvános)"
+      : a >= 224 && a <= 239 ? "multicast (nem nyilvános unicast)"
+      : a >= 240 ? "fenntartott/broadcast (nem nyilvános)"
+      : "nyilvános";
+    return `IP ellenőrzés: ${ip} érvényes IPv4, ${kind} cím.`;
   }
   // 44 MAC
   if ((rest = after(/^mac ellenőrzés[:\s]+(.+)$/i)) !== null) {
-    const hex = rest.trim().replace(/[:.-]/g, "");
-    if (!/^[0-9a-fA-F]{12}$/.test(hex)) return `MAC ellenőrzés: „${rest.trim()}” nem érvényes MAC cím.`;
+    const rawMac = rest.trim();
+    // Csak szabályos csoportosítás: 6×2 hex :-val vagy --val, 3×4 hex
+    // ponttal (Cisco), vagy 12 hex egyben. Vegyes/egyenetlen nem érvényes.
+    const grouped = /^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(rawMac) ||
+      /^(?:[0-9a-fA-F]{2}-){5}[0-9a-fA-F]{2}$/.test(rawMac) ||
+      /^(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}$/.test(rawMac) ||
+      /^[0-9a-fA-F]{12}$/.test(rawMac);
+    const hex = rawMac.replace(/[:.-]/g, "");
+    if (!grouped) return `MAC ellenőrzés: „${rawMac}” nem érvényes MAC cím.`;
     const norm = hex.toUpperCase().match(/.{2}/g)!.join(":");
     return `MAC ellenőrzés: érvényes, normalizálva ${norm}.`;
   }
   // 45 koordináta távolság
   if ((rest = after(/^(?:koordináta távolság|távolság koordináták)\s+(.+)$/i)) !== null) {
-    const n = (rest.match(/-?\d+[.,]\d+|-?\d+/g) || [])
-      .map((x) => parseHuNumber(x)).filter((x): x is number => x !== null);
+    const n = nums(rest);
     if (n.length < 4 || Math.abs(n[0]!) > 90 || Math.abs(n[2]!) > 90 ||
         Math.abs(n[1]!) > 180 || Math.abs(n[3]!) > 180)
       return err("koordináta távolság 47.56 19.09 47.50 19.04");
@@ -438,9 +529,14 @@ export function round50Deterministic(text: string): string | null {
   if ((rest = after(/^számrendszer\s+(.+)$/i)) !== null) {
     const m2 = rest.trim().match(/^(0x[0-9a-f]+|0b[01]+|\d+)$/i);
     if (!m2) return err("számrendszer 255 vagy számrendszer 0xff vagy számrendszer 0b1010");
-    const v = m2[1]!.toLowerCase().startsWith("0x") ? parseInt(m2[1]!, 16)
-      : m2[1]!.toLowerCase().startsWith("0b") ? parseInt(m2[1]!.slice(2), 2)
-      : Number(m2[1]);
+    // BigInt: MAX_SAFE_INTEGER fölött sem veszít pontosságot, de a
+    // bemenet/kimenet mérete korlátozott (legfeljebb 512 bit).
+    let v: bigint;
+    try { v = BigInt(m2[1]!.toLowerCase()); } catch {
+      return err("számrendszer 255 vagy számrendszer 0xff vagy számrendszer 0b1010");
+    }
+    if (v.toString(2).length > 512)
+      return err("számrendszer: legfeljebb 512 bites szám adható meg");
     return `Számrendszer: decimális ${v}, hex 0x${v.toString(16).toUpperCase()}, bináris 0b${v.toString(2)}, oktális 0o${v.toString(8)}.`;
   }
   // 48 prím/osztók
@@ -460,9 +556,15 @@ export function round50Deterministic(text: string): string | null {
     const n = nums(rest);
     if (!n.length) return err("átlag 10 20 30");
     const sorted = [...n].sort((a, b) => a - b);
-    const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2]!
-      : (sorted[sorted.length / 2 - 1]! + sorted[sorted.length / 2]!) / 2;
-    return `Lista (${n.length} szám): átlag ${fmt(n.reduce((a, b) => a + b, 0) / n.length)}, medián ${fmt(median)}, min ${fmt(sorted[0]!)}, max ${fmt(sorted[sorted.length - 1]!)}, összeg ${fmt(n.reduce((a, b) => a + b, 0))}.`;
+    const mid = sorted.length >> 1;
+    // Túlcsordulás-mentes medián/átlag óriási értékeknél is.
+    const median = sorted.length % 2 ? sorted[mid]!
+      : sorted[mid - 1]! / 2 + sorted[mid]! / 2;
+    const mean = n.reduce((a, b) => a + b / n.length, 0);
+    const sum = n.reduce((a, b) => a + b, 0);
+    const sumText = Number.isFinite(sum) ? fmt(sum)
+      : "túl nagy (túlcsordulás)";
+    return `Lista (${n.length} szám): átlag ${fmt(mean)}, medián ${fmt(median)}, min ${fmt(sorted[0]!)}, max ${fmt(sorted[sorted.length - 1]!)}, összeg ${sumText}.`;
   }
   // 50 visszaszámlálás
   if ((rest = after(/^(?:visszaszámlálás|hány nap múlva)\s+(.+)$/i)) !== null) {

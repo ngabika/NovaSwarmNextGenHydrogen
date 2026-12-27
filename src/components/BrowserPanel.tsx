@@ -37,13 +37,18 @@ export default function BrowserPanel() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastWheel = useRef(0);
+  const wheelAcc = useRef(0);
 
-  const refresh = useCallback(async () => {
+  // A háttér-poll nem törölheti a felhasználónak szóló hibát
+  // (pl. "előbb vedd át az irányítást" 1,2 mp után eltűnt).
+  const refresh = useCallback(async (clearErr = false) => {
     try {
       const s = await apiGet<BrowserState>("/api/browser/state");
       setState(s);
       setShot(Date.now());
-      setErr("");
+      if (clearErr) setErr("");
     } catch (e) {
       setErr(errText(e));
     }
@@ -53,19 +58,24 @@ export default function BrowserPanel() {
   useEffect(() => {
     void refresh();
     const id = setInterval(() => void refresh(), 1200);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      if (clickTimer.current) clearTimeout(clickTimer.current);
+    };
   }, [refresh]);
 
   const human = state?.controller === "human";
   const tabs = state?.tabs || [];
 
-  const act = async (fn: () => Promise<unknown>) => {
+  const act = async (fn: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
     try {
       await fn();
-      await refresh();
+      await refresh(true);
+      return true;
     } catch (e) {
       setErr(errText(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -112,7 +122,7 @@ export default function BrowserPanel() {
             <button
               type="button"
               className="btn"
-              aria-label={t("browser.closeTab")}
+              aria-label={`${t("browser.closeTab")}: ${tab.title || tab.url || i + 1}`}
               disabled={busy}
               onClick={() => void nav({ action: "closetab", ref: String(i + 1) })}
             >
@@ -201,7 +211,9 @@ export default function BrowserPanel() {
         className="flex flex-wrap gap-2 mb-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (url.trim()) void nav({ action: "open", url: url.trim() }).then(() => setUrl(""));
+          // Hiba esetén a cím marad a mezőben (javítható), nem tűnik el.
+          if (url.trim())
+            void nav({ action: "open", url: url.trim() }).then((ok) => ok && setUrl(""));
         }}
       >
         <input
@@ -223,10 +235,21 @@ export default function BrowserPanel() {
         style={{ touchAction: "manipulation", cursor: human ? "pointer" : "default" }}
         draggable={false}
         onClick={(e) => {
-          if (needHuman()) void input({ type: "click", ...coords(e) });
+          // A böngésző dupla kattintásnál click+click+dblclick-et küld:
+          // az egyes kattintást késleltetjük, hogy ne menjen ki három
+          // művelet egy dupla kattintásra.
+          if (!needHuman() || busy) return;
+          const c = coords(e);
+          if (clickTimer.current) clearTimeout(clickTimer.current);
+          clickTimer.current = setTimeout(() => {
+            clickTimer.current = null;
+            void input({ type: "click", ...c });
+          }, 260);
         }}
         onDoubleClick={(e) => {
-          if (needHuman()) void input({ type: "dblclick", ...coords(e) });
+          if (clickTimer.current) clearTimeout(clickTimer.current);
+          clickTimer.current = null;
+          if (needHuman() && !busy) void input({ type: "dblclick", ...coords(e) });
         }}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -245,7 +268,15 @@ export default function BrowserPanel() {
         }}
         onWheel={(e) => {
           if (!human) return;
-          void input({ type: "scroll", ...coords(e), deltaY: e.deltaY });
+          // Görgetés-özön összevonása: eseményenként egy kérés elárasztotta
+          // a szervert és sorrendjük is felcserélődhetett.
+          wheelAcc.current += e.deltaY;
+          const now = Date.now();
+          if (now - lastWheel.current < 120) return;
+          lastWheel.current = now;
+          const deltaY = wheelAcc.current;
+          wheelAcc.current = 0;
+          void input({ type: "scroll", ...coords(e), deltaY });
         }}
       />
       <form
@@ -253,7 +284,7 @@ export default function BrowserPanel() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!needHuman()) return;
-          void input({ type: "paste", text }).then(() => setText(""));
+          void input({ type: "paste", text }).then((ok) => ok && setText(""));
         }}
       >
         <input

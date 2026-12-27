@@ -110,11 +110,14 @@ export class VectorMemory {
       const tfidf = dot / (qNorm * (Math.hypot(...dv.values()) || 1));
       const hash = Math.max(0, cosine(qEmb, d.embedding));
       const score = 0.8 * tfidf + 0.2 * hash;
-      if (score > 0) hits.push({ id: d.id, text: d.text, meta: d.meta,
+      // Hash-ütközés önmagában nem találat: közös token (tfidf>0) kell.
+      if (tfidf > 0 && score > 0) hits.push({ id: d.id, text: d.text, meta: d.meta,
         score: +score.toFixed(6), tfidf: +tfidf.toFixed(6),
         hashCosine: +hash.toFixed(6) });
     }
-    return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+    const lim = Number.isFinite(limit) ? Math.max(0, Math.floor(limit))
+      : hits.length;
+    return hits.sort((a, b) => b.score - a.score).slice(0, lim);
   }
 }
 // Élő szemantikai keresés a server.js SQLite memóriáin (minden híváskor friss
@@ -138,14 +141,19 @@ export function obsidianNote({ title, body = "", tags = [], links = [],
   created = new Date().toISOString(), source = "novaswarm" }: DynamicRecord = {}) {
   const cleanTags = [...new Set(tags.map((t: string) =>
     String(t).replace(/^#/, "").trim().toLowerCase()
-      .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9/_-]+/g, "-"))
+      .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9/_-]+/g, "-")
+      .replace(/^-+|-+$/g, ""))
     .filter(Boolean))];
   const cleanLinks = [...new Set(links.map((l: string) =>
-    String(l).replace(/[\[\]|]/g, "").trim()).filter(Boolean))];
-  const lines = ["---", `title: ${JSON.stringify(String(title || "Jegyzet"))}`,
-    `created: ${created}`, `source: ${source}`,
+    String(l).replace(/[\[\]|\r\n]+/g, " ").trim()).filter(Boolean))];
+  // Egysoros mezők: sortörés nem injektálhat frontmatter-kulcsot/címsort.
+  const oneLine = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+  const safeTitle = oneLine(title) || "Jegyzet";
+  const lines = ["---", `title: ${JSON.stringify(safeTitle)}`,
+    `created: ${oneLine(created)}`,
+    `source: ${JSON.stringify(oneLine(source) || "novaswarm")}`,
     `tags: [${cleanTags.join(", ")}]`, "---", "",
-    `# ${String(title || "Jegyzet")}`, "", String(body).trim(), ""];
+    `# ${safeTitle}`, "", String(body).trim(), ""];
   if (cleanTags.length) lines.push(cleanTags.map((t) => "#" + t).join(" "), "");
   if (cleanLinks.length) {
     lines.push("## Kapcsolódó", ...cleanLinks.map((l) => `- [[${l}]]`), "");
@@ -303,12 +311,12 @@ export function runDreamingCycle({ items = [], persist, writeDiary,
 // systemd unit, .gitignore, kulcsfájlok. Ezeket önmódosítás sosem írhatja.
 export const FORBIDDEN_ZONES = [
   { name: "rollback/önmódosító kód", re: /(^|\/)(phase4c\.(js|ts)|[^/]*rollback[^/]*|[^/]*selfmod[^/]*|sandbox\.(js|ts))$/i },
-  { name: "CI/install/update", re: /(^|\/)(\.github\/workflows\/.*|install\.sh|update\.sh|uninstall\.sh)$/i },
-  { name: ".env", re: /(^|\/)\.env(\..*)?$/i },
+  { name: "CI/install/update", re: /(^|\/)(\.github\/.*|install\.sh|update\.sh|uninstall\.sh)$/i },
+  { name: ".env", re: /(^|\/)\.(env(\..*)?|envrc)$/i },
   { name: ".config.json/config.json", re: /(^|\/)\.?config\.json$/i },
   { name: "systemd unit", re: /\.service$/i },
   { name: ".gitignore", re: /(^|\/)\.gitignore$/i },
-  { name: "kulcsfájl", re: /(^|\/)(vault\.key|id_rsa[^/]*|id_ed25519[^/]*|credentials[^/]*)$|\.(key|pem|p12|pfx)$/i },
+  { name: "kulcsfájl", re: /(^|\/)(vault\.key|id_rsa[^/]*|id_ed25519[^/]*|credentials[^/]*)$|\.(key|pem|p12|pfx)(\.|$)/i },
 ];
 export function forbiddenZone(relPath: string) {
   const rel = String(relPath || "").replace(/\\/g, "/");
@@ -511,13 +519,26 @@ export function backupDue({ schedule, hour, weekday, dayOfMonth,
   if (schedule === "manual") return { due: false, next: null, reason: "manuális" };
   const next = nextBackupAt({ schedule, hour, weekday, dayOfMonth, now });
   if (!lastBackupAt) return { due: true, next, reason: "még nem volt mentés" };
-  // Esedékes, ha az utolsó mentés óta eltelt egy teljes ütemezési pont.
-  const prevPoint = nextBackupAt({ schedule, hour, weekday, dayOfMonth,
-    now: new Date(now.getTime() - 1) });
-  const due = new Date(lastBackupAt) < new Date(now) &&
-    (schedule === "daily" ? now.getTime() - new Date(lastBackupAt).getTime() >= 24 * 3600e3
-      : schedule === "weekly" ? now.getTime() - new Date(lastBackupAt).getTime() >= 7 * 24 * 3600e3
-      : now.getTime() - new Date(lastBackupAt).getTime() >= 28 * 24 * 3600e3);
+  // Esedékes, ha a legutóbbi ütemezési pont óta nem volt mentés
+  // (nem eltelt idő alapján: tegnap 3-kor mentve ma 2:30-kor már esedékes).
+  const prevPoint = (() => {
+    const d = new Date(now); d.setMinutes(0, 0, 0); d.setHours(hour ?? 2);
+    if (schedule === "daily") {
+      if (d > now) d.setDate(d.getDate() - 1);
+    } else if (schedule === "weekly") {
+      d.setDate(d.getDate() + ((weekday ?? 1) - d.getDay() + 7) % 7);
+      if (d > now) d.setDate(d.getDate() - 7);
+    } else {
+      d.setDate(Math.min(dayOfMonth ?? 1, 28));
+      if (d > now) {
+        d.setMonth(d.getMonth() - 1);
+        d.setDate(Math.min(dayOfMonth ?? 1, 28));
+      }
+    }
+    return d;
+  })();
+  const last = new Date(lastBackupAt);
+  const due = !Number.isNaN(last.getTime()) && last < prevPoint;
   return { due, next, prevPoint, reason: due ? "ütemezés szerint esedékes" : "nem esedékes" };
 }
 const sha256File = (f: string) => crypto.createHash("sha256")
@@ -526,15 +547,24 @@ export function createBackup({ files = [], backupRoot, now = new Date(),
   label = "backup" }: DynamicRecord = {}) {
   if (!backupRoot || !files.length)
     return { ok: false, error: "backupRoot és legalább egy fájl kell" };
+  // Előbb validálunk: hiányzó/ütköző fájlnál ne maradjon félkész mappa.
+  const names = files.map((f: string) => path.basename(f));
+  for (const f of files)
+    if (!fs.existsSync(f) || !fs.statSync(f).isFile())
+      return { ok: false, error: `mentendő fájl hiányzik: ${f}` };
+  if (new Set(names).size !== names.length)
+    return { ok: false,
+      error: `névütközés a mentésben: ${names.find((n: string, i: number) =>
+        names.indexOf(n) !== i)}` };
   const stamp = now.toISOString().replace(/[:.]/g, "-");
-  const dir = path.join(backupRoot, `${label}-${stamp}`);
+  // A label nem léphet ki a backupRoot alól (../../).
+  const safeLabel = String(label || "backup")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "backup";
+  const dir = path.join(backupRoot, `${safeLabel}-${stamp}`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const entries: DynamicRecord[] = [];
   for (const f of files) {
-    if (!fs.existsSync(f)) return { ok: false, error: `mentendő fájl hiányzik: ${f}` };
     const name = path.basename(f);
-    if (entries.some((e) => e.name === name))
-      return { ok: false, error: `névütközés a mentésben: ${name}` };
     fs.copyFileSync(f, path.join(dir, name));
     entries.push({ name, sha256: sha256File(f), bytes: fs.statSync(f).size });
   }
@@ -629,7 +659,7 @@ export function backupStatus(): DynamicRecord {
 // ================= 18 OTA: valós verzió-összehasonlítás + ETag cache =================
 export function parseVersion(v: string) {
   const m = String(v || "").trim().replace(/^v/i, "")
-    .match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+    .match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
   return m ? { major: +(m[1] ?? 0), minor: +(m[2] ?? 0), patch: +(m[3] ?? 0), pre: m[4] || "" } : null;
 }
 export function compareVersions(a: string, b: string) {
@@ -639,7 +669,19 @@ export function compareVersions(a: string, b: string) {
     if (x[k] !== y[k]) return x[k] < y[k] ? -1 : 1;
   if (x.pre === y.pre) return 0;
   if (!x.pre) return 1; if (!y.pre) return -1;
-  return x.pre < y.pre ? -1 : 1;
+  // SemVer prerelease: pontozott azonosítók, numerikus számszerűen
+  // (alpha.2 < alpha.10), rövidebb lista a kisebb, ha prefix.
+  const xp = x.pre.split("."), yp = y.pre.split(".");
+  for (let i = 0; i < Math.max(xp.length, yp.length); i++) {
+    if (xp[i] === undefined) return -1;
+    if (yp[i] === undefined) return 1;
+    if (xp[i] === yp[i]) continue;
+    const xn = /^\d+$/.test(xp[i] ?? ""), yn = /^\d+$/.test(yp[i] ?? "");
+    if (xn && yn) return Number(xp[i]) < Number(yp[i]) ? -1 : 1;
+    if (xn !== yn) return xn ? -1 : 1;
+    return (xp[i] ?? "") < (yp[i] ?? "") ? -1 : 1;
+  }
+  return 0;
 }
 // fetchImpl injektálható; token csak fejlécben megy, sosem logba/válaszba.
 export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
@@ -785,9 +827,13 @@ export class MessageStore {
     return row;
   }
   list({ channel, threadId, limit = 50 }: DynamicRecord = {}) {
-    return this.rows.filter((r) =>
+    const rows = this.rows.filter((r) =>
       (!channel || r.channel === channel) &&
-      (!threadId || r.threadId === threadId)).slice(-limit);
+      (!threadId || r.threadId === threadId));
+    // limit=0 üres lista (slice(-0) az egészet adná), negatív is üres.
+    const lim = Number.isFinite(limit) ? Math.max(0, Math.floor(limit))
+      : rows.length;
+    return lim ? rows.slice(-lim) : [];
   }
   // Mindkét kliens ugyanazt látja: csatorna-szűrés nélkül közös előzmény.
   sharedHistory(threadId = "main", limit = 50) {
@@ -803,12 +849,16 @@ export function validateCronJob(job: DynamicRecord = {}) {
   if (!CRON_TYPES.includes(s.type)) errors.push(`ütemezés típusa: ${CRON_TYPES.join("/")}`);
   if (["daily", "weekly"].includes(s.type)) {
     if (!(Number.isInteger(s.hour) && s.hour >= 0 && s.hour <= 23)) errors.push("óra 0-23");
-    if (!(Number.isInteger(s.minute ?? 0) && s.minute >= 0 && s.minute <= 59))
+    const minute = s.minute ?? 0; // perc elhagyható (nextCronRun is így kezeli)
+    if (!(Number.isInteger(minute) && minute >= 0 && minute <= 59))
       errors.push("perc 0-59");
   }
-  if (s.type === "weekly" && !(s.weekday >= 0 && s.weekday <= 6))
+  if (s.type === "weekly" &&
+      !(Number.isInteger(s.weekday) && s.weekday >= 0 && s.weekday <= 6))
     errors.push("hét napja 0-6");
-  if (s.type === "interval" && !(Number(s.intervalMinutes) >= 1))
+  if (s.type === "interval" &&
+      !(Number.isFinite(Number(s.intervalMinutes)) &&
+        Number(s.intervalMinutes) >= 1))
     errors.push("intervallum legalább 1 perc");
   if (s.type === "once" && !(s.at && !Number.isNaN(Date.parse(s.at))))
     errors.push("egyszeri időpont (schedule.at) kell");

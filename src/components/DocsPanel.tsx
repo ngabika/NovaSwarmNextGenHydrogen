@@ -18,9 +18,16 @@ export default function DocsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const query = q.trim().toLowerCase();
+  // Ékezet nélküli keresés is találjon (beallitas -> beállítás):
+  // NFD bontás + kombináló jelek eldobása mindkét oldalon.
+  const fold = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const query = fold(q.trim());
   const sections = (docs?.sections || []).filter(
-    (s) => !query || `${s.title} ${s.body}`.toLowerCase().includes(query),
+    (s) => !query || fold(`${s.title} ${s.body}`).includes(query),
   );
   return (
     <section className="card">

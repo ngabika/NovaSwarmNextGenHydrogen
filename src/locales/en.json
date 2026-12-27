@@ -56,6 +56,7 @@
   "common.close": "Close",
   "common.configured": "configured",
   "common.copied": "Copied",
+  "common.copyFailed": "Copy failed — select and copy manually.",
   "common.copy": "Copy",
   "common.create": "Create",
   "common.delete": "Delete",

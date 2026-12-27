@@ -19,10 +19,20 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 
+def _port(name, default):
+    try:
+        value = int(os.environ.get(name, default))
+    except ValueError:
+        raise SystemExit(f"HIBA: {name} nem szám: {os.environ.get(name)!r}")
+    if not 1 <= value <= 65535:
+        raise SystemExit(f"HIBA: {name} tartományon kívül: {value}")
+    return value
+
+
 LISTEN_HOST = os.environ.get("ROUTER_FORWARD_HOST", "100.84.36.126")
-LISTEN_PORT = int(os.environ.get("ROUTER_FORWARD_PORT", "18080"))
+LISTEN_PORT = _port("ROUTER_FORWARD_PORT", "18080")
 TARGET_HOST = os.environ.get("ROUTER_HOST", "192.168.1.1")
-TARGET_PORT = int(os.environ.get("ROUTER_PORT", "80"))
+TARGET_PORT = _port("ROUTER_PORT", "80")
 LOG_PATH = os.environ.get(
     "ROUTER_ACTIVITY_LOG",
     os.path.expanduser("~/NovaSwarmNextGenHydrogen/data/router-activity.jsonl"))
@@ -37,6 +47,9 @@ def log_event(rec):
         with _log_lock:
             fd = os.open(LOG_PATH, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             try:
+                # Meglévő, lazább jogú logfájlt is szigorítunk (a mód
+                # csak létrehozáskor érvényesül).
+                os.fchmod(fd, 0o600)
                 os.write(fd, line.encode())
             finally:
                 os.close(fd)
@@ -49,9 +62,15 @@ def clean_path(raw):
     p = raw.split("?", 1)[0].split("#", 1)[0][:200]
     parts = []
     for seg in p.split("/"):
-        if len(seg) >= 24 and all(c in
-                "0123456789abcdefABCDEF-_." for c in seg):
+        # Token-szerű szegmens: hosszú alfanumerikus, %-kódolt vagy
+        # kulcs=érték alakú. Korábban csak hex-jellegű szegmens lett
+        # kitakarva, a sima session-token a logba került.
+        if len(seg) >= 20 and all(c in
+                "0123456789abcdefghijklmnopqrstuvwxyz"
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ-_.%=" for c in seg):
             seg = "[redacted]"
+        elif "=" in seg and len(seg.split("=", 1)[1]) >= 12:
+            seg = seg.split("=", 1)[0] + "=[redacted]"
         parts.append(seg)
     return "/".join(parts) or "/"
 
@@ -166,8 +185,15 @@ class HttpTap:
                 status = int(parts[1]) if len(parts) > 1 else 0
             except ValueError:
                 status = 0
+            if 100 <= status < 200 and status != 101:
+                # Köztes válasz (pl. 100 Continue): nem tartozik hozzá
+                # kérés-pár, különben a valódi válasz rossz kéréshez
+                # párosulna a logban.
+                self.current = None
+                self.state = "headers"
+                return
             self.current = {"status": status, "bytes": 0}
-            if status in (204, 304) or 100 <= status < 200:
+            if status in (204, 304):
                 length, chunked = 0, False
         if chunked:
             self.state = "chunk_size"
@@ -196,27 +222,40 @@ def handle(client, addr):
     req_tap, resp_tap = HttpTap(True), HttpTap(False)
     pending = deque()
     socks = [client, upstream]
+    # Kimenő pufferek: nem blokkoló socketre sendall() backpressure-nél
+    # BlockingIOError-t dobott és szétszakította a kapcsolatot.
+    out = {client: bytearray(), upstream: bytearray()}
+    peer = {client: upstream, upstream: client}
     try:
         while True:
-            r, _, _ = select.select(socks, [], [], 120)
-            if not r:
+            # Olvasást szüneteltetjük, ha a túloldal puffere tele van.
+            rlist = [s for s in socks if len(out[peer[s]]) < 4 * 1024 * 1024]
+            wlist = [s for s in socks if out[s]]
+            r, w, _ = select.select(rlist, wlist, [], 120)
+            if not r and not w:
                 break
+            for s in w:
+                sent = s.send(out[s])
+                del out[s][:sent]
             for s in r:
                 data = s.recv(65536)
                 if not data:
                     raise ConnectionError
+                out[peer[s]] += data          # raw, untouched
                 if s is client:
-                    upstream.sendall(data)          # raw, untouched
                     req_tap.feed(data)
                     pending.extend(req_tap.done)
                     req_tap.done = []
+                    while len(pending) > 100:  # korlátlan növekedés ellen
+                        pending.popleft()
                 else:
-                    client.sendall(data)            # raw, untouched
                     resp_tap.feed(data)
                     for resp in resp_tap.done:
                         req = pending.popleft() if pending else {
-                            "method": "?", "path": "/",
-                            "at": datetime.now(timezone.utc).isoformat()}
+                            "method": "?",
+                            "path": "/",
+                            "at": datetime.now(timezone.utc).isoformat(),
+                        }
                         log_event({
                             "at": req["at"],
                             "method": req["method"],
@@ -236,7 +275,6 @@ def handle(client, addr):
                 s.close()
             except OSError:
                 pass
-
 
 def main():
     while True:

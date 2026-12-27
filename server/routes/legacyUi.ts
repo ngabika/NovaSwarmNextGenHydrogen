@@ -149,9 +149,12 @@ export const phase5aHtml = `
 
 // Kliens-script: szándékosan nincs benne backtick/${} (szerver-oldali sablonba ágyazható).
 export const phase5aScript = `
+// localStorage dobhat (letiltott tároló/sandbox): ne vigye el az egész UI-t.
+function nsStoreGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function nsStoreSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const NS={lang:'hu',strings:{},a:null,wiz:null,wizSig:'',init:false,tab:'wizard',
  termWs:null,termId:null,termGateOpen:false,docs:null,
- tts:localStorage.getItem('ns-tts')==='1'};
+ tts:nsStoreGet('ns-tts')==='1'};
 const NS_BCP={hu:'hu-HU',en:'en-US',de:'de-DE',es:'es-ES',fr:'fr-FR',it:'it-IT',
  pt:'pt-PT',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ar:'ar-SA'};
 const NS_TTS_TEST={hu:'Szia! A hang be van kapcsolva.',en:'Hello! Voice is on.',
@@ -169,18 +172,17 @@ function nsStr(k,fb){return NS.strings[k]||fb||k}
 function nsTtsLabel(){const b=nsEl('ttsBtn');if(!b)return;
  b.textContent=NS.tts?'🔊 Hang: BE':'🔇 Hang: KI';
  b.setAttribute('aria-pressed',String(NS.tts));}
-window.nsSpeak=function(text){if(!NS.tts||!('speechSynthesis' in window)||!text)return;
+window.nsSpeak=function(text,force){if((!NS.tts&&!force)||!('speechSynthesis' in window)||!text)return;
  const u=new SpeechSynthesisUtterance(String(text).slice(0,600));
  u.lang=NS_BCP[NS.lang]||NS.lang;
  const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith(NS.lang));
  if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);};
 nsEl('ttsBtn').onclick=()=>{NS.tts=!NS.tts;
- localStorage.setItem('ns-tts',NS.tts?'1':'0');nsTtsLabel();
+ nsStoreSet('ns-tts',NS.tts?'1':'0');nsTtsLabel();
  if(!NS.tts&&'speechSynthesis' in window)speechSynthesis.cancel();
  if(NS.tts)nsSpeak(NS_TTS_TEST[NS.lang]||NS_TTS_TEST.en);};
-nsEl('ttsTest').onclick=()=>{if(!NS.tts){NS.tts=true;
-  localStorage.setItem('ns-tts','1');nsTtsLabel();}
- nsSpeak(NS_TTS_TEST[NS.lang]||NS_TTS_TEST.en);};
+// A hangteszt nem kapcsolhatja be végleg a hangot (React UI-ban sem teszi).
+nsEl('ttsTest').onclick=()=>nsSpeak(NS_TTS_TEST[NS.lang]||NS_TTS_TEST.en,true);
 // --- Fülek ---
 function nsTab(name){NS.tab=name;
  document.querySelectorAll('.ui5-tabs [data-tab]').forEach(b=>
@@ -202,7 +204,7 @@ function nsWizSteps(){const ol=nsEl('wizSteps');ol.textContent='';
  const w=NS.wiz;if(!w)return;
  w.steps.forEach((s,i)=>{const li=nsH('li','',
    (i+1)+'. '+nsStr(NS_WIZ_LABELS[s],s));
-  if(w.done||i<w.completed.length)li.className='done';
+  if(w.done||w.completed.includes(s))li.className='done';
   else if(s===w.stepName)li.className='now';ol.append(li);});}
 function nsWizNext(label,fn){const row=nsH('div','row');
  const b=nsH('button','primary',label||nsStr('next','Tovább'));b.type='button';
@@ -258,7 +260,7 @@ function nsRenderWizard(){nsWizSteps();const body=nsEl('wizBody');
     ?await nsWizPost({step:'provider',ollamaOnly:true,
        ollamaUrl:oUrl.value.trim(),ollamaModel:oModel.value.trim()})
     :await nsWizPost({step:'provider',provider:sel.value,apiKey:key.value.trim()});
-   key.value='';return ok;}));}
+   if(ok)key.value='';return ok;}));}
  else if(step==='telegram'){
   body.append(nsH('h3','','Telegram ('+nsStr('skip','Kihagyás')+' lehetséges)'));
   const token=nsInput('password','Bot token (csak vaultba kerül)');
@@ -267,7 +269,7 @@ function nsRenderWizard(){nsWizSteps();const body=nsEl('wizBody');
   const row=nsH('div','row');
   const save=nsH('button','primary',nsStr('save','Mentés'));save.type='button';
   save.onclick=async()=>{const ok=await nsWizPost({step:'telegram',
-    token:token.value.trim(),chatId:chatId.value.trim()});token.value='';return ok};
+    token:token.value.trim(),chatId:chatId.value.trim()});if(ok)token.value='';return ok};
   const skip=nsH('button','',nsStr('skip','Kihagyás'));skip.type='button';
   skip.onclick=()=>nsWizPost({step:'telegram',skip:true});
   row.append(save,skip);body.append(row);}
@@ -287,7 +289,7 @@ function nsRenderWizard(){nsWizSteps();const body=nsEl('wizBody');
    ' — '+w.recommendation.reason));
   const grid=nsH('div','arch-grid');
   for(const arch of a.archetypes||[]){const b=nsH('button','arch-card');
-   b.type='button';if(arch.recommended){b.append(nsH('span','rec','Ajánlott'));sel=arch.id}
+   b.type='button';if(arch.recommended){b.append(nsH('span','rec','Ajánlott'));if(!sel)sel=arch.id}
    b.append(nsH('b','',arch.name),nsH('span','note',arch.role));
    b.setAttribute('aria-pressed',String(arch.id===sel));
    b.onclick=()=>{sel=arch.id;grid.querySelectorAll('button').forEach(x=>
@@ -301,7 +303,9 @@ function nsRenderWizard(){nsWizSteps();const body=nsEl('wizBody');
    nsField('Név',cName),nsField('Szerepkör',cRole),
    nsField('Rendszerprompt',cPrompt));
   body.append(nsWizNext(null,()=>{
-   if(cName.value.trim()||cPrompt.value.trim())
+   if(Boolean(cName.value.trim())!==Boolean(cPrompt.value.trim())){
+    nsEl('wizErr').textContent='Válassz archetípust vagy adj saját nevet + promptot.';return}
+   if(cName.value.trim()&&cPrompt.value.trim())
     return nsWizPost({step:'firstAgent',name:cName.value.trim(),
      role:cRole.value.trim(),systemPrompt:cPrompt.value.trim()});
    if(!sel){nsEl('wizErr').textContent='Válassz archetípust vagy adj saját nevet + promptot.';return}
@@ -355,10 +359,10 @@ nsEl('termConnect').onclick=()=>{if(NS.termWs)return;
  ws.onclose=()=>{NS.termWs=null;NS.termId=null;
   nsTermPrint('[kapcsolat zárva]\\n');nsTermStatus();};
  ws.onerror=()=>nsTermPrint('[WebSocket hiba]\\n');};
-function nsTermSend(data){if(NS.termWs&&NS.termWs.readyState===1)
- NS.termWs.send(JSON.stringify({type:'write',data}))}
+function nsTermSend(data){if(NS.termWs&&NS.termWs.readyState===1){
+  NS.termWs.send(JSON.stringify({type:'write',data}));return true}return false}
 nsEl('termSend').onclick=()=>{const i=nsEl('termInput');
- nsTermSend(i.value+'\\n');i.value='';i.focus();};
+ if(nsTermSend(i.value+'\\n'))i.value='';i.focus();};
 nsEl('termInput').addEventListener('keydown',e=>{
  if(e.key==='Enter')nsEl('termSend').click();});
 nsEl('termCtrlC').onclick=()=>nsTermSend('\\x03');
@@ -407,10 +411,10 @@ function nsRenderKanban(){const body=nsEl('kanbanBody');body.textContent='';
    card.append(nsH('div','meta',c.agent?'Ágens: '+c.agent:'Nincs ágenshez rendelve'));
    const row=nsH('div','row');
    if(ci>0){const b=nsH('button','','◀');b.type='button';
-    b.setAttribute('aria-label','Mozgatás vissza');
+    b.setAttribute('aria-label','Mozgatás vissza: '+c.title);
     b.onclick=()=>nsKanbanMove(c.id,NS_KCOLS[ci-1]);row.append(b);}
    if(ci<2){const b=nsH('button','','▶');b.type='button';
-    b.setAttribute('aria-label','Mozgatás előre');
+    b.setAttribute('aria-label','Mozgatás előre: '+c.title);
     b.onclick=()=>nsKanbanMove(c.id,NS_KCOLS[ci+1]);row.append(b);}
    card.append(row);sec.append(card);}
   body.append(sec);});}
@@ -431,9 +435,10 @@ async function nsLoadDocs(){try{if(!NS.docs)NS.docs=await nsGet('/api/phase4c/do
   nsRenderDocs();}catch(e){
   nsEl('docsMeta').textContent='Dokumentáció nem elérhető: '+e.message}}
 function nsRenderDocs(){const body=nsEl('docsBody');body.textContent='';
- const q=nsEl('docsSearch').value.trim().toLowerCase();
+ const fold=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const q=fold(nsEl('docsSearch').value.trim());
  const secs=((NS.docs&&NS.docs.sections)||[]).filter(s=>!q||
-  (s.title+' '+s.body).toLowerCase().includes(q));
+  fold(s.title+' '+s.body).includes(q));
  if(!secs.length){body.append(nsH('p','note','Nincs találat.'));return}
  for(const s of secs){const card=nsH('article','doc-card');
   card.append(nsH('h3','',s.title),nsH('p','',s.body));body.append(card);}}
@@ -449,7 +454,7 @@ window.nsUiRefresh=async function(forceWizard){try{
   nsEl('tabKanban').textContent=nsStr('kanban','Kanban');
   nsEl('orgTitle').textContent=nsStr('orgChart','Szervezeti ábra');
   nsTtsLabel();
-  const sig=NS.wiz.stepName+'|'+NS.wiz.done+'|'+NS.wiz.completed.length;
+  const sig=NS.lang+'|'+NS.wiz.stepName+'|'+NS.wiz.done+'|'+NS.wiz.completed.join(',');
   if(forceWizard||sig!==NS.wizSig){NS.wizSig=sig;nsRenderWizard();}
   else nsWizSteps();
   nsRenderOrg();nsRenderKanban();

@@ -56,6 +56,7 @@
   "common.close": "إغلاق",
   "common.configured": "تم الإعداد",
   "common.copied": "تم النسخ",
+  "common.copyFailed": "فشل النسخ — حدّد وانسخ يدويًا.",
   "common.copy": "نسخ",
   "common.create": "إنشاء",
   "common.delete": "حذف",

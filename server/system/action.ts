@@ -50,7 +50,7 @@ export function isDeflectionReply(text: string): boolean {
 // Cselekvő kérés felismerése: felszólító/tennivaló jellegű magyar kérés,
 // aminél hárító válasz nem elfogadható, eszközhívás kell.
 const ACTION_PATTERNS: RegExp[] = [
-  /(?<![\p{L}])(csináld|csinálj|készíts|hozz létre|állítsd|állíts|kapcsold|kapcsolj|frissíts|frissítsd|telepíts|telepítsd|töltsd|tölts|mentsd|ments|jegyezd|keress|keresd|nézd meg|nézz utána|ellenőrizd|futtasd|indítsd|indíts|állítsd le|töröld|törölj|írd|írj|küldj|küld|add hozzá|vedd fel|mozgasd|ütemezd|válts|használd|gyújtsd|oltsd|nyisd|zárd|próbáld|javítsd|javíts|teszteld|mérd|listázd|mutasd)(?![\p{L}])/iu,
+  /(?<![\p{L}])(csináld|csinálj|csináljál|készíts|hozz létre|állítsd|állíts|kapcsold|kapcsolj|frissíts|frissítsd|telepíts|telepítsd|töltsd|tölts|mentsd|ments|jegyezd|keress|keresd|nézd meg|nézz utána|ellenőrizd|futtasd|indítsd|indíts|állítsd le|töröld|törölj|írd|írj|írjál|küldj|küld|add hozzá|add meg|mondd meg|számold|számolj|vedd fel|mozgasd|ütemezd|válts|használd|gyújtsd|oltsd|nyisd|zárd|próbáld|javítsd|javíts|teszteld|mérd|listázd|mutasd)(?![\p{L}])/iu,
   /\b(kérlek|legyen szíves)\b.*\b(meg|el|be|ki|fel|le|át)\b/i,
   /^(frissíts|kapcsold|csináld|készíts|keress|nézd|állítsd|indítsd|töröld|küldj)/i,
 ];
@@ -72,14 +72,26 @@ export const ACTION_RETRY_SYSTEM =
 // ---- Webkeresés (DuckDuckGo HTML, kulcs nélkül) ----
 const stripTags = (s: string) => s
   .replace(/<[^>]+>/g, " ")
-  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-  .replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
+  // Egy menetben dekódolunk: &amp;lt; így „&lt;” marad, nem „<”;
+  // érvénytelen kódpont (&#x110000;) nem dobhat hibát az egész keresésre.
+  .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, body) => {
+    const b = String(body).toLowerCase();
+    if (b === "amp") return "&";
+    if (b === "lt") return "<";
+    if (b === "gt") return ">";
+    if (b === "quot") return '"';
+    if (b === "apos") return "'";
+    const n = b.startsWith("#x") ? parseInt(b.slice(2), 16)
+      : Number(b.slice(1));
+    return Number.isInteger(n) && n > 0 && n <= 0x10ffff &&
+        !(n >= 0xd800 && n <= 0xdfff)
+      ? String.fromCodePoint(n) : "�";
+  })
   .replace(/\s+/g, " ").trim();
 export function parseDuckDuckGoHtml(html: string, limit = 5) {
   const out: { title: string; url: string; snippet: string }[] = [];
-  const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/g;
+  // Attribútum-sorrend és idézőjel-fajta nem számít (href jöhet elöl is).
+  const re = /<a\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bresult__a\b[^"']*["'])(?=[^>]*\bhref\s*=\s*["']([^"']+)["'])[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bresult__snippet\b[^"']*["'])[^>]*>([\s\S]*?)<\/a>)?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) && out.length < limit) {
     let url = m[1] ?? "";
@@ -94,8 +106,11 @@ export function parseDuckDuckGoHtml(html: string, limit = 5) {
 export function parseBingHtml(html: string, limit = 5) {
   const out: { title: string; url: string; snippet: string }[] = [];
   // Csak valódi találati blokkok (b_algo), widget-címsorok nem.
-  const blocks = html.match(/<li class="b_algo"[\s\S]*?<\/li>/g) ?? [html];
-  const re = /<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  // b_algo mellett további osztályok is lehetnek (b_algo b_vtl stb.).
+  const blocks = html.match(
+    /<li\b[^>]*\bclass\s*=\s*["'][^"']*\bb_algo\b[^"']*["'][\s\S]*?<\/li>/g)
+    ?? [html];
+  const re = /<h2[^>]*>\s*<a\b(?=[^>]*\bhref\s*=\s*["']([^"']+)["'])[^>]*>([\s\S]*?)<\/a>/g;
   let m: RegExpExecArray | null;
   for (const block of blocks) {
   re.lastIndex = 0;
@@ -124,7 +139,7 @@ export function cleanSearchQuery(query: string): string {
   q = q.replace(/^(?:mi|milyen|melyik|hogyan|hol|mikor|mennyi)\s+(?:a|az|volt|van)?\s*/i, "");
   q = q.split(/[,;]\s*(?:és\s+)?(?:írd|mondd|listázd|mutasd|add meg|foglald)\b/i)[0] ?? q;
   q = q.replace(/[?!.\s]+$/, "").trim();
-  if (/\bhír|hírek\b/i.test(q) && !/magyar/i.test(q))
+  if (/\b(hír|hírek)\b/i.test(q) && !/magyar/i.test(q))
     q += " Magyarország";
   return q.slice(0, 200);
 }
@@ -146,13 +161,26 @@ export function parseBingNewsHtml(html: string, limit = 5) {
 // különben a forrás találatai szemétnek számítanak és jön a következő.
 export function hitsRelevant(query: string,
     hits: { title: string }[]): boolean {
-  const words = query.toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
-    .filter((w) => (w.length >= 4 || /^[a-z0-9]{2,3}$/.test(w)) &&
-      !["legfrissebb", "friss", "hírek", "hír", "ma", "mai", "az", "a"].includes(w));
+  const norm = (s: string) => s.toLowerCase().normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+  const stop = new Set(["legfrissebb", "friss", "hirek", "hir", "ma",
+    "mai", "az", "a"]);
+  // Ékezetes rövid szó (víz, ár) is jelentős; ragozott alak (almát)
+  // közös szótővel illeszkedik a cím szavához (alma).
+  const words = norm(query).split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2 && !stop.has(w));
   // 0.9.23: rövid lekérdezés sem fogad el bármilyen találatot.
   if (!words.length) return false;
-  const titles = hits.map((h) => h.title.toLowerCase()).join(" ");
-  return words.some((w) => titles.includes(w.slice(0, Math.max(4, w.length - 2))));
+  const titleWords = hits.flatMap((h) => norm(h.title).split(/[^a-z0-9]+/))
+    .filter(Boolean);
+  const common = (a: string, b: string) => {
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return i;
+  };
+  return words.some((w) => titleWords.some((t) =>
+    common(w, t) >= Math.min(4, w.length, t.length) &&
+    common(w, t) >= Math.min(w.length, t.length) - 1));
 }
 export async function webSearch(query: string,
     fetchImpl: typeof fetch = fetch): Promise<string> {
@@ -162,7 +190,7 @@ export async function webSearch(query: string,
   // irreleváns, a következő próbálkozik, nem adjuk vissza a feladatot.
   // Hírszándéknál a Bing News magyar találatai relevánsak élesben,
   // az általános Bing a Pi IP-jéről irreleváns volt (2026-12-26).
-  const news = /\bhír|hírek|news\b/i.test(q);
+  const news = /\b(hír|hírek|news)\b/i.test(q);
   const enc = encodeURIComponent(q);
   const sources: [string, string, (h: string) =>
     { title: string; url: string; snippet: string }[]][] = [
@@ -211,7 +239,7 @@ export async function webSearch(query: string,
 export function parseDailyCron(text: string): DynamicRecord | null {
   const t = String(text || "").trim();
   const m = t.match(
-    /(?:minden nap|naponta|reggel|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)\b[:\s]*(.*)$/i);
+    /(?:minden nap|naponta|reggel|este)?\s*(\d{1,2})(?:[:.](\d{1,2}))?\s*(?:-?kor|órakor|h)\b[:\s]*(.*)$/i);
   if (!/(minden nap|naponta|ütemez|időzít)/i.test(t) || !m) return null;
   let hour = Number(m[1]); const minute = Number(m[2] || 0);
   if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;

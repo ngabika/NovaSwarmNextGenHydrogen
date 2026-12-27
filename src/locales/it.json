@@ -56,6 +56,7 @@
   "common.close": "Chiudi",
   "common.configured": "configurato",
   "common.copied": "Copiato",
+  "common.copyFailed": "Copia non riuscita: seleziona e copia manualmente.",
   "common.copy": "Copia",
   "common.create": "Crea",
   "common.delete": "Elimina",

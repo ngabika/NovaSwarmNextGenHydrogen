@@ -25,7 +25,7 @@ test("UI modul: panelek, őszinte terminál-jelölés, TTS nyelvkövetés", () =
   assert.match(ui.phase5aScript, /speechSynthesis/);
   assert.match(ui.phase5aScript, /NS_BCP/);
   assert.match(ui.phase5aScript, /ar:'ar-SA'/); // 11 nyelv TTS-leképezése
-  assert.match(ui.phase5aScript, /localStorage\.getItem\('ns-tts'\)/);
+  assert.match(ui.phase5aScript, /nsStoreGet\('ns-tts'\)/);
   assert.match(ui.phase5aCss, /@media\(max-width:760px\)/); // telefon
   assert.match(ui.phase5aCss, /kanban-grid\{grid-template-columns:1fr\}/);
   // Kliens-script szintaktikailag ép (szerver-sablonba ágyazva is).

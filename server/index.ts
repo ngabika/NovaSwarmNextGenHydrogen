@@ -3,6 +3,7 @@
 // Config/vault formátum kompatibilis a 0.9.4-gyel (config.json + data/).
 // Külső tartalom = adat, nem utasítás. Root alap KI.
 import http from "node:http";
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -39,7 +40,7 @@ import { initPhase5b, phase5bDeterministic, phase5bStatusLines,
 import { initPhase4a, phase4aDeterministic, phase4aTools, phase4aStatusLines,
   phase4aSettingsView, applyPhase4aSettings, phase4aHostToolAllowed,
   wizardAdvance, wizardReset, wizardState, listAgents, delegateMessage,
-  completeDelegation, createCard, moveCard, updateCard, deleteCard, listCards,
+  completeDelegation, createCard, moveCard, updateCard, deleteCard, listCards, kanbanText,
   runAuditorCheck, phase4aHelp } from "./agents/phase4a.js";
 import { ACTION_FIRST_RULE, ACTION_RETRY_SYSTEM, needsActionRetry,
   webSearch, parseDailyCron } from "./system/action.js";
@@ -60,6 +61,7 @@ import { browserOpen, browserRead, browserClick, browserFill,
   browserState, browserController, setBrowserController }
   from "./system/browser.js";
 import { round50Deterministic } from "./system/round50.js";
+import { round51Deterministic } from "./system/round51.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -231,12 +233,16 @@ function auditVerify() {
       // Szegmens-jelölő: a saját hash-e ellenőrizhető, prev-je az előző
       // szegmens utolsó hash-e (horgony). Az eddigi törések lezártnak
       // számítanak, de historicalBrokenAt-ban őszintén megmaradnak.
-      if (r.hash !== h) brokenAt.push(i + 1);
+      // A szegmens-jelölő prev-je kötelezően az előző sor hash-e
+      // (horgony): hamis prev-vel nem lehet törést lezárni.
+      if (r.hash !== h || r.prev !== prev) brokenAt.push(i + 1);
       else { historicalBrokenAt.push(...brokenAt.splice(0)); segments++; }
       prev = r.hash; return;
     }
     if (r.prev !== prev || r.hash !== h) brokenAt.push(i + 1);
-    prev = r.hash; // resync: minden törés látszik, nem csak az első
+    // Hash nélküli törött sor után a horgony az utolsó érvényes hash
+    // marad, különben a lezáró szegmens prev-je sosem egyezne.
+    prev = r.hash || prev; // resync: minden törés látszik, nem csak az első
   });
   return { ok: brokenAt.length === 0, count: lines.length,
     at: brokenAt[0] ?? null, brokenAt, historicalBrokenAt, segments,
@@ -273,7 +279,7 @@ const today = () => new Intl.DateTimeFormat("en-CA",
   { timeZone: "Europe/Budapest" }).format(new Date());
 const activeThread = () => String(cfg.activeThread || "fő").slice(0, 80);
 function saveMessage(channel: string, role: string, text: string,
-    ext?: string): number {
+    ext?: string, thread?: string): number {
   const cleanExt = ext ? String(ext).slice(0, 120) : null;
   if (cleanExt) {
     const old = db.prepare("SELECT id FROM messages WHERE ext=?")
@@ -283,15 +289,19 @@ function saveMessage(channel: string, role: string, text: string,
   const r = db.prepare(
     "INSERT INTO messages(ts,channel,role,text,thread,ext) VALUES(?,?,?,?,?,?)")
     .run(now(), channel, role, String(text).slice(0, 8000),
-      activeThread(), cleanExt);
+      String(thread || activeThread()).slice(0, 80), cleanExt);
   return Number(r.lastInsertRowid);
 }
 // 0.9.24: közös előzmény WebUI-nak: sorrend id szerint, forrás+idő+szál.
 export function listMessages(opts: DynamicRecord = {}) {
   const thread = String(opts.thread || activeThread()).slice(0, 80);
-  const limit = Math.min(500, Math.max(1, Number(opts.limit) || 200));
-  const after = Number(opts.after) || 0;
-  const before = Number(opts.before) || 0;
+  // Tört limit/after/before SQLite-ban datatype mismatch hibát dobott
+  // (500); egészre vágjuk és korlátok közé szorítjuk.
+  const limitRaw = Math.floor(Number(opts.limit));
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0
+    ? Math.min(500, limitRaw) : 200;
+  const after = Math.max(0, Math.floor(Number(opts.after)) || 0);
+  const before = Math.max(0, Math.floor(Number(opts.before)) || 0);
   let rows: DynamicRecord[];
   if (after > 0) {
     rows = db.prepare(
@@ -315,10 +325,10 @@ export function listMessages(opts: DynamicRecord = {}) {
   return { thread, activeThread: activeThread(), total,
     threads: listThreads(), messages: rows };
 }
-function recentHistory(limit = 20) {
+function recentHistory(limit = 20, thread = activeThread()) {
   return db.prepare(
     "SELECT role,text FROM messages WHERE COALESCE(thread,'fő')=? " +
-    "ORDER BY id DESC LIMIT ?").all(activeThread(), limit).reverse();
+    "ORDER BY id DESC LIMIT ?").all(thread, limit).reverse();
 }
 function listThreads() {
   return db.prepare(
@@ -342,12 +352,16 @@ function memorySave(text: string, source = "chat") {
   return Number(r.lastInsertRowid);
 }
 function memorySearch(query: string, limit = 10): DynamicRecord[] {
-  const words = String(query).toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
-    .filter((w) => w.length > 2);
+  // Ékezetfüggetlen keresés; a korábbi >2 betűs szűrő az „AI” jellegű
+  // keresést üresnek vette és az összes memóriát visszaadta.
+  const norm = (v: unknown) => String(v ?? "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let words = norm(query).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  if (!words.length && String(query).trim()) words = [norm(query).trim()];
   const all: DynamicRecord[] = db.prepare("SELECT id,ts,text FROM memories WHERE COALESCE(archived,0)=0 ORDER BY id DESC").all();
   if (!words.length) return all.slice(0, limit);
   return all.map((m): DynamicRecord => ({ ...m,
-      score: words.filter((w) => m.text.toLowerCase().includes(w)).length }))
+      score: words.filter((w) => norm(m.text).includes(w)).length }))
     .filter((m) => m.score > 0).sort((a, b) => b.score - a.score || b.id - a.id)
     .slice(0, limit);
 }
@@ -370,6 +384,10 @@ function spendToday() {
 }
 function addSpend(provider: string, inTok: number, outTok: number) {
   const [pi = 1, po = 5] = PRICES[provider] || [1, 5];
+  // NaN/Infinity usage NaN költést írt a DB-be és kikapcsolta a capet.
+  const cleanTok = (v: number) => Number.isFinite(Number(v))
+    ? Math.max(0, Math.floor(Number(v))) : 0;
+  inTok = cleanTok(inTok); outTok = cleanTok(outTok);
   const usd = (inTok * pi + outTok * po) / 1e6;
   db.prepare(`INSERT INTO spend(day,usd,calls,inTok,outTok) VALUES(?,?,1,?,?)
     ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1,
@@ -377,7 +395,8 @@ function addSpend(provider: string, inTok: number, outTok: number) {
     .run(today(), usd, inTok | 0, outTok | 0);
   return usd;
 }
-const capUsd = () => Number(cfg.spendCapUsd) > 0 ? Number(cfg.spendCapUsd) : 50;
+const capUsd = () => Number.isFinite(Number(cfg.spendCapUsd)) &&
+  Number(cfg.spendCapUsd) > 0 ? Number(cfg.spendCapUsd) : 50;
 function capReached() { return spendToday().usd >= capUsd(); }
 
 // ---- LOCKDOWN / emergency stop ----
@@ -428,9 +447,16 @@ const helpText = () => { const tr = serverT(cfg);
     phase5bHelp(cfg)].join("\n"); };
 function deterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
-  if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
+  // A \b ékezetes szóvég (verzió) után nem illeszkedik JS-ben.
+  if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)(?=$|[\s?!.,:])/.test(low) ||
       /mennyi memóri|root (állapot|be van|ki van)/.test(low)) return statusText();
   if (/^(\/help|segítség|segitseg|parancsok)\b/.test(low)) return helpText();
+  // Kérdés lockdownról nem kapcsolhat ki/be („lockdown ki van
+  // kapcsolva?” korábban feloldotta a lockdownt).
+  if (/^(\/lockdown|lockdown)\b/.test(low) &&
+      /(\?|állapot|allapot|be van|ki van)/.test(low) &&
+      !/^(\/lockdown|lockdown)( ki| feloldás| feloldas)?$/.test(low))
+    return statusText();
   // 0.9.23 hibajavítás: „lockdown ki” előbb a lockdown-ágra futott.
   if (/^(\/unlock|unlock|lockdown ki|lockdown feloldás|feloldás|feloldas)(?:\s|$)/.test(low))
     return setLockdown(false, channel), serverT(cfg)("srv.lockdownOff");
@@ -498,7 +524,10 @@ function runCommand(command: string): Promise<string> {
 // Destruktív kapu bekötve a runRoot/run_command útra (spec 8.3).
 async function runRoot(cmd: string, approvalId?: string) {
   const r = await guardDestructive(cmd, { approvalId, source: "run_command",
-    execute: () => runCommand(`sudo -n bash -c ${JSON.stringify(cmd)}`) });
+    // JSON.stringify dupla idézőjele a külső shellben $()/backtick
+    // expanziót és \n-törést okozott; egyszeres idézőjeles escape kell.
+    execute: () => runCommand(
+      `sudo -n bash -c '${String(cmd).replace(/'/g, "'\\''")}'`) });
   if (!r.ok) return `BLOKKOLVA: ${r.message} A parancs NEM futott le. ` +
     "Jóváhagyás után hívd újra run_command-dal, approvalId megadásával.";
   return r.result;
@@ -510,7 +539,12 @@ function mcpRequest(c: DynamicRecord, method: string, params: DynamicRecord): Pr
   return new Promise((resolve, reject) => {
     const id = c.nextId++;
     c.pending.set(id, { resolve, reject });
-    c.proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+    try {
+      c.proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n",
+        (err: Error | null | undefined) => {
+          if (err && c.pending.delete(id)) reject(err);
+        });
+    } catch (e) { c.pending.delete(id); reject(e); return; }
     setTimeout(() => { if (c.pending.delete(id)) reject(new Error("MCP időtúllépés: " + method)); }, 30000).unref();
   });
 }
@@ -525,9 +559,22 @@ async function mcpStart(srv: DynamicRecord) {
     { stdio: ["pipe", "pipe", "ignore"], detached: true, env });
   const c: DynamicRecord = { proc, nextId: 1, pending: new Map(), tools: [] };
   let buf = "";
+  proc.stdin.on("error", (err: Error) => {
+    for (const w of c.pending.values()) w.reject(err);
+    c.pending.clear();
+  });
   proc.stdout.setEncoding("utf8");
   proc.stdout.on("data", (d) => {
     buf += d;
+    // Újsor nélküli áradat korlátlanul növelte a puffert (OOM a Pi-n).
+    if (buf.length > 1000000) {
+      buf = "";
+      for (const w of c.pending.values())
+        w.reject(new Error("MCP válasz túl nagy: " + srv.name));
+      c.pending.clear();
+      try { process.kill(-(proc.pid ?? 0), "SIGTERM"); } catch { proc.kill(); }
+      return;
+    }
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, i); buf = buf.slice(i + 1);
@@ -546,11 +593,19 @@ async function mcpStart(srv: DynamicRecord) {
     c.pending.clear();
   });
   mcpClients.set(srv.name, c);
-  await mcpRequest(c, "initialize", { protocolVersion: "2024-11-05", capabilities: {},
-    clientInfo: { name: "novaswarm", version: VERSION } });
-  proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
-  const listed = await mcpRequest(c, "tools/list", {});
-  c.tools = listed.tools || [];
+  try {
+    await mcpRequest(c, "initialize", { protocolVersion: "2024-11-05", capabilities: {},
+      clientInfo: { name: "novaswarm", version: VERSION } });
+    proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+    const listed = await mcpRequest(c, "tools/list", {});
+    c.tools = listed.tools || [];
+  } catch (e) {
+    // Hibás indulás nem maradhat cache-elt halott kliensként: a
+    // következő hívás újrapróbál, a folyamat nem szivárog.
+    if (mcpClients.get(srv.name) === c) mcpClients.delete(srv.name);
+    try { process.kill(-(proc.pid ?? 0), "SIGTERM"); } catch { proc.kill(); }
+    throw e;
+  }
   return c;
 }
 const toolName = (srv: string, tool: string) => (srv + "__" + tool).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
@@ -573,7 +628,16 @@ async function mcpTools() {
 }
 function mcpStopAll() {
   for (const c of mcpClients.values()) {
+    for (const w of c.pending.values())
+      w.reject(new Error("MCP leállítva (lockdown/settings)"));
+    c.pending.clear();
     try { process.kill(-c.proc.pid, "SIGTERM"); } catch { c.proc.kill(); }
+    // SIGTERM-et ignoráló szerver lockdown alatt sem maradhat élve.
+    const pid = c.proc.pid;
+    setTimeout(() => {
+      if (c.proc.exitCode === null && pid)
+        try { process.kill(-pid, "SIGKILL"); } catch {}
+    }, 2000).unref();
   }
   mcpClients.clear();
 }
@@ -583,8 +647,9 @@ function setProvider(name: string) {
   const known = ["bedrock", "gemini", "openai", "anthropic", "openrouter", "ollama"];
   if (!known.includes(p)) return `Ismeretlen szolgáltató: ${name}. Ismertek: ${known.join(", ")}.`;
   cfg.ollamaOnly = p === "ollama";
-  const rest = (cfg.providerOrder || ["bedrock", "gemini", "ollama"])
-    .filter((x: string) => x !== p);
+  const rest = [...new Set((cfg.providerOrder ||
+    ["bedrock", "gemini", "ollama"])
+    .filter((x: string) => x !== p && known.includes(x)))];
   cfg.providerOrder = [p, ...rest];
   saveCfg(); audit("provider.switch", p);
   return `Szolgáltató átállítva: elsődleges most ${p} (sorrend: ${cfg.providerOrder.join(" → ")}).`;
@@ -607,6 +672,53 @@ function hostSpeak(text: string): Promise<string> {
     tryCmd("espeak-ng", ["-v", lang, clean],
       () => tryCmd("spd-say", ["-l", lang, clean]));
   });
+}
+// Cron létrehozás közös ellenőrzése: múltbeli egyszeri feladat
+// nextRunAt=null-lal sosem futna le, mégis „létrejött” választ adott.
+function cronJobProblem(job: DynamicRecord,
+    opts: DynamicRecord = {}): string | null {
+  const v = validateCronJob(job);
+  if (!v.ok) return v.errors.join(", ");
+  if (job.schedule?.type === "once" && job.enabled !== false &&
+      !opts.allowPastOnce &&
+      !(Date.parse(job.schedule.at) > Date.now()))
+    return "egyszeri időpont a múltban van, a feladat nem futna le";
+  if (job.schedule?.type === "interval" &&
+      Number(job.schedule.intervalMinutes) > 366 * 24 * 60)
+    return "intervallum legfeljebb 366 nap lehet";
+  return null;
+}
+function findDuplicateCron(job: DynamicRecord) {
+  return (cfg.cronJobs || []).find((j: DynamicRecord) =>
+    j.enabled !== false && j.action === job.action &&
+    JSON.stringify(j.schedule) === JSON.stringify(job.schedule));
+}
+// Emlékeztető duplikáció ellen: ugyanaz a szöveg közel azonos idővel
+// (a „30 perc múlva” minden hívásnál ms-ra eltér) egy feladat marad.
+function addReminderJob(reminder: DynamicRecord) {
+  const job = scheduleCronJob(reminderJob(reminder));
+  const dup = (cfg.cronJobs || []).find((j: DynamicRecord) =>
+    j.enabled !== false && j.action === job.action &&
+    j.schedule?.type === "once" &&
+    Math.abs(Date.parse(j.schedule.at) -
+      Date.parse(job.schedule.at)) < 120000);
+  if (dup) return { job: dup, duplicate: true };
+  cfg.cronJobs = [...(cfg.cronJobs || []), job];
+  saveCfg(); audit("reminder.add", String(reminder.text).slice(0, 60));
+  return { job, duplicate: false };
+}
+// Symlinken keresztül titokkönyvtárba (.ssh stb.) mutató útvonal a
+// név-alapú titokszűrést megkerülte letöltésnél/feltöltésnél/olvasásnál.
+function assertNoSecretRealPath(rel: string): string {
+  const full = resolveHomePath(rel);
+  let probe = full;
+  while (!fs.existsSync(probe) && probe !== path.dirname(probe))
+    probe = path.dirname(probe);
+  const real = fs.realpathSync(probe);
+  const relReal = path.relative(fs.realpathSync(os.homedir()), real);
+  if (relReal && !relReal.startsWith("..") && isSecretName(relReal))
+    throw new Error("titokfájl symlinken keresztül sem érhető el");
+  return full;
 }
 const ACTION_TOOLS = [
   { name: "telegram_send",
@@ -637,11 +749,9 @@ const ACTION_TOOLS = [
     call: async (a: DynamicRecord) => {
       const job: DynamicRecord = { id: "cron-" + Date.now().toString(36),
         name: a.name, action: a.action, schedule: a.schedule, enabled: true };
-      const v = validateCronJob(job);
-      if (!v.ok) return `Cron nem készült: ${v.errors.join(", ")}`;
-      const dup = (cfg.cronJobs || []).find((j: DynamicRecord) =>
-        j.enabled !== false && j.action === job.action &&
-        JSON.stringify(j.schedule) === JSON.stringify(job.schedule));
+      const problem = cronJobProblem(job);
+      if (problem) return `Cron nem készült: ${problem}`;
+      const dup = findDuplicateCron(job);
       if (dup) return `Ütemezett feladat már létezik: ${dup.name} (nem duplikáltam).`;
       cfg.cronJobs = [...(cfg.cronJobs || []), scheduleCronJob(job)];
       saveCfg(); audit("cron.add", job.name);
@@ -659,10 +769,10 @@ const ACTION_TOOLS = [
     call: async (a: DynamicRecord) => {
       const r = parseReminder(String(a.text || ""));
       if (!r) return "Emlékeztető nem készült: időpontot nem értettem (pl. emlékeztess holnap 9-kor ...).";
-      const job = scheduleCronJob(reminderJob(r));
-      cfg.cronJobs = [...(cfg.cronJobs || []), job];
-      saveCfg(); audit("reminder.add", String(r.text).slice(0, 60));
-      return `Emlékeztető beállítva: ${r.at} — ${r.text}`;
+      const { duplicate } = addReminderJob(r);
+      return duplicate
+        ? `Emlékeztető már létezik: ${r.at} — ${r.text} (nem duplikáltam).`
+        : `Emlékeztető beállítva: ${r.at} — ${r.text}`;
     } },
   { name: "file_search",
     description: "Fájlkeresés a gazdagép home könyvtárában név alapján (titokfájlok kihagyva, csak olvasás).",
@@ -774,12 +884,16 @@ const ACTION_TOOLS = [
       catch (e) { return `HA javaslatok nem elérhetők: ${errMsg(e)}`; } } },
   { name: "file_list", description: "Fájlok listázása a Pi home könyvtárában (titokfájlok kihagyva).",
     inputSchema: { type: "object", properties: { path: { type: "string" } } },
-    call: async (a: DynamicRecord) => fileListText(String(a.path || "")) },
+    call: async (a: DynamicRecord) => {
+      try { assertNoSecretRealPath(String(a.path || "")); }
+      catch (e) { return `Fájllista hiba: ${errMsg(e)}`; }
+      return fileListText(String(a.path || "")); } },
   { name: "file_read", description: "Szövegfájl olvasása a Pi home könyvtárából (titokfájl blokkolva, max 64 KB).",
     inputSchema: { type: "object", properties: { path: { type: "string" } },
       required: ["path"] },
     call: async (a: DynamicRecord) => {
-      try { return readHomeTextFile(String(a.path || "")); }
+      try { assertNoSecretRealPath(String(a.path || ""));
+        return readHomeTextFile(String(a.path || "")); }
       catch (e) { return `Fájlolvasás hiba: ${errMsg(e)}`; } } },
   { name: "calendar_events", description: "Google naptár közelgő eseményei OAuth bekötés után; bekötés nélkül őszinte állapot.",
     inputSchema: { type: "object", properties: {} },
@@ -831,7 +945,9 @@ async function allTools() {
         return `Sandbox dry-run (${r.isolation}): ok=${r.ok} exit=${r.exitCode}\n${r.stdout}${r.stderr}`.slice(0, 4000);
       } });
   }
-  return tools;
+  // Duplikált eszköznevet (pl. MCP névegyezés) a szolgáltató elutasít,
+  // és minden eszköz elérhetetlenné válik; első előfordulás marad.
+  return [...new Map(tools.map((t) => [t.name, t])).values()];
 }
 async function executeTool(tools: DynamicRecord[], name: string, args: DynamicRecord) {
   const t = tools.find((x: DynamicRecord) => x.name === name);
@@ -992,6 +1108,8 @@ initPhase2({ cfg, db, audit, saveCfg, DATA, spendToday, capUsd, capReached,
 // érkező kérés és a válasz is tükröződik Gábor Telegram chatjébe.
 export function chunkTelegramText(text: string, size = 3900): string[] {
   const s = String(text || "");
+  if (!Number.isFinite(size) || size < 1) size = 3900; // 0 = végtelen ciklus
+  size = Math.floor(size);
   if (s.length <= size) return [s];
   const out: string[] = [];
   for (let i = 0; i < s.length; i += size) out.push(s.slice(i, i + size));
@@ -1006,6 +1124,7 @@ export function shouldMirrorToTelegram(channel: string, text: string) {
   return true;
 }
 async function telegramSend(text: string): Promise<number | false> {
+  if (!String(text || "").trim()) return false;
   if (!cfg.telegramToken || !cfg.telegramChatId) return false;
   let lastId: number | false = false;
   for (const chunk of chunkTelegramText(text)) {
@@ -1061,8 +1180,17 @@ delete cfg.kanbanCards;
 // ütemezetten; modellhívás/destruktív akció cronból nem indul.
 async function cronRunner(job: DynamicRecord) {
   const action = String(job.action || "").trim();
-  const allowed = /^\/(status|státusz|statusz|backup|ota|dreaming|kanban|lan|ha|router|skills|mcp|modell|emlékeztető|napi)(?:\s|:|$)/i
-    .test(action) || /^(státusz|statusz|jegyezd meg[:\s]|napi összefoglaló)/i.test(action);
+  if (cfg.lockdown) throw new Error("LOCKDOWN BE: cron nem fut");
+  // A korábbi prefix-allowlist ütemezve is engedte a HA kapcsolást/
+  // frissítés-telepítést (/ha on, /ha update) és a dreaming futtatást.
+  const denied = /^\/(ha\s+(on|off|update)|dreaming\s+(futtatás|futtatas|run|visszaállít|visszaallit))\b/i
+    .test(action);
+  const allowed = !denied && (
+    /^\/(status|státusz|statusz|backup|ota|dreaming|kanban|lan|router|skills|mcp|modell|emlékeztető|napi)(?:\s|:|$)/i
+      .test(action) ||
+    /^\/ha(?:\s+(jelentés|jelentes|frissítések|frissitesek|lista))?(?:\s|:|$)/i
+      .test(action) ||
+    /^(státusz|statusz|jegyezd meg[:\s]|napi összefoglaló)/i.test(action));
   if (!allowed)
     throw new Error(`cron akció nem engedélyezett ütemezetten: ${action.slice(0, 60)} ` +
       "(csak deterministic olvasó/mentő parancsok)");
@@ -1076,8 +1204,44 @@ async function cronRunner(job: DynamicRecord) {
   return { output: reply };
 }
 initPhase5b({ cfg, audit, saveCfg, cronRunner });
+// Esedékes cron futtatás egyetlen kapun: lockdown alatt a feladat nem
+// jelölődik lefutottnak (egyszeri emlékeztető nem vész el), párhuzamos
+// timer/API hívás nem futtatja kétszer ugyanazt.
+let cronRunInFlight = false;
+async function runDueCronJobsGuarded(): Promise<DynamicRecord> {
+  if (cfg.lockdown) return { ok: false, lockdown: true, ran: 0,
+    results: [], error: "LOCKDOWN BE: ütemezett feladat nem fut" };
+  if (cronRunInFlight) return { ok: true, ran: 0, results: [],
+    skipped: "already-running" };
+  cronRunInFlight = true;
+  try {
+    const r = await runDueCronJobs({});
+    if (r.ran) saveCfg();
+    return r;
+  } finally { cronRunInFlight = false; }
+}
 
-async function chat(history: DynamicRecord[], provider?: string, systemOverride?: string) {
+// Szolgáltatói üzenetsor normalizálása: üres üzenet, vezető assistant
+// és egymás utáni azonos szerep Bedrock/Gemini hibát okozott (pl. a
+// 20-as előzményablak assistanttal kezdődött).
+export function normalizeHistory(history: DynamicRecord[]): DynamicRecord[] {
+  const out: DynamicRecord[] = [];
+  for (const m of history || []) {
+    const role = m?.role === "assistant" ? "assistant"
+      : m?.role === "user" ? "user" : null;
+    const text = String(m?.text || "").trim();
+    if (!role || !text) continue;
+    if (!out.length && role === "assistant") continue;
+    const last = out[out.length - 1];
+    if (last?.role === role) last.text += "\n" + text;
+    else out.push({ role, text });
+  }
+  return out;
+}
+async function chat(historyIn: DynamicRecord[], provider?: string, systemOverride?: string) {
+  const history = normalizeHistory(historyIn);
+  if (!history.some((m) => m.role === "user"))
+    throw new Error("nincs felhasználói üzenet a beszélgetésben");
   if (cfg.lockdown) throw new Error(serverT(cfg)("srv.lockdownChatStopped"));
   if (capReached()) { audit("spend.cap", `$${spendToday().usd.toFixed(4)}`); throw new Error(capText()); }
   const cost = costGateOrThrow(); // napi $1 limit a chat-úton is
@@ -1093,6 +1257,9 @@ async function chat(history: DynamicRecord[], provider?: string, systemOverride?
   if (cost.state === "ollama" && ollamaConfigured()) order = ["ollama"];
   order = [...order.filter((x) => x !== "ollama"),
     ...(order.includes("ollama") || ollamaConfigured() ? ["ollama"] : [])];
+  order = [...new Set(order.filter((x) =>
+    ["bedrock", "gemini", "openai", "anthropic", "openrouter", "ollama"]
+      .includes(x)))];
   const attempts: string[] = [];
   for (const prov of order) {
     if (prov === "bedrock" || prov === "gemini") {
@@ -1128,6 +1295,8 @@ async function actionDeterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
   const r50 = round50Deterministic(t);
   if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
+  const r51 = round51Deterministic(t);
+  if (r51 !== null) { audit("round51", t.slice(0, 40)); return r51; }
   // 0.9.19: időjárás/közlekedés/biztonság/HA javaslat/fájl/naptár utak.
   let pm = t.match(/^(?:időjárás|idojaras|milyen idő van|milyen ido van)(?:\s+(.+))?$/i);
   if (pm) { audit("weather", (pm[1] ?? "").slice(0, 60));
@@ -1158,7 +1327,10 @@ async function actionDeterministic(text: string, channel: string) {
   }
   pm = t.match(/^(?:fájlok|fajlok|listázd a fájlokat|fájl lista)(?:\s+(.+))?$/i);
   if (pm) { audit("file.list", (pm[1] ?? "").slice(0, 80));
+    try { assertNoSecretRealPath((pm[1] ?? "").trim()); }
+    catch (e) { return `Fájllista hiba: ${errMsg(e)}`; }
     return fileListText((pm[1] ?? "").trim()); }
+  if (/^(?:kanban|\/kanban)$/i.test(t)) return kanbanText();
   const calAdd = parseCalendarAdd(t);
   if (calAdd) { audit("calendar.add", String(calAdd.summary).slice(0, 60));
     return googleCalendarAdd(cfg, calAdd); }
@@ -1217,7 +1389,9 @@ async function actionDeterministic(text: string, channel: string) {
     : t.match(/^(?:keress(?: rá)?(?: a)?(?: neten| interneten| weben)?|nézz utána|keresd meg(?: a neten)?|webkeresés)[\s,:]+(.+)$/is);
   if (m) { audit("web.search", (m[1] ?? "").slice(0, 80));
     return webSearch(m[1] ?? ""); }
-  m = low.match(/^(?:válts|állj át|használd|legyen)\s+(?:a\s+|az\s+)?(bedrock|gemini|openai|anthropic|openrouter|ollama)(?:\s+(?:modell\w*|szolgáltató\w*))?/);
+  // Szóhatár nélkül a „válts geminixyz” is szolgáltatót váltott;
+  // magyar rag (geminire/geminit) viszont érvényes kérés.
+  m = low.match(/^(?:válts|állj át|használd|legyen)\s+(?:a\s+|az\s+)?(bedrock|gemini|openai|anthropic|openrouter|ollama)(?:re|ra|t)?(?:\s+(?:modell\w*|szolgáltató\w*))?(?=$|[\s.!])/);
   if (m && !/[?]/.test(t) && !/^(ne|nem)\b/.test(low))
     return setProvider(m[1] ?? "");
   if (/^(cron|ütemezett feladatok|időzített feladatok)\b/.test(low) &&
@@ -1268,10 +1442,10 @@ async function actionDeterministic(text: string, channel: string) {
   }
   const reminder = parseReminder(t);
   if (reminder) {
-    const job = scheduleCronJob(reminderJob(reminder));
-    cfg.cronJobs = [...(cfg.cronJobs || []), job];
-    saveCfg(); audit("reminder.add", String(reminder.text).slice(0, 60));
-    return `⏰ Emlékeztető beállítva: ${new Date(reminder.at).toLocaleString("hu-HU", { timeZone: "Europe/Budapest" })} — „${reminder.text}”. Telegramon szólok.`;
+    const { duplicate } = addReminderJob(reminder);
+    return duplicate
+      ? `⏰ Emlékeztető már létezik: „${reminder.text}” (nem duplikáltam).`
+      : `⏰ Emlékeztető beállítva: ${new Date(reminder.at).toLocaleString("hu-HU", { timeZone: "Europe/Budapest" })} — „${reminder.text}”. Telegramon szólok.`;
   }
   if ((m = t.match(/^\/emlékeztető[:\s]+(.+)$/is)))
     return `Emlékeztető: ${m[1]}`;
@@ -1293,7 +1467,32 @@ async function handleMessage(text: string, channel = "web", provider?: string,
     opts: DynamicRecord = {}) {
   const clean = String(text || "").trim();
   if (!clean) throw new Error(serverT(cfg)("srv.err.emptyMessage"));
-  const userId = saveMessage(channel, "user", clean, opts.ext);
+  // A szálat a kérés elején rögzítjük: szálváltás/párhuzamos üzenet
+  // közben a válasz nem kerülhet másik szálba, mint a kérdés.
+  const startThread = activeThread();
+  const cleanExt = opts.ext ? String(opts.ext).slice(0, 120) : null;
+  if (cleanExt) {
+    // Idempotencia: ugyanaz az ext (web clientId / Telegram message_id
+    // ismétlés) nem futtatja újra a mellékhatást (memória, kanban,
+    // cron), a korábbi választ adja vissza.
+    const old = db.prepare(
+      "SELECT id,thread FROM messages WHERE ext=?").get(cleanExt) as
+      DynamicRecord | undefined;
+    if (old) {
+      const prevReply = db.prepare(
+        "SELECT id,text FROM messages WHERE id>? AND role='assistant' " +
+        "AND channel=? ORDER BY id ASC LIMIT 1")
+        .get(old.id, channel) as DynamicRecord | undefined;
+      const reply = prevReply ? String(prevReply.text)
+        : "Ez az üzenet már megérkezett korábban, nem futtatom újra.";
+      if (opts.withIds) return { reply, userId: Number(old.id),
+        replyId: prevReply ? Number(prevReply.id) : Number(old.id),
+        thread: String(old.thread || startThread), duplicate: true
+        } as unknown as string;
+      return reply;
+    }
+  }
+  const userId = saveMessage(channel, "user", clean, opts.ext, startThread);
   const mirror = shouldMirrorToTelegram(channel, clean);
   if (mirror) {
     const mid = await telegramSend(`📥 Kérés (${channel}): ${clean}`)
@@ -1303,7 +1502,15 @@ async function handleMessage(text: string, channel = "web", provider?: string,
   // 0.9.23: lockdown alatt mellékhatásos deterministic ág nem fut,
   // csak olvasó státusz/help és feloldás.
   let reply: string | null = null;
-  if (cfg.lockdown && !/^(\/unlock|unlock|lockdown ki|feloldás|\/status|státusz|statusz|állapot|\/help|segítség|fájlok|naptár események|ha jelentés|ha frissítések|router aktivitás|biztonsági jelentés|időjárás|kanban|szálak|cron|árfigyelések|50 funkció)(?:\s|$)/i.test(clean))
+  // Lockdown alatt csak pontos olvasó formák futhatnak: a korábbi
+  // prefix-allowlist a „kanban kártya: …” létrehozást és a
+  // „cron minden nap …” ütemezést is átengedte.
+  const lockdownReadOnly =
+    /^(\/unlock|unlock|lockdown ki|lockdown feloldás|lockdown feloldas|feloldás|feloldas|\/status|státusz|statusz|állapot|allapot|verzió|verzio|\/help|segítség|segitseg|parancsok)(?:\s|$)/i.test(clean) ||
+    /^(\/kanban|kanban|szálak|beszélgetési szálak|cron|ütemezett feladatok|időzített feladatok|árfigyelések|árfigyelés lista|50 funkció|újabb 50 funkció|ha jelentés|ha frissítések|router aktivitás|biztonsági jelentés|naptár események)\s*[?!.,:]?$/i.test(clean) ||
+    /^(fájlok|fajlok|listázd a fájlokat|fájl lista)(?:\s+.+)?$/i.test(clean) ||
+    /^(időjárás|idojaras|milyen idő van|milyen ido van)(?:\s+.+)?$/i.test(clean);
+  if (cfg.lockdown && !lockdownReadOnly)
     reply = serverT(cfg)("srv.lockdownNoModel");
   if (reply === null) reply = await phase4aDeterministic(clean, channel);
   if (reply === null) reply = await phase4bDeterministic(clean, channel);
@@ -1318,13 +1525,13 @@ async function handleMessage(text: string, channel = "web", provider?: string,
     if (cfg.lockdown) reply = serverT(cfg)("srv.lockdownNoModel");
     else {
       try {
-        reply = await chat(recentHistory(20), provider);
+        reply = await chat(recentHistory(20, startThread), provider);
         // Hárítás-őr: cselekvő kérésre hárító útmutató nem mehet ki;
         // egyszer újra fut eszközhasználatra kényszerítve.
         if (needsActionRetry(clean, reply ?? "")) {
           audit("action.deflection_retry", clean.slice(0, 80));
           try {
-            const retry = await chat(recentHistory(20), provider,
+            const retry = await chat(recentHistory(20, startThread), provider,
               SYSTEM() + "\n" + ACTION_RETRY_SYSTEM + memoryContext(clean));
             if (!needsActionRetry(clean, retry)) reply = retry;
           } catch { /* eredeti válasz megmarad */ }
@@ -1333,14 +1540,14 @@ async function handleMessage(text: string, channel = "web", provider?: string,
     }
   }
   const replyId = saveMessage(channel, "assistant", reply ?? "",
-    opts.replyExt);
+    opts.replyExt, startThread);
   if (mirror) {
     const mid = await telegramSend(`🤖 NovaSwarm válasz:\n${reply ?? ""}`)
       .catch(() => false);
     audit("telegram.mirror.reply", mid ? `message_id=${mid}` : "hiba");
   }
   if (opts.withIds) return { reply: reply ?? "", userId, replyId,
-    thread: activeThread() } as unknown as string;
+    thread: startThread } as unknown as string;
   return reply ?? "";
 }
 
@@ -1465,6 +1672,8 @@ function verifyPassword(pw: string, stored: string) {
 const sessions = new Map<string, number>(); // token -> lejárat
 const loginFails = new Map<string, DynamicRecord>(); // ip -> {n, until}
 function newSession(res: DynamicRecord) {
+  const nowMs = Date.now();
+  for (const [t, exp] of sessions) if (exp <= nowMs) sessions.delete(t);
   const token = crypto.randomBytes(32).toString("hex");
   sessions.set(token, Date.now() + 7 * 864e5);
   res.setHeader("set-cookie",
@@ -1838,10 +2047,14 @@ app.post("/api/setup", wrap(async (req: DynamicRecord, res: DynamicRecord, data:
 }));
 app.post("/api/login", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   const ip = req.socket.remoteAddress || "";
+  for (const [k, v] of loginFails)
+    if (v.until && v.until < Date.now() - 15 * 60000) loginFails.delete(k);
   const f = loginFails.get(ip);
   if (f && f.until > Date.now())
     return sendJson(res, 429, { error: serverT(cfg)("srv.err.tooManyAttempts") });
-  if (!cfg.authHash || !verifyPassword(data.password || "", cfg.authHash)) {
+  // Óriási jelszó scrypt DoS lenne; beállításnál max 256 a korlát.
+  if (!cfg.authHash || String(data.password || "").length > 1024 ||
+      !verifyPassword(data.password || "", cfg.authHash)) {
     const n = (f?.n || 0) + 1;
     loginFails.set(ip, { n, until: n >= 5 ? Date.now() + 5 * 60000 : 0 });
     audit("auth.login.fail", ip);
@@ -1974,21 +2187,42 @@ app.post("/api/lockdown", wrap(async (req: DynamicRecord, res: DynamicRecord, da
 app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
       // 0.9.23: atomi settings — hiba esetén cfg visszaáll.
       const cfgSnapshot = structuredClone(cfg);
-      const failSettings = (msg: string) => {
+      const restoreCfg = () => {
         for (const k of Object.keys(cfg)) delete cfg[k];
         Object.assign(cfg, cfgSnapshot);
-        return failSettings(msg);
+      };
+      // Korábban failSettings önmagát hívta: érvénytelen jelszó/MCP/
+      // skill végtelen rekurzióval (stack overflow) omlott össze.
+      const failSettings = (msg: string) => {
+        restoreCfg();
+        return sendJson(res, 400, { error: msg });
       };
       const changed: string[] = [];
+      // Mellékhatások (session törlés, MCP leállítás, skill kapcsolás)
+      // csak minden validáció + mentés után történnek, különben a
+      // visszaállított cfg mellett is érvényben maradtak.
+      let passwordChanged = false, mcpChanged = false;
       if (typeof data.rootAccess === "boolean" && data.rootAccess !== cfg.rootAccess) {
         cfg.rootAccess = data.rootAccess; changed.push("root=" + (cfg.rootAccess ? "BE" : "KI")); }
       if (data.bedrockKey) { cfg.bedrockKey = String(data.bedrockKey).trim(); changed.push("bedrockKey"); }
       if (data.geminiKey) { cfg.geminiKey = String(data.geminiKey).trim(); changed.push("geminiKey"); }
       if (data.newPassword) {
-        if (String(data.newPassword).length < 8)
+        if (String(data.newPassword).length < 8 ||
+            String(data.newPassword).length > 256)
           return failSettings(serverT(cfg)("srv.err.passwordTooShort"));
         cfg.authHash = hashPassword(data.newPassword); changed.push("jelszó");
-        sessions.clear(); newSession(res); }
+        // Jelszóváltás a régi API tokent is visszavonja (ugyanabban a
+        // kérésben generált új token ezután felülírja).
+        if (cfg.apiTokenHash) { cfg.apiTokenHash = "";
+          changed.push("apiToken visszavonva"); }
+        passwordChanged = true; }
+      if (data.spendCapUsd !== undefined) {
+        // A settingsView kiadta, de a POST némán figyelmen kívül hagyta.
+        const v = Number(data.spendCapUsd);
+        if (!Number.isFinite(v) || v <= 0 || v > 10000)
+          return failSettings("spendCapUsd 0 és 10000 USD között lehet");
+        if (v !== cfg.spendCapUsd) { cfg.spendCapUsd = v;
+          changed.push("spendCapUsd=" + v); } }
       let apiToken: string | undefined;
       if (data.generateApiToken) {
         apiToken = crypto.randomBytes(32).toString("hex");
@@ -1999,7 +2233,7 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
         if (!/^[a-zA-Z0-9_-]{1,32}$/.test(name)) return failSettings(serverT(cfg)("srv.err.invalidMcpName"));
         cfg.mcpServers = [...(cfg.mcpServers || []).filter((x) => x.name !== name),
           { name, command, ...(data.mcpAdd.approved === true ? { approved: true } : {}) }];
-        mcpStopAll(); changed.push("mcpAdd:" + name);
+        mcpChanged = true; changed.push("mcpAdd:" + name);
       }
       for (const k of ["skillsEnabled", "autoMcpEnabled", "dreamingEnabled"])
         if (typeof data[k] === "boolean" && data[k] !== cfg[k]) {
@@ -2012,13 +2246,10 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
         const sname = String(data.mcpSecret.name).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
         cfg.mcpSecrets = { ...(cfg.mcpSecrets || {}), [sname]: String(data.mcpSecret.value) };
         changed.push("mcpSecret:" + sname); } // érték csak vaultba, auditba nem
-      if (data.skillToggle?.name) {
-        const r = setSkillEnabled(data.skillToggle.name, !!data.skillToggle.on);
-        if (!r?.ok) return failSettings(r?.error || serverT(cfg)("srv.err.noSuchSkill"));
-        changed.push("skill:" + r.name + "=" + (r.enabled ? "BE" : "KI")); }
+      const skillToggle = data.skillToggle?.name ? data.skillToggle : null;
       if (data.mcpRemove) {
         cfg.mcpServers = (cfg.mcpServers || []).filter((x) => x.name !== String(data.mcpRemove));
-        mcpStopAll(); changed.push("mcpRemove:" + data.mcpRemove);
+        mcpChanged = true; changed.push("mcpRemove:" + data.mcpRemove);
       }
       const p4c = applyPhase4cSettings(data);
       if (p4c.error) return failSettings(p4c.error);
@@ -2035,14 +2266,28 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
       const p5b = applyPhase5bSettings(data);
       if (p5b.error) return failSettings(p5b.error);
       changed.push(...p5b.changed);
-      saveCfg();
+      if (skillToggle) {
+        const r = setSkillEnabled(skillToggle.name, !!skillToggle.on);
+        if (!r?.ok) return failSettings(r?.error || serverT(cfg)("srv.err.noSuchSkill"));
+        changed.push("skill:" + r.name + "=" + (r.enabled ? "BE" : "KI")); }
+      try { saveCfg(); }
+      catch (e) { restoreCfg();
+        return sendJson(res, 500, { error: errMsg(e) }); }
+      if (mcpChanged) mcpStopAll();
+      if (passwordChanged) { sessions.clear(); newSession(res); }
       if (changed.length) audit("settings.change", changed.join(","));
       return sendJson(res, 200, { ok: true, ...settingsView(),
         ...(apiToken ? { apiToken } : {}) });
 }));
 app.post("/api/chat", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
-  const text = data.text || [...(data.history || [])].reverse()
-    .find((m) => m?.role !== "assistant")?.text || "";
+  if (data.text !== undefined && typeof data.text !== "string")
+    return sendJson(res, 400, { error: "text szöveg kell legyen" });
+  if (data.provider !== undefined &&
+      !["auto", "bedrock", "gemini", "openai", "anthropic",
+        "openrouter", "ollama"].includes(String(data.provider)))
+    return sendJson(res, 400, { error: "ismeretlen szolgáltató" });
+  const text = data.text || [...(Array.isArray(data.history) ? data.history : [])].reverse()
+    .find((m) => m?.role === "user" && typeof m?.text === "string")?.text || "";
   if (!String(text).trim()) return sendJson(res, 400, { error: serverT(cfg)("srv.err.emptyMessage") });
   if (String(text).length > 20000)
     return sendJson(res, 413, { error: "üzenet túl hosszú (max 20000 karakter)" });
@@ -2065,7 +2310,8 @@ app.post("/api/threads", wrap(async (req: DynamicRecord, res: DynamicRecord, dat
 }));
 // 0.9.19 fájlkezelő + kép/hang + időjárás/biztonság API (auth mögött).
 app.get("/api/files", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
-  try { return sendJson(res, 200,
+  try { assertNoSecretRealPath(String(req.query.path || ""));
+    return sendJson(res, 200,
     listHomeFiles(String(req.query.path || ""))); }
   catch (e) { return sendJson(res, 400, { error: errMsg(e) }); }
 }));
@@ -2075,19 +2321,22 @@ app.get("/api/files/download", wrap(async (req: DynamicRecord, res: DynamicRecor
     // 0.9.23: ugyanaz a titokszűrés, mint a fájlkezelőben (.ssh stb.).
     if (isSecretName(rel))
       return sendJson(res, 403, { error: "titokfájl nem tölthető le" });
-    const full = resolveHomePath(rel);
+    const full = assertNoSecretRealPath(rel);
     const st = fs.statSync(full);
     if (!st.isFile()) return sendJson(res, 400, { error: "nem fájl" });
     audit("file.download", rel.slice(0, 120));
     res.setHeader("content-disposition",
-      `attachment; filename="${path.basename(full).replace(/"/g, "")}"`);
+      `attachment; filename="${path.basename(full)
+        .replace(/["\\\r\n]/g, "_")}"`);
     res.setHeader("content-length", String(st.size));
     return fs.createReadStream(full).pipe(res as never);
-  } catch (e) { return sendJson(res, 400, { error: errMsg(e) }); }
+  } catch (e) { return sendJson(res,
+    /titokfájl/.test(errMsg(e)) ? 403 : 400, { error: errMsg(e) }); }
 }));
 app.post("/api/files/upload", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   try {
     const rel = String(data.path || data.name || "");
+    assertNoSecretRealPath(rel);
     const buf = Buffer.from(String(data.base64 || ""), "base64");
     const saved = writeHomeFile(rel, buf);
     audit("file.upload", saved.slice(0, 120));
@@ -2098,6 +2347,7 @@ app.post("/api/files/delete", wrap(async (req: DynamicRecord, res: DynamicRecord
   if (data.confirm !== true)
     return sendJson(res, 400, { error: "törléshez jóváhagyás kell (confirm)" });
   try {
+    assertNoSecretRealPath(String(data.path || ""));
     const deleted = deleteHomeFile(String(data.path || ""));
     audit("file.delete", deleted.slice(0, 120));
     return sendJson(res, 200, { ok: true, path: deleted });
@@ -2156,6 +2406,8 @@ app.get("/api/phase5b/google/auth-url", wrap(async (req: DynamicRecord, res: Dyn
   if (!cfg.googleClientId || !cfg.googleClientSecret)
     return sendJson(res, 400, { ok: false,
       error: serverT(cfg)("srv.err.googleNotConnected") });
+  for (const [k, exp] of googleOAuthStates)
+    if (exp < Date.now()) googleOAuthStates.delete(k);
   const state = crypto.randomBytes(24).toString("hex");
   googleOAuthStates.set(state, Date.now() + 10 * 60000);
   const r = buildGoogleAuthUrl({ clientId: cfg.googleClientId,
@@ -2178,9 +2430,8 @@ app.post("/api/phase5b/catalog/import", wrap(async (req: DynamicRecord, res: Dyn
   return sendJson(res, r.ok ? 200 : 400, r);
 }));
 app.post("/api/phase5b/cron/run-due", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
-  const r = await runDueCronJobs({});
-  saveCfg();
-  return sendJson(res, 200, r);
+  const r = await runDueCronJobsGuarded();
+  return sendJson(res, r.lockdown ? 409 : 200, r);
 }));
 app.post("/api/phase5b/os/prepare", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
   sendJson(res, 200, prepareOsUpdate({ distro: data.distro || "apt" }))));
@@ -2221,9 +2472,8 @@ app.get("/api/cron", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
 app.post("/api/cron", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   cfg.cronJobs = cfg.cronJobs || [];
   if (data.action === "run-due") {
-    const r = await runDueCronJobs({});
-    if (r.ran) saveCfg();
-    return sendJson(res, 200, r);
+    const r = await runDueCronJobsGuarded();
+    return sendJson(res, r.lockdown ? 409 : 200, r);
   }
   if (data.action === "delete") {
     const before = cfg.cronJobs.length;
@@ -2234,6 +2484,8 @@ app.post("/api/cron", wrap(async (req: DynamicRecord, res: DynamicRecord, data: 
     return sendJson(res, 200, { ok: true, jobs: cfg.cronJobs.map((j) => cronJobView(j)) });
   }
   if (data.action === "run") {
+    if (cfg.lockdown) return sendJson(res, 409,
+      { ok: false, lockdown: true, error: "LOCKDOWN BE: cron nem fut" });
     const job = cfg.cronJobs.find((j) => j.id === data.id);
     if (!job) return sendJson(res, 404, { ok: false, error: serverT(cfg)("srv.err.noSuchCron") });
     const r = await runCronJobNow(job, {});
@@ -2241,15 +2493,22 @@ app.post("/api/cron", wrap(async (req: DynamicRecord, res: DynamicRecord, data: 
     return sendJson(res, r.ok ? 200 : 400, r);
   }
   const job = data.job || data;
-  const v = validateCronJob(job);
-  if (!v.ok) return sendJson(res, 400, { ok: false, errors: v.errors });
   if (data.action === "update" || job.id) {
     const i = cfg.cronJobs.findIndex((j) => j.id === job.id);
     if (i < 0) return sendJson(res, 404, { ok: false, error: serverT(cfg)("srv.err.noSuchCron") });
-    cfg.cronJobs[i] = scheduleCronJob({ ...cfg.cronJobs[i], ...job });
+    const merged = { ...cfg.cronJobs[i], ...job };
+    const problem = cronJobProblem(merged, {
+      allowPastOnce: merged.schedule?.at === cfg.cronJobs[i]?.schedule?.at });
+    if (problem) return sendJson(res, 400, { ok: false, errors: [problem] });
+    cfg.cronJobs[i] = scheduleCronJob(merged);
     saveCfg(); audit("cron.update", job.name);
     return sendJson(res, 200, { ok: true, job: cronJobView(cfg.cronJobs[i]!) });
   }
+  const problem = cronJobProblem({ ...job, enabled: job.enabled !== false });
+  if (problem) return sendJson(res, 400, { ok: false, errors: [problem] });
+  const dup = findDuplicateCron({ ...job, enabled: job.enabled !== false });
+  if (dup) return sendJson(res, 200,
+    { ok: true, duplicate: true, job: cronJobView(dup) });
   const created = scheduleCronJob({ ...job,
     id: "cron-" + crypto.randomBytes(4).toString("hex"), enabled: job.enabled !== false });
   cfg.cronJobs.push(created);
@@ -2326,6 +2585,11 @@ app.post("/api/agents", wrap(async (req: DynamicRecord, res: DynamicRecord, data
     r.ok ? { ok: true, changed: r.changed, agents: listAgents() } : r);
 }));
 app.post("/api/kanban", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  // Több művelet egyszerre korábban némán csak az elsőt hajtotta végre.
+  const ops = ["create", "move", "update", "delete"]
+    .filter((k) => data[k] != null);
+  if (ops.length > 1) return sendJson(res, 400,
+    { ok: false, error: "egyszerre egy kanban művelet adható meg" });
   const r = data.create ? createCard(data.create)
     : data.move ? moveCard(data.move.id, data.move.status)
     : data.update ? updateCard(data.update.id, data.update)
@@ -2378,8 +2642,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const raw = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
         if (Array.isArray(raw.cronJobs)) cfg.cronJobs = raw.cronJobs;
       } catch {}
-      const r = await runDueCronJobs({});
-      if (r.ran) saveCfg();
+      await runDueCronJobsGuarded();
     } catch (e) { console.error("cron", errMsg(e)); }
   }, 60000);
   cronTimer.unref?.();
@@ -2388,6 +2651,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 export { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage, rawModel,
   audit, runRoot, costStatus, cronRunner,
   deterministic, statusText, memorySave, memorySearch, memoryCount, memoryForget,
-  auditVerify, spendToday, addSpend, capReached, setLockdown, isPrivateIp,
+  auditVerify, spendToday, addSpend, capReached, capUsd, setLockdown, isPrivateIp,
   vaultEncrypt, vaultDecrypt, hashPassword, verifyPassword, saveCfg, server, app,
   phase4bStatus, phase5bStatus };

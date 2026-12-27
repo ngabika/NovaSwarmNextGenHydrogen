@@ -72,12 +72,24 @@ export function normalizeBrowserUrl(raw: string): string {
   // 0.9.23: veszélyes sémák nem nyithatók, keresés lesz belőlük.
   if (/^(javascript|data|vbscript|file|chrome|view-source):/i.test(s))
     return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
-  if (/^https?:\/\//i.test(s)) return new URL(s).toString();
-  const hostLike = /^[^\s]+\.[^\s]{2,}([/?#]\S*)?$/.test(s) ||
-    /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]\S*)?$/.test(s) ||
-    /^[a-z0-9-]+(:\d+)?([/?#]\S*)?$/i.test(s) && /[:/]/.test(s);
-  if (hostLike) return new URL("http://" + s).toString();
-  return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
+  const search = () =>
+    "https://duckduckgo.com/?q=" + encodeURIComponent(s);
+  // Nem http(s) séma (ftp:, ws:, mailto:, blob:, chrome-extension:…)
+  // nem mangolható http://séma//… alakba: keresés lesz belőle.
+  // Kivétel a gazdagép:port alak (localhost:3000, example.com:8080).
+  const scheme = /^([a-z][a-z0-9+.-]*):(.*)$/i.exec(s);
+  if (scheme && !/^https?$/i.test(scheme[1] ?? "") &&
+      !/^\d+([/?#]\S*)?$/.test(scheme[2] ?? ""))
+    return search();
+  try {
+    if (/^https?:\/\//i.test(s)) return new URL(s).toString();
+    const hostLike = /^[^\s]+\.[^\s]{2,}([/?#]\S*)?$/.test(s) ||
+      /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]\S*)?$/.test(s) ||
+      /^\[[0-9a-f:]+\](:\d+)?([/?#]\S*)?$/i.test(s) ||
+      /^[a-z0-9-]+(:\d+)?([/?#]\S*)?$/i.test(s) && /[:/]/.test(s);
+    if (hostLike) return new URL("http://" + s).toString();
+  } catch { return search(); } // pl. example.com:99999, https://[::1
+  return search();
 }
 
 async function cdpHttp(pathname: string, method = "GET"):
@@ -146,6 +158,10 @@ async function connectTab(target: DynamicRecord): Promise<Tab> {
     } catch { /* esemény, nem válasz */ }
   };
   ws.onclose = () => {
+    // Függő CDP hívások ne várjanak a 30 s timeoutra zárt fül után.
+    for (const p of tab.pending.values())
+      p.reject(new Error("Böngészőfül bezárult"));
+    tab.pending.clear();
     tabs.delete(id);
     if (activeTabId === id) activeTabId = [...tabs.keys()][0] || "";
     syncState();
@@ -532,10 +548,15 @@ export function isBrowserRequest(text: string): DynamicRecord | null {
   if (/^(?:böngésző)?\s*(?:fülek|fül lista|milyen fülek vannak)/i.test(t) ||
       /^böngésző fülek/i.test(t))
     return { action: "tabs" };
-  m = t.match(/^(?:zárd be|bezárás|csukd be)(?: a)?\s*(\d+)?\.?\s*fület/i);
+  m = t.match(/^(?:zárd be|bezárás|csukd be)(?: a| az)?\s*(\d+)?\.?\s*fület/i);
   if (m) return { action: "closetab", ref: m[1] || "" };
-  m = t.match(/^(?:válts|ugorj)(?: át)?(?: a)?\s*(\d+)\.?\s*fülre/i);
+  // Név/cím szerint is: „zárd be a GitHub fület” (resolveTab tudja).
+  m = t.match(/^(?:zárd be|bezárás|csukd be)(?: a| az)?\s+(.+?)\s+fület/i);
+  if (m) return { action: "closetab", ref: (m[1] ?? "").trim() };
+  m = t.match(/^(?:válts|ugorj)(?: át)?(?: a| az)?\s*(\d+)\.?\s*fülre/i);
   if (m) return { action: "switchtab", ref: m[1] };
+  m = t.match(/^(?:válts|ugorj)(?: át)?(?: a| az)?\s+(.+?)\s+fülre/i);
+  if (m) return { action: "switchtab", ref: (m[1] ?? "").trim() };
   if (/^(?:böngésző(?:ben)?\s*)?(?:vissza|előző oldal)\b/i.test(t) &&
       /böngésző|oldal/.test(t)) return { action: "back" };
   if (/^(?:böngésző(?:ben)?\s*)?(?:előre|következő oldal)\b/i.test(t) &&

@@ -29,7 +29,7 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.24");
+  assert.equal(srv.VERSION, "0.9.25");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),
@@ -154,7 +154,7 @@ test("google: settings írás-only titok, disconnect, scope szűrés", () => {
     googleScopes: [p5.GOOGLE_SERVICES.gmail.scope, "https://evil.example/x"],
     tippmixSourceUrl: "nem-url" }, cfg);
   assert.match(r.error, /http\(s\) URL/);
-  assert.equal(cfg.googleAccessToken, "ACCESS-VALUE-9");
+  assert.equal(cfg.googleAccessToken, ""); // atomi: hiba esetén semmi nem íródik
   const r2 = p5.applyPhase5bSettings({ googleScopes:
     [p5.GOOGLE_SERVICES.gmail.scope, "https://evil.example/x"] }, cfg);
   assert.deepEqual(cfg.googleScopes, [p5.GOOGLE_SERVICES.gmail.scope]);
