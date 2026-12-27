@@ -9,7 +9,7 @@ const srv = await import("../dist/server/index.js");
 const p2 = await import("../dist/server/skills/phase2.js");
 after(() => { srv.mcpStopAll(); srv.server.close?.(); });
 
-test("verzió 0.9.33", () => assert.equal(srv.VERSION, "0.9.33"));
+test("verzió 0.9.34", () => assert.equal(srv.VERSION, "0.9.34"));
 
 test("skill menü: leírás, szerkesztés sandboxszal, kikapcsolás, törlés megerősítéssel", async () => {
   const r = await p2.createSkill({ name: "menu-skill", description: "Eredeti leírás",

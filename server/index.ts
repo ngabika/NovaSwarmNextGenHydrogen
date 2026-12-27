@@ -87,6 +87,11 @@ import { handleRound1693b, litellmSummary1693b } from "./system/round1693b.js";
 import { handleRound1693c, openclawSummary } from "./system/round1693c.js";
 import { handleRound1693d, claudeCodeSummary } from "./system/round1693d.js";
 import { handleRound1693e } from "./system/round1693e.js";
+import { handleRound934a } from "./system/round934a.js";
+import { handleRound934b } from "./system/round934b.js";
+import { handleRound934c } from "./system/round934c.js";
+import { handleRound934d } from "./system/round934d.js";
+import { handleRound934e } from "./system/round934e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -131,7 +136,7 @@ function vaultDecrypt(enc: string) {
 
 // ---- config: titkok csak vaultban, plain kulcs migrálódik és törlődik ----
 const SECRETS = ["bedrockKey", "geminiKey", "openaiKey", "anthropicKey",
-  "openrouterKey", "telegramToken", "haToken", "routerPassword",
+  "openrouterKey", "deepseekKey", "telegramToken", "haToken", "routerPassword",
   // Google OAuth titkok + ICS URL (hozzáférést ad) csak vaultban (spec 12.4).
   "googleClientSecret", "googleRefreshToken", "googleAccessToken",
   "calendarIcsUrl"];
@@ -141,7 +146,7 @@ let cfg: NovaConfig = { rootAccess: false, lockdown: false, mcpServers: [],
   skillsEnabled: true, autoMcpEnabled: true, dreamingEnabled: true,
   dreamingHour: 3, dreamingCapUsd: 0.5, mcpSecrets: {},
   bedrockKey: "", geminiKey: "", openaiKey: "", anthropicKey: "",
-  openrouterKey: "", telegramToken: "", telegramChatId: "",
+  openrouterKey: "", deepseekKey: "", telegramToken: "", telegramChatId: "",
   language: "hu", ollamaOnly: false, ollamaUrl: "", ollamaModel: "", wizard: undefined,
   haUrl: "http://192.168.1.88:8123", haToken: "",
   googleClientId: "", googleClientSecret: "", googleRefreshToken: "",
@@ -172,7 +177,7 @@ try {
     cfg.providerKeys = plainPools; migrated = true; }
 } catch (e) { if (errCode(e) !== "ENOENT") throw e; }
 function saveCfg() {
-  const { bedrockKey, geminiKey, openaiKey, anthropicKey, openrouterKey,
+  const { bedrockKey, geminiKey, openaiKey, anthropicKey, openrouterKey, deepseekKey,
     telegramToken, haToken, routerPassword, googleClientSecret,
     googleRefreshToken, googleAccessToken, calendarIcsUrl,
     mcpSecrets, providerKeys, ...rest } = cfg;
@@ -180,6 +185,7 @@ function saveCfg() {
     geminiKey: vaultEncrypt(geminiKey), openaiKey: vaultEncrypt(openaiKey),
     anthropicKey: vaultEncrypt(anthropicKey),
     openrouterKey: vaultEncrypt(openrouterKey),
+    deepseekKey: vaultEncrypt(deepseekKey),
     telegramToken: vaultEncrypt(telegramToken),
     haToken: vaultEncrypt(haToken), routerPassword: vaultEncrypt(routerPassword),
     googleClientSecret: vaultEncrypt(googleClientSecret),
@@ -1388,7 +1394,7 @@ async function actionDeterministic(text: string, channel: string) {
       ". Ami Google bekötést, router alkalmazást, banki belépést, fizetést " +
       "vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
   }
-  // 0.9.33: Marveen/LiteLLM/OpenClaw/Claude Code 1693 funkció MCP/skill formában.
+  // 0.9.34: Marveen/LiteLLM/OpenClaw/Claude Code 1693 funkció MCP/skill formában.
   if (/^(?:1693 funkció|1693 funkcio|projektek státusz|projektek statusz|összes funkció státusz)$/i.test(t)) {
     audit("round1693.status", "1693");
     const fmt=(n: string, x: { total: number; byStatus: Record<string, number> }) => n+" "+x.total+" tétel: "+Object.entries(x.byStatus).map(([k,v])=>k+" "+v).join(", ");
@@ -1396,6 +1402,17 @@ async function actionDeterministic(text: string, channel: string) {
       fmt("OpenClaw",openclawSummary()),fmt("Claude Code",claudeCodeSummary())].join("\n")+
       "\nAmi külső fiókot, tokent, jóváhagyást vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
   }
+  // 0.9.34: gated bekötések folytatása MCP/skill formában.
+  if (/^(?:gated státusz|gated statusz|bekötések státusz|bekotesek statusz)$/i.test(t)) {
+    audit("round934.status", "gated");
+    return "Gated bekötések (0.9.34): Google MCP 10 szolgáltatás jóváhagyva, éles OAuth Gábor lépése. " +
+      "Slack pilot adapter kész kapu mögött, connectors olvasás-only alapból KI, providerek költségkapuval, " +
+      "platform/telemetria/voice/plugin/approval kapuk kész. Küldés/törlés/fizetés csak jóváhagyással, titok csak vaultban.";
+  }
+  const r934 = /^\/(help|status|skills|dreaming|ha|router|lan|lockdown|unlock|mcp|kanban|modell|keres|memoria|veszleallito|google)\b/i.test(t) ? null :
+    handleRound934a(t) ?? handleRound934b(t) ?? handleRound934c(t) ??
+    handleRound934d(t) ?? handleRound934e(t);
+  if (r934 !== null) { audit("round934", t.slice(0, 40)); return r934; }
   const r1693 = /^\/(help|status|skills|dreaming|ha|router|lan|lockdown|unlock|mcp|kanban|modell|keres|memoria|veszleallito|google)\b/i.test(t) ? null :
     handleRound1693a(t) ?? handleRound1693b(t) ??
     handleRound1693c(t) ?? handleRound1693d(t) ?? handleRound1693e(t);
