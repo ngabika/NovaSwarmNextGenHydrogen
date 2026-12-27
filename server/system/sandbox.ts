@@ -201,6 +201,15 @@ export async function runSandboxed(opts: RunSandboxedOptions): Promise<DynamicRe
         `), gyengébb izolációra fallback`;
   }
 
+  // 0.9.22 fail-closed: ha izoláció elérhető volt, de minden réteg
+  // hibázott, nem futtatjuk újra izoláció nélkül (gyermek stderr
+  // befolyásolhatta a réteghibának látszó kimenetet).
+  if (attempts.length)
+    return { ok: false, exitCode: null, stdout: "",
+      stderr: "Sandbox réteg nem indult, parancs nem futott le izoláció nélkül.",
+      timedOut: false, mode: "none", networkIsolated: false,
+      isolation: "nem futott (fail-closed)",
+      ...(fallbackReason ? { fallbackReason } : {}) };
   const r = await runRaw(opts.command, opts.args ?? [], opts, env);
   return finish("none", r);
 }

@@ -17,7 +17,7 @@ import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.20";
+export const PHASE4B_VERSION = "0.9.22";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
 export const phase4bHelp = (cfg?: NovaConfig) =>
@@ -575,6 +575,9 @@ export async function createTerminalSession({ owner = "user", cols = 80, rows = 
       return () => session.listeners.delete(fn); } };
 }
 export function writeTerminal(id: string | number, data: string) {
+  // 0.9.22: lockdown/host gate kikapcsolva meglévő session sem írható.
+  if (ctx?.cfg?.lockdown) return { ok: false, error: "LOCKDOWN BE" };
+  if (!hostGateOpen()) return { ok: false, error: "host kapu KI" };
   const s = sessions.get(String(id));
   if (!s) return { ok: false, error: "nincs ilyen terminál session" };
   // Audit: végrehajtott parancssoronként (spec 9.5), nem billentyűnként.
@@ -711,8 +714,10 @@ const pendingApprovals = new Map<string, DynamicRecord>();
 export function requestApproval(command: string, source = "agent") {
   const op = classifyDestructive(command);
   if (!op) return { ok: true, needsApproval: false };
-  const id = crypto.randomBytes(4).toString("hex");
+  const id = crypto.randomBytes(8).toString("hex");
   pendingApprovals.set(id, { id, op: op.id, label: op.label,
+    // 0.9.22: jóváhagyás csak ugyanarra a parancsra érvényes.
+    commandHash: crypto.createHash("sha256").update(command).digest("hex"),
     command: scrubSecrets(command).slice(0, 300), source,
     createdAt: nowMs(), expiresAt: nowMs() + 10 * 60000, status: "pending" });
   audit("destructive.request", `${op.id} #${id} (${source})`);
@@ -732,7 +737,8 @@ export function decideApproval(id: string | number, approved: boolean, by = "use
   return { ok: true, id: a.id, op: a.op, status: a.status };
 }
 export function listPendingApprovals() {
-  return [...pendingApprovals.values()].filter((a) => a.status === "pending")
+  return [...pendingApprovals.values()]
+    .filter((a) => a.status === "pending" && nowMs() <= a.expiresAt)
     .map(({ id, op, label, command, source }) => ({ id, op, label, command, source }));
 }
 // Kapu: destruktív parancs csak jóváhagyott, egyszer használható id-vel fut.
@@ -740,7 +746,9 @@ export async function guardDestructive(command: string, { approvalId, execute, s
   const op = classifyDestructive(command);
   if (!op) return { ok: true, gated: false, result: execute ? await execute() : undefined };
   const a = approvalId ? pendingApprovals.get(String(approvalId)) : null;
-  if (!a || a.status !== "approved" || a.op !== op.id) {
+  const hash = crypto.createHash("sha256").update(command).digest("hex");
+  if (!a || a.status !== "approved" || a.op !== op.id ||
+      (a.commandHash && a.commandHash !== hash) || nowMs() > a.expiresAt) {
     const req: DynamicRecord = requestApproval(command, source);
     return { ok: false, gated: true, blocked: true, ...req };
   }

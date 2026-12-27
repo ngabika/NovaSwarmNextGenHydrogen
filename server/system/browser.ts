@@ -69,6 +69,9 @@ export function normalizeBrowserUrl(raw: string): string {
   const s = String(raw || "").trim();
   if (!s) return "about:blank";
   if (/^about:blank$/i.test(s)) return "about:blank";
+  // 0.9.22: veszélyes sémák nem nyithatók, keresés lesz belőlük.
+  if (/^(javascript|data|vbscript|file|chrome|view-source):/i.test(s))
+    return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
   if (/^https?:\/\//i.test(s)) return new URL(s).toString();
   const hostLike = /^[^\s]+\.[^\s]{2,}([/?#]\S*)?$/.test(s) ||
     /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]\S*)?$/.test(s) ||
@@ -218,12 +221,19 @@ async function refreshTabMeta(tab: Tab): Promise<void> {
   } catch { /* régi Chromium */ }
   syncState();
 }
-async function waitLoad(tab: Tab, timeoutMs = 9000): Promise<void> {
+async function waitLoad(tab: Tab, timeoutMs = 9000,
+    expectedUrl = ""): Promise<void> {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
     try {
-      const st = await evaluate<string>(tab, "document.readyState");
-      if (st === "complete" || st === "interactive") break;
+      const st = await evaluate<DynamicRecord>(tab,
+        "({state: document.readyState, url: location.href})");
+      // 0.9.22: régi oldal complete állapota nem bizonyíték; új URL
+      // esetén megvárjuk, hogy az URL is átálljon, és complete legyen.
+      const urlOk = !expectedUrl || expectedUrl === "about:blank" ||
+        String(st.url || "").startsWith(expectedUrl.split("#")[0] ?? "") ||
+        Date.now() - t0 > 2500;
+      if (st.state === "complete" && urlOk && Date.now() - t0 > 300) break;
     } catch { /* navigáció */ }
     await new Promise((r) => setTimeout(r, 350));
   }
@@ -262,20 +272,20 @@ export function formatSnapshot(s: DynamicRecord, note = ""): string {
     tabLines ? `Fülek (${browserState.tabs.length}):\n${tabLines}` : "",
   ].filter(Boolean).join("\n");
 }
-function humanGuard(what: string): string | null {
-  return browserController === "human"
+function humanGuard(what: string, actor = "novaswarm"): string | null {
+  return actor !== "human" && browserController === "human"
     ? `Böngésző: Gábor irányít éppen, átvétel alatt nem ${what}. ` +
       "Add vissza az irányítást, és folytatom ugyanabban a munkamenetben."
     : null;
 }
 async function navigate(tab: Tab, url: string): Promise<void> {
   await cdp(tab, "Page.navigate", { url });
-  await waitLoad(tab);
+  await waitLoad(tab, 9000, url);
 }
 
 export async function browserOpen(dataDir: string, rawUrl: string,
-    newTab = false): Promise<string> {
-  const g = humanGuard("navigálok"); if (g) return g;
+    newTab = false, actor = "novaswarm"): Promise<string> {
+  const g = humanGuard("navigálok", actor); if (g) return g;
   const url = normalizeBrowserUrl(rawUrl);
   let tab = await ensureBrowser(dataDir);
   if (newTab) tab = await createTab(dataDir, url);
@@ -303,12 +313,12 @@ async function createTab(dataDir: string, url = "about:blank"): Promise<Tab> {
   syncState();
   return tab;
 }
-export async function browserNewTab(dataDir: string, rawUrl = ""):
-    Promise<string> {
-  const g = humanGuard("nyitok új fület"); if (g) return g;
+export async function browserNewTab(dataDir: string, rawUrl = "",
+    actor = "novaswarm"): Promise<string> {
+  const g = humanGuard("nyitok új fület", actor); if (g) return g;
   const tab = await createTab(dataDir,
     rawUrl ? normalizeBrowserUrl(rawUrl) : "about:blank");
-  // 0.9.20 éles hiba: új fül válasza about:blank volt betöltés előtt.
+  // 0.9.22 éles hiba: új fül válasza about:blank volt betöltés előtt.
   if (rawUrl) await waitLoad(tab).catch(() => null);
   return formatSnapshot(await snapshot(tab), "új fül");
 }
@@ -320,6 +330,7 @@ export async function browserTabs(dataDir: string): Promise<string> {
   return `🌐 Böngészőfülek (${lines.length}):\n${lines.join("\n")}`;
 }
 function resolveTab(ref: string): Tab | null {
+  if (!String(ref || "").trim()) return null;
   const list = [...tabs.values()];
   const n = Number(ref);
   if (Number.isInteger(n) && n >= 1 && n <= list.length)
@@ -328,9 +339,9 @@ function resolveTab(ref: string): Tab | null {
     list.find((t) => t.title.toLowerCase().includes(String(ref).toLowerCase()) ||
       t.url.toLowerCase().includes(String(ref).toLowerCase())) || null;
 }
-export async function browserSwitchTab(dataDir: string, ref: string):
-    Promise<string> {
-  const g = humanGuard("váltok fület"); if (g) return g;
+export async function browserSwitchTab(dataDir: string, ref: string,
+    actor = "novaswarm"): Promise<string> {
+  const g = humanGuard("váltok fület", actor); if (g) return g;
   await ensureBrowser(dataDir);
   const tab = resolveTab(ref);
   if (!tab) return `Böngésző: nincs ilyen fül: „${ref}”.\n` +
@@ -340,9 +351,9 @@ export async function browserSwitchTab(dataDir: string, ref: string):
   syncState();
   return formatSnapshot(await snapshot(tab), "fül váltva");
 }
-export async function browserCloseTab(dataDir: string, ref = ""):
-    Promise<string> {
-  const g = humanGuard("zárok fület"); if (g) return g;
+export async function browserCloseTab(dataDir: string, ref = "",
+    actor = "novaswarm"): Promise<string> {
+  const g = humanGuard("zárok fület", actor); if (g) return g;
   const act = await ensureBrowser(dataDir);
   const tab = ref ? resolveTab(ref) : act;
   if (!tab) return `Böngésző: nincs ilyen fül: „${ref}”.`;
@@ -362,8 +373,8 @@ export async function browserCloseTab(dataDir: string, ref = ""):
     : "Böngésző: fül bezárva.";
 }
 export async function browserHistory(dataDir: string,
-    dir: "back" | "forward" | "reload"): Promise<string> {
-  const g = humanGuard("navigálok"); if (g) return g;
+    dir: "back" | "forward" | "reload", actor = "novaswarm"): Promise<string> {
+  const g = humanGuard("navigálok", actor); if (g) return g;
   const tab = await ensureBrowser(dataDir);
   if (dir === "reload") {
     await cdp(tab, "Page.reload", { ignoreCache: false });
@@ -418,14 +429,18 @@ export async function browserFind(dataDir: string, text: string):
 export async function browserClick(dataDir: string, target: string):
     Promise<string> {
   const g = humanGuard("kattintok"); if (g) return g;
+  if (!String(target || "").trim())
+    return "Böngésző: üres kattintási cél, nem kattintottam semmire.";
   const tab = await ensureBrowser(dataDir);
   const t = JSON.stringify(String(target || "").trim());
   const clicked = await evaluate<string>(tab,
     `(() => { const t = ${t}.toLowerCase();
        const els = [...document.querySelectorAll("a,button,[role=button],input[type=submit],input[type=button]")];
-       let el = els.find(e => (e.innerText || e.value || "")
-         .trim().toLowerCase().includes(t));
-       if (!el) { try { el = document.querySelector(${t}); } catch {} }
+       const labelOf = e => (e.innerText || e.value || "").trim().toLowerCase();
+       let el = els.find(e => labelOf(e) === t) ||
+         els.find(e => labelOf(e).split(/[^a-z0-9áéíóöőúüű]+/i).includes(t)) ||
+         els.find(e => labelOf(e).includes(t));
+       if (!el) { try { el = document.querySelector(${t}.trim()); } catch {} }
        if (!el) return "";
        const label = (el.innerText || el.value || el.tagName).trim()
          .slice(0, 80);
@@ -439,6 +454,8 @@ export async function browserClick(dataDir: string, target: string):
 export async function browserFill(dataDir: string, field: string,
     value: string): Promise<string> {
   const g = humanGuard("töltök ki mezőt"); if (g) return g;
+  if (!String(field || "").trim())
+    return "Böngésző: üres mezőnév, nem töltöttem ki semmit.";
   const tab = await ensureBrowser(dataDir);
   const f = JSON.stringify(String(field || "").trim());
   const v = JSON.stringify(String(value ?? ""));
@@ -449,7 +466,7 @@ export async function browserFill(dataDir: string, field: string,
          (e.id || "").toLowerCase() === f ||
          (e.placeholder || "").toLowerCase().includes(f) ||
          (e.getAttribute("aria-label") || "").toLowerCase().includes(f));
-       if (!el) { try { el = document.querySelector(${f}); } catch {} }
+       if (!el) { try { el = document.querySelector(${f}.trim()); } catch {} }
        if (!el) return "notfound";
        if ((el.type || "").toLowerCase() === "password")
          return "password-refused";
@@ -605,24 +622,17 @@ export async function browserInput(dataDir: string,
   } else if (ev.type === "back" || ev.type === "forward" ||
       ev.type === "reload") {
     // Emberi navigáció átvétel alatt is engedélyezett (ő irányít).
-    const keep = browserController;
-    browserController = "novaswarm";
-    try { await browserHistory(dataDir, ev.type); }
-    finally { browserController = keep; }
+    await browserHistory(dataDir, ev.type, "human");
     return "ok";
   } else if (ev.type === "newtab" || ev.type === "closetab" ||
       ev.type === "switchtab" || ev.type === "open") {
-    const keep = browserController;
-    browserController = "novaswarm";
-    try {
-      if (ev.type === "newtab")
-        await browserNewTab(dataDir, String(ev.url || ""));
-      else if (ev.type === "closetab")
-        await browserCloseTab(dataDir, String(ev.ref || ""));
-      else if (ev.type === "switchtab")
-        await browserSwitchTab(dataDir, String(ev.ref || ""));
-      else await browserOpen(dataDir, String(ev.url || ""));
-    } finally { browserController = keep; }
+    if (ev.type === "newtab")
+      await browserNewTab(dataDir, String(ev.url || ""), "human");
+    else if (ev.type === "closetab")
+      await browserCloseTab(dataDir, String(ev.ref || ""), "human");
+    else if (ev.type === "switchtab")
+      await browserSwitchTab(dataDir, String(ev.ref || ""), "human");
+    else await browserOpen(dataDir, String(ev.url || ""), false, "human");
     return "ok";
   }
   await new Promise((r) => setTimeout(r, 450));

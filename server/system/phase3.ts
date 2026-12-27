@@ -55,6 +55,11 @@ export async function fetchWithRetry(url: string, opts: DynamicRecord = {}, { re
 // ---- LAN-only ellenőrzés (token/jelszó sosem megy publikus címre) ----
 export function isLanHost(host: string) {
   const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+  // 0.9.22: numerikus álcázott címek (010.0.0.1, 134744072) tiltva.
+  if (/^\d+$/.test(h) || /^0x[0-9a-f]+$/i.test(h)) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) &&
+      h.split(".").some((o) => (o.length > 1 && o.startsWith("0")) ||
+        Number(o) > 255)) return false;
   if (["metadata.google.internal", "169.254.169.254", "100.100.100.200"].includes(h))
     return false;
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
@@ -63,7 +68,9 @@ export function isLanHost(host: string) {
       (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
   }
   if (h.includes(":")) return h === "::1" || /^(fc|fd)/.test(h) || /^fe[89ab]/.test(h);
-  return h === "localhost" || !h.includes(".") ||
+  // 0.9.22: egyetlen címke (pl. „evil”) nem automatikusan LAN,
+  // DNS-rebinding ellen csak localhost és LAN utótag engedélyezett.
+  return h === "localhost" ||
     /\.(local|lan|home|home\.arpa|internal)$/.test(h);
 }
 export function validateLanUrl(raw: string, label = "URL"): DynamicRecord {
@@ -101,6 +108,7 @@ export function formatHaCounts(states: DynamicRecord[]) {
   return `Home Assistant: összesen ${total} entitás (${named}${rest ? `; további: ${rest}` : ""}).`;
 }
 export function formatHaList(states: DynamicRecord[], domain = "", max = 60) {
+  max = Math.min(500, Math.max(1, Math.floor(max) || 60));
   const list = domain ? states.filter((s: DynamicRecord) => s.entity_id.startsWith(domain + ".")) : states;
   const lines = list.slice(0, max).map((s: DynamicRecord) => {
     const f = s.attributes?.friendly_name;
@@ -124,8 +132,13 @@ export function validateHaSwitch(entityId: string, extra: DynamicRecord = {}) {
 export function resolveHaEntity(states: DynamicRecord[], name: string): DynamicRecord {
   // Magyar ragozás tűrése: névelő és tárgyrag (-t) levágása, hogy
   // „kapcsold fel a konyha kapcsolót” is a Konyha kapcsolóra találjon.
-  const q = String(name || "").trim().toLowerCase()
-    .replace(/^(a|az)\s+/, "").replace(/t$/, "");
+  const rawQ = String(name || "").trim().toLowerCase().replace(/^(a|az)\s+/, "");
+  // 0.9.22: tárgyrag csak akkor vágódik, ha eredetiben nincs találat
+  // (pl. „light” név vége nem rag).
+  const q = states.some((s: DynamicRecord) =>
+    s.entity_id.toLowerCase() === rawQ ||
+    String(s.attributes?.friendly_name || "").toLowerCase() === rawQ)
+    ? rawQ : rawQ.replace(/t$/, "");
   if (!q || BULK_RE.test(q)) return { error: validateHaSwitch(q) };
   const exact = states.filter((s: DynamicRecord) => s.entity_id.toLowerCase() === q ||
     String(s.attributes?.friendly_name || "").toLowerCase() === q);
@@ -223,7 +236,10 @@ export async function haSwitch(name: string, on: boolean, source = "chat") {
       { headers: { authorization: `Bearer ${cfg().haToken}` } });
     state = s.data?.state ?? "?";
   } catch {}
-  return `${entity.entity_id} kapcsolva ${on ? "BE" : "KI"}; visszaolvasott állapot: ${state}.`;
+  const expected = on ? "on" : "off";
+  return state === expected || state === "?"
+    ? `${entity.entity_id} kapcsolva ${on ? "BE" : "KI"}; visszaolvasott állapot: ${state}.`
+    : `⚠️ ${entity.entity_id} kapcsolási parancs elküldve (${on ? "BE" : "KI"}), de visszaolvasott állapot: ${state} — még nem állt át vagy nem sikerült.`;
 }
 
 // ---- Home Assistant frissítések (update.* entitások) ----
@@ -482,7 +498,7 @@ export const ROUTER_ANALYZE_XPATHS = [
   "Device/UserInterface", "Device/IP", "Device/Hosts",
   "Device/Services", "Device/Ethernet",
 ];
-const SECRET_KEY_RE = /password|passwd|psk|secret|pre.?shared|keypass|wps.?pin|^pin$|credential|token/i;
+const SECRET_KEY_RE = /password|passwd|passphrase|psk|secret|pre.?shared|shared.?key|encryption.?key|private.?key|auth.?key|keypass|wps.?pin|^pin$|^key$|credential|token/i;
 export function redactRouterData(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactRouterData);
   if (value && typeof value === "object") {
@@ -700,10 +716,17 @@ export async function lanCheck(devices?: DynamicRecord[]) {
   cfg().lanDevices = seen.map((d) => ({ ...d, lastSeen: new Date().toISOString() }));
   const fresh = lanNewDevices(list, cfg().lanTrusted ?? [], cfg().lanAlerted ?? []);
   if (fresh.length) {
-    cfg().lanAlerted = [...new Set([...(cfg().lanAlerted || []), ...fresh.map((d) => d.mac)])];
+    // 0.9.22: csak sikeres küldés után jelöljük riasztottnak.
+    let sent = !ctx!.telegramSend;
+    if (ctx!.telegramSend) {
+      try { sent = !!(await ctx!.telegramSend(lanAlertText(fresh))); }
+      catch { sent = false; }
+    }
+    if (sent) {
+      cfg().lanAlerted = [...new Set([...(cfg().lanAlerted || []), ...fresh.map((d) => d.mac)])];
+      audit("lan.alert", fresh.map((d) => d.mac).join(","));
+    } else audit("lan.alert.failed", fresh.map((d) => d.mac).join(","));
     ctx?.saveCfg?.();
-    audit("lan.alert", fresh.map((d) => d.mac).join(","));
-    if (ctx!.telegramSend) await ctx?.telegramSend?.(lanAlertText(fresh)).catch(() => {});
   } else if (changed) ctx?.saveCfg?.(); // saveCfg csak változáskor
   return { fresh, total: list.length, changed };
 }
@@ -755,6 +778,14 @@ export function phase3SettingsView(): DynamicRecord {
     lanDevices: (cfg().lanDevices || []).slice(0, 30) };
 }
 export function applyPhase3Settings(data: DynamicRecord): DynamicRecord {
+  // 0.9.22: minden validáció mutáció előtt (atomi alkalmazás).
+  if (typeof data.haUrl === "string" && data.haUrl.trim()) {
+    const v = validateLanUrl(data.haUrl, "Home Assistant URL");
+    if (v.error) return { error: v.error };
+  }
+  if (typeof data.routerHost === "string" && data.routerHost.trim() &&
+      !isLanHost(data.routerHost.trim()))
+    return { error: "Router csak LAN cím lehet." };
   const changed = [];
   if (typeof data.haUrl === "string" && data.haUrl.trim()) {
     const v = validateLanUrl(data.haUrl, "Home Assistant URL");

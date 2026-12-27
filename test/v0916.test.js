@@ -5,9 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-test("verzió 0.9.20", async () => {
+test("verzió 0.9.22", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.20");
+  assert.equal(VERSION, "0.9.22");
 });
 
 test("szerver: GET /browser-live belépés nélkül 302 a belépésre next-tel", () => {

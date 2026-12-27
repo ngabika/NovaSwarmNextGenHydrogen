@@ -45,7 +45,7 @@ export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; pro
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
   calendar: { label: "Naptár",
     scope: "https://www.googleapis.com/auth/calendar.events",
-    probeUrl: "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1" },
+    probeUrl: "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1" }, // 0.9.22: calendar.events scope ehhez elég
   drive: { label: "Drive",
     scope: "https://www.googleapis.com/auth/drive.metadata.readonly",
     probeUrl: "https://www.googleapis.com/drive/v3/about?fields=user" },
@@ -357,9 +357,30 @@ function parseIcsDate(value: unknown, params = "") {
   m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, z] = m;
-  // Z = UTC; Z nélkül lebegő helyi idő (szerver helyi zónája), őszintén így.
-  const dt = z ? new Date(Date.UTC(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1), +(h ?? 0), +(mi ?? 0), +(s ?? 0)))
-    : new Date(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1), +(h ?? 0), +(mi ?? 0), +(s ?? 0));
+  const utcMs = Date.UTC(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1),
+    +(h ?? 0), +(mi ?? 0), +(s ?? 0));
+  if (z) return new Date(utcMs).toISOString();
+  // 0.9.22: TZID időzóna figyelembevétele (Intl eltolás-számítással).
+  const tz = /TZID=([^;:]+)/i.exec(params)?.[1]?.replace(/^"|"$/g, "");
+  if (tz) {
+    try {
+      const fmt = new Intl.DateTimeFormat("en-US", { timeZone: tz,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hourCycle: "h23" });
+      let guess = utcMs;
+      for (let i = 0; i < 3; i++) {
+        const parts = Object.fromEntries(fmt.formatToParts(new Date(guess))
+          .map((p) => [p.type, p.value]));
+        const asUtc = Date.UTC(+parts.year!, +parts.month! - 1, +parts.day!,
+          +parts.hour!, +parts.minute!, +parts.second!);
+        guess += utcMs - asUtc;
+      }
+      return new Date(guess).toISOString();
+    } catch { /* ismeretlen zóna: lebegő idő alább */ }
+  }
+  const dt = new Date(+(y ?? 0), +(mo ?? 1) - 1, +(d ?? 1),
+    +(h ?? 0), +(mi ?? 0), +(s ?? 0));
   return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
 }
 const unescapeIcs = (s: string) => String(s || "")
@@ -376,6 +397,7 @@ export function parseIcs(text: string) {
       if (cur?.start) events.push({ uid: cur.uid || "",
         summary: cur.summary || "(nincs cím)", start: cur.start,
         end: cur.end || null, location: cur.location || "",
+        rrule: cur.rrule || "",
         description: (cur.description || "").slice(0, 500) });
       cur = null; continue;
     }
@@ -390,12 +412,42 @@ export function parseIcs(text: string) {
     else if (name === "DESCRIPTION") cur.description = unescapeIcs(value);
     else if (name === "DTSTART") cur.start = parseIcsDate(value, params.join(";"));
     else if (name === "DTEND") cur.end = parseIcsDate(value, params.join(";"));
+    else if (name === "RRULE") cur.rrule = value.trim();
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
 export function upcomingEvents(events: DynamicRecord[] = [], now = new Date(), limit = 10) {
-  return events.filter((e) => new Date(e.end || e.start) >= now)
-    .sort((a, b) => a.start.localeCompare(b.start)).slice(0, limit);
+  const out: DynamicRecord[] = [];
+  for (const e of events) {
+    // 0.9.22: ismétlődő esemény következő előfordulásai (DAILY/WEEKLY/
+    // MONTHLY/YEARLY, INTERVAL, COUNT/UNTIL alapokkal).
+    const freq = /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(e.rrule || "")?.[1]
+      ?.toUpperCase();
+    if (!freq) { if (new Date(e.end || e.start) >= now) out.push(e); continue; }
+    const interval = Math.max(1,
+      Number(/INTERVAL=(\d+)/i.exec(e.rrule)?.[1] || 1));
+    const count = Number(/COUNT=(\d+)/i.exec(e.rrule)?.[1] || 366);
+    const untilRaw = /UNTIL=([0-9TZ]+)/i.exec(e.rrule)?.[1];
+    const until = untilRaw ? parseIcsDate(untilRaw) : null;
+    const dur = e.end ? new Date(e.end).getTime() - new Date(e.start).getTime() : 0;
+    let cur = new Date(e.start);
+    for (let i = 0; i < Math.min(count, 366); i++) {
+      if (until && cur > new Date(until)) break;
+      if (cur.getTime() + dur >= now.getTime())
+        out.push({ ...e, start: cur.toISOString(),
+          end: dur ? new Date(cur.getTime() + dur).toISOString() : e.end });
+      if (out.length > 500) break;
+      const next = new Date(cur);
+      if (freq === "DAILY") next.setDate(next.getDate() + interval);
+      else if (freq === "WEEKLY") next.setDate(next.getDate() + 7 * interval);
+      else if (freq === "MONTHLY") next.setMonth(next.getMonth() + interval);
+      else next.setFullYear(next.getFullYear() + interval);
+      cur = next;
+      if (cur.getTime() > now.getTime() + 366 * 86400000) break;
+    }
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, Math.min(100, Math.max(1, limit || 10)));
 }
 // ICS URL injektálva; URL nélkül őszinte "nincs bekötve", fetch sem indul.
 // Az ICS URL titkot tartalmazhat: hibába/logba sosem írjuk ki.

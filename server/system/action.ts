@@ -40,13 +40,17 @@ const DEFLECTION_PATTERNS: RegExp[] = [
 ];
 export function isDeflectionReply(text: string): boolean {
   const t = String(text || "");
-  return DEFLECTION_PATTERNS.some((re) => re.test(t));
+  // 0.9.22: kész-jelentés nem hárítás, nem futtatunk újra eszközt.
+  if (/^(kész|megcsináltam|bekapcsoltam|kikapcsoltam|elküldtem|telepítettem|frissítettem|beállítottam)\b/i.test(t.trim()))
+    return false;
+  return DEFLECTION_PATTERNS.some((re) => re.test(t)) ||
+    /(nyisd meg|menj).{0,30}beállítás/i.test(t) || /csak te tudod/i.test(t);
 }
 
 // Cselekvő kérés felismerése: felszólító/tennivaló jellegű magyar kérés,
 // aminél hárító válasz nem elfogadható, eszközhívás kell.
 const ACTION_PATTERNS: RegExp[] = [
-  /\b(csináld|csinálj|készíts|hozz létre|állítsd|állíts|kapcsold|kapcsolj|frissíts|frissítsd|telepíts|telepítsd|töltsd|tölts|mentsd|ments|jegyezd|keress|keresd|nézd meg|nézz utána|ellenőrizd|futtasd|indítsd|indíts|állítsd le|töröld|törölj|írd|írj|küldj|küld|add hozzá|vedd fel|mozgasd|ütemezd|válts|használd|gyújtsd|oltsd|nyisd|zárd|próbáld|javítsd|javíts|teszteld|mérd|listázd|mutasd)\b/i,
+  /(?<![\p{L}])(csináld|csinálj|készíts|hozz létre|állítsd|állíts|kapcsold|kapcsolj|frissíts|frissítsd|telepíts|telepítsd|töltsd|tölts|mentsd|ments|jegyezd|keress|keresd|nézd meg|nézz utána|ellenőrizd|futtasd|indítsd|indíts|állítsd le|töröld|törölj|írd|írj|küldj|küld|add hozzá|vedd fel|mozgasd|ütemezd|válts|használd|gyújtsd|oltsd|nyisd|zárd|próbáld|javítsd|javíts|teszteld|mérd|listázd|mutasd)(?![\p{L}])/iu,
   /\b(kérlek|legyen szíves)\b.*\b(meg|el|be|ki|fel|le|át)\b/i,
   /^(frissíts|kapcsold|csináld|készíts|keress|nézd|állítsd|indítsd|töröld|küldj)/i,
 ];
@@ -143,9 +147,10 @@ export function parseBingNewsHtml(html: string, limit = 5) {
 export function hitsRelevant(query: string,
     hits: { title: string }[]): boolean {
   const words = query.toLowerCase().split(/[^a-záéíóöőúüű0-9]+/i)
-    .filter((w) => w.length >= 4 &&
-      !["legfrissebb", "friss", "hírek", "hír", "ma", "mai"].includes(w));
-  if (!words.length) return hits.length > 0;
+    .filter((w) => (w.length >= 4 || /^[a-z0-9]{2,3}$/.test(w)) &&
+      !["legfrissebb", "friss", "hírek", "hír", "ma", "mai", "az", "a"].includes(w));
+  // 0.9.22: rövid lekérdezés sem fogad el bármilyen találatot.
+  if (!words.length) return false;
   const titles = hits.map((h) => h.title.toLowerCase()).join(" ");
   return words.some((w) => titles.includes(w.slice(0, Math.max(4, w.length - 2))));
 }
@@ -208,8 +213,9 @@ export function parseDailyCron(text: string): DynamicRecord | null {
   const m = t.match(
     /(?:minden nap|naponta|reggel|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)\b[:\s]*(.*)$/i);
   if (!/(minden nap|naponta|ütemez|időzít)/i.test(t) || !m) return null;
-  const hour = Number(m[1]), minute = Number(m[2] || 0);
+  let hour = Number(m[1]); const minute = Number(m[2] || 0);
   if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;
+  if (/este/i.test(t) && hour < 12) hour += 12; // este 8 = 20:00
   let action = (m[3] || "").trim().replace(/^(küldj|csinálj|futtass)\s+/i, "");
   if (/napi összefoglaló|reggeli összefoglaló|összefoglaló/i.test(action))
     action = "napi összefoglaló";

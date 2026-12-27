@@ -165,6 +165,13 @@ export async function createSkill(spec: DynamicRecord, source = "auto"): Promise
   if (ctx!.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: skill nem hozható létre" };
   const name = slug(spec.name);
   if (!name) return { ok: false, error: "hibás skill név" };
+  const trigger = String(spec.trigger || "");
+  // 0.9.22: ReDoS trigger elutasítása (beágyazott kvantor).
+  if (trigger.length > 200 || /\([^)]*[+*][^)]*\)[+*]/.test(trigger) ||
+      /\(\?:[^)]*[+*][^)]*\)[+*]/.test(trigger))
+    return { ok: false, error: "skill trigger túl összetett (ReDoS védelem)" };
+  try { if (trigger) new RegExp(trigger, "i"); }
+  catch { return { ok: false, error: "skill trigger érvénytelen regex" }; }
   const invalid = validateCode(spec.code, spec.userText || "");
   const prev = getSkill(name);
   const version = prev ? prev.version + 1 : 1;
@@ -184,7 +191,7 @@ export async function createSkill(spec: DynamicRecord, source = "auto"): Promise
   ctx!.db!.prepare(`INSERT INTO skills(name,version,description,trigger,code,enabled,test_ok,error,runs,fails,created,updated)
     VALUES(?,?,?,?,?,?,?,?,0,0,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,
     description=excluded.description, trigger=excluded.trigger, code=excluded.code,
-    enabled=excluded.enabled, test_ok=excluded.test_ok, error=excluded.error, updated=excluded.updated`)
+    enabled=excluded.enabled, test_ok=excluded.test_ok, error=excluded.error, fails=0, updated=excluded.updated`)
     .run(name, version, String(spec.description || "").slice(0, 300),
       String(spec.trigger || "").slice(0, 300), String(spec.code || ""),
       enabled, testOk ? 1 : 0, error.slice(0, 500), now(), now());
@@ -199,8 +206,11 @@ export async function runSkill(skill: DynamicRecord, input: unknown) {
   const file = path.join(skillDir(), skill.name + ".mjs");
   if (!fs.existsSync(file)) fs.writeFileSync(file, skill.code, { mode: 0o600 });
   const r = await sandboxRun(file, input || {});
-  ctx!.db!.prepare("UPDATE skills SET runs=runs+1, fails=fails+? WHERE name=?")
-    .run(r.ok ? 0 : 1, skill.name);
+  // 0.9.22: egymást követő hibák; siker nulláz.
+  ctx!.db!.prepare(r.ok
+    ? "UPDATE skills SET runs=runs+1, fails=0 WHERE name=?"
+    : "UPDATE skills SET runs=runs+1, fails=fails+1 WHERE name=?")
+    .run(skill.name);
   ctx?.audit?.(r.ok ? "skill.run" : "skill.run.failed", skill.name);
   return r;
 }
@@ -385,6 +395,9 @@ Válaszolj KIZÁRÓLAG JSON-nal: {"name":"rovid-mcp","description":"...","tools"
 
 // Command-hash allowlist ellenőrzés MCP indítás előtt (server.js hívja).
 export function verifyMcpEntry(srv: DynamicRecord) {
+  // 0.9.22: shell operátoros parancs nem allowlistelhető.
+  if (/[;|&`$><\n]/.test(String(srv.command || "")))
+    return { ok: false, error: `MCP (${srv.name}) shell operátoros parancs nem engedélyezett` };
   if (!srv.hash) {
     // Kézi, hash nélküli bejegyzés allowlist nélkül nem fut (fail-closed);
     // csak explicit jóváhagyással (approved:true a beállításban).
@@ -647,7 +660,8 @@ export async function phase2ChatHook(text: string, channel: string) {
       const input = tpl ? tpl.inputFrom(text) : { text };
       const r = await runSkill(s, input);
       if (r.ok) return `[skill: ${s.name} v${s.version}] ${r.out}`;
-      return `A(z) ${s.name} skill hibázott (${r.error}), modellre váltok helyette.`;
+      ctx?.audit?.("skill.fallback_model", s.name);
+      return null; // 0.9.22: valóban modellre váltunk
     }
   }
   // Ismétlődő feladat (3. alkalom) sablonnal: auto skill + azonnali használat.

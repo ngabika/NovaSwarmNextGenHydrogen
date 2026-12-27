@@ -184,6 +184,7 @@ function supervisorError(agentId: string | number | null, supervisorId: string |
 export function createAgent(spec: DynamicRecord = {}): DynamicRecord {
   const name = String(spec.name || "").trim().slice(0, 80);
   if (!name) return err("ágensnév kötelező");
+  if (/^\d+$/.test(name)) return err("tisztán numerikus ágensnév nem engedélyezett");
   if (getAgent(name)) return err(`már van ilyen nevű ágens: ${name}`);
   const supervisorId = spec.supervisorId ?? (spec.supervisor
     ? getAgent(spec.supervisor)?.id ?? -1 : null);
@@ -202,7 +203,9 @@ export function createAgent(spec: DynamicRecord = {}): DynamicRecord {
 export function updateAgent(idOrName: string | number, patch: DynamicRecord = {}): DynamicRecord {
   const a = getAgent(idOrName);
   if (!a) return err(`nincs ilyen ágens: ${idOrName}`);
-  if (a.technical && (patch.active === false || patch.name || patch.supervisorId !== undefined))
+  if (patch.name !== undefined && !String(patch.name).trim())
+    return err("ágensnév nem lehet üres");
+  if (a.technical && (patch.active === false || patch.name !== undefined || patch.supervisorId !== undefined))
     return err("a Felügyelő állandó technikai szerep: nem deaktiválható, nem nevezhető át, nincs felettese");
   if (patch.name && String(patch.name).trim().toLowerCase() !== a.name.toLowerCase()
       && getAgent(String(patch.name).trim()))
@@ -395,6 +398,8 @@ export function createCard(spec: DynamicRecord = {}): DynamicRecord {
   if (spec.agent != null && spec.agent !== "") {
     const a = getAgent(spec.agent);
     if (!a) return err(`nincs ilyen ágens: ${spec.agent}`);
+    if (a.technical || !a.active)
+      return err("kártya csak aktív, nem technikai ágenshez rendelhető");
     agentId = a.id;
   }
   const r = db().prepare(`INSERT INTO kanban_cards(title,description,status,agent_id,created,updated)
@@ -421,7 +426,10 @@ export function updateCard(id: string | number, patch: DynamicRecord = {}): Dyna
   if (patch.agent !== undefined) {
     if (patch.agent == null || patch.agent === "") agentId = null;
     else { const a = getAgent(patch.agent);
-      if (!a) return err(`nincs ilyen ágens: ${patch.agent}`); agentId = a.id; }
+      if (!a) return err(`nincs ilyen ágens: ${patch.agent}`);
+      if (a.technical || !a.active)
+        return err("kártya csak aktív, nem technikai ágenshez rendelhető");
+      agentId = a.id; }
   }
   db().prepare("UPDATE kanban_cards SET title=?,description=?,status=?,agent_id=?,updated=? WHERE id=?")
     .run(String(patch.title ?? c.title).trim().slice(0, 300) || c.title,

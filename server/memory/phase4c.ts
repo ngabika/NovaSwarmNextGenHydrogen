@@ -302,7 +302,8 @@ export function runDreamingCycle({ items = [], persist, writeDiary,
 // Tiltott zóna: rollback/önmódosító kód (ez a modul), .env/.config.json,
 // systemd unit, .gitignore, kulcsfájlok. Ezeket önmódosítás sosem írhatja.
 export const FORBIDDEN_ZONES = [
-  { name: "rollback/önmódosító kód", re: /(^|\/)(phase4c\.js|[^/]*rollback[^/]*|[^/]*selfmod[^/]*)$/i },
+  { name: "rollback/önmódosító kód", re: /(^|\/)(phase4c\.(js|ts)|[^/]*rollback[^/]*|[^/]*selfmod[^/]*|sandbox\.(js|ts))$/i },
+  { name: "CI/install/update", re: /(^|\/)(\.github\/workflows\/.*|install\.sh|update\.sh|uninstall\.sh)$/i },
   { name: ".env", re: /(^|\/)\.env(\..*)?$/i },
   { name: ".config.json/config.json", re: /(^|\/)\.?config\.json$/i },
   { name: "systemd unit", re: /\.service$/i },

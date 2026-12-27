@@ -24,7 +24,7 @@ import { initPhase4c, phase4cDeterministic, phase4cStatusLines,
   validateCronJob, cronJobView, phase4cHelp } from "./memory/phase4c.js";
 import { initPhase4b, phase4bDeterministic, phase4bStatus, phase4bStatusLines,
   phase4bSettingsView, applyPhase4bSettings, callWithFailover, classifyTask,
-  createTerminalSession, writeTerminal, resizeTerminal, killTerminal,
+  createTerminalSession, writeTerminal, resizeTerminal, killTerminal, killAllTerminals,
   listTerminalSessions, readTerminalOutput, guardDestructive, nextKey, getKeys,
   handleTerminalUpgrade, emergencyStop, emergencyResume,
   refreshModels, startModelRefreshScheduler, ollamaStatus, probeOllama,
@@ -50,7 +50,7 @@ import { parseReminder, reminderJob, searchFiles, routerActivityText,
 import { haReportText, haStates, haSwitch } from "./system/phase3.js";
 import { weatherText, transitText, securityReport, haSuggestions,
   haSuggestionsText, listHomeFiles, fileListText, readHomeTextFile,
-  writeHomeFile, deleteHomeFile, resolveHomePath, transcribeAudio,
+  writeHomeFile, deleteHomeFile, resolveHomePath, isSecretName, transcribeAudio,
   describeImage, googleCalendarEvents, googleCalendarAdd,
   parseCalendarAdd } from "./system/plus.js";
 import { browserOpen, browserRead, browserClick, browserFill,
@@ -59,6 +59,7 @@ import { browserOpen, browserRead, browserClick, browserFill,
   browserFind, browserSaveScreenshot, browserDownloads,
   browserState, browserController, setBrowserController }
   from "./system/browser.js";
+import { round50Deterministic } from "./system/round50.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -339,7 +340,7 @@ function capReached() { return spendToday().usd >= capUsd(); }
 // ---- LOCKDOWN / emergency stop ----
 function setLockdown(on: boolean, source?: string) {
   cfg.lockdown = !!on; saveCfg();
-  if (on) mcpStopAll();
+  if (on) { mcpStopAll(); killAllTerminals(); }
   audit(on ? "lockdown.on" : "lockdown.off", source);
   return cfg.lockdown;
 }
@@ -387,11 +388,12 @@ function deterministic(text: string, channel: string) {
   if (/^(\/status|státusz|statusz|állapot|allapot|verzió|verzio)\b/.test(low) ||
       /mennyi memóri|root (állapot|be van|ki van)/.test(low)) return statusText();
   if (/^(\/help|segítség|segitseg|parancsok)\b/.test(low)) return helpText();
-  if (/^(\/lockdown|\/stop|lockdown|vészleállás|veszleallas)\b/.test(low))
+  // 0.9.22 hibajavítás: „lockdown ki” előbb a lockdown-ágra futott.
+  if (/^(\/unlock|unlock|lockdown ki|lockdown feloldás|feloldás|feloldas)(?:\s|$)/.test(low))
+    return setLockdown(false, channel), serverT(cfg)("srv.lockdownOff");
+  if (/^(\/lockdown|\/stop|lockdown|vészleállás|veszleallas)(?:\s|$)/.test(low))
     return setLockdown(true, channel),
       serverT(cfg)("srv.lockdownOn");
-  if (/^(\/unlock|unlock|lockdown ki|feloldás|feloldas)\b/.test(low))
-    return setLockdown(false, channel), serverT(cfg)("srv.lockdownOff");
   let m = t.match(/^(?:\/remember|jegyezd meg|emlékezz(?: rá)?|mentsd el)[:\s]+(.+)$/is);
   if (m) { const id = memorySave(m[1] ?? "", channel);
     return serverT(cfg)("srv.memorySaved", { id, text: (m[1] ?? "").trim() }); }
@@ -445,7 +447,7 @@ function runCommand(command: string): Promise<string> {
       env: { ...process.env, HOME: "/root" } },
       (err, stdout, stderr) => resolve(
         `$ ${command}\n[exit ${err?.code ?? 0}]\n${stdout}` +
-        // 0.9.20: sudo bash .bashrc engedély-zaj kiszűrése a kimenetből.
+        // 0.9.22: sudo bash .bashrc engedély-zaj kiszűrése a kimenetből.
         `${String(stderr || "").replace(/^.*\.bashrc:.*(Engedély megtagadva|Permission denied).*\n?/gm, "")}`
           .slice(0, 8000)));
   });
@@ -594,6 +596,10 @@ const ACTION_TOOLS = [
         name: a.name, action: a.action, schedule: a.schedule, enabled: true };
       const v = validateCronJob(job);
       if (!v.ok) return `Cron nem készült: ${v.errors.join(", ")}`;
+      const dup = (cfg.cronJobs || []).find((j: DynamicRecord) =>
+        j.enabled !== false && j.action === job.action &&
+        JSON.stringify(j.schedule) === JSON.stringify(job.schedule));
+      if (dup) return `Ütemezett feladat már létezik: ${dup.name} (nem duplikáltam).`;
       cfg.cronJobs = [...(cfg.cronJobs || []), scheduleCronJob(job)];
       saveCfg(); audit("cron.add", job.name);
       return `Ütemezett feladat létrehozva: ${job.name}, következő futás: ${job.nextRunAt ? new Date(job.nextRunAt).toLocaleString("hu-HU", { timeZone: "Europe/Budapest" }) : "kézi"}.`;
@@ -1077,6 +1083,8 @@ async function chat(history: DynamicRecord[], provider?: string, systemOverride?
 // valódi végrehajtással és visszaolvasással (cselekvés-első).
 async function actionDeterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
+  const r50 = round50Deterministic(t);
+  if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
   // 0.9.19: időjárás/közlekedés/biztonság/HA javaslat/fájl/naptár utak.
   let pm = t.match(/^(?:időjárás|idojaras|milyen idő van|milyen ido van)(?:\s+(.+))?$/i);
   if (pm) { audit("weather", (pm[1] ?? "").slice(0, 60));
@@ -1166,16 +1174,17 @@ async function actionDeterministic(text: string, channel: string) {
     : t.match(/^(?:keress(?: rá)?(?: a)?(?: neten| interneten| weben)?|nézz utána|keresd meg(?: a neten)?|webkeresés)[\s,:]+(.+)$/is);
   if (m) { audit("web.search", (m[1] ?? "").slice(0, 80));
     return webSearch(m[1] ?? ""); }
-  m = low.match(/(?:válts|állj át|használd|legyen)\s+(?:a\s+|az\s+)?(bedrock|gemini|openai|anthropic|openrouter|ollama)(?:\s+(?:modell\w*|szolgáltató\w*))?/);
-  if (m && /(modell|szolgáltató|válts|állj|használd)/.test(low))
+  m = low.match(/^(?:válts|állj át|használd|legyen)\s+(?:a\s+|az\s+)?(bedrock|gemini|openai|anthropic|openrouter|ollama)(?:\s+(?:modell\w*|szolgáltató\w*))?/);
+  if (m && !/[?]/.test(t) && !/^(ne|nem)\b/.test(low))
     return setProvider(m[1] ?? "");
   if (/^(cron|ütemezett feladatok|időzített feladatok)\b/.test(low) &&
       !/minden nap|naponta/.test(low))
     return ACTION_TOOLS.find((x) => x.name === "cron_list")!.call({});
-  const cron = parseDailyCron(t);
+  const cron = /[?]/.test(t) || /^(ne|nem)\b/.test(low) ? null : parseDailyCron(t);
   if (cron) return ACTION_TOOLS.find((x) => x.name === "cron_add")!.call(cron);
-  if (/(csinálj|készíts|indíts).{0,20}(backup|biztonsági mentés|mentést)/.test(low) ||
-      /^backup most\b/.test(low)) {
+  if (!/^(ne|nem)\b/.test(low) && !/[?]/.test(t) &&
+      (/(csinálj|készíts|indíts).{0,20}(backup|biztonsági mentés|mentést)/.test(low) ||
+      /^backup most\b/.test(low))) {
     const r = runBackupNow();
     return r.ok ? `Backup elkészült: ${path.basename(r.dir)} (${r.manifest.files.length} fájl, ${r.lastBackupAt}).`
       : `Backup hiba: ${r.error}`;
@@ -1247,7 +1256,12 @@ async function handleMessage(text: string, channel = "web", provider?: string) {
       .catch(() => false);
     audit("telegram.mirror.request", mid ? `message_id=${mid}` : "hiba");
   }
-  let reply = await phase4aDeterministic(clean, channel);
+  // 0.9.22: lockdown alatt mellékhatásos deterministic ág nem fut,
+  // csak olvasó státusz/help és feloldás.
+  let reply: string | null = null;
+  if (cfg.lockdown && !/^(\/unlock|unlock|lockdown ki|feloldás|\/status|státusz|statusz|állapot|\/help|segítség|fájlok|naptár események|ha jelentés|ha frissítések|router aktivitás|biztonsági jelentés|időjárás|kanban|szálak|cron|árfigyelések|50 funkció)(?:\s|$)/i.test(clean))
+    reply = serverT(cfg)("srv.lockdownNoModel");
+  if (reply === null) reply = await phase4aDeterministic(clean, channel);
   if (reply === null) reply = await phase4bDeterministic(clean, channel);
   if (reply === null) reply = await phase4cDeterministic(clean, channel);
   if (reply === null) reply = await actionDeterministic(clean, channel);
@@ -1265,9 +1279,11 @@ async function handleMessage(text: string, channel = "web", provider?: string) {
         // egyszer újra fut eszközhasználatra kényszerítve.
         if (needsActionRetry(clean, reply ?? "")) {
           audit("action.deflection_retry", clean.slice(0, 80));
-          const retry = await chat(recentHistory(20), provider,
-            ACTION_RETRY_SYSTEM + memoryContext(clean));
-          if (!needsActionRetry(clean, retry)) reply = retry;
+          try {
+            const retry = await chat(recentHistory(20), provider,
+              SYSTEM() + "\n" + ACTION_RETRY_SYSTEM + memoryContext(clean));
+            if (!needsActionRetry(clean, retry)) reply = retry;
+          } catch { /* eredeti válasz megmarad */ }
         }
       } catch (e) { reply = `${serverT(cfg)("srv.error")}: ${errMsg(e)}`; }
     }
@@ -1346,6 +1362,8 @@ async function telegramLoop() {
           const transcript = await transcribeAudio(cfg, buf,
             msg.voice ? "audio/ogg" : (msg.audio.mime_type || "audio/mpeg"));
           await telegramSend(`🎙️ Átirat: ${transcript}`);
+          // 0.9.22: átírási hiba nem parancs, nem futtatjuk.
+          if (/^(Nincs Gemini kulcs|Gemini hiba|A modell nem adott|Hangfájl túl nagy)/.test(transcript)) continue;
           const reply = await handleMessage(transcript, "telegram");
           const mid = await telegramSend(reply).catch(() => false);
           const voiceOk = await telegramSendVoice(reply);
@@ -1388,7 +1406,10 @@ function verifyPassword(pw: string, stored: string) {
   if (!stored?.includes(":")) return false;
   const [salt, hash] = stored.split(":");
   const got = crypto.scryptSync(String(pw), Buffer.from(salt ?? "", "hex"), 64);
-  return crypto.timingSafeEqual(got, Buffer.from(hash ?? "", "hex"));
+  const expected = Buffer.from(hash ?? "", "hex");
+  // 0.9.22: csonka hash nem dobhat kivételt timingSafeEqual-ben.
+  return expected.length === got.length &&
+    crypto.timingSafeEqual(got, expected);
 }
 const sessions = new Map<string, number>(); // token -> lejárat
 const loginFails = new Map<string, DynamicRecord>(); // ip -> {n, until}
@@ -1407,11 +1428,14 @@ function isPrivateIp(ip: string) {
 function authed(req: DynamicRecord) {
   const cookie = /(?:^|;\s*)ns_session=([a-f0-9]+)/.exec(req.headers.cookie || "")?.[1];
   if (cookie && (sessions.get(cookie) ?? 0) > Date.now()) return true;
+  if (cookie) sessions.delete(cookie); // lejárt session takarítása
   const bearer = /^Bearer\s+(.+)$/.exec(req.headers.authorization || "")?.[1];
-  if (bearer && cfg.apiTokenHash)
-    return crypto.timingSafeEqual(
-      crypto.createHash("sha256").update(bearer).digest(),
-      Buffer.from(cfg.apiTokenHash, "hex"));
+  if (bearer && cfg.apiTokenHash) {
+    const expected = Buffer.from(cfg.apiTokenHash, "hex");
+    const got = crypto.createHash("sha256").update(bearer).digest();
+    return expected.length === got.length &&
+      crypto.timingSafeEqual(got, expected);
+  }
   return false;
 }
 
@@ -1754,7 +1778,8 @@ app.get("/api/me", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
 app.post("/api/setup", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   // Gábor kérése (0.9.8): jelszó beállítása nincs helyi hálózathoz kötve.
   if (cfg.authHash) return sendJson(res, 403, { error: serverT(cfg)("srv.err.passwordAlreadySet") });
-  if (String(data.password || "").length < 8)
+  if (String(data.password || "").length < 8 ||
+      String(data.password || "").length > 256)
     return sendJson(res, 400, { error: serverT(cfg)("srv.err.passwordTooShort") });
   cfg.authHash = hashPassword(data.password); saveCfg();
   audit("auth.setup", "jelszó beállítva"); newSession(res);
@@ -1896,6 +1921,13 @@ app.post("/api/lockdown", wrap(async (req: DynamicRecord, res: DynamicRecord, da
   return sendJson(res, 200, settingsView());
 }));
 app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+      // 0.9.22: atomi settings — hiba esetén cfg visszaáll.
+      const cfgSnapshot = structuredClone(cfg);
+      const failSettings = (msg: string) => {
+        for (const k of Object.keys(cfg)) delete cfg[k];
+        Object.assign(cfg, cfgSnapshot);
+        return failSettings(msg);
+      };
       const changed: string[] = [];
       if (typeof data.rootAccess === "boolean" && data.rootAccess !== cfg.rootAccess) {
         cfg.rootAccess = data.rootAccess; changed.push("root=" + (cfg.rootAccess ? "BE" : "KI")); }
@@ -1903,8 +1935,9 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
       if (data.geminiKey) { cfg.geminiKey = String(data.geminiKey).trim(); changed.push("geminiKey"); }
       if (data.newPassword) {
         if (String(data.newPassword).length < 8)
-          return sendJson(res, 400, { error: serverT(cfg)("srv.err.passwordTooShort") });
-        cfg.authHash = hashPassword(data.newPassword); changed.push("jelszó"); }
+          return failSettings(serverT(cfg)("srv.err.passwordTooShort"));
+        cfg.authHash = hashPassword(data.newPassword); changed.push("jelszó");
+        sessions.clear(); newSession(res); }
       let apiToken: string | undefined;
       if (data.generateApiToken) {
         apiToken = crypto.randomBytes(32).toString("hex");
@@ -1912,7 +1945,7 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
         changed.push("apiToken"); }
       if (data.mcpAdd?.name && data.mcpAdd?.command) {
         const name = String(data.mcpAdd.name).trim(), command = String(data.mcpAdd.command).trim();
-        if (!/^[a-zA-Z0-9_-]{1,32}$/.test(name)) return sendJson(res, 400, { error: serverT(cfg)("srv.err.invalidMcpName") });
+        if (!/^[a-zA-Z0-9_-]{1,32}$/.test(name)) return failSettings(serverT(cfg)("srv.err.invalidMcpName"));
         cfg.mcpServers = [...(cfg.mcpServers || []).filter((x) => x.name !== name),
           { name, command, ...(data.mcpAdd.approved === true ? { approved: true } : {}) }];
         mcpStopAll(); changed.push("mcpAdd:" + name);
@@ -1930,26 +1963,26 @@ app.post("/api/settings", wrap(async (req: DynamicRecord, res: DynamicRecord, da
         changed.push("mcpSecret:" + sname); } // érték csak vaultba, auditba nem
       if (data.skillToggle?.name) {
         const r = setSkillEnabled(data.skillToggle.name, !!data.skillToggle.on);
-        if (!r?.ok) return sendJson(res, 400, { error: r?.error || serverT(cfg)("srv.err.noSuchSkill") });
+        if (!r?.ok) return failSettings(r?.error || serverT(cfg)("srv.err.noSuchSkill"));
         changed.push("skill:" + r.name + "=" + (r.enabled ? "BE" : "KI")); }
       if (data.mcpRemove) {
         cfg.mcpServers = (cfg.mcpServers || []).filter((x) => x.name !== String(data.mcpRemove));
         mcpStopAll(); changed.push("mcpRemove:" + data.mcpRemove);
       }
       const p4c = applyPhase4cSettings(data);
-      if (p4c.error) return sendJson(res, 400, { error: p4c.error });
+      if (p4c.error) return failSettings(p4c.error);
       changed.push(...p4c.changed);
       const p3 = applyPhase3Settings(data);
-      if (p3.error) return sendJson(res, 400, { error: p3.error });
+      if (p3.error) return failSettings(p3.error);
       const p4b = applyPhase4bSettings(data);
-      if (p4b.error) return sendJson(res, 400, { error: p4b.error });
+      if (p4b.error) return failSettings(p4b.error);
       changed.push(...p4b.changed);
       changed.push(...p3.changed);
       const p4 = applyPhase4aSettings(data);
-      if (p4.error) return sendJson(res, 400, { error: p4.error });
+      if (p4.error) return failSettings(p4.error);
       changed.push(...p4.changed);
       const p5b = applyPhase5bSettings(data);
-      if (p5b.error) return sendJson(res, 400, { error: p5b.error });
+      if (p5b.error) return failSettings(p5b.error);
       changed.push(...p5b.changed);
       saveCfg();
       if (changed.length) audit("settings.change", changed.join(","));
@@ -1960,6 +1993,8 @@ app.post("/api/chat", wrap(async (req: DynamicRecord, res: DynamicRecord, data: 
   const text = data.text || [...(data.history || [])].reverse()
     .find((m) => m?.role !== "assistant")?.text || "";
   if (!String(text).trim()) return sendJson(res, 400, { error: serverT(cfg)("srv.err.emptyMessage") });
+  if (String(text).length > 20000)
+    return sendJson(res, 413, { error: "üzenet túl hosszú (max 20000 karakter)" });
   return sendJson(res, 200, { reply: await handleMessage(text, "web", data.provider) });
 }));
 // 0.9.19 fájlkezelő + kép/hang + időjárás/biztonság API (auth mögött).
@@ -1971,7 +2006,8 @@ app.get("/api/files", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
 app.get("/api/files/download", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
   try {
     const rel = String(req.query.path || "");
-    if (/secret|\.env|credentials|\.pem$|\.key$|vault|config\.json$/i.test(rel))
+    // 0.9.22: ugyanaz a titokszűrés, mint a fájlkezelőben (.ssh stb.).
+    if (isSecretName(rel))
       return sendJson(res, 403, { error: "titokfájl nem tölthető le" });
     const full = resolveHomePath(rel);
     const st = fs.statSync(full);
@@ -2004,6 +2040,8 @@ app.post("/api/files/delete", wrap(async (req: DynamicRecord, res: DynamicRecord
 app.post("/api/vision", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   const buf = Buffer.from(String(data.base64 || ""), "base64");
   if (!buf.length) return sendJson(res, 400, { error: "nincs kép" });
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(String(data.mime || "image/jpeg")))
+    return sendJson(res, 400, { error: "nem támogatott képtípus" });
   audit("vision.describe", `${buf.length} bájt`);
   const reply = await describeImage(cfg, buf,
     String(data.mime || "image/jpeg"), String(data.question || ""));
@@ -2015,7 +2053,8 @@ app.post("/api/transcribe", wrap(async (req: DynamicRecord, res: DynamicRecord, 
   audit("voice.transcribe", `${buf.length} bájt`);
   const transcript = await transcribeAudio(cfg, buf,
     String(data.mime || "audio/ogg"));
-  const reply = data.execute === true
+  const reply = data.execute === true &&
+      !/^(Nincs Gemini kulcs|Gemini hiba|A modell nem adott|Hangfájl túl nagy)/.test(transcript)
     ? await handleMessage(transcript, "web") : null;
   return sendJson(res, 200, { ok: true, transcript, reply });
 }));

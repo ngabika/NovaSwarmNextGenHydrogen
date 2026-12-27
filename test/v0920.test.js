@@ -1,4 +1,4 @@
-// 0.9.20: teljes éles funkcióteszt javításai. Gábor kérése 2026-12-26:
+// 0.9.22: teljes éles funkcióteszt javításai. Gábor kérése 2026-12-26:
 // „Tesztelj szépen sorba minden eddigi dolgot benne élesbe.”
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ const srv = await import("../dist/server/index.js");
 const plus = await import("../dist/server/system/plus.js");
 const features = await import("../dist/server/system/features.js");
 
-test("verzió 0.9.20", () => assert.equal(srv.VERSION, "0.9.20"));
+test("verzió 0.9.22", () => assert.equal(srv.VERSION, "0.9.22"));
 
 test("titokfájl-szűrés: config backup, session, key nevek kihagyva", () => {
   for (const n of [".ns-config-backup-test.json", ".novaswarm-ren-key",

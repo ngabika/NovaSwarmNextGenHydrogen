@@ -1,6 +1,8 @@
-# NovaSwarm 0.9.20 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.22 — TypeScript + Express + React/Vite/Tailwind
 
-0.9.20: teljes éles funkcióteszt Gábor hangján Telegramon látható kérésekkel; javítások: képfelismerés üres Gemini-válasz (thinkingBudget/maxOutputTokens + újrapróbálás finishReason-nel), böngésző új fül betöltés előtti about:blank válasz, titokfájl-szűrés bővítése (config backup/session/key nevek), parancskimenet .bashrc zaj szűrése, cron következő futás helyi időben.
+0.9.22: 50 új determinisztikus funkció („50 funkció” parancs: számítások, átváltások, szöveg-, dátum-, hálózati és biztonsági eszközök magyar paranccsal) és 50 hibajavítás (lockdown ki, fájlkezelő titok/symlink, árfigyelés tizedes/pénznem, naptár napszak, böngésző átvétel/kattintás, HA/router/LAN, jóváhagyás parancshoz kötés, API korlátok).
+
+0.9.22: teljes éles funkcióteszt Gábor hangján Telegramon látható kérésekkel; javítások: képfelismerés üres Gemini-válasz (thinkingBudget/maxOutputTokens + újrapróbálás finishReason-nel), böngésző új fül betöltés előtti about:blank válasz, titokfájl-szűrés bővítése (config backup/session/key nevek), parancskimenet .bashrc zaj szűrése, cron következő futás helyi időben.
 
 0.9.19: Google naptár/email OAuth bekötés WebUI-ból (esemény felvétel, email keresés), Telegram hangüzenet átírás + hang válasz, képfelismerés/OCR, fájlkezelő fül (feltöltés/letöltés/törlés jóváhagyással, titokvédelem), HA automatizmus-javaslatok jóváhagyásos alkalmazással, biztonsági jelentés (Pi/LAN portok), időjárás+közlekedés+naptár a napi összefoglalóban.
 A 0.9.4 logika funkcióvesztés nélküli átállása TS/Express backend + React/Vite/Tailwind frontend stackre, valódi xterm.js + node-pty terminállal, Ollama failoverrel és teljes 11 nyelvű i18n-nel (462 kulcs × 11 nyelv, UI + szerverüzenetek).

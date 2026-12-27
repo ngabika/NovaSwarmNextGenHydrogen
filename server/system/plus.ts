@@ -101,7 +101,7 @@ export async function transitText(
 export function parseListeningPorts(ssOut: string): DynamicRecord[] {
   const out: DynamicRecord[] = [];
   for (const line of String(ssOut || "").split("\n")) {
-    const m = line.match(/^(tcp|udp)\s+\S+\s+\d+\s+\d+\s+(\S+):(\d+)\s/);
+    const m = line.match(/^(tcp|udp)\s+\S+\s+\d+\s+\d+\s+(\[[^\]]+\]|\S+):(\d+)\s/);
     if (!m) continue;
     const row = { proto: m[1], addr: m[2], port: Number(m[3]) };
     if (!out.some((x) => x.proto === row.proto && x.addr === row.addr &&
@@ -250,9 +250,13 @@ export function haSuggestions(states: DynamicRecord[]): HaSuggestion[] {
         `${x.attributes?.temperature ?? "?"} °C, aktuális: ` +
         `${x.attributes?.current_temperature ?? "?"} °C. ` +
         "Éjszakai csökkentés automatizálható." });
-  const power = states.filter((s) =>
-    s.attributes?.device_class === "power" &&
-    Number.isFinite(Number(s.state)) && Number(s.state) > 500);
+  const power = states.filter((s) => {
+    if (s.attributes?.device_class !== "power") return false;
+    const v = Number(s.state);
+    const watts = /kw/i.test(String(s.attributes?.unit_of_measurement || ""))
+      ? v * 1000 : v;
+    return Number.isFinite(watts) && watts > 500;
+  });
   for (const x of power.slice(0, 3))
     out.push({ title: `Magas fogyasztás: ${name(x)} ${x.state} W`,
       detail: "Ellenőrizd, mi fogyaszt ennyit; küszöb-riasztás javasolt." });
@@ -271,13 +275,30 @@ export function haSuggestionsText(states: DynamicRecord[]): string {
 
 // ================= Fájlkezelő (home, titokvédelem) =================
 const SECRET_RE =
-  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config\.json$|password|jelszo|jelszó|\.ssh|\.gnupg|ren-key|ren-session|\.npmrc|api[-_]?key|token|config[^/]*\.json$|ns-[^/]*(token|key|session)|session)/i;
-export const isSecretName = (name: string) => SECRET_RE.test(name);
+  /(^\.env($|\.)|\.env$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|config\.json$|password|jelszo|jelszó|ren-key|ren-session|\.npmrc|\.netrc|\.pypirc|api[-_]?key|token|config[^/]*\.json$|ns-[^/]*(token|key|session)|session|^\.(bashrc|zshrc|profile|bash_profile)$|authorized_keys$|known_hosts$)/i;
+const SECRET_DIRS = new Set([".ssh", ".gnupg", ".aws", ".config", ".kube",
+  ".docker", ".mozilla", ".password-store"]);
+export const isSecretName = (name: string) =>
+  String(name || "").split(/[\\/]/).some((seg) =>
+    SECRET_DIRS.has(seg.toLowerCase()) || SECRET_RE.test(seg));
 export function resolveHomePath(rel: string, root = os.homedir()): string {
   const clean = String(rel || "").replace(/^~(?=\/|$)/, "");
   const full = path.resolve(root, "." + path.sep + clean.replace(/^\/+/, ""));
   if (full !== root && !full.startsWith(root + path.sep))
     throw new Error("útvonal a home könyvtáron kívülre mutat");
+  // 0.9.22: symlink-kiszökés ellen a valós útvonalat is ellenőrizzük
+  // (létező cél, vagy írásnál a legközelebbi létező szülő).
+  try {
+    const realRoot = fs.realpathSync(root);
+    let probe = full;
+    while (!fs.existsSync(probe) && probe !== path.dirname(probe))
+      probe = path.dirname(probe);
+    const realProbe = fs.realpathSync(probe);
+    if (realProbe !== realRoot && !realProbe.startsWith(realRoot + path.sep))
+      throw new Error("útvonal symlinken keresztül a home-on kívülre mutat");
+  } catch (e) {
+    if (e instanceof Error && /symlinken/.test(e.message)) throw e;
+  }
   return full;
 }
 export function listHomeFiles(rel = "", root = os.homedir()): DynamicRecord {
@@ -313,18 +334,19 @@ export function fileListText(rel = "", root = os.homedir()): string {
 }
 export function readHomeTextFile(rel: string, root = os.homedir(),
     maxBytes = 65536): string {
-  if (isSecretName(path.basename(rel)))
+  if (isSecretName(rel))
     throw new Error("titokfájl nem olvasható a fájlkezelőből");
   const full = resolveHomePath(rel, root);
   const st = fs.statSync(full);
   if (!st.isFile()) throw new Error("nem fájl");
   const buf = fs.readFileSync(full).subarray(0, maxBytes);
   if (buf.includes(0)) throw new Error("bináris fájl, szövegként nem olvasható");
-  return buf.toString("utf8");
+  return buf.toString("utf8") +
+    (st.size > maxBytes ? `\n…[csonkolva: ${maxBytes} / ${st.size} bájt]` : "");
 }
 export function writeHomeFile(rel: string, data: Buffer,
     root = os.homedir()): string {
-  if (isSecretName(path.basename(rel)))
+  if (isSecretName(rel))
     throw new Error("titokfájl nem írható a fájlkezelőből");
   if (data.length > 25 * 1024 * 1024)
     throw new Error("fájl túl nagy (max 25 MB)");
@@ -334,7 +356,7 @@ export function writeHomeFile(rel: string, data: Buffer,
   return path.relative(root, full);
 }
 export function deleteHomeFile(rel: string, root = os.homedir()): string {
-  if (isSecretName(path.basename(rel)))
+  if (isSecretName(rel))
     throw new Error("titokfájl nem törölhető a fájlkezelőből");
   const full = resolveHomePath(rel, root);
   const st = fs.statSync(full);
@@ -354,15 +376,20 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
       "nem elérhető (helyi whisper/tesseract nincs telepítve a Pi-n). " +
       "Add meg a kulcsot a Beállításokban, utána működik.";
   const model = String(cfg.geminiModel || "gemini-2.5-flash");
-  const r = await fetchImpl(
+  let r: Response;
+  try {
+    r = await fetchImpl(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    { method: "POST",
+    { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ parts: [
         { text: prompt },
         { inlineData: { mimeType: mime, data: base64 } },
       ] }], generationConfig: { maxOutputTokens: 2048,
         thinkingConfig: { thinkingBudget: 0 } } }) });
+  } catch (e) {
+    return `Gemini hiba: hálózati hiba vagy időtúllépés (${errMsg(e)}).`;
+  }
   const d = (await r.json().catch(() => ({}))) as DynamicRecord;
   if (!r.ok)
     return `Gemini hiba (${r.status}): ` +
@@ -370,7 +397,7 @@ async function geminiInline(cfg: NovaConfig, prompt: string,
   const text = (d.candidates?.[0]?.content?.parts || [])
     .map((p: DynamicRecord) => p.text || "").join("").trim();
   if (text) return text;
-  // 0.9.20 éles hiba: üres válasz (thinking/finishReason) — egyszer
+  // 0.9.22 éles hiba: üres válasz (thinking/finishReason) — egyszer
   // újrapróbáljuk, utána őszinte okkal jelentünk.
   const reason = String(d.candidates?.[0]?.finishReason || "ismeretlen");
   if (!geminiInlineRetried.has(base64.slice(0, 64))) {
@@ -415,7 +442,8 @@ export async function googleCalendarEvents(cfg: NovaConfig,
       (fresh.error ? `(${fresh.error})` : "");
   const url = "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
     new URLSearchParams({ timeMin: new Date().toISOString(),
-      maxResults: String(limit), singleEvents: "true", orderBy: "startTime" });
+      maxResults: String(Math.min(50, Math.max(1, limit || 10))),
+      singleEvents: "true", orderBy: "startTime" });
   const r = await fetchImpl(url,
     { headers: { authorization: `Bearer ${cfg.googleAccessToken}` } });
   const d = (await r.json().catch(() => ({}))) as DynamicRecord;
@@ -436,19 +464,29 @@ export function parseCalendarAdd(text: string, now = new Date()):
   if (!m) return null;
   let rest = (m[1] ?? "").trim();
   let at: Date | null = null;
-  const dm = rest.match(/^(ma|holnap|holnapután)\s+(?:reggel\s+|délután\s+|este\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor)?\s*[:,-]?\s*(.+)$/i);
+  const dm = rest.match(/^(ma|holnap|holnapután)\s+(?:(reggel|délelőtt|délben|délután|este)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor)?\s*[:,-]?\s*(.+)$/i);
   if (dm) {
+    let hour = Number(dm[3]); const minute = Number(dm[4] || 0);
+    if (hour > 23 || minute > 59) return null;
+    // 0.9.22: napszak alkalmazása (délután 3 = 15:00, nem 03:00).
+    if (/délután|este/.test(dm[2] || "") && hour < 12) hour += 12;
+    if (/délben/.test(dm[2] || "") && hour < 11) hour += 12;
     at = new Date(now);
-    at.setHours(Number(dm[2]), Number(dm[3] || 0), 0, 0);
+    at.setHours(hour, minute, 0, 0);
     const day = (dm[1] ?? "").toLowerCase();
     if (day === "holnap") at.setDate(at.getDate() + 1);
     else if (day === "holnapután") at.setDate(at.getDate() + 2);
     else if (at <= now) at.setDate(at.getDate() + 1);
-    rest = (dm[4] ?? "").trim();
+    rest = (dm[5] ?? "").trim();
   } else {
     const iso = rest.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})\s*[:,-]?\s*(.+)$/);
     if (!iso) return null;
+    if (Number(iso[2]) > 23 || Number(iso[3]) > 59) return null;
     at = new Date(`${iso[1]}T${String(iso[2]).padStart(2, "0")}:${iso[3]}:00`);
+    // 0.9.22: érvénytelen dátum (2026-02-31) nem gördül át márciusra.
+    if (at.toISOString().slice(0, 10) !== iso[1] &&
+        `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}` !== iso[1])
+      return null;
     rest = (iso[4] ?? "").trim();
   }
   if (!at || Number.isNaN(at.getTime()) || !rest) return null;

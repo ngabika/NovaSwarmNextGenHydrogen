@@ -23,9 +23,12 @@ export function parseReminder(text: string, now = new Date()): DynamicRecord | n
     at = new Date(now.getTime() + ms);
     rest = (mm[3] ?? "").trim();
   } else {
-    mm = rest.match(/^(ma|holnap|holnapután)?\s*(?:reggel|délelőtt|délben|délután|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)?\s*[:,-]?\s*(.+)$/i);
+    mm = rest.match(/^(ma|holnap|holnapután)?\s*(reggel|délelőtt|délben|délután|este)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:-?kor|órakor|h)?\s*[:,-]?\s*(.+)$/i);
     if (!mm || !/kor|órakor|\d[:.]\d{2}/i.test(rest)) return null;
-    const hour = Number(mm[2]), minute = Number(mm[3] || 0);
+    let hour = Number(mm[3]); const minute = Number(mm[4] || 0);
+    // 0.9.22: napszak (délután 3 = 15:00).
+    if (/délután|este/.test(mm[2] || "") && hour < 12) hour += 12;
+    if (/délben/.test(mm[2] || "") && hour < 11) hour += 12;
     if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;
     at = new Date(now);
     at.setHours(hour, minute, 0, 0);
@@ -33,7 +36,7 @@ export function parseReminder(text: string, now = new Date()): DynamicRecord | n
     if (day === "holnap") at.setDate(at.getDate() + 1);
     else if (day === "holnapután") at.setDate(at.getDate() + 2);
     else if (at <= now) at.setDate(at.getDate() + 1); // ma már elmúlt -> holnap
-    rest = (mm[4] ?? "").trim();
+    rest = (mm[5] ?? "").trim();
   }
   const what = rest.replace(/^(hogy|arra,? hogy|arról,? hogy)\s+/i, "").trim();
   if (!at || !what) return null;
@@ -52,7 +55,7 @@ export function reminderJob(parsed: DynamicRecord): DynamicRecord {
 const SKIP_DIRS = new Set(["node_modules", ".git", ".ssh", ".gnupg",
   ".aws", ".cache", "dist", "__pycache__"]);
 const SECRET_FILE_RE =
-  /(^\.env|credentials|secret|\.pem$|\.key$|id_rsa|id_ed25519|vault|config[^/]*\.json$|password|jelszo|jelszó|ren-key|ren-session|api[-_]?key|token|session|ns-[^/]*(token|key|session))/i;
+  /(^\.env($|\.)|\.env$|credentials|secret|\.pem$|\.key$|\.p12$|\.pfx$|id_(rsa|ed25519|ecdsa|dsa)|vault|config[^/]*\.json$|password|jelszo|jelszó|ren-key|ren-session|api[-_]?key|token|session|\.netrc$|\.npmrc$|authorized_keys$|ns-[^/]*(token|key|session))/i;
 export function searchFiles(query: string,
     opts: DynamicRecord = {}): string {
   const q = String(query || "").trim().toLowerCase();
@@ -70,6 +73,7 @@ export function searchFiles(query: string,
       if (hits.length >= maxHits || scanned > 20000) return;
       scanned++;
       const full = path.join(dir, e.name);
+      if (e.isSymbolicLink()) continue; // symlink cél nem kereshető
       if (e.isDirectory()) {
         if (!SKIP_DIRS.has(e.name) && !e.name.startsWith("."))
           walk(full, depth + 1);
@@ -137,10 +141,11 @@ export function routerActivityText(logPath: string, limit = 15): string {
   if (!events.length)
     return "Router aktivitás: a napló üres, még nem volt esemény a " +
       "továbbításon keresztül. Jelszót nem naplózok és nem látok.";
-  const last = events.slice(-limit);
+  const last = events.slice(-Math.min(100, Math.max(1, limit || 15)));
   const fmt = (e: DynamicRecord) => {
-    const when = e.at ? new Date(e.at).toLocaleString("hu-HU",
-      { timeZone: "Europe/Budapest" }) : "?";
+    const parsed = e.at ? new Date(e.at) : null;
+    const when = parsed && !Number.isNaN(parsed.getTime())
+      ? parsed.toLocaleString("hu-HU", { timeZone: "Europe/Budapest" }) : "?";
     const label = ROUTER_EVENT_HU[e.event] || e.event;
     return `- ${when} — ${label}: ${e.method} ${e.path} → HTTP ${e.status}` +
       ` (${e.responseBytes} bájt válasz)`;
@@ -178,26 +183,47 @@ export function parsePriceWatch(text: string): DynamicRecord | null {
   const t = String(text || "").trim();
   const m = t.match(/^(?:figyeld az árat|árfigyelés|figyelj árat)[:\s]+(\S+)\s+(?:célár\s*)?([\d\s.]+)\s*(ft|huf|€|eur|\$|usd)?\s*(.*)$/i);
   if (!m) return null;
-  const target = Number(String(m[2]).replace(/[\s.]/g, ""));
+  // 0.9.22: tizedes ár nem ezres (19.99 € nem 1999 €).
+  const rawTarget = String(m[2]).trim();
+  const target = /^\d{1,3}([ .]\d{3})+$/.test(rawTarget)
+    ? Number(rawTarget.replace(/[ .]/g, ""))
+    : Number(rawTarget.replace(/\s/g, "").replace(",", "."));
   if (!/^https?:\/\//i.test(m[1] ?? "") || !(target > 0)) return null;
   return { url: m[1], target,
     currency: /€|eur/i.test(m[3] || "") ? "€"
       : /\$|usd/i.test(m[3] || "") ? "$" : "Ft",
     name: (m[4] ?? "").trim().slice(0, 80) };
 }
-export function extractPrices(html: string): number[] {
+export interface ExtractedPrice { amount: number; currency: string }
+export function extractPricePairs(html: string): ExtractedPrice[] {
   const text = String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ");
-  const prices: number[] = [];
-  const re = /(\d{1,3}(?:[ .]\d{3})+|\d{3,7})\s*(?:Ft|HUF|€|EUR|\$|USD)/gi;
+  const out: ExtractedPrice[] = [];
+  const amount = (raw: string): number => {
+    const s = raw.trim();
+    if (/^\d{1,3}([ .]\d{3})+(,\d{1,2})?$/.test(s))
+      return Number(s.replace(/[ .]/g, "").replace(",", "."));
+    return Number(s.replace(/\s/g, "").replace(",", "."));
+  };
+  const cur = (c: string) => /€|eur/i.test(c) ? "€" : /\$|usd/i.test(c) ? "$" : "Ft";
+  const suffix = /(\d{1,3}(?:[ .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(Ft|HUF|€|EUR|\$|USD)/gi;
+  const prefix = /(€|EUR|\$|USD)\s*(\d{1,3}(?:[ .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)/gi;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) && prices.length < 50) {
-    const n = Number(String(m[1]).replace(/[ .]/g, ""));
-    if (n >= 100 && n <= 100_000_000) prices.push(n);
+  while ((m = suffix.exec(text)) && out.length < 50) {
+    const n = amount(m[1] ?? "");
+    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: cur(m[2] ?? "") });
   }
-  return prices;
+  while ((m = prefix.exec(text)) && out.length < 50) {
+    const n = amount(m[2] ?? "");
+    if (n >= 1 && n <= 100_000_000) out.push({ amount: n, currency: cur(m[1] ?? "") });
+  }
+  return out;
+}
+export function extractPrices(html: string): number[] {
+  return extractPricePairs(html).map((p) => p.amount)
+    .filter((n) => n >= 100);
 }
 function priceWatchFile(dataDir: string) {
   return path.join(dataDir, "price-watches.json");
@@ -248,7 +274,13 @@ export async function checkPriceWatches(dataDir: string,
     try {
       const r = await fetchFn(w.url, { signal: AbortSignal.timeout(15000),
         headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } });
-      const prices = extractPrices(await r.text());
+      if (!r.ok) {
+        lines.push(`- ${w.name || w.url}: ellenőrzés hiba (HTTP ${r.status}), árat nem frissítettem.`);
+        continue;
+      }
+      // 0.9.22: csak a figyelt pénznem árai számítanak.
+      const prices = extractPricePairs(await r.text())
+        .filter((p) => p.currency === w.currency).map((p) => p.amount);
       w.lastCheckAt = new Date().toISOString();
       if (!prices.length) {
         lines.push(`- ${w.name || w.url}: nem találtam árat az oldalon ` +
@@ -275,7 +307,7 @@ export function haAlertSummary(report: string): string {
   const lines = String(report || "").split("\n");
   const alerts = lines.filter((l) =>
     /⚠️|🪫|elérhető frissítés|Alacsony akku|Elérhetetlen/.test(l) &&
-    !/nincs elérhető frissítés|Nincs elérhetetlen/i.test(l));
+    !/nincs elérhető frissítés|Nincs elérhetetlen|^[^0-9]*0\s+(elérhetetlen|riasztás)/i.test(l));
   return alerts.length
     ? "🚨 Home Assistant riasztások:\n" + alerts.join("\n")
     : "✅ Home Assistant: nincs riasztás (nincs elérhetetlen entitás, " +

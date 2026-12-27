@@ -17,7 +17,7 @@ const p3 = await import("../dist/server/system/phase3.js");
 const p5 = await import("../dist/server/system/phase5b.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.20", () => assert.equal(VERSION, "0.9.20"));
+test("verzió 0.9.22", () => assert.equal(VERSION, "0.9.22"));
 
 test("cselekvés-első szabály a rendszerpromptban és delegálásban", () => {
   const src = fs.readFileSync("dist/server/index.js", "utf8");
