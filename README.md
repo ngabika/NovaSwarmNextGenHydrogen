@@ -128,3 +128,5 @@ jelölt fallback. A válasz `mode`/`isolation` mezője mindig a
 tényleges szintet mondja. Ez nem konténer. Pi-n memory cgroup
 controller híján a MemoryMax nem érvényesül (kernel cmdline +
 reboot kellene hozzá).
+
+CI újraellenőrzés: 0.9.23.
