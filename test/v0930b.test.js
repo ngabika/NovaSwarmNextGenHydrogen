@@ -233,7 +233,7 @@ test("439 nem-csak-szín jelölés valós HTML-en", () => {
 
 test("440 nyilatkozat valós auditállapotból, őszinte korlátokkal", () => {
   const r = generateStatementFromAudits({
-    appName: "NovaSwarm", version: "0.9.31", date: "2026-12-27",
+    appName: "NovaSwarm", version: "0.9.32", date: "2026-12-27",
     contact: "a11y@example.hu",
     html: '<html lang="hu"><body><h1>Cím</h1><button></button></body></html>',
     css: ".x{margin-left:8px}",

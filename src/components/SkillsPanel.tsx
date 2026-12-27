@@ -17,7 +17,7 @@ interface SkillItem {
   builtin: boolean;
 }
 
-// 0.9.31 külön Skill menü: név + rövid magyar leírás, szerkesztés
+// 0.9.32 külön Skill menü: név + rövid magyar leírás, szerkesztés
 // sandbox teszttel, törlés név-megerősítéssel, ideiglenes kikapcsolás.
 export default function SkillsPanel({ onChanged }: { onChanged?: () => void }) {
   const { t } = useI18n();

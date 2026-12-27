@@ -13,7 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import express from "express";
 import { st, serverT } from "./i18n.js";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
-  phase2Tools, statusLines, verifyMcpEntry, listSkills, setSkillEnabled, skillDetail, updateSkill, deleteSkill,
+  phase2Tools, statusLines, verifyMcpEntry, listSkills, seedBuiltinSkills, setSkillEnabled, skillDetail, updateSkill, deleteSkill,
   dreamingPreview, runDreaming, startDreamingScheduler, phase2Help } from "./skills/phase2.js";
 import { initPhase3, phase3Deterministic, phase3Tools, phase3StatusLines,
   phase3SettingsView, applyPhase3Settings, startLanWatch, phase3Help } from "./system/phase3.js";
@@ -61,6 +61,10 @@ import { browserOpen, browserRead, browserClick, browserFill,
   browserFind, browserSaveScreenshot, browserDownloads,
   browserState, browserController, setBrowserController }
   from "./system/browser.js";
+import { ensureGoogleMcpEntry, googleMcpTools, googleMcpStatusText,
+  callGoogleMcpTool } from "./system/googleMcp.js";
+import { ensureBuiltinMcpEntries, gateToolsByMcp,
+  builtinMcpStatusText, builtinMcpEnabled } from "./system/builtinMcp.js";
 import { round50Deterministic } from "./system/round50.js";
 import { round51Deterministic } from "./system/round51.js";
 import { handleRound500a, PROPOSALS_A } from "./system/round500a.js";
@@ -186,6 +190,11 @@ function saveCfg() {
   fs.renameSync(tmp, CONFIG); fs.chmodSync(CONFIG, 0o600);
 }
 if (migrated) saveCfg(); // plain kulcsok azonnal vaultba, érték kiírása nélkül
+// 0.9.32: Google MCP mindig szerepel az MCP menüben (ki/be kapcsolható).
+{ const before = (cfg.mcpServers || []).length;
+  ensureGoogleMcpEntry(cfg);
+  const builtinChanged = ensureBuiltinMcpEntries(cfg);
+  if ((cfg.mcpServers || []).length !== before || builtinChanged) saveCfg(); }
 
 // ---- append-only hash-lánc audit log (tartalom/titok nélkül) ----
 // 0.9.6: append előtt fájlzár (egyírós védelem folyamatok között is) és az
@@ -631,7 +640,8 @@ const toolName = (srv: string, tool: string) => (srv + "__" + tool).replace(/[^a
 async function mcpTools() {
   const out: DynamicRecord[] = [];
   for (const srv of cfg.mcpServers || []) {
-    if (srv.enabled === false) continue; // 0.9.31 ideiglenes kikapcsolás
+    if (srv.enabled === false) continue; // 0.9.32 ideiglenes kikapcsolás
+    if (srv.builtin) continue; // 0.9.32 beépített MCP, nem külső folyamat
     try {
       const c = mcpClients.get(srv.name) || await mcpStart(srv);
       for (const t of c.tools) out.push({ name: toolName(srv.name, t.name),
@@ -644,6 +654,7 @@ async function mcpTools() {
         } });
     } catch (e) { console.error("MCP", srv.name, errMsg(e)); }
   }
+  out.push(...googleMcpTools(cfg, { audit }));
   return out;
 }
 function mcpStopAll() {
@@ -950,8 +961,9 @@ const ACTION_TOOLS = [
 ];
 async function allTools() {
   if (cfg.lockdown) return [];
-  const tools = [...MEMORY_TOOLS, ...ACTION_TOOLS, ...phase2Tools(),
-    ...phase3Tools(), ...phase4aTools(), ...await mcpTools()];
+  const tools = gateToolsByMcp(cfg, [...MEMORY_TOOLS, ...ACTION_TOOLS,
+    ...phase2Tools(), ...phase3Tools(), ...phase4aTools(),
+    ...await mcpTools()]);
   if (phase4aHostToolAllowed()) {
     tools.push({ ...TOOL,
       call: (a: DynamicRecord) => runRoot(String(a?.command || ""), a?.approvalId) });
@@ -1173,6 +1185,10 @@ async function telegramSend(text: string): Promise<number | false> {
   }
   return lastId;
 }
+// 0.9.32: beépített skillek a Skill menübe (csak hiányzók, sandbox teszttel).
+seedBuiltinSkills().then((r) => { if (r.created)
+  audit("skill.seed", `${r.created} beépített skill létrehozva`); })
+  .catch((e) => console.error("skill seed", errMsg(e)));
 initPhase3({ cfg, audit, saveCfg, DATA, telegramSend });
 initPhase4a({ cfg, db, audit, saveCfg, memorySave, auditVerify,
   auditEntries: () => { try {
@@ -1333,6 +1349,22 @@ async function actionDeterministic(text: string, channel: string) {
   if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
   const r51 = round51Deterministic(t);
   if (r51 !== null) { audit("round51", t.slice(0, 40)); return r51; }
+  // 0.9.32 Google MCP parancsok cselekvés-első módon.
+  if (/^(?:mcp csoportok|beépített mcp|mcp lista)$/i.test(t)) {
+    audit("mcp.groups", "állapot"); return builtinMcpStatusText(cfg); }
+  if (/^(?:google mcp|google státusz|google statusz)$/i.test(t)) {
+    audit("google.mcp.status", "állapot"); return googleMcpStatusText(cfg); }
+  let gm = t.match(/^(?:kontaktok|google kontaktok)(?:\s+keresés)?[:\s]+(.+)$/i);
+  if (gm) return callGoogleMcpTool("contacts_search",
+    { query: (gm[1] ?? "").trim() }, { cfg, audit });
+  if (/^(?:kontaktok|google kontaktok)$/i.test(t))
+    return callGoogleMcpTool("contacts_search", {}, { cfg, audit });
+  gm = t.match(/^(?:gmail keresés|keress gmailben|keress a gmailben)[:\s]+(.+)$/i);
+  if (gm) return callGoogleMcpTool("gmail_search",
+    { query: (gm[1] ?? "").trim() }, { cfg, audit });
+  gm = t.match(/^(?:drive keresés|keress drive-on|keress a drive-on)[:\s]+(.+)$/i);
+  if (gm) return callGoogleMcpTool("drive_search",
+    { query: (gm[1] ?? "").trim() }, { cfg, audit });
   // 0.9.28: 500 javaslat integrációja öt csomagban, őszinte státuszokkal.
   if (/^(?:500 javaslat|javaslatok státusz|javaslatok statusz|integráció státusz)$/i.test(t)) {
     const base = [...PROPOSALS_A, ...PROPOSALS_B, ...PROPOSALS_C,
@@ -2060,7 +2092,7 @@ boot();
 function sendJson(res: DynamicRecord, code: number, obj: DynamicRecord) {
   return res.status(code).json(obj);
 }
-// 0.9.31 MCP menü nézet: név, magyar leírás, állapot; titok értéke soha.
+// 0.9.32 MCP menü nézet: név, magyar leírás, állapot; titok értéke soha.
 function mcpDescription(x: DynamicRecord) {
   if (x.description) return String(x.description);
   const n = String(x.name || "").toLowerCase(), c = String(x.command || "").toLowerCase();
@@ -2076,7 +2108,8 @@ const mcpView = (x: DynamicRecord) => ({ name: x.name,
   enabled: x.enabled !== false, auto: !!x.auto, hasHash: !!x.hash,
   approved: x.approved === true, secretEnv: x.secretEnv || "",
   hasSecret: !!(x.secretEnv && cfg.mcpSecrets?.[x.secretEnv]),
-  runnable: x.enabled !== false && (!!x.hash || x.approved === true) });
+  runnable: x.enabled !== false &&
+    (x.builtin === "google" || !!x.hash || x.approved === true) });
 const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lockdown,
   hasBedrockKey: !!cfg.bedrockKey, hasGeminiKey: !!cfg.geminiKey,
   hasApiToken: !!cfg.apiTokenHash, spendCapUsd: capUsd(),
@@ -2609,8 +2642,8 @@ app.get("/api/mcp/tools", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   return sendJson(res, 200, { tools: tools.map((t) => ({
       name: t.name, description: t.description })),
     servers: (cfg.mcpServers || []).map((x) => ({ name: x.name,
-      runnable: !!x.hash || x.approved === true,
-      reason: x.hash ? "hash allowlist" : x.approved
+      runnable: !!x.builtin || !!x.hash || x.approved === true,
+      reason: x.builtin ? "beépített MCP" : x.hash ? "hash allowlist" : x.approved
         ? "explicit jóváhagyva" : "hash/jóváhagyás nélkül nem fut" })),
     limit: "MCP eszközök a Bedrock/Gemini eszköz-úton futnak; a failover szöveg-út (OpenAI/Anthropic/OpenRouter/Ollama) eszköz nélkül hív modellt." });
 }));

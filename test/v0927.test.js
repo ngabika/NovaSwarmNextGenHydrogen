@@ -6,7 +6,7 @@ import { expandSynonyms } from "../dist/server/memory/phase4c.js";
 import { VERSION } from "../dist/server/state/index.js";
 
 // 200 körös éles teszt (2026-12-27) talált hibái.
-test("verzió 0.9.31", () => assert.equal(VERSION, "0.9.31"));
+test("verzió 0.9.32", () => assert.equal(VERSION, "0.9.32"));
 test("m2/m3 számjegye nem paraméter", () => {
   assert.match(round51Deterministic("fűtés költség 100 m3 gáz 120 ft/m3"), /12 000 Ft/);
   assert.match(round51Deterministic("festék 40 m2 2 réteg 10 m2/liter"), /8 liter/);

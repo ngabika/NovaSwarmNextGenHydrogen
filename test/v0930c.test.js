@@ -72,13 +72,13 @@ test("443 portellenorzes elo: szabad es foglalt", async () => {
 
 test("441 telepito --check JSON generator + argv parser", () => {
   const args = parseInstallerCheckArgs(
-    ["--check", "--version=0.9.31", "--disk-path", tmp]);
+    ["--check", "--version=0.9.32", "--disk-path", tmp]);
   assert.equal(args.mode, "check");
   assert.equal(args.json, true);
-  assert.equal(args.version, "0.9.31");
+  assert.equal(args.version, "0.9.32");
   assert.equal(args.diskPath, tmp);
   assert.ok(parseInstallerCheckArgs(["--bogus"]).errors.length === 1);
-  const r = installerCheckJsonLive({ version: "0.9.31", diskPath: tmp });
+  const r = installerCheckJsonLive({ version: "0.9.32", diskPath: tmp });
   const parsed = JSON.parse(r.json);
   assert.equal(parsed.tool, "novaswarm-installer");
   assert.equal(parsed.mode, "check");
@@ -95,7 +95,7 @@ const SECRET = "teszt-alairo-titok-0123456789";
 test("445 OTA manifeszt fajlbol + HMAC alairas/ellenorzes", () => {
   const pkg = write("pkg.bin", Buffer.alloc(4096, 7));
   const manifest = manifestFromFileLive(pkg,
-    { version: "0.9.31", channel: "stable" });
+    { version: "0.9.32", channel: "stable" });
   assert.equal(manifest.sizeBytes, 4096);
   assert.equal(manifest.sha256, hashFileSha256(pkg));
   const signed = signOtaManifestLive(manifest, { hmacSecret: SECRET });
@@ -112,7 +112,7 @@ test("445 OTA manifeszt fajlbol + HMAC alairas/ellenorzes", () => {
 });
 
 test("445 OTA manifeszt Ed25519 kulcsparral", () => {
-  const manifest = { version: "0.9.31", channel: "beta",
+  const manifest = { version: "0.9.32", channel: "beta",
     sha256: "b".repeat(64), sizeBytes: 10,
     releasedAt: "2026-12-27T00:00:00Z" };
   const keys = generateOtaKeyPair();
@@ -138,11 +138,11 @@ test("445 OTA manifeszt Ed25519 kulcsparral", () => {
 });
 
 test("451 health/ready elo adatokbol", () => {
-  const r = healthReadyLive({ version: "0.9.31", diskPath: tmp });
+  const r = healthReadyLive({ version: "0.9.32", diskPath: tmp });
   assert.equal(r.health.statusCode, 200);
-  assert.equal(JSON.parse(r.health.json).version, "0.9.31");
+  assert.equal(JSON.parse(r.health.json).version, "0.9.32");
   assert.ok(r.probes.some((p) => p.name === "folyamat" && p.ok));
-  const bad = healthReadyLive({ version: "0.9.31", diskPath: tmp,
+  const bad = healthReadyLive({ version: "0.9.32", diskPath: tmp,
     components: { db: { ok: false, critical: true } } });
   assert.equal(bad.health.statusCode, 200);
   assert.equal(bad.ready.statusCode, 503);
@@ -199,7 +199,7 @@ test("450 config export/import elo fajlbol titokszuressel", () => {
   const cfgPath = write("config.json", JSON.stringify({
     language: "hu", apiKey: "sk-1234567890abcdefghij",
     nested: { password: "titok123", port: 8080 } }));
-  const exp = exportConfigFileLive(cfgPath, { appVersion: "0.9.31" });
+  const exp = exportConfigFileLive(cfgPath, { appVersion: "0.9.32" });
   assert.equal(exp.ok, true);
   assert.equal(exp.payload.config.language, "hu");
   assert.equal(exp.payload.config.apiKey, "[REDAKTÁLVA]");
@@ -306,26 +306,26 @@ test("456 SD kopas irasmennyisegbol es diskstats-bol", () => {
 });
 
 test("457 frissitesi ablak elo oraval es verzio-osszehasonlitas", () => {
-  assert.equal(compareVersions("0.9.31", "0.9.29"), 1);
-  assert.equal(compareVersions("0.9.31", "0.9.31"), 0);
-  assert.equal(compareVersions("0.9.31-beta.1", "0.9.31"), -1);
+  assert.equal(compareVersions("0.9.32", "0.9.29"), 1);
+  assert.equal(compareVersions("0.9.32", "0.9.32"), 0);
+  assert.equal(compareVersions("0.9.32-beta.1", "0.9.32"), -1);
   const inWin = checkUpdateWindowLive({ channel: "stable",
-    targetVersion: "0.9.31", currentVersion: "0.9.29",
+    targetVersion: "0.9.32", currentVersion: "0.9.29",
     now: new Date(2026, 11, 27, 3, 0) });
   assert.equal(inWin.decision, "mehet");
   assert.equal(inWin.inWindow, true);
   assert.equal(inWin.updateAvailable, true);
   const out = checkUpdateWindowLive({ channel: "stable",
-    targetVersion: "0.9.31", currentVersion: "0.9.29",
+    targetVersion: "0.9.32", currentVersion: "0.9.29",
     now: new Date(2026, 11, 27, 12, 0) });
   assert.equal(out.decision, "várakozás");
   assert.equal(out.minutesUntilWindowStart, 14 * 60);
   const none = checkUpdateWindowLive({ channel: "stable",
-    targetVersion: "0.9.31", currentVersion: "0.9.31",
+    targetVersion: "0.9.32", currentVersion: "0.9.32",
     now: new Date(2026, 11, 27, 3, 0) });
   assert.equal(none.decision, "nincs-frissítés");
   const pre = checkUpdateWindowLive({ channel: "stable",
-    targetVersion: "0.9.32-beta.1", currentVersion: "0.9.31",
+    targetVersion: "0.9.33-beta.1", currentVersion: "0.9.32",
     now: new Date(2026, 11, 27, 3, 0) });
   assert.equal(pre.decision, "tiltott");
   assert.equal(inWin.executes, false);
@@ -334,7 +334,7 @@ test("457 frissitesi ablak elo oraval es verzio-osszehasonlitas", () => {
 test("459 redaktalt diagnosztika elo adatokbol, titok nelkul", () => {
   const logPath = write("app.log",
     "indul\nAuthorization: Bearer titoktoken123\npassword=titok123\n");
-  const d = diagnosticBundleLive({ version: "0.9.31", diskPath: tmp,
+  const d = diagnosticBundleLive({ version: "0.9.32", diskPath: tmp,
     config: { language: "hu", apiKey: "sk-1234567890abcdefghij" },
     logFiles: [logPath] });
   assert.equal(d.includesSecrets, false);
@@ -381,7 +381,7 @@ test("magyar parancsok elo adatokkal", () => {
   const check = handleRound502c("telepito --check");
   assert.match(check, /novaswarm-installer/);
   assert.match(handleRound502c("elo health"), /Health: 200/);
-  assert.match(handleRound502c("frissitesi ablak most 0.9.31"),
+  assert.match(handleRound502c("frissitesi ablak most 0.9.32"),
     /Frissítési ablak/);
   assert.match(handleRound502c("elo diagnosztika"), /Redaktált/);
   assert.match(handleRound502c("helyreallitasi allapotgep"), /restoring/);

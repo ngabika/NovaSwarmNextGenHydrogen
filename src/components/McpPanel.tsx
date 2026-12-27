@@ -16,7 +16,7 @@ interface McpItem {
   runnable: boolean;
 }
 
-// 0.9.31 külön MCP menü: név + rövid magyar leírás, szerkesztés,
+// 0.9.32 külön MCP menü: név + rövid magyar leírás, szerkesztés,
 // törlés név-megerősítéssel, ideiglenes kikapcsolás. Titok értéke nincs itt.
 export default function McpPanel({ onChanged }: { onChanged?: () => void }) {
   const { t } = useI18n();

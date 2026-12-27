@@ -56,6 +56,8 @@ export default [
       "server/system/round502d.ts",
       "server/system/round502e.ts",
       "server/system/sandbox.ts",
+      "server/system/googleMcp.ts",
+      "server/system/builtinMcp.ts",
       "server/telegram/index.ts",
       "server/terminal/index.ts",
     ],
@@ -111,6 +113,7 @@ export default [
       "test/v0930d.test.js",
       "test/v0930e.test.js",
       "test/v0931.test.js",
+      "test/v0932.test.js",
     ],
     languageOptions: { globals: { ...globals.node } },
     rules: {

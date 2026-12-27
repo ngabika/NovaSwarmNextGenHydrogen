@@ -65,12 +65,12 @@ test("hibás tesztű skill letiltva, nem kapcsolható be, őszinte jelölés", a
   assert.match(await handleMessage("/skills", "web"), /rossz-skill v1 \[KI\]/);
 });
 
-test("ismétlődő feladat: 3. alkalomra auto skill készül és használja", async () => {
+test("ismétlődő feladat: beépített skill azonnal használja (0.9.32 seed)", async () => {
   // Kulcs nélkül az első két alkalom modellhibát ad, a minta mégis számolódik.
   await handleMessage("mennyi 19+23?", "web");
   await handleMessage("mennyi 20+22?", "web");
   const third = await handleMessage("mennyi 19+23?", "web");
-  assert.match(third, /Ismétlődő feladatot észleltem/);
+  assert.match(third, /\[skill: szamologep/);
   assert.match(third, /szamologep/);
   assert.match(third, /42/);
   const fourth = await handleMessage("számolj: (6*7)", "telegram");
@@ -191,7 +191,7 @@ test("API: settings skill/dreaming mezők, /api/skills, /api/dreaming", async ()
     return [r, await r.json().catch(() => ({}))];
   };
   const page = await (await fetch(base + "/")).text();
-  assert.match(page, /NovaSwarm 0\.9\.31/);
+  assert.match(page, /NovaSwarm 0\.9\.32/);
   assert.match(page, /id="rootBadge"/); assert.match(page, /id="skillBadge"/);
   assert.match(page, /id="dreamBadge"/); assert.match(page, /settings-grid/);
   assert.match(page, /\.msg\.me/); assert.match(page, /max-width:640px/);

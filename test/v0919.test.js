@@ -14,7 +14,7 @@ const srv = await import("../dist/server/index.js");
 const plus = await import("../dist/server/system/plus.js");
 const phase5b = await import("../dist/server/system/phase5b.js");
 
-test("verzió 0.9.31", () => assert.equal(srv.VERSION, "0.9.31"));
+test("verzió 0.9.32", () => assert.equal(srv.VERSION, "0.9.32"));
 
 test("időjárás Open-Meteo mock válasszal, forrásjelöléssel", async () => {
   const fetchImpl = async () => ({ ok: true, json: async () => ({
@@ -110,8 +110,8 @@ test("hang/kép kulcs nélkül őszinte korlát, mock Gemini válasszal működi
   assert.equal(img, "átirat kész");
 });
 
-test("Google naptár: scope events, felvétel parse, bekötés nélkül őszinte", async () => {
-  assert.match(phase5b.GOOGLE_SERVICES.calendar.scope, /calendar\.events/);
+test("Google naptár: teljes scope, felvétel parse, bekötés nélkül őszinte", async () => {
+  assert.equal(phase5b.GOOGLE_SERVICES.calendar.scope, "https://www.googleapis.com/auth/calendar");
   const ev = plus.parseCalendarAdd(
     "vedd fel a naptárba: holnap 9-kor fogorvos",
     new Date("2026-12-26T22:00:00"));

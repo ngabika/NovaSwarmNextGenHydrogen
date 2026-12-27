@@ -23,13 +23,13 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
   googleClientSecret: "SECRET-VALUE-1", googleRefreshToken: "REFRESH-VALUE-1",
   googleAccessToken: "ACCESS-VALUE-1",
   googleTokenExpiresAt: "2026-12-26T13:00:00Z",
-  googleScopes: Object.values(p5.GOOGLE_SERVICES).map((s) => s.scope),
+  googleScopes: p5.ALL_GOOGLE_SCOPES,
   calendarIcsUrl: "", tippmixSourceUrl: "", catalogUrl: "",
   importedTemplates: [], cronJobs: [], ...over });
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.31");
+  assert.equal(srv.VERSION, "0.9.32");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),
@@ -46,7 +46,7 @@ test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", asy
   assert.match(await srv.handleMessage("/tippmix fogadj a hazai csapatra",
     "telegram"), /nem adok fel automatikusan/);
   assert.match(await srv.handleMessage("/help", "web"), /\/tippmix/);
-  assert.match(srv.statusText(), /Google: 0\/4 szolgáltatás csatlakozva/);
+  assert.match(srv.statusText(), /Google: 0\/10 szolgáltatás csatlakozva/);
   assert.match(srv.statusText(), /OS frissítés: csak jóváhagyás/);
 });
 test("bekötés: Google titok és ICS URL csak vaultban, configban plain nincs", () => {
@@ -65,7 +65,7 @@ test("bekötés: Google titok és ICS URL csak vaultban, configban plain nincs",
   assert.doesNotMatch(view, /SECRET-VALUE-1|ACCESS-VALUE-1|secret-ics-token/);
   assert.equal(srv.phase5bStatus().hasGoogleAccessToken, true);
   // Token megléte önmagában NEM csatlakozva (probe nélkül).
-  assert.match(srv.statusText(), /Google: 0\/4/);
+  assert.match(srv.statusText(), /Google: 0\/10/);
   srv.cfg.googleClientSecret = ""; srv.cfg.googleAccessToken = "";
   srv.cfg.calendarIcsUrl = ""; srv.cfg.googleClientId = ""; srv.saveCfg();
 });
@@ -91,7 +91,9 @@ test("google: auth URL scope-okkal, clientId nélkül hiba", () => {
   const u = new URL(r.url);
   assert.equal(u.origin + u.pathname,
     "https://accounts.google.com/o/oauth2/v2/auth");
-  assert.match(u.searchParams.get("scope"), /gmail\.readonly/);
+  assert.match(u.searchParams.get("scope"), /gmail\.modify/);
+  assert.match(u.searchParams.get("scope"), /auth\/contacts/);
+  assert.match(u.searchParams.get("scope"), /auth\/drive/);
   assert.match(u.searchParams.get("scope"), /photoslibrary\.readonly/);
   assert.equal(u.searchParams.get("access_type"), "offline");
   assert.equal(p5.buildGoogleAuthUrl({ redirectUri: "x" }).ok, false);
@@ -131,7 +133,7 @@ test("google: probe csak sikeres valós hívás után mond csatlakozvát", async
     return jsonRes({}); };
   const ok = await p5.probeGoogleServices({ cfg: googleCfg(),
     fetchImpl: okFetch, now: NOW });
-  assert.equal(seen.length, 4);
+  assert.equal(seen.length, 10);
   assert.match(seen[0][1].authorization, /^Bearer /);
   assert.equal(ok.status.services.every((s) => s.connected), true);
   assert.match(p5.googleStatusText(googleCfg(), NOW),
@@ -151,13 +153,13 @@ test("google: probe csak sikeres valós hívás után mond csatlakozvát", async
 test("google: settings írás-only titok, disconnect, scope szűrés", () => {
   const cfg = googleCfg({ googleAccessToken: "", googleRefreshToken: "" });
   const r = p5.applyPhase5bSettings({ googleAccessToken: "ACCESS-VALUE-9",
-    googleScopes: [p5.GOOGLE_SERVICES.gmail.scope, "https://evil.example/x"],
+    googleScopes: [p5.googleScopeList("gmail")[0], "https://evil.example/x"],
     tippmixSourceUrl: "nem-url" }, cfg);
   assert.match(r.error, /http\(s\) URL/);
   assert.equal(cfg.googleAccessToken, ""); // atomi: hiba esetén semmi nem íródik
   const r2 = p5.applyPhase5bSettings({ googleScopes:
-    [p5.GOOGLE_SERVICES.gmail.scope, "https://evil.example/x"] }, cfg);
-  assert.deepEqual(cfg.googleScopes, [p5.GOOGLE_SERVICES.gmail.scope]);
+    [p5.googleScopeList("gmail")[0], "https://evil.example/x"] }, cfg);
+  assert.deepEqual(cfg.googleScopes, [p5.googleScopeList("gmail")[0]]);
   assert.doesNotMatch(JSON.stringify(p5.phase5bSettingsView(cfg, NOW)),
     /ACCESS-VALUE-9|SECRET-VALUE-1/);
   p5.applyPhase5bSettings({ googleDisconnect: true }, cfg);

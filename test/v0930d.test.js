@@ -14,10 +14,10 @@ import {
   collectLiveContext, handleRound502d, expandSynonyms,
 } from "../dist/server/system/round502d.js";
 
-// 461–480 élő bekötés (0.9.31 D csomag).
+// 461–480 élő bekötés (0.9.32 D csomag).
 test("461 gyorsindítás ellenőrzőlista állapottal, ismeretlen nem kész", () => {
   const r = quickStartChecklist({ installed: true, serviceUp: true,
-    wizardDone: false, version: "0.9.31" });
+    wizardDone: false, version: "0.9.32" });
   assert.equal(r.doneCount, 2);
   assert.equal(r.knownCount, 3);
   assert.equal(r.percent, 67);
@@ -104,7 +104,7 @@ test("467 skill/MCP útmutató ellenőrző", () => {
 
 test("468 changelog ellenőrző valós szövegre", () => {
   const ok = changelogCheck([
-    "## 0.9.31 — 2026-12-28", "### Újdonságok", "- Élő D csomag",
+    "## 0.9.32 — 2026-12-28", "### Újdonságok", "- Élő D csomag",
     "", "## 0.9.29 — 2026-12-27", "### Hibajavítások", "- Napló hiba",
   ].join("\n"));
   assert.equal(ok.ok, true);
@@ -124,7 +124,7 @@ test("468 changelog ellenőrző valós szövegre", () => {
 });
 
 test("469/472 támogatás és közreműködés élő adatokkal", () => {
-  assert.match(supportPolicyLive("0.9.31").text, /0\.9\.31/);
+  assert.match(supportPolicyLive("0.9.32").text, /0\.9\.32/);
   assert.match(supportPolicyLive().text, /SLA nincs/);
   const c = contributorPathLive(allProposals500());
   assert.ok(c.openCount > 0);
@@ -133,8 +133,8 @@ test("469/472 támogatás és közreműködés élő adatokkal", () => {
 
 test("470/471 issue/PR sablon kitöltve, nem pipál helyetted", () => {
   const issue = issueTemplateFilled("bug",
-    { version: "0.9.31", hardware: "Pi 4, 2 GB" });
-  assert.match(issue.markdown, /NovaSwarm verzió: 0\.9\.31/);
+    { version: "0.9.32", hardware: "Pi 4, 2 GB" });
+  assert.match(issue.markdown, /NovaSwarm verzió: 0\.9\.32/);
   assert.deepEqual(issue.unfilled, ["Telepítés módja:"]);
   const pr = prTemplateFilled({ testsGreen: true, ciGreen: true });
   assert.equal(pr.checked, 2);
@@ -173,7 +173,7 @@ test("474 roadmap összesítő az 500 státuszból", () => {
 
 test("475 kétnyelvű jegyzet ellenőrző", () => {
   const ok = bilingualCheck(
-    "# NovaSwarm 0.9.31\n## Magyar\n- Egy\n- Kettő\n## English\n- One\n- Two");
+    "# NovaSwarm 0.9.32\n## Magyar\n- Egy\n- Kettő\n## English\n- One\n- Two");
   assert.equal(ok.parity, true);
   assert.equal(ok.huCount, 2);
   const bad = bilingualCheck("## Magyar\n- Egy\n- Kettő\n## English\n- One");
@@ -237,7 +237,7 @@ test("élő gyűjtő: modulok/végpontok/locale, titokérték nem szivárog", ()
     mkdirSync(join(root, "server", "system"), { recursive: true });
     mkdirSync(join(root, "src", "locales"), { recursive: true });
     writeFileSync(join(root, "package.json"),
-      JSON.stringify({ version: "0.9.31" }));
+      JSON.stringify({ version: "0.9.32" }));
     writeFileSync(join(root, "server", "system", "a.ts"), "export {};");
     writeFileSync(join(root, "server", "index.ts"),
       'app.get("/api/status", h); app.post("/api/lockdown", h);');
@@ -249,9 +249,9 @@ test("élő gyűjtő: modulok/végpontok/locale, titokérték nem szivárog", ()
       vault: { geminiKey: "KULCS-TITOK-ERTEK", telegramToken: "TG-TITOK" },
     }));
     writeFileSync(join(root, "README.md"),
-      "## 0.9.31 — 2026-12-28\n- tétel\n");
+      "## 0.9.32 — 2026-12-28\n- tétel\n");
     const ctx = collectLiveContext(root, Date.parse("2026-12-28T00:00:00Z"));
-    assert.equal(ctx.version, "0.9.31");
+    assert.equal(ctx.version, "0.9.32");
     assert.equal(ctx.hasApiKey, true);
     assert.equal(ctx.telegramConfigured, true);
     assert.equal(ctx.modules.length, 1);
@@ -296,7 +296,7 @@ test("magyar parancsok", () => {
   assert.match(handleRound502d("api doksi GET /api/status"), /\/api\/status/);
   assert.match(handleRound502d("skill útmutató ellenőrző"), /ellenőrzés/);
   assert.match(handleRound502d("issue sablon kitöltve",
-    { version: "0.9.31" }), /0\.9\.31/);
+    { version: "0.9.32" }), /0\.9\.32/);
   assert.match(handleRound502d("pr sablon kitöltve"), /Ellenőrzött pontok/);
   assert.match(handleRound502d("demómód állapotgép"), /Demómód/);
   assert.match(handleRound502d("gyik csend van a botnál"), /Telegram/);

@@ -1,0 +1,31 @@
+# MCP / skill szabály (Gábor, 2026-12-27)
+
+Minden további funkció MCP-ként vagy skillként készül. Meglévő funkciókból
+amit lehet, MCP-be vagy skillbe kell tenni, az MCP/Skill menüben névvel és
+rövid magyar leírással, szerkeszthetően, törölhetően, ki/be kapcsolhatóan.
+
+## MCP-be tett funkciók (0.9.32)
+- google: Gmail, Naptár, Kontaktok, Drive, Docs, Sheets, Slides, Tasks,
+  Forms, Fotók (21 eszköz, OAuth, küldés/törlés jóváhagyással)
+- otthon: Home Assistant, router, LAN Őrszem
+- bongeszo: közös Chromium böngésző
+- fajlok: fájllista/olvasás/keresés
+- rendszer: időjárás, közlekedés, biztonság, árfigyelés, cron,
+  emlékeztető, Telegram küldés, webkeresés, felolvasás
+- memoria: tartós memória
+- ugynokok: delegálás, Kanban, felügyelő, dreaming előnézet
+- naptar-helyi: helyi naptár eszközök
+
+## Skillbe tett funkciók
+Számológép, szószámláló, nagybetűsítő, szövegfordító, dátum/idő,
+ÁFA-számoló, BMI-számoló, százalék-számoló, egységár-számoló.
+A 100 determinisztikus funkcióparancs (round50/51) és az 500 javaslat
+motorja egyelőre magban maradt: átírásuk skillenként külön kör, a
+parancsok változatlanul működnek.
+
+## Magban marad és miért
+Belépés/session, LOCKDOWN, vault, audit hash-lánc, Telegram–WebUI
+szinkron, modell szolgáltatók/failover/költségkapu, skill/MCP létrehozás
+(meta), root/sandbox kapu, determinisztikus parancsrouter. Ezek
+biztonsági/működési magok: menüből kikapcsolva a rendszer védelem nélkül
+maradna vagy nem tudna új MCP-t/skillet felvenni.

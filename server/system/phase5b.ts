@@ -41,20 +41,43 @@ export function initPhase5b(c: PhaseContext) {
 
 // ================= 12.4 Google OAuth2 állapotmodell =================
 // Szolgáltatásonként saját scope és valós, olcsó ellenőrző végpont (probe).
+// 0.9.32 Google MCP: minden szolgáltatás, scope mező szóközzel elválasztott lista.
 export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string }> = {
   gmail: { label: "Gmail",
-    scope: "https://www.googleapis.com/auth/gmail.readonly",
+    scope: "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send",
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
   calendar: { label: "Naptár",
-    scope: "https://www.googleapis.com/auth/calendar.events",
-    probeUrl: "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1" }, // 0.9.23: calendar.events scope ehhez elég
+    scope: "https://www.googleapis.com/auth/calendar",
+    probeUrl: "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1" },
+  contacts: { label: "Kontaktok",
+    scope: "https://www.googleapis.com/auth/contacts",
+    probeUrl: "https://people.googleapis.com/v1/people/me/connections?pageSize=1&personFields=names" },
   drive: { label: "Drive",
-    scope: "https://www.googleapis.com/auth/drive.metadata.readonly",
+    scope: "https://www.googleapis.com/auth/drive",
     probeUrl: "https://www.googleapis.com/drive/v3/about?fields=user" },
+  docs: { label: "Docs",
+    scope: "https://www.googleapis.com/auth/documents",
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.document%27" },
+  sheets: { label: "Sheets",
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.spreadsheet%27" },
+  slides: { label: "Slides",
+    scope: "https://www.googleapis.com/auth/presentations",
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.presentation%27" },
+  tasks: { label: "Tasks",
+    scope: "https://www.googleapis.com/auth/tasks",
+    probeUrl: "https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=1" },
+  forms: { label: "Forms",
+    scope: "https://www.googleapis.com/auth/forms.body https://www.googleapis.com/auth/forms.responses.readonly",
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.form%27" },
   photos: { label: "Fotók",
     scope: "https://www.googleapis.com/auth/photoslibrary.readonly",
     probeUrl: "https://photoslibrary.googleapis.com/v1/mediaItems?pageSize=1" },
 };
+export const googleScopeList = (service: string) =>
+  (GOOGLE_SERVICES[service]?.scope || "").split(/\s+/).filter(Boolean);
+export const ALL_GOOGLE_SCOPES = [...new Set(
+  Object.values(GOOGLE_SERVICES).flatMap((s) => s.scope.split(/\s+/)))];
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 // A probe eredménye csak memóriában él: újraindítás után újra
@@ -107,7 +130,7 @@ export function googleServiceStatus(service: string, cfg: NovaConfig, now = new 
   else if (probeFresh && probe && !probe.connected &&
       auth.state === "configured_unverified") state = "probe_failed";
   return { service, label: svc.label, scope: svc.scope,
-    scopeGranted: auth.scopes.includes(svc.scope),
+    scopeGranted: googleScopeList(service).every((x) => auth.scopes.includes(x)),
     state, connected,
     verifiedAt: connected ? (lastGoogleProbe?.at ?? null) : null,
     probeStatus: probeFresh ? (probe?.status ?? null) : null,
@@ -1132,7 +1155,7 @@ export function applyPhase5bSettings(data: DynamicRecord = {}, cfg?: NovaConfig)
     if (!Array.isArray(data.googleScopes) ||
         !data.googleScopes.every((x: unknown) => typeof x === "string"))
       return { error: "a googleScopes szöveglista kell legyen", changed: [] };
-    const known = new Set(Object.values(GOOGLE_SERVICES).map((x) => x.scope));
+    const known = new Set(ALL_GOOGLE_SCOPES);
     stage("googleScopes", data.googleScopes.filter((x: string) => known.has(x)));
   }
   const disconnect = data.googleDisconnect === true;

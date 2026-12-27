@@ -162,6 +162,53 @@ export const SKILL_TEMPLATES = [
     dateStyle: "full", timeStyle: "medium" }).format(new Date());
 }`,
     testInput: {}, testExpected: "20", inputFrom: () => ({}) },
+  // 0.9.32: meglévő tiszta funkciók skillbe téve (Gábor szabálya).
+  { name: "afa-szamolo", kind: "afa", description: "ÁFA nettó/bruttó számítás (alap 27%)",
+    trigger: "(áfa|afa)",
+    code: `export default function (input) {
+  const nums = String(input.text || "").replace(",", ".").match(/\\d+(?:\\.\\d+)?/g) || [];
+  const amount = Number(nums[0] || 0), rate = Number(nums[1] || 27);
+  if (!amount) return "Adj meg összeget, pl. áfa bruttó 12700.";
+  const gross = /brutt/i.test(String(input.text)) ? amount : amount * (1 + rate / 100);
+  const netto = gross / (1 + rate / 100);
+  return "Nettó " + Math.round(netto) + " Ft, ÁFA " + Math.round(gross - netto) +
+    " Ft (" + rate + "%), bruttó " + Math.round(gross) + " Ft.";
+}`,
+    testInput: { text: "áfa bruttó 12700" }, testExpected: "Nettó 10000",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "bmi-szamolo", kind: "bmi", description: "BMI számítás kg és cm alapján",
+    trigger: "(bmi|testtömeg)",
+    code: `export default function (input) {
+  const nums = String(input.text || "").replace(",", ".").match(/\\d+(?:\\.\\d+)?/g) || [];
+  const kg = Number(nums[0] || 0); let cm = Number(nums[1] || 0);
+  if (cm && cm < 3) cm = cm * 100;
+  if (!kg || !cm) return "Adj meg kg-ot és cm-t, pl. bmi 85 kg 180 cm.";
+  const bmi = kg / Math.pow(cm / 100, 2);
+  return "BMI: " + bmi.toFixed(1) + " (" + kg + " kg, " + cm + " cm).";
+}`,
+    testInput: { text: "bmi 85 kg 180 cm" }, testExpected: "BMI: 26.2",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "szazalek-szamolo", kind: "percent", description: "Százalékszámítás: mennyi X százaléka Y-nak",
+    trigger: "(százaléka|szazaleka|százalék|szazalek)",
+    code: `export default function (input) {
+  const nums = String(input.text || "").replace(",", ".").match(/\\d+(?:\\.\\d+)?/g) || [];
+  const pct = Number(nums[0] || 0), base = Number(nums[1] || 0);
+  if (!pct || !base) return "Pl. mennyi 20 százaléka 50000-nek?";
+  return base + " " + pct + "%-a = " + Math.round(base * pct / 100 * 100) / 100 + ".";
+}`,
+    testInput: { text: "mennyi 20 százaléka 50000-nek" }, testExpected: "10000",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "egysegar-szamolo", kind: "unitprice", description: "Egységár számítás ár és mennyiség alapján",
+    trigger: "(egységár|egysegar)",
+    code: `export default function (input) {
+  const nums = String(input.text || "").replace(",", ".").match(/\\d+(?:\\.\\d+)?/g) || [];
+  const price = Number(nums[0] || 0), qty = Number(nums[1] || 0);
+  if (!price || !qty) return "Pl. egységár 1200 Ft 500 g.";
+  return "Egységár: " + Math.round(price / qty * 100) / 100 + " Ft/egység (" +
+    price + " Ft / " + qty + ").";
+}`,
+    testInput: { text: "egységár 1200 500" }, testExpected: "2.4",
+    inputFrom: (t: string) => ({ text: t }) },
 ];
 const templateForText = (t: string) => SKILL_TEMPLATES.find((s) =>
   new RegExp(s.trigger, "i").test(t)) || null;
@@ -234,7 +281,7 @@ export async function runSkill(skill: DynamicRecord, input: unknown) {
   return r;
 }
 
-// 0.9.31: Skill menü — részletek, szerkesztés sandbox teszttel, törlés.
+// 0.9.32: Skill menü — részletek, szerkesztés sandbox teszttel, törlés.
 export function skillDetail(name: string) {
   const s = getSkill(slug(name)); if (!s) return null;
   const tpl = SKILL_TEMPLATES.find((x) => x.name === s.name);
@@ -307,6 +354,18 @@ async function ensureTemplateSkill(tpl: DynamicRecord, source: string, { explici
     return { skill: existing, created: false, disabled: true }; // nem kapcsol vissza magától
   const r = await createSkill({ ...tpl, userText: "", reenable: explicit }, source);
   return { skill: getSkill(tpl.name), created: r.ok && r.enabled, result: r };
+}
+
+/** 0.9.32: beépített skillek seedelése, hogy a Skill menüben látszanak.
+ *  Csak hiányzókat hoz létre sandbox teszttel; kikapcsoltat nem kapcsol vissza. */
+export async function seedBuiltinSkills() {
+  let created = 0;
+  for (const tpl of SKILL_TEMPLATES) {
+    if (getSkill(tpl.name)) continue;
+    const r = await createSkill({ ...tpl, userText: "" }, "builtin-seed");
+    if (r.ok) created++;
+  }
+  return { created, total: SKILL_TEMPLATES.length };
 }
 
 // Modell által generált skill: kód JSON-ban, ellenőrzés + sandbox teszt után él csak.
