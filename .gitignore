@@ -5,3 +5,8 @@ config.json
 .env
 memory-vault/
 *.log
+*.key
+*.sqlite*
+audit-chain.jsonl
+.secrets/
+__pycache__/

@@ -5,12 +5,15 @@
 # azt csak --apply kapcsolóval, explicit kérésre.
 set -euo pipefail
 cd "$(dirname "$0")"
-APPLY=0; CHECK=0; OPEN=0
+APPLY=0; CHECK=0; OPEN=0; YES=0; NO_PASSWORD=0
 for arg in "$@"; do
   case "$arg" in
     --apply) APPLY=1 ;;
     --check) CHECK=1 ;;
     --open) OPEN=1 ;;
+    --yes|--non-interactive) YES=1; APPLY=1 ;;
+    --no-password) NO_PASSWORD=1 ;;
+    --password|--generate-password|--with-root-access) echo "FIGYELEM: $arg a Setup Wizardban/CLI-ben állítható be (novaswarm set-password)" ;;
     # Elgépelt kapcsoló ne fusson némán dry-run-ként (vagy fordítva).
     *) echo "HIBA: ismeretlen kapcsoló: $arg (használat: install.sh [--check] [--apply] [--open])"; exit 2 ;;
   esac
@@ -77,7 +80,12 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=\"$(sd_escape "$PWD")\"
 ExecStart=\"$(sd_escape "$(command -v node)")\" dist/server/index.js
-Restart=on-failure
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
 User=$RUN_USER
 [Install]
 WantedBy=multi-user.target"
@@ -89,6 +97,9 @@ else
   echo "--- systemd unit (csak kiírva, --apply kapcsolóval települ) ---"
   echo "$UNIT"
 fi
+if [ "$APPLY" = 1 ]; then sudo ln -sf "$PWD/scripts/novaswarm-cli.mjs" /usr/local/bin/novaswarm 2>/dev/null || true; fi
+if [ "$NO_PASSWORD" = 1 ]; then echo "Jelszó nélküli LAN mód: csak helyi hálózaton használd, Host/Origin védelem aktív."; fi
+echo "CLI: novaswarm status | set-password | doctor"
 echo "Indítás kézzel: npm start  ->  http://localhost:3000"
 echo "További beállítás (kulcsok, Telegram, első ágens): böngészős Setup Wizard."
 if [ "$OPEN" = 1 ]; then

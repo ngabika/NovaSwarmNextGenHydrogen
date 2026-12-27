@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
 import { st, serverT } from "./i18n.js";
+import { isHostAllowed, checkOrigin, securityHeaders, hostAllowlistFromEnv } from "./system/hardening.js";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
   phase2Tools, statusLines, verifyMcpEntry, listSkills, seedBuiltinSkills, setSkillEnabled, skillDetail, updateSkill, deleteSkill,
   dreamingPreview, runDreaming, startDreamingScheduler, phase2Help } from "./skills/phase2.js";
@@ -2164,6 +2165,21 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
 
 const app = express();
 app.disable("x-powered-by");
+// 0.9.37 hardening: Host/Origin ellenőrzés + biztonsági fejlécek.
+// Tailscale CGNAT tartomány alapból engedélyezett (Gábor elérése).
+const hostOpts = hostAllowlistFromEnv({ ...process.env,
+  NOVASWARM_ALLOWED_HOSTS: [process.env.NOVASWARM_ALLOWED_HOSTS || "",
+    "100.64.0.0/10"].filter(Boolean).join(",") });
+app.use((req, res, next) => {
+  for (const [k, v] of Object.entries(securityHeaders({ legacyInlineScript: true })))
+    res.setHeader(k, v);
+  if (!isHostAllowed(req.headers.host, hostOpts))
+    return res.status(403).json({ error: "host nem engedélyezett" });
+  const oc = checkOrigin({ method: req.method, origin: req.headers.origin,
+    referer: req.headers.referer, host: req.headers.host, ...hostOpts });
+  if (!oc.ok) return res.status(403).json({ error: "origin nem engedélyezett" });
+  return next();
+});
 app.use(express.json({ limit: "30mb" })); // fájlfeltöltés/kép base64
 // Statikus frontend (dist/index.html + assets, vagy public/); ha nincs
 // frontend build, a 0.9.4 legacy oldal szolgál fallbackként.
@@ -2175,18 +2191,30 @@ const wrap = (fn: (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) 
   catch (e) { if (!res.headersSent) sendJson(res, 500, { error: errMsg(e) }); }
 };
 
-app.get("/healthz", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
-  sendJson(res, 200, { ok: true, service: "novaswarm", version: VERSION,
+app.get("/healthz", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+  const ip = String(req.socket.remoteAddress || "");
+  const loopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+  if (!authed(req) && !loopback) return sendJson(res, 200, { ok: true });
+  return sendJson(res, 200, { ok: true, service: "novaswarm", version: VERSION,
     port: PORT, lockdown: !!cfg.lockdown,
     uptimeSec: Math.round(process.uptime()),
     rssMb: Math.round(process.memoryUsage().rss / 1048576),
-    freeMemMb: Math.round(os.freemem() / 1048576) })));
+    freeMemMb: Math.round(os.freemem() / 1048576) });
+}));
 app.get("/api/me", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, { version: VERSION, authenticated: authed(req),
     setupRequired: !cfg.authHash, lockdown: !!cfg.lockdown })));
 app.post("/api/setup", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   // Gábor kérése (0.9.8): jelszó beállítása nincs helyi hálózathoz kötve.
   if (cfg.authHash) return sendJson(res, 403, { error: serverT(cfg)("srv.err.passwordAlreadySet") });
+  if (cfg.setupCodeHash) {
+    const given = String(data.setupCode || "").replace(/-/g, "").toUpperCase();
+    const hash = crypto.createHash("sha256").update(given).digest("hex");
+    const exp = Number(cfg.setupCodeExpiresAt || 0);
+    if (!given || hash !== cfg.setupCodeHash || (exp && exp < Date.now()))
+      return sendJson(res, 403, { error: "érvénytelen vagy lejárt setup-kód" });
+    delete cfg.setupCodeHash; delete cfg.setupCodeExpiresAt;
+  }
   if (String(data.password || "").length < 8 ||
       String(data.password || "").length > 256)
     return sendJson(res, 400, { error: serverT(cfg)("srv.err.passwordTooShort") });

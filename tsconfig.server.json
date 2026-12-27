@@ -40,6 +40,9 @@
     "server/system/phase5b.ts",
     "server/telegram/index.ts",
     "server/terminal/index.ts",
-    "server/system/sandbox.ts"
+    "server/system/sandbox.ts",
+    "server/system/hardening.ts",
+    "server/system/safeFetch.ts",
+    "server/system/autonomy.ts"
   ]
 }

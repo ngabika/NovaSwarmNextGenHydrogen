@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.36
+# NovaSwarm 0.9.37
 
 Saját, önállóan futtatható AI ügynökplatform Raspberry Pi-re (és bármilyen
 Node 22-t futtató gépre). TypeScript + Express backend, React/Vite/Tailwind
