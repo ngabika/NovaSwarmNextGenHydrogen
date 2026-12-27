@@ -234,6 +234,49 @@ export async function runSkill(skill: DynamicRecord, input: unknown) {
   return r;
 }
 
+// 0.9.31: Skill menü — részletek, szerkesztés sandbox teszttel, törlés.
+export function skillDetail(name: string) {
+  const s = getSkill(slug(name)); if (!s) return null;
+  const tpl = SKILL_TEMPLATES.find((x) => x.name === s.name);
+  return { name: s.name, version: s.version,
+    description: s.description || tpl?.description || "Egyéni skill: a leírás szerkesztésben megadható.",
+    trigger: s.trigger || "", code: s.code || "", enabled: !!s.enabled,
+    testOk: !!s.test_ok, error: s.error || "", runs: s.runs, fails: s.fails,
+    created: s.created, updated: s.updated, builtin: !!tpl };
+}
+export async function updateSkill(name: string, patch: DynamicRecord) {
+  const cur = getSkill(slug(name)); if (!cur) return { ok: false, error: "nincs ilyen skill" };
+  if (ctx!.cfg.lockdown) return { ok: false, error: "LOCKDOWN BE: skill nem szerkeszthető" };
+  const description = String(patch.description ?? cur.description ?? "").slice(0, 300);
+  const trigger = String(patch.trigger ?? cur.trigger ?? "").slice(0, 300);
+  const code = String(patch.code ?? cur.code ?? "");
+  if (trigger.length > 200 || /\([^)]*[+*][^)]*\)[+*]/.test(trigger))
+    return { ok: false, error: "skill trigger túl összetett (ReDoS védelem)" };
+  try { if (trigger) new RegExp(trigger, "i"); }
+  catch { return { ok: false, error: "skill trigger érvénytelen regex" }; }
+  const invalid = validateCode(code, "");
+  if (invalid) return { ok: false, error: invalid };
+  // Szerkesztett kód csak sandbox teszt után mentődik; hiba esetén régi marad.
+  const tmp = path.join(skillDir(), `.edit-${cur.name}.mjs`);
+  fs.writeFileSync(tmp, code, { mode: 0o600 });
+  const tpl = SKILL_TEMPLATES.find((x) => x.name === cur.name);
+  const r = await sandboxRun(tmp, patch.testInput || tpl?.testInput || {});
+  try { fs.unlinkSync(tmp); } catch {}
+  if (!r.ok) return { ok: false, error: "sandbox teszt hiba: " + r.error };
+  fs.writeFileSync(path.join(skillDir(), cur.name + ".mjs"), code, { mode: 0o600 });
+  ctx!.db!.prepare("UPDATE skills SET description=?,trigger=?,code=?,version=version+1,test_ok=1,error='',updated=? WHERE name=?")
+    .run(description, trigger, code, now(), cur.name);
+  ctx?.audit?.("skill.update", cur.name);
+  return { ok: true, skill: skillDetail(cur.name) };
+}
+export function deleteSkill(name: string, confirm: unknown) {
+  const cur = getSkill(slug(name)); if (!cur) return { ok: false, error: "nincs ilyen skill" };
+  if (confirm !== cur.name) return { ok: false, error: "törléshez írd be pontosan a skill nevét megerősítésként" };
+  ctx!.db!.prepare("DELETE FROM skills WHERE name=?").run(cur.name);
+  try { fs.unlinkSync(path.join(skillDir(), cur.name + ".mjs")); } catch {}
+  ctx?.audit?.("skill.delete", cur.name);
+  return { ok: true, deleted: cur.name };
+}
 export function setSkillEnabled(name: string, on: boolean): DynamicRecord | null {
   const s = getSkill(slug(name));
   if (!s) return null;

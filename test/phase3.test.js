@@ -45,8 +45,8 @@ function haFetch(calls) {
   };
 }
 
-test("verzió 0.9.30, státuszban HA/router/LAN sor", () => {
-  assert.equal(srv.VERSION, "0.9.30");
+test("verzió 0.9.31, státuszban HA/router/LAN sor", () => {
+  assert.equal(srv.VERSION, "0.9.31");
   const st = srv.statusText();
   assert.match(st, /Home Assistant:/); assert.match(st, /Router:/);
   assert.match(st, /LAN Őrszem:/);
@@ -236,6 +236,6 @@ test("felület: HA/router/LAN chip és kártya a PAGE-ben", async () => {
       "routerType", "routerPassword", "lanWatchEnabled", "lanList"])
       assert.ok(page.includes(`id="${id}"`), id);
     const health = await (await fetch(base + "/healthz")).json();
-    assert.equal(health.version, "0.9.30");
+    assert.equal(health.version, "0.9.31");
   } finally { server.close(); }
 });

@@ -12,7 +12,7 @@ import {
   PROPOSALS_502E, proposals502eSummary, handleRound502e,
 } from "../dist/server/system/round502e.js";
 
-// 481–499 partial tételek élő futtatása (E csomag, 0.9.30).
+// 481–499 partial tételek élő futtatása (E csomag, 0.9.31).
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0);
 const HOUR = 3_600_000;
 

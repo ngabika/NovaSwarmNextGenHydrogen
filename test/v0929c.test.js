@@ -43,7 +43,7 @@ test("443 elofeltetelek: node/lemez/RAM/port", () => {
 
 test("441 telepito --check gepi JSON + exit code", () => {
   const pre = checkPrerequisites({ nodeVersion: "22", freeDiskMb: 4096, ramMb: 4096 });
-  const good = formatInstallerCheckJson({ version: "0.9.30", checks: pre.checks });
+  const good = formatInstallerCheckJson({ version: "0.9.31", checks: pre.checks });
   assert.equal(good.exitCode, 0);
   const parsed = JSON.parse(good.json);
   assert.equal(parsed.mode, "check");
@@ -56,7 +56,7 @@ test("441 telepito --check gepi JSON + exit code", () => {
 });
 
 test("442 dry-run terv: nem ir, jovahagyas kell", () => {
-  const plan = installDryRunPlan({ version: "0.9.30" });
+  const plan = installDryRunPlan({ version: "0.9.31" });
   assert.equal(plan.dryRun, true);
   assert.equal(plan.writes, false);
   assert.equal(plan.requiresApprovalToExecute, true);
@@ -89,7 +89,7 @@ test("444 megszakadt telepites: folytatas es allapotgep", () => {
   assert.equal(failed.failedStep, INSTALL_STEPS[3]);
 });
 
-const MANIFEST = { version: "0.9.30", channel: "stable",
+const MANIFEST = { version: "0.9.31", channel: "stable",
   sha256: "a".repeat(64), sizeBytes: 123456, releasedAt: "2026-12-27T00:00:00Z" };
 const SECRET = "teszt-alairo-titok-0123456789";
 
@@ -102,9 +102,9 @@ test("445 alairt OTA-manifeszt HMAC generalas/ellenorzes", () => {
   assert.equal(verifyOtaManifest(signed, SECRET).valid, true);
   // kulcssorrend nem szamit (kanonikus JSON)
   const reordered = { releasedAt: MANIFEST.releasedAt, sizeBytes: MANIFEST.sizeBytes,
-    sha256: MANIFEST.sha256, channel: "stable", version: "0.9.30" };
+    sha256: MANIFEST.sha256, channel: "stable", version: "0.9.31" };
   assert.equal(signOtaManifest(reordered, SECRET).signature, signed.signature);
-  const tampered = { manifest: { ...MANIFEST, version: "0.9.31" },
+  const tampered = { manifest: { ...MANIFEST, version: "0.9.99" },
     signature: signed.signature };
   assert.equal(verifyOtaManifest(tampered, SECRET).valid, false);
   assert.equal(verifyOtaManifest(signed, "masik-titok-0123456789").valid, false);
@@ -160,7 +160,7 @@ test("449 kulso backupcel validator kapuval", () => {
 test("450 verziozott config export/import titokszuressel", () => {
   const exp = exportConfigVersioned({ language: "hu",
     apiKey: "sk-1234567890abcdefghij", nested: { password: "x", port: 8080 } },
-    { appVersion: "0.9.30" });
+    { appVersion: "0.9.31" });
   assert.equal(exp.schemaVersion, CONFIG_SCHEMA_VERSION);
   assert.equal(exp.includesSecrets, false);
   assert.equal(exp.config.language, "hu");
@@ -180,12 +180,12 @@ test("450 verziozott config export/import titokszuressel", () => {
 });
 
 test("451 health/ready valaszok", () => {
-  const good = healthReadyResponses({ version: "0.9.30", uptimeSec: 61.9,
+  const good = healthReadyResponses({ version: "0.9.31", uptimeSec: 61.9,
     components: { db: { ok: true, critical: true }, ui: { ok: true } } });
   assert.equal(good.health.statusCode, 200);
   assert.equal(good.ready.statusCode, 200);
   assert.equal(good.health.body.uptimeSec, 61);
-  const bad = healthReadyResponses({ version: "0.9.30", uptimeSec: 5,
+  const bad = healthReadyResponses({ version: "0.9.31", uptimeSec: 5,
     components: { db: { ok: false, critical: true }, cache: { ok: false } } });
   assert.equal(bad.health.statusCode, 200);
   assert.equal(bad.health.body.status, "degraded");
@@ -252,13 +252,13 @@ test("457 frissitesi csatorna es karbantartasi ablak", () => {
   assert.equal(inMaintenanceWindow(23, 22, 2), true);
   assert.equal(inMaintenanceWindow(1, 22, 2), true);
   assert.equal(updateChannelDecision({ channel: "stable",
-    targetVersion: "0.9.30-beta.1", hour: 3 }).decision, "tiltott");
+    targetVersion: "0.9.31-beta.1", hour: 3 }).decision, "tiltott");
   assert.equal(updateChannelDecision({ channel: "beta",
-    targetVersion: "0.9.30-beta.1", hour: 3 }).decision, "mehet");
+    targetVersion: "0.9.31-beta.1", hour: 3 }).decision, "mehet");
   assert.equal(updateChannelDecision({ channel: "stable",
-    targetVersion: "0.9.30", hour: 12 }).decision, "várakozás");
+    targetVersion: "0.9.31", hour: 12 }).decision, "várakozás");
   assert.equal(updateChannelDecision({ channel: "stable",
-    targetVersion: "0.9.30", hour: 12, emergency: true }).decision, "mehet");
+    targetVersion: "0.9.31", hour: 12, emergency: true }).decision, "mehet");
 });
 
 test("458 eltavolito terv: adat alapbol marad, torles kapu mogott", () => {
@@ -277,7 +277,7 @@ test("458 eltavolito terv: adat alapbol marad, torles kapu mogott", () => {
 });
 
 test("459 redaktalt diagnosztikai csomag", () => {
-  const d = diagnosticBundle({ version: "0.9.30", uptimeSec: 100,
+  const d = diagnosticBundle({ version: "0.9.31", uptimeSec: 100,
     components: { db: { ok: true } },
     config: { apiKey: "sk-1234567890abcdefghij", language: "hu" },
     environment: { TOKEN: "abc", LANG: "hu_HU" },

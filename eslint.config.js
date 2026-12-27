@@ -110,6 +110,7 @@ export default [
       "test/v0930c.test.js",
       "test/v0930d.test.js",
       "test/v0930e.test.js",
+      "test/v0931.test.js",
     ],
     languageOptions: { globals: { ...globals.node } },
     rules: {
@@ -128,6 +129,8 @@ export default [
       "src/components/DocsPanel.tsx",
       "src/components/FilesPanel.tsx",
       "src/components/OverviewPanel.tsx",
+      "src/components/SkillsPanel.tsx",
+      "src/components/McpPanel.tsx",
       "src/components/SettingsPanel.tsx",
       "src/components/TerminalPanel.tsx",
       "src/components/WizardPanel.tsx",

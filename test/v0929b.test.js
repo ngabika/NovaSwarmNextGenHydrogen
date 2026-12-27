@@ -302,7 +302,7 @@ test("439 nem csak színnel jelölt állapotok", () => {
 
 test("440 akadálymentességi nyilatkozat generátor", () => {
   const full = generateAccessibilityStatement({
-    appName: "NovaSwarm", version: "0.9.30", date: "2026-12-27",
+    appName: "NovaSwarm", version: "0.9.31", date: "2026-12-27",
     contact: "akadalymentesseg@example.hu",
     knownLimitations: ["a hangátirat motor nélkül nem elérhető"] });
   assert.equal(full.complete, true);

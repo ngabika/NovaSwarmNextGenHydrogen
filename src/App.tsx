@@ -11,12 +11,24 @@ import WizardPanel from "./components/WizardPanel";
 import DocsPanel from "./components/DocsPanel";
 import BrowserPanel from "./components/BrowserPanel";
 import FilesPanel from "./components/FilesPanel";
+import SkillsPanel from "./components/SkillsPanel";
+import McpPanel from "./components/McpPanel";
 
 // xterm.js csak a terminál fülön töltődik be (külön chunk).
 const TerminalPanel = lazy(() => import("./components/TerminalPanel"));
 
 const PROVIDERS = ["bedrock", "gemini", "auto", "openai", "anthropic", "openrouter", "ollama"];
-type Tab = "chat" | "overview" | "browser" | "files" | "settings" | "wizard" | "terminal" | "docs";
+type Tab =
+  | "chat"
+  | "overview"
+  | "browser"
+  | "files"
+  | "skills"
+  | "mcp"
+  | "settings"
+  | "wizard"
+  | "terminal"
+  | "docs";
 interface Msg {
   id: number;
   who: "me" | "bot";
@@ -82,7 +94,13 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [tab, setTab] = useState<Tab>(() =>
-    window.location.hash === "#browser" ? "browser" : "chat",
+    window.location.hash === "#browser"
+      ? "browser"
+      : window.location.hash === "#skills"
+        ? "skills"
+        : window.location.hash === "#mcp"
+          ? "mcp"
+          : "chat",
   );
   const [provider, setProvider] = useState("bedrock");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -378,6 +396,8 @@ export default function App() {
     { id: "overview", icon: "🧭", label: t("nav.overview") },
     { id: "browser", icon: "🌐", label: t("nav.browser") },
     { id: "files", icon: "📁", label: t("nav.files") },
+    { id: "skills", icon: "🧩", label: t("nav.skills") },
+    { id: "mcp", icon: "🔌", label: t("nav.mcp") },
     { id: "settings", icon: "⚙", label: t("nav.settings") },
     { id: "wizard", icon: "🪄", label: t("nav.wizard") },
     { id: "terminal", icon: "💻", label: t("nav.terminal") },
@@ -708,6 +728,8 @@ export default function App() {
         {tab === "overview" && <OverviewPanel />}
         {tab === "browser" && <BrowserPanel />}
         {tab === "files" && <FilesPanel />}
+        {tab === "skills" && <SkillsPanel onChanged={loadSettings} />}
+        {tab === "mcp" && <McpPanel onChanged={loadSettings} />}
         {tab === "settings" &&
           (s ? (
             <SettingsPanel settings={s} reload={loadSettings} />

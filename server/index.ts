@@ -13,7 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import express from "express";
 import { st, serverT } from "./i18n.js";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
-  phase2Tools, statusLines, verifyMcpEntry, listSkills, setSkillEnabled,
+  phase2Tools, statusLines, verifyMcpEntry, listSkills, setSkillEnabled, skillDetail, updateSkill, deleteSkill,
   dreamingPreview, runDreaming, startDreamingScheduler, phase2Help } from "./skills/phase2.js";
 import { initPhase3, phase3Deterministic, phase3Tools, phase3StatusLines,
   phase3SettingsView, applyPhase3Settings, startLanWatch, phase3Help } from "./system/phase3.js";
@@ -631,6 +631,7 @@ const toolName = (srv: string, tool: string) => (srv + "__" + tool).replace(/[^a
 async function mcpTools() {
   const out: DynamicRecord[] = [];
   for (const srv of cfg.mcpServers || []) {
+    if (srv.enabled === false) continue; // 0.9.31 ideiglenes kikapcsolás
     try {
       const c = mcpClients.get(srv.name) || await mcpStart(srv);
       for (const t of c.tools) out.push({ name: toolName(srv.name, t.name),
@@ -2059,6 +2060,23 @@ boot();
 function sendJson(res: DynamicRecord, code: number, obj: DynamicRecord) {
   return res.status(code).json(obj);
 }
+// 0.9.31 MCP menü nézet: név, magyar leírás, állapot; titok értéke soha.
+function mcpDescription(x: DynamicRecord) {
+  if (x.description) return String(x.description);
+  const n = String(x.name || "").toLowerCase(), c = String(x.command || "").toLowerCase();
+  if (/szamol|calc/.test(n + c)) return "Számológép MCP: aritmetikai kifejezéseket számol ki eszközként.";
+  if (/szoveg|text/.test(n + c)) return "Szövegfeldolgozó MCP: szöveges eszközöket ad (szószám, nagybetűsítés).";
+  if (/datum|time|date/.test(n + c)) return "Dátum/idő MCP: aktuális budapesti dátumot és időt ad eszközként.";
+  if (/filesystem|fajl/.test(n + c)) return "Fájlrendszer MCP: fájlok elérését adja eszközként a megadott mappában.";
+  if (/github/.test(n + c)) return "GitHub MCP: repók, issue-k és PR-ek kezelését adja eszközként.";
+  return "Egyéni MCP szerver: külső eszközöket ad NovaSwarmnak. A leírás szerkesztésben pontosítható.";
+}
+const mcpView = (x: DynamicRecord) => ({ name: x.name,
+  description: mcpDescription(x), command: x.command || "",
+  enabled: x.enabled !== false, auto: !!x.auto, hasHash: !!x.hash,
+  approved: x.approved === true, secretEnv: x.secretEnv || "",
+  hasSecret: !!(x.secretEnv && cfg.mcpSecrets?.[x.secretEnv]),
+  runnable: x.enabled !== false && (!!x.hash || x.approved === true) });
 const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lockdown,
   hasBedrockKey: !!cfg.bedrockKey, hasGeminiKey: !!cfg.geminiKey,
   hasApiToken: !!cfg.apiTokenHash, spendCapUsd: capUsd(),
@@ -2070,9 +2088,7 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
   skills: listSkills().map((s) => ({ name: s.name, version: s.version,
     description: s.description, enabled: !!s.enabled, error: s.error || "" })),
   mcpServers: (cfg.mcpServers || []).map((x) => x.name),
-  mcpServerDetails: (cfg.mcpServers || []).map((x) => ({ name: x.name,
-    auto: !!x.auto, hasHash: !!x.hash, approved: x.approved === true,
-    runnable: !!x.hash || x.approved === true })),
+  mcpServerDetails: (cfg.mcpServers || []).map((x) => mcpView(x)),
   backup: backupStatus(), otaUrl: cfg.otaUrl || "", otaCache: cfg.otaCache || null,
   cronJobs: (cfg.cronJobs || []).map((j) => cronJobView(j)),
   ...phase3SettingsView(),
@@ -2599,7 +2615,56 @@ app.get("/api/mcp/tools", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
     limit: "MCP eszközök a Bedrock/Gemini eszköz-úton futnak; a failover szöveg-út (OpenAI/Anthropic/OpenRouter/Ollama) eszköz nélkül hív modellt." });
 }));
 app.get("/api/skills", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
-  sendJson(res, 200, { skills: listSkills() })));
+  sendJson(res, 200, { skills: listSkills().map((s) => skillDetail(s.name)) })));
+app.post("/api/skills/update", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const r = await updateSkill(String(data.name || ""), data);
+  return sendJson(res, r.ok ? 200 : 400, r);
+}));
+app.post("/api/skills/toggle", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const r = setSkillEnabled(String(data.name || ""), !!data.on);
+  if (!r?.ok) return sendJson(res, 400, { ok: false, error: r?.error || "nincs ilyen skill" });
+  return sendJson(res, 200, { ok: true, skill: skillDetail(r.name) });
+}));
+app.post("/api/skills/delete", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const r = deleteSkill(String(data.name || ""), data.confirm);
+  return sendJson(res, r.ok ? 200 : 400, r);
+}));
+app.get("/api/mcp", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, { servers: (cfg.mcpServers || []).map((x) => mcpView(x)) })));
+app.post("/api/mcp/update", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const cur = (cfg.mcpServers || []).find((x) => x.name === String(data.name || ""));
+  if (!cur) return sendJson(res, 404, { ok: false, error: "nincs ilyen MCP" });
+  const newName = String(data.newName || cur.name).trim();
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(newName)) return sendJson(res, 400, { ok: false, error: "érvénytelen MCP név" });
+  if ((cfg.mcpServers || []).some((x) => x.name === newName && x !== cur))
+    return sendJson(res, 400, { ok: false, error: "ilyen nevű MCP már van" });
+  const command = String(data.command ?? cur.command ?? "").trim();
+  if (!command || /[;|&`$><\n]/.test(command))
+    return sendJson(res, 400, { ok: false, error: "érvénytelen MCP parancs (shell operátor nem lehet)" });
+  // Parancs módosítása érvényteleníti a régi hash jóváhagyást: újra jóvá kell hagyni.
+  const commandChanged = command !== cur.command;
+  Object.assign(cur, { name: newName, command,
+    description: String(data.description ?? cur.description ?? "").slice(0, 300),
+    ...(commandChanged ? { hash: undefined, approved: data.approved === true } : {}) });
+  saveCfg(); mcpStopAll(); audit("mcp.update", newName);
+  return sendJson(res, 200, { ok: true, server: mcpView(cur) });
+}));
+app.post("/api/mcp/toggle", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const cur = (cfg.mcpServers || []).find((x) => x.name === String(data.name || ""));
+  if (!cur) return sendJson(res, 404, { ok: false, error: "nincs ilyen MCP" });
+  cur.enabled = !!data.on; saveCfg(); mcpStopAll();
+  audit(cur.enabled ? "mcp.enable" : "mcp.disable", cur.name);
+  return sendJson(res, 200, { ok: true, server: mcpView(cur) });
+}));
+app.post("/api/mcp/delete", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const name = String(data.name || "");
+  if (data.confirm !== name) return sendJson(res, 400, { ok: false, error: "törléshez írd be pontosan az MCP nevét megerősítésként" });
+  const before = (cfg.mcpServers || []).length;
+  cfg.mcpServers = (cfg.mcpServers || []).filter((x) => x.name !== name);
+  if (cfg.mcpServers.length === before) return sendJson(res, 404, { ok: false, error: "nincs ilyen MCP" });
+  saveCfg(); mcpStopAll(); audit("mcp.delete", name);
+  return sendJson(res, 200, { ok: true, deleted: name });
+}));
 app.get("/api/dreaming", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, dreamingPreview())));
 app.post("/api/dreaming", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {

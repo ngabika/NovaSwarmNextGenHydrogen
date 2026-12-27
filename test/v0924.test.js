@@ -27,7 +27,7 @@ async function api(p, body) {
 }
 
 test("0.9.24 szinkron: előzmény, forrás, dedup, szál", async () => {
-  assert.equal(srv.VERSION, "0.9.30");
+  assert.equal(srv.VERSION, "0.9.31");
   const [r401] = await api("/api/messages");
   assert.equal(r401.status, 401);
   await api("/api/setup", { password: "teszt-jelszo-123" });
