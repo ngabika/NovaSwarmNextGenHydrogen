@@ -18,6 +18,7 @@ import type { DynamicRecord } from "../state/index.js";
 export type SandboxMode = "systemd-run+bwrap" | "bwrap" | "none";
 
 export interface SandboxStatus {
+  prlimit: boolean; limits: string;
   bwrap: boolean;
   systemdRun: boolean;
   sandboxUser: string;
@@ -55,7 +56,9 @@ export function sandboxStatus(): SandboxStatus {
   else if (forced === "bwrap" && bwrap) preferredMode = "bwrap";
   else if (bwrap && systemdRun && exists) preferredMode = "systemd-run+bwrap";
   else if (bwrap) preferredMode = "bwrap";
-  cachedStatus = { bwrap, systemdRun, sandboxUser: SANDBOX_USER,
+  cachedStatus = { bwrap, systemdRun, prlimit: !!which("prlimit"),
+    limits: "CPU 10s, memória 2GB virtuális, fájl 64MB, folyamat 128 (prlimit, ha elérhető)",
+    sandboxUser: SANDBOX_USER,
     sandboxUserExists: exists,
     uid: typeof process.getuid === "function" ? process.getuid() : -1,
     preferredMode };
@@ -153,6 +156,14 @@ function runRaw(file: string, args: string[], opts: RunSandboxedOptions,
   });
 }
 
+export function limitedCommand(opts: RunSandboxedOptions): string[] {
+  const prlimit = which("prlimit");
+  const cmd = [opts.command, ...(opts.args ?? [])];
+  if (!prlimit) return cmd;
+  const cpu = Math.max(1, Math.ceil(normalizeSandboxTimeout(opts.timeoutMs) / 1000));
+  return [prlimit, `--cpu=${cpu}`, "--as=2147483648", "--fsize=67108864",
+    "--nproc=128", "--nofile=256", "--", ...cmd];
+}
 function bwrapArgs(opts: RunSandboxedOptions,
   _env: Record<string, string>, withProc = true): string[] {
   const cwd = path.resolve(opts.cwd);
@@ -174,7 +185,7 @@ function bwrapArgs(opts: RunSandboxedOptions,
   // EnvironmentFile-on át kapja meg, lásd lent).
   args.push("--dev", "/dev", "--tmpfs", "/tmp",
     "--bind", cwd, cwd, "--chdir", cwd);
-  args.push("--", opts.command, ...(opts.args ?? []));
+  args.push("--", ...limitedCommand(opts));
   return args;
 }
 
@@ -310,7 +321,8 @@ export async function runSandboxed(opts: RunSandboxedOptions): Promise<DynamicRe
       return finish(selected.mode, r);
     }
 
-    const r = await runRaw(opts.command, opts.args ?? [], opts, env);
+    const lc = limitedCommand(opts);
+    const r = await runRaw(lc[0] as string, lc.slice(1), opts, env);
     return finish("none", r);
   } finally {
     cleanupEnvFile();

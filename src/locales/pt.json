@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "Hardware: {cores} núcleos, carga {load}, RAM livre {ram} GB, {temp}, abrandamento={throttle}",
   "srv.p4c.kanbanCron": "Kanban: {cards} cartões | Tarefas cron: {cron}",
   "srv.p4c.tempUnreadable": "temperatura ilegível",
-  "srv.p5b.catalogLine": "Catálogo: {count} modelos importados (todos sandbox, desativados) | Cron devidos: {due} | Atualização OS: só após aprovação+porta host, sem runner real ligado",
+  "srv.p5b.catalogLine": "Catálogo: {count} modelos importados (todos sandbox, desativados) | Cron devidos: {due} | Atualização OS: só após aprovação+porta host, runner de lista branca ligado",
   "srv.p5b.emailGmail": "Token Gmail fornecido (verificar: /google ellenoriz)",
   "srv.p5b.emailInjected": "fonte injetada",
   "srv.p5b.emailLine": "Email: {email} | Calendário ICS: {calendar} | Fonte Tippmix: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Histórico partilhado Telegram + WebUI",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "Agendado"
+  "chat.sourceCron": "Agendado",
+  "settings.copyRedirect": "Copiar URI de redirecionamento"
 }

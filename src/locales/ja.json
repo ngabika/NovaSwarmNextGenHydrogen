@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "ハードウェア: {cores}コア、load {load}、空きRAM {ram} GB、{temp}、スロットル={throttle}",
   "srv.p4c.kanbanCron": "カンバン: カード{cards} | Cronタスク: {cron}",
   "srv.p4c.tempUnreadable": "温度読み取り不可",
-  "srv.p5b.catalogLine": "カタログ: インポート済みテンプレート{count}（全てsandbox、無効）| Cron期限: {due} | OS更新: 承認+ホストゲート後のみ、実runner未接続",
+  "srv.p5b.catalogLine": "カタログ: インポート済みテンプレート{count}（全てsandbox、無効）| Cron期限: {due} | OS更新: 承認+ホストゲート後のみ、実runner未接続, ホワイトリストrunner接続済み",
   "srv.p5b.emailGmail": "Gmailトークン指定済み（確認: /google ellenoriz）",
   "srv.p5b.emailInjected": "注入ソース",
   "srv.p5b.emailLine": "メール: {email} | カレンダーICS: {calendar} | Tippmixソース: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Telegram + WebUI 共通履歴",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "スケジュール"
+  "chat.sourceCron": "スケジュール",
+  "settings.copyRedirect": "Copy redirect URI"
 }

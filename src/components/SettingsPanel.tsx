@@ -845,6 +845,30 @@ function GoogleSection({
           {t("settings.googleDisconnect")}
         </button>
       </div>
+      {Array.isArray((g.googleChecklist as { steps?: unknown[] } | undefined)?.steps) && (
+        <ol className="note space-y-1">
+          {(
+            g.googleChecklist as {
+              steps: Array<{ id: string; done: boolean; label: string; hint: string }>;
+            }
+          ).steps.map((s) => (
+            <li key={s.id}>
+              {s.done ? "✅" : "⬜"} {s.label} — {s.hint}
+            </li>
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          void navigator.clipboard?.writeText(
+            redirectUri.trim() || `${window.location.origin}/api/phase5b/google/callback`,
+          )
+        }
+      >
+        {t("settings.copyRedirect")}
+      </button>
       {status && <p className="note break-all">{status}</p>}
     </div>
   );

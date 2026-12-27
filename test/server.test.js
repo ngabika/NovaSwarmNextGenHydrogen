@@ -18,8 +18,8 @@ const { chat, cfg, VERSION, mcpTools, executeTool, mcpStopAll, handleMessage,
   vaultDecrypt, hashPassword, verifyPassword, server } = await import("../dist/server/index.js");
 after(() => { mcpStopAll(); server.close?.(); });
 
-test("verzió 0.9.25, root alap KI, lockdown alap KI", () => {
-  assert.equal(VERSION, "0.9.25");
+test("verzió 0.9.26, root alap KI, lockdown alap KI", () => {
+  assert.equal(VERSION, "0.9.26");
   assert.equal(cfg.rootAccess, false);
   assert.equal(cfg.lockdown, false);
 });
@@ -52,7 +52,7 @@ test("memória mentés, keresés, törlés", () => {
   assert.ok(!memorySearch("kék").some((m) => m.id === id));
 });
 test("deterministic parancsok modell nélkül", async () => {
-  assert.match(await handleMessage("státusz", "web"), /NovaSwarm 0\.9\.25 státusz/);
+  assert.match(await handleMessage("státusz", "web"), /NovaSwarm 0\.9\.26 státusz/);
   assert.match(await handleMessage("jegyezd meg: teszt emlék alma", "telegram"),
     /Elmentettem a tartós memóriába \(#\d+\)/);
   assert.match(await handleMessage("memória keresés: alma", "web"), /teszt emlék alma/);
@@ -113,7 +113,7 @@ test("auth fail-closed: setup előtt api zárva, setup+login után nyitva", asyn
     return [r, await r.json().catch(() => ({}))];
   };
   let [r, d] = await j("/healthz");
-  assert.equal(r.status, 200); assert.equal(d.version, "0.9.25");
+  assert.equal(r.status, 200); assert.equal(d.version, "0.9.26");
   [r, d] = await j("/api/settings");
   assert.equal(r.status, 401); assert.equal(d.setupRequired, true);
   [r] = await j("/api/chat", { text: "státusz" });

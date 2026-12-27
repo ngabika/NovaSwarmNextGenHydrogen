@@ -5,12 +5,14 @@
 # azt csak --apply kapcsolóval, explicit kérésre.
 set -euo pipefail
 cd "$(dirname "$0")"
-APPLY=0
+APPLY=0; CHECK=0; OPEN=0
 for arg in "$@"; do
   case "$arg" in
     --apply) APPLY=1 ;;
+    --check) CHECK=1 ;;
+    --open) OPEN=1 ;;
     # Elgépelt kapcsoló ne fusson némán dry-run-ként (vagy fordítva).
-    *) echo "HIBA: ismeretlen kapcsoló: $arg (használat: install.sh [--apply])"; exit 2 ;;
+    *) echo "HIBA: ismeretlen kapcsoló: $arg (használat: install.sh [--check] [--apply] [--open])"; exit 2 ;;
   esac
 done
 
@@ -42,6 +44,11 @@ elif [ "$RAM_MB" -ge 11000 ]; then MODEL="llama3.1:8b";
 elif [ "$RAM_MB" -ge 5500 ]; then MODEL="llama3.2:3b";
 else MODEL="llama3.2:1b"; fi
 echo "Ajánlott lokális Ollama modell: $MODEL (telepítés: ollama pull $MODEL)"
+if [ "$CHECK" = 1 ]; then
+  echo "Ellenőrzés kész: semmit nem telepítettem és nem módosítottam."
+  echo "Telepítés: ./install.sh --apply --open"
+  exit 0
+fi
 
 mkdir -p data memory-vault public
 chmod 700 data memory-vault
@@ -84,3 +91,8 @@ else
 fi
 echo "Indítás kézzel: npm start  ->  http://localhost:3000"
 echo "További beállítás (kulcsok, Telegram, első ágens): böngészős Setup Wizard."
+if [ "$OPEN" = 1 ]; then
+  if command -v xdg-open >/dev/null; then xdg-open "http://localhost:3000" >/dev/null 2>&1 || true;
+  elif command -v open >/dev/null; then open "http://localhost:3000" || true;
+  else echo "Böngészőnyitó nem található, nyisd meg kézzel: http://localhost:3000"; fi
+fi

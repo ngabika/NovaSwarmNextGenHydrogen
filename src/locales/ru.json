@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "Оборудование: {cores} ядер, нагрузка {load}, свободной RAM {ram} ГБ, {temp}, замедление={throttle}",
   "srv.p4c.kanbanCron": "Канбан: {cards} карточек | Cron-задачи: {cron}",
   "srv.p4c.tempUnreadable": "температура не читается",
-  "srv.p5b.catalogLine": "Каталог: {count} импортированных шаблонов (все sandbox, отключены) | Cron к сроку: {due} | Обновление ОС: только после одобрения+хост-доступа, живой runner не подключён",
+  "srv.p5b.catalogLine": "Каталог: {count} импортированных шаблонов (все sandbox, отключены) | Cron к сроку: {due} | Обновление ОС: только после одобрения+хост-доступа, runner из белого списка подключён",
   "srv.p5b.emailGmail": "Токен Gmail задан (проверка: /google ellenoriz)",
   "srv.p5b.emailInjected": "инъецированный источник",
   "srv.p5b.emailLine": "Email: {email} | Календарь ICS: {calendar} | Источник Tippmix: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Общая история Telegram + WebUI",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "По расписанию"
+  "chat.sourceCron": "По расписанию",
+  "settings.copyRedirect": "Copy redirect URI"
 }

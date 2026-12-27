@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "Hardver: {cores} mag, load {load}, RAM szabad {ram} GB, {temp}, lassítás={throttle}",
   "srv.p4c.kanbanCron": "Kanban: {cards} kártya | Cron feladatok: {cron}",
   "srv.p4c.tempUnreadable": "hőmérséklet nem olvasható",
-  "srv.p5b.catalogLine": "Katalógus: {count} importált sablon (mind sandbox, kikapcsolva) | Cron esedékes: {due} | OS frissítés: csak jóváhagyás+host kapu után, éles runner nincs bekötve",
+  "srv.p5b.catalogLine": "Katalógus: {count} importált sablon (mind sandbox, kikapcsolva) | Cron esedékes: {due} | OS frissítés: csak jóváhagyás+host kapu után, whitelist runner bekötve",
   "srv.p5b.emailGmail": "Gmail token megadva (ellenőrzés: /google ellenoriz)",
   "srv.p5b.emailInjected": "injektált forrás",
   "srv.p5b.emailLine": "Email: {email} | Naptár ICS: {calendar} | Tippmix forrás: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Telegram + WebUI közös előzmény",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "Ütemezett"
+  "chat.sourceCron": "Ütemezett",
+  "settings.copyRedirect": "Redirect URI másolása"
 }

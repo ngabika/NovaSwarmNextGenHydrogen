@@ -1,5 +1,6 @@
-# NovaSwarm 0.9.25 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.26 — TypeScript + Express + React/Vite/Tailwind
 
+0.9.26: spec-hiányok zárása — telepítő `--check`/`--open`, OS-frissítés whitelist runner jóváhagyás+host kapu mögött, sandbox prlimit limitek, Google bekötési ellenőrzőlista WebUI-ban redirect másolással, router optimalizálási terv alkalmazás nélkül („router terv”), magyar szinonima-bővítés a memóriakeresésben, /healthz uptime/RAM, üzenetlista ETag. Őszinte korlát: embedding továbbra is lexikális+szinonima, nem neurális; Google éles bekötés és router alkalmazás Gábor lépése.
 0.9.25: újabb 50 determinisztikus funkció („újabb 50 funkció” parancs) és 112 hibajavítás öt terület auditja alapján (index/auth/szinkron, HA/router/LAN/Google/hang/kép, böngésző/ágens/skill/memória/szolgáltató, round50/ICS/sandbox, WebUI/telepítő).
 0.9.24: 50 új determinisztikus funkció („50 funkció” parancs: számítások, átváltások, szöveg-, dátum-, hálózati és biztonsági eszközök magyar paranccsal) és 50 hibajavítás (lockdown ki, fájlkezelő titok/symlink, árfigyelés tizedes/pénznem, naptár napszak, böngésző átvétel/kattintás, HA/router/LAN, jóváhagyás parancshoz kötés, API korlátok).
 

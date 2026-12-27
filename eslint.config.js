@@ -39,6 +39,7 @@ export default [
       "server/system/plus.ts",
       "server/system/round50.ts",
       "server/system/round51.ts",
+      "server/system/round52.ts",
       "server/system/sandbox.ts",
       "server/telegram/index.ts",
       "server/terminal/index.ts",

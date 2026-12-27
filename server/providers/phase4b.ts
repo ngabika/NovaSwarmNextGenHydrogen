@@ -17,7 +17,7 @@ import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 export { ollamaStatus, probeOllama, recommendOllamaModel };
 
-export const PHASE4B_VERSION = "0.9.25";
+export const PHASE4B_VERSION = "0.9.26";
 export const PROVIDERS = ["bedrock", "gemini", "openai", "anthropic",
   "openrouter", "ollama"];
 export const phase4bHelp = (cfg?: NovaConfig) =>

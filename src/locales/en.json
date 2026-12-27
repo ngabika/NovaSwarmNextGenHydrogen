@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "Hardware: {cores} cores, load {load}, free RAM {ram} GB, {temp}, throttling={throttle}",
   "srv.p4c.kanbanCron": "Kanban: {cards} cards | Cron jobs: {cron}",
   "srv.p4c.tempUnreadable": "temperature unreadable",
-  "srv.p5b.catalogLine": "Catalog: {count} imported templates (all sandbox, disabled) | Cron due: {due} | OS update: only after approval+host gate, no live runner wired",
+  "srv.p5b.catalogLine": "Catalog: {count} imported templates (all sandbox, disabled) | Cron due: {due} | OS update: only after approval+host gate, whitelist runner wired",
   "srv.p5b.emailGmail": "Gmail token provided (check: /google ellenoriz)",
   "srv.p5b.emailInjected": "injected source",
   "srv.p5b.emailLine": "Email: {email} | Calendar ICS: {calendar} | Tippmix source: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Shared Telegram + WebUI history",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "Scheduled"
+  "chat.sourceCron": "Scheduled",
+  "settings.copyRedirect": "Copy redirect URI"
 }

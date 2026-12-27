@@ -50,7 +50,24 @@ export function initPhase4c(c: PhaseContext) {
 // neurális embedding — rokon értelmű, de közös szót nem tartalmazó szöveget
 // nem talál meg. Cserébe beágyazható, tisztán Node, nulla függőség/költés.
 export const VECTOR_METHOD =
-  "saját TF-IDF + koszinusz és hash embedding (lexikális, nem neurális)";
+  "saját TF-IDF + koszinusz, hash embedding és magyar szinonima-bővítés (lexikális, nem neurális)";
+const SYNONYMS: Record<string, string[]> = {
+  auto: ["kocsi", "gepjarmu", "ford"], kocsi: ["auto", "gepjarmu"],
+  telefon: ["mobil", "okostelefon"], mobil: ["telefon"],
+  otthon: ["lakas", "haz"], lakas: ["otthon", "haz"],
+  munka: ["allas", "munkahely"], allas: ["munka", "munkahely"],
+  penz: ["fizetes", "ber", "koltseg"], fizetes: ["penz", "ber"],
+  egeszseg: ["orvos", "fogorvos"], orvos: ["egeszseg"],
+  utazas: ["nyaralas", "repulo"], nyaralas: ["utazas"],
+  szamla: ["befizetes", "dij"], befizetes: ["szamla"],
+  kutya: ["eb"], macska: ["cica"],
+};
+export function expandSynonyms(tokens: string[]): string[] {
+  const out = [...tokens];
+  for (const t of tokens) for (const s of SYNONYMS[t] || [])
+    if (!out.includes(s)) out.push(s);
+  return out;
+}
 const STOP = new Set(("a az és is hogy nem van volt el meg le fel ki be át rá " +
   "the and for with this that from are was were").split(" "));
 export function tokenize(text: string) {
@@ -92,7 +109,7 @@ export class VectorMemory {
     return (t: string) => Math.log(1 + n / (1 + (df.get(t) || 0)));
   }
   search(query: string, limit = 10) {
-    const qTokens = tokenize(query);
+    const qTokens = expandSynonyms(tokenize(query));
     if (!qTokens.length || !this.docs.size) return [];
     const idf = this.#idf();
     const vec = (tokens: string[]) => {
@@ -100,7 +117,7 @@ export class VectorMemory {
       for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
       return new Map([...tf].map(([t, c]) => [t, (1 + Math.log(c)) * idf(t)]));
     };
-    const qv = vec(qTokens), qEmb = hashEmbedding(query);
+    const qv = vec(qTokens), qEmb = hashEmbedding(qTokens.join(" "));
     const qNorm = Math.hypot(...qv.values()) || 1;
     const hits: DynamicRecord[] = [];
     for (const d of this.docs.values()) {

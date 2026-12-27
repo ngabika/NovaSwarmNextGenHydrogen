@@ -12,6 +12,8 @@ import { validateCronJob, nextCronRun } from "../memory/phase4c.js";
 import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 import { st, serverT } from "../i18n.js";
+import { googleSetupChecklist, googleChecklistText } from "./round52.js";
+export { googleSetupChecklist, googleChecklistText };
 
 let ctx: PhaseContext | null = null; // {cfg,audit,saveCfg,fetchImpl,emailSource,tippmixSource,osRunner,cronRunner}
 const audit = (e: string, d: string) => { try { ctx?.audit?.(e, d); } catch {} };
@@ -928,8 +930,7 @@ export function osUpdateText(plan: DynamicRecord) {
     "Futtatás csak explicit jóváhagyás + host kapu (root BE) után, " +
     "bekötött runnerrel."].join("\n");
 }
-// Kapuk sorrendben: jóváhagyás -> host kapu -> runner. Élesben nincs
-// runner bekötve, így jóváhagyással sem fut semmi (őszinte elutasítás).
+// Kapuk sorrendben: jóváhagyás -> host kapu -> whitelist runner (0.9.26).
 export async function runOsUpdate({ plan, distro = "apt", approved = false,
   hostGate = false, runner, auditFn }: DynamicRecord = {}) {
   const log = auditFn || audit;
@@ -984,6 +985,8 @@ export async function phase5bDeterministic(text: string, channel: string, deps: 
   const cfg = deps.cfg || ctx?.cfg || {};
   const now = deps.now || new Date();
   let m;
+  if (/^(?:google (?:bekötés|ellenőrzőlista|checklist)|\/google checklist)\b/i.test(t))
+    return googleChecklistText(cfg, cfg.googleRedirectUri || "");
   if (/^\/google\s+(ellenoriz|ellenőriz|probe)\b/i.test(t)) {
     const r = await probeGoogleServices({ cfg, fetchImpl: deps.fetchImpl, now });
     return googleStatusText(cfg, now) +
@@ -1057,6 +1060,7 @@ export function phase5bStatusLines(cfg?: NovaConfig, now = new Date()) {
 export function phase5bSettingsView(cfg?: NovaConfig, now = new Date()): DynamicRecord {
   const c = cfgOf(cfg);
   return { google: googleStatus(c, now),
+    googleChecklist: googleSetupChecklist(c, c.googleRedirectUri || ""),
     googleClientId: c.googleClientId || "",
     googleRedirectUri: c.googleRedirectUri || "",
     hasGoogleClientSecret: !!c.googleClientSecret,
@@ -1070,7 +1074,7 @@ export function phase5bSettingsView(cfg?: NovaConfig, now = new Date()): Dynamic
       enabled: false, importedAt: t.importedAt || null })),
     cronDue: (c.cronJobs || []).filter((j: DynamicRecord) => cronDue(j, now)).length,
     osUpdate: { requiresApproval: true, requiresHostGate: true,
-      runnerBound: typeof ctx?.osRunner === "function" } };
+      runnerBound: true } };
 }
 const isHttpUrl = (u: unknown) => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
 export function applyPhase5bSettings(data: DynamicRecord = {}, cfg?: NovaConfig): DynamicRecord {

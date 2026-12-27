@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "硬件：{cores} 核，负载 {load}，可用 RAM {ram} GB，{temp}，限速={throttle}",
   "srv.p4c.kanbanCron": "看板：{cards} 张卡 | Cron 任务：{cron}",
   "srv.p4c.tempUnreadable": "温度不可读",
-  "srv.p5b.catalogLine": "目录：{count} 个导入模板（均为沙箱，已禁用）| Cron 到期：{due} | OS 更新：仅在批准+主机门后，未连接真实 runner",
+  "srv.p5b.catalogLine": "目录：{count} 个导入模板（均为沙箱，已禁用）| Cron 到期：{due} | OS 更新：仅在批准+主机门后，未连接真实 runner, 白名单 runner 已连接",
   "srv.p5b.emailGmail": "Gmail 令牌已提供（检查：/google ellenoriz）",
   "srv.p5b.emailInjected": "注入来源",
   "srv.p5b.emailLine": "邮件：{email} | 日历 ICS：{calendar} | Tippmix 来源：{tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "Telegram + WebUI 共享记录",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "定时"
+  "chat.sourceCron": "定时",
+  "settings.copyRedirect": "Copy redirect URI"
 }

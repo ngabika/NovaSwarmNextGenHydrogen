@@ -383,7 +383,7 @@
   "srv.p4c.hardwareLine": "العتاد: {cores} نواة، الحمل {load}، RAM حرة {ram} GB، {temp}، الإبطاء={throttle}",
   "srv.p4c.kanbanCron": "كانبان: {cards} بطاقة | مهام cron: {cron}",
   "srv.p4c.tempUnreadable": "الحرارة غير قابلة للقراءة",
-  "srv.p5b.catalogLine": "الكتالوج: {count} قالب مستورد (كلها sandbox، معطلة) | cron مستحق: {due} | تحديث OS: فقط بعد الموافقة+بوابة المضيف، لا مشغّل حي موصول",
+  "srv.p5b.catalogLine": "الكتالوج: {count} قالب مستورد (كلها sandbox، معطلة) | cron مستحق: {due} | تحديث OS: فقط بعد الموافقة+بوابة المضيف، لا مشغّل حي موصول, مشغّل القائمة البيضاء موصول",
   "srv.p5b.emailGmail": "رمز Gmail مقدم (فحص: /google ellenoriz)",
   "srv.p5b.emailInjected": "مصدر محقون",
   "srv.p5b.emailLine": "البريد: {email} | تقويم ICS: {calendar} | مصدر Tippmix: {tippmix}",
@@ -487,5 +487,6 @@
   "chat.syncHint": "سجل مشترك Telegram + WebUI",
   "chat.sourceTelegram": "Telegram",
   "chat.sourceWeb": "WebUI",
-  "chat.sourceCron": "مجدول"
+  "chat.sourceCron": "مجدول",
+  "settings.copyRedirect": "نسخ URI إعادة التوجيه"
 }
