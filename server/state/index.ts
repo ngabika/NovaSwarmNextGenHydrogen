@@ -187,9 +187,7 @@ export function errCode(e: unknown): string | undefined {
  * A host kapu egyetlen ellenőrzési pontja: cfg.rootAccess (spec 8.2).
  * Hiányzó/érvénytelen cfg vagy dobó getter esetén fail-closed: zárva.
  */
-export function isHostGateOpen(
-  cfg: Pick<NovaConfig, "rootAccess"> | null | undefined,
-): boolean {
+export function isHostGateOpen(cfg: Pick<NovaConfig, "rootAccess"> | null | undefined): boolean {
   try {
     return cfg?.rootAccess === true;
   } catch {
