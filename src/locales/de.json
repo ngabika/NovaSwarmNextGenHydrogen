@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "Chat-/Gruppen-ID",
   "wizard.telegramOptional": "Telegram (Überspringen möglich)",
   "wizard.telegramToken": "Bot-Token (nur in den Vault)",
-  "wizard.title": "Einrichtungsassistent"
+  "wizard.title": "Einrichtungsassistent",
+  "chat.thread": "Thread",
+  "chat.newThread": "Neuer Thread",
+  "chat.loadOlder": "Ältere Nachrichten",
+  "chat.syncHint": "Gemeinsamer Telegram + WebUI Verlauf",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "Geplant"
 }

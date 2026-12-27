@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "チャット / グループID",
   "wizard.telegramOptional": "Telegram（スキップ可能）",
   "wizard.telegramToken": "ボットトークン（vaultのみ）",
-  "wizard.title": "セットアップウィザード"
+  "wizard.title": "セットアップウィザード",
+  "chat.thread": "スレッド",
+  "chat.newThread": "新しいスレッド",
+  "chat.loadOlder": "古いメッセージ",
+  "chat.syncHint": "Telegram + WebUI 共通履歴",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "スケジュール"
 }

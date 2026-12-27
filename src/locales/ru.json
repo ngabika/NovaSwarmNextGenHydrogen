@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "ID чата / группы",
   "wizard.telegramOptional": "Telegram (можно пропустить)",
   "wizard.telegramToken": "Токен бота (только в vault)",
-  "wizard.title": "Мастер настройки"
+  "wizard.title": "Мастер настройки",
+  "chat.thread": "Тема",
+  "chat.newThread": "Новая тема",
+  "chat.loadOlder": "Старые сообщения",
+  "chat.syncHint": "Общая история Telegram + WebUI",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "По расписанию"
 }

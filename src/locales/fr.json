@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "ID de discussion / groupe",
   "wizard.telegramOptional": "Telegram (passer possible)",
   "wizard.telegramToken": "Jeton du bot (vault uniquement)",
-  "wizard.title": "Assistant de configuration"
+  "wizard.title": "Assistant de configuration",
+  "chat.thread": "Fil",
+  "chat.newThread": "Nouveau fil",
+  "chat.loadOlder": "Messages plus anciens",
+  "chat.syncHint": "Historique partagé Telegram + WebUI",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "Planifié"
 }

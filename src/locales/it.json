@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "ID chat / gruppo",
   "wizard.telegramOptional": "Telegram (salto possibile)",
   "wizard.telegramToken": "Token bot (solo vault)",
-  "wizard.title": "Procedura guidata"
+  "wizard.title": "Procedura guidata",
+  "chat.thread": "Thread",
+  "chat.newThread": "Nuovo thread",
+  "chat.loadOlder": "Messaggi precedenti",
+  "chat.syncHint": "Cronologia condivisa Telegram + WebUI",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "Pianificato"
 }

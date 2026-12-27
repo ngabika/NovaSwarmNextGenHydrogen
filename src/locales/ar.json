@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "معرف المحادثة / المجموعة",
   "wizard.telegramOptional": "Telegram (يمكن التخطي)",
   "wizard.telegramToken": "رمز البوت (إلى vault فقط)",
-  "wizard.title": "معالج الإعداد"
+  "wizard.title": "معالج الإعداد",
+  "chat.thread": "المحادثة",
+  "chat.newThread": "محادثة جديدة",
+  "chat.loadOlder": "رسائل أقدم",
+  "chat.syncHint": "سجل مشترك Telegram + WebUI",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "مجدول"
 }

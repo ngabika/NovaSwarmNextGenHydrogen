@@ -263,14 +263,57 @@ CREATE TABLE IF NOT EXISTS spend(day TEXT PRIMARY KEY, usd REAL, calls INTEGER, 
 try { db.exec("ALTER TABLE memories ADD COLUMN archived INTEGER DEFAULT 0"); } catch {}
 // Spec 15.1: beszélgetési szálak egy közös üzenet-tárban (web+Telegram).
 try { db.exec("ALTER TABLE messages ADD COLUMN thread TEXT DEFAULT 'fő'"); } catch {}
+// 0.9.24: teljes Telegram–WebUI szinkron. ext = külső azonosító
+// (tg:<chat>:<message_id> vagy web:<clientId>) duplikáció ellen.
+try { db.exec("ALTER TABLE messages ADD COLUMN ext TEXT"); } catch {}
+try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS messages_ext ON messages(ext) WHERE ext IS NOT NULL"); } catch {}
 try { fs.chmodSync(path.join(DATA, "novaswarm.db"), 0o600); } catch {}
 const now = () => new Date().toISOString();
 const today = () => new Intl.DateTimeFormat("en-CA",
   { timeZone: "Europe/Budapest" }).format(new Date());
 const activeThread = () => String(cfg.activeThread || "fő").slice(0, 80);
-function saveMessage(channel: string, role: string, text: string) {
-  db.prepare("INSERT INTO messages(ts,channel,role,text,thread) VALUES(?,?,?,?,?)")
-    .run(now(), channel, role, String(text).slice(0, 8000), activeThread());
+function saveMessage(channel: string, role: string, text: string,
+    ext?: string): number {
+  const cleanExt = ext ? String(ext).slice(0, 120) : null;
+  if (cleanExt) {
+    const old = db.prepare("SELECT id FROM messages WHERE ext=?")
+      .get(cleanExt) as DynamicRecord | undefined;
+    if (old) return Number(old.id);
+  }
+  const r = db.prepare(
+    "INSERT INTO messages(ts,channel,role,text,thread,ext) VALUES(?,?,?,?,?,?)")
+    .run(now(), channel, role, String(text).slice(0, 8000),
+      activeThread(), cleanExt);
+  return Number(r.lastInsertRowid);
+}
+// 0.9.24: közös előzmény WebUI-nak: sorrend id szerint, forrás+idő+szál.
+export function listMessages(opts: DynamicRecord = {}) {
+  const thread = String(opts.thread || activeThread()).slice(0, 80);
+  const limit = Math.min(500, Math.max(1, Number(opts.limit) || 200));
+  const after = Number(opts.after) || 0;
+  const before = Number(opts.before) || 0;
+  let rows: DynamicRecord[];
+  if (after > 0) {
+    rows = db.prepare(
+      "SELECT id,ts,channel,role,text,COALESCE(thread,'fő') AS thread,ext " +
+      "FROM messages WHERE COALESCE(thread,'fő')=? AND id>? " +
+      "ORDER BY id ASC LIMIT ?").all(thread, after, limit);
+  } else if (before > 0) {
+    rows = db.prepare(
+      "SELECT id,ts,channel,role,text,COALESCE(thread,'fő') AS thread,ext " +
+      "FROM messages WHERE COALESCE(thread,'fő')=? AND id<? " +
+      "ORDER BY id DESC LIMIT ?").all(thread, before, limit).reverse();
+  } else {
+    rows = db.prepare(
+      "SELECT id,ts,channel,role,text,COALESCE(thread,'fő') AS thread,ext " +
+      "FROM messages WHERE COALESCE(thread,'fő')=? " +
+      "ORDER BY id DESC LIMIT ?").all(thread, limit).reverse();
+  }
+  const total = Number(db.prepare(
+    "SELECT COUNT(*) c FROM messages WHERE COALESCE(thread,'fő')=?")
+    .get(thread)?.c ?? 0);
+  return { thread, activeThread: activeThread(), total,
+    threads: listThreads(), messages: rows };
 }
 function recentHistory(limit = 20) {
   return db.prepare(
@@ -1246,10 +1289,11 @@ async function actionDeterministic(text: string, channel: string) {
 }
 
 // Közös belépő web+Telegram: deterministic előbb, közös tartós kontextus.
-async function handleMessage(text: string, channel = "web", provider?: string) {
+async function handleMessage(text: string, channel = "web", provider?: string,
+    opts: DynamicRecord = {}) {
   const clean = String(text || "").trim();
   if (!clean) throw new Error(serverT(cfg)("srv.err.emptyMessage"));
-  saveMessage(channel, "user", clean);
+  const userId = saveMessage(channel, "user", clean, opts.ext);
   const mirror = shouldMirrorToTelegram(channel, clean);
   if (mirror) {
     const mid = await telegramSend(`📥 Kérés (${channel}): ${clean}`)
@@ -1288,12 +1332,15 @@ async function handleMessage(text: string, channel = "web", provider?: string) {
       } catch (e) { reply = `${serverT(cfg)("srv.error")}: ${errMsg(e)}`; }
     }
   }
-  saveMessage(channel, "assistant", reply ?? "");
+  const replyId = saveMessage(channel, "assistant", reply ?? "",
+    opts.replyExt);
   if (mirror) {
     const mid = await telegramSend(`🤖 NovaSwarm válasz:\n${reply ?? ""}`)
       .catch(() => false);
     audit("telegram.mirror.reply", mid ? `message_id=${mid}` : "hiba");
   }
+  if (opts.withIds) return { reply: reply ?? "", userId, replyId,
+    thread: activeThread() } as unknown as string;
   return reply ?? "";
 }
 
@@ -1364,7 +1411,8 @@ async function telegramLoop() {
           await telegramSend(`🎙️ Átirat: ${transcript}`);
           // 0.9.23: átírási hiba nem parancs, nem futtatjuk.
           if (/^(Nincs Gemini kulcs|Gemini hiba|A modell nem adott|Hangfájl túl nagy)/.test(transcript)) continue;
-          const reply = await handleMessage(transcript, "telegram");
+          const reply = await handleMessage(transcript, "telegram", undefined,
+            { ext: `tg:${msg.chat.id}:${msg.message_id}` });
           const mid = await telegramSend(reply).catch(() => false);
           const voiceOk = await telegramSendVoice(reply);
           audit("telegram.reply", mid ? `message_id=${mid}` : "hiba");
@@ -1381,14 +1429,17 @@ async function telegramLoop() {
           const desc = await describeImage(cfg, buf, "image/jpeg",
             String(msg.caption || ""));
           saveMessage("telegram", "user",
-            `[kép] ${String(msg.caption || "")}`.trim());
-          saveMessage("telegram", "assistant", desc);
+            `[kép] ${String(msg.caption || "")}`.trim(),
+            `tg:${msg.chat.id}:${msg.message_id}`);
+          saveMessage("telegram", "assistant", desc,
+            `tg-reply:${msg.chat.id}:${msg.message_id}`);
           const mid = await telegramSend(`🖼️ ${desc}`).catch(() => false);
           audit("telegram.reply", mid ? `message_id=${mid}` : "hiba");
           continue;
         }
         if (!msg.text) continue;
-        const reply = await handleMessage(msg.text, "telegram");
+        const reply = await handleMessage(msg.text, "telegram", undefined,
+          { ext: `tg:${msg.chat.id}:${msg.message_id}` });
         const mid = await telegramSend(reply).catch(() => false);
         audit("telegram.reply", mid ? `message_id=${mid}` : "hiba");
       }
@@ -1995,7 +2046,22 @@ app.post("/api/chat", wrap(async (req: DynamicRecord, res: DynamicRecord, data: 
   if (!String(text).trim()) return sendJson(res, 400, { error: serverT(cfg)("srv.err.emptyMessage") });
   if (String(text).length > 20000)
     return sendJson(res, 413, { error: "üzenet túl hosszú (max 20000 karakter)" });
-  return sendJson(res, 200, { reply: await handleMessage(text, "web", data.provider) });
+  const out: DynamicRecord = await handleMessage(text, "web", data.provider,
+    { withIds: true,
+      ext: data.clientId ? `web:${String(data.clientId).slice(0, 80)}` : undefined }) as never;
+  return sendJson(res, 200, out);
+}));
+// 0.9.24: teljes beszélgetés-előzmény és szálak a WebUI-nak (auth mögött).
+app.get("/api/messages", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, listMessages({ thread: req.query.thread,
+    after: req.query.after, before: req.query.before,
+    limit: req.query.limit }))));
+app.post("/api/threads", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
+  const thread = String(data.thread || "").trim().slice(0, 80);
+  if (!thread) return sendJson(res, 400, { error: "szál neve kell" });
+  cfg.activeThread = thread; saveCfg();
+  audit("thread.switch", thread);
+  return sendJson(res, 200, listMessages({ thread }));
 }));
 // 0.9.19 fájlkezelő + kép/hang + időjárás/biztonság API (auth mögött).
 app.get("/api/files", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
@@ -2045,6 +2111,14 @@ app.post("/api/vision", wrap(async (req: DynamicRecord, res: DynamicRecord, data
   audit("vision.describe", `${buf.length} bájt`);
   const reply = await describeImage(cfg, buf,
     String(data.mime || "image/jpeg"), String(data.question || ""));
+  // 0.9.24: WebUI kép is a közös előzménybe kerül és Telegramra tükröződik.
+  saveMessage("web", "user",
+    `[kép] ${String(data.question || "")}`.trim(),
+    data.clientId ? `web:${String(data.clientId).slice(0, 80)}` : undefined);
+  saveMessage("web", "assistant", reply);
+  await telegramSend(`📥 Kérés (web): [kép] ${String(data.question || "")}`.trim())
+    .catch(() => false);
+  await telegramSend(`🤖 NovaSwarm válasz:\n${reply}`).catch(() => false);
   return sendJson(res, 200, { ok: true, reply });
 }));
 app.post("/api/transcribe", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {

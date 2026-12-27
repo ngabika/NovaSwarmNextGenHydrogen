@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "Chat / csoport azonosító",
   "wizard.telegramOptional": "Telegram (kihagyás lehetséges)",
   "wizard.telegramToken": "Bot token (csak vaultba kerül)",
-  "wizard.title": "Setup Wizard"
+  "wizard.title": "Setup Wizard",
+  "chat.thread": "Szál",
+  "chat.newThread": "Új szál",
+  "chat.loadOlder": "Régebbi üzenetek",
+  "chat.syncHint": "Telegram + WebUI közös előzmény",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "Ütemezett"
 }

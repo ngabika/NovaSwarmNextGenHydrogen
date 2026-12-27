@@ -13,7 +13,7 @@ const srv = await import("../dist/server/index.js");
 const plus = await import("../dist/server/system/plus.js");
 const phase5b = await import("../dist/server/system/phase5b.js");
 
-test("verzió 0.9.23", () => assert.equal(srv.VERSION, "0.9.23"));
+test("verzió 0.9.24", () => assert.equal(srv.VERSION, "0.9.24"));
 
 test("időjárás Open-Meteo mock válasszal, forrásjelöléssel", async () => {
   const fetchImpl = async () => ({ ok: true, json: async () => ({

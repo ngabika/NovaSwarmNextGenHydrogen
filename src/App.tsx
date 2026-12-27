@@ -21,7 +21,36 @@ interface Msg {
   id: number;
   who: "me" | "bot";
   text: string;
+  channel?: string;
+  ts?: string;
+  thread?: string;
+  ext?: string | null;
+  pending?: boolean;
 }
+interface HistoryResp {
+  thread: string;
+  activeThread: string;
+  total: number;
+  threads: Array<{ thread: string; n: number; last: string }>;
+  messages: Array<{
+    id: number;
+    ts: string;
+    channel: string;
+    role: string;
+    text: string;
+    thread: string;
+    ext?: string | null;
+  }>;
+}
+const toMsg = (m: HistoryResp["messages"][number]): Msg => ({
+  id: m.id,
+  who: m.role === "user" ? "me" : "bot",
+  text: m.text,
+  channel: m.channel,
+  ts: m.ts,
+  thread: m.thread,
+  ext: m.ext,
+});
 
 function LanguageSelect({ onServerSync }: { onServerSync?: (l: Lang) => void }) {
   const { lang, setLang, t } = useI18n();
@@ -57,6 +86,10 @@ export default function App() {
   );
   const [provider, setProvider] = useState("bedrock");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [thread, setThread] = useState("fő");
+  const [threads, setThreads] = useState<HistoryResp["threads"]>([]);
+  const [total, setTotal] = useState(0);
+  const threadRef = useRef("fő");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [authPw, setAuthPw] = useState("");
@@ -92,6 +125,74 @@ export default function App() {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, tab]);
 
+  // 0.9.24: teljes Telegram–WebUI szinkron: előzmény betöltése,
+  // 3 mp-es frissítés, dedup id alapján, szál követése.
+  const mergeHistory = useCallback((d: HistoryResp, replace = false) => {
+    setThreads(d.threads || []);
+    setTotal(d.total || 0);
+    setMessages((prev) => {
+      const incoming = (d.messages || []).map(toMsg);
+      const base = replace ? prev.filter((m) => m.pending) : prev;
+      const byId = new Map<number, Msg>();
+      for (const m of base) byId.set(m.id, m);
+      for (const m of incoming) byId.set(m.id, m);
+      // Optimista üzenet törlése, ha a szerver már visszaadta (ext egyezés).
+      const exts = new Set(incoming.map((m) => m.ext).filter(Boolean));
+      return [...byId.values()]
+        .filter((m) => !(m.pending && m.ext && exts.has(m.ext)))
+        .sort((a, b) => a.id - b.id);
+    });
+  }, []);
+  const loadHistory = useCallback(
+    async (th?: string) => {
+      const q = th ? `?thread=${encodeURIComponent(th)}&limit=200` : "?limit=200";
+      const d = await apiGet<HistoryResp>(`/api/messages${q}`);
+      threadRef.current = d.thread;
+      setThread(d.thread);
+      mergeHistory(d, true);
+      return d;
+    },
+    [mergeHistory],
+  );
+  useEffect(() => {
+    if (!me?.authenticated) return;
+    void loadHistory().catch(() => undefined);
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const d = await apiGet<HistoryResp>(
+            `/api/messages?thread=${encodeURIComponent(threadRef.current)}&limit=200`,
+          );
+          // Telegramon szálváltás történt: kövessük az aktív szálat.
+          if (d.activeThread && d.activeThread !== threadRef.current) {
+            await loadHistory(d.activeThread);
+            return;
+          }
+          mergeHistory(d);
+        } catch {
+          /* következő körben újra */
+        }
+      })();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [me?.authenticated, loadHistory, mergeHistory]);
+  const switchThread = async (th: string) => {
+    const d = await apiPost<HistoryResp>("/api/threads", { thread: th });
+    threadRef.current = d.thread;
+    setThread(d.thread);
+    setMessages([]);
+    mergeHistory(d, true);
+  };
+  const loadOlder = async () => {
+    const first = messages.find((m) => m.id > 0);
+    if (!first) return;
+    const d = await apiGet<HistoryResp>(
+      `/api/messages?thread=${encodeURIComponent(threadRef.current)}` +
+        `&before=${first.id}&limit=200`,
+    );
+    mergeHistory(d);
+  };
+
   const toggleTts = (on: boolean) => {
     setTts(on);
     localStorage.setItem("ns-tts", on ? "1" : "0");
@@ -123,16 +224,25 @@ export default function App() {
     const text = draft.trim();
     if (!text || sending) return;
     setDraft("");
-    const waitId = ++msgSeq.current + 100000;
+    const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const waitId = -(++msgSeq.current + 100000);
     setMessages((prev) => [
       ...prev,
-      { id: ++msgSeq.current, who: "me", text },
-      { id: waitId, who: "bot", text: t("chat.thinking") },
+      {
+        id: -++msgSeq.current,
+        who: "me",
+        text,
+        channel: "web",
+        ext: `web:${clientId}`,
+        pending: true,
+      },
+      { id: waitId, who: "bot", text: t("chat.thinking"), pending: true },
     ]);
     setSending(true);
     try {
-      const d = await apiPost<{ reply: string }>("/api/chat", { text, provider });
-      setMessages((prev) => prev.map((m) => (m.id === waitId ? { ...m, text: d.reply } : m)));
+      const d = await apiPost<{ reply: string }>("/api/chat", { text, provider, clientId });
+      setMessages((prev) => prev.filter((m) => m.id !== waitId));
+      await loadHistory(threadRef.current).catch(() => undefined);
       if (tts) speak(d.reply, lang);
       await loadSettings().catch(() => undefined);
     } catch (e) {
@@ -340,6 +450,37 @@ export default function App() {
             className="card !p-0 overflow-hidden flex flex-col"
             style={{ height: "calc(100dvh - 210px)", minHeight: 420 }}
           >
+            <div className="flex flex-wrap items-center gap-2 border-b border-line p-2">
+              <span className="text-xs font-bold text-muted">{t("chat.thread")}</span>
+              <select
+                className="input !mt-0 !w-auto !py-1"
+                value={thread}
+                aria-label={t("chat.thread")}
+                onChange={(e) => void switchThread(e.target.value)}
+              >
+                {[...new Set([thread, ...threads.map((x) => x.thread)])].map((th) => (
+                  <option key={th} value={th}>
+                    {th}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn !py-1"
+                onClick={() => {
+                  const name = window.prompt(t("chat.newThread"));
+                  if (name?.trim()) void switchThread(name.trim());
+                }}
+              >
+                {t("chat.newThread")}
+              </button>
+              {total > messages.filter((m) => m.id > 0).length && (
+                <button type="button" className="btn !py-1" onClick={() => void loadOlder()}>
+                  {t("chat.loadOlder")}
+                </button>
+              )}
+              <span className="text-xs text-muted">{t("chat.syncHint")}</span>
+            </div>
             <div ref={logRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {!messages.length && (
                 <div className="note max-w-[560px] mx-auto text-center pt-8">
@@ -364,6 +505,16 @@ export default function App() {
                       className={`block text-[11px] font-bold uppercase tracking-wide mb-1 ${m.who === "me" ? "text-white/75" : "text-muted"}`}
                     >
                       {m.who === "me" ? t("chat.you") : "NovaSwarm"}
+                      {m.channel
+                        ? ` · ${
+                            m.channel === "telegram"
+                              ? t("chat.sourceTelegram")
+                              : m.channel === "cron"
+                                ? t("chat.sourceCron")
+                                : t("chat.sourceWeb")
+                          }`
+                        : ""}
+                      {m.ts ? ` · ${new Date(m.ts).toLocaleString(lang)}` : ""}
                     </span>
                     {m.text}
                   </div>
@@ -409,25 +560,30 @@ export default function App() {
                     e.target.value = "";
                     if (!f || sending) return;
                     setSending(true);
-                    const waitId = ++msgSeq.current + 100000;
+                    const waitId = -(++msgSeq.current + 100000);
                     setMessages((prev) => [
                       ...prev,
-                      { id: ++msgSeq.current, who: "me", text: `🖼️ ${f.name}` },
-                      { id: waitId, who: "bot", text: t("chat.thinking") },
+                      {
+                        id: -++msgSeq.current,
+                        who: "me",
+                        text: `🖼️ ${f.name}`,
+                        channel: "web",
+                        pending: true,
+                      },
+                      { id: waitId, who: "bot", text: t("chat.thinking"), pending: true },
                     ]);
                     try {
                       const buf = new Uint8Array(await f.arrayBuffer());
                       let bin = "";
                       for (let i = 0; i < buf.length; i += 32768)
                         bin += String.fromCharCode(...buf.subarray(i, i + 32768));
-                      const d = await apiPost<{ reply: string }>("/api/vision", {
+                      await apiPost<{ reply: string }>("/api/vision", {
                         base64: btoa(bin),
                         mime: f.type || "image/jpeg",
                         question: draft.trim(),
                       });
-                      setMessages((prev) =>
-                        prev.map((m) => (m.id === waitId ? { ...m, text: d.reply } : m)),
-                      );
+                      setMessages((prev) => prev.filter((m) => !m.pending));
+                      await loadHistory(threadRef.current).catch(() => undefined);
                     } catch (err) {
                       setMessages((prev) =>
                         prev.map((m) =>

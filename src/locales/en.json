@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "Chat / group ID",
   "wizard.telegramOptional": "Telegram (skipping is possible)",
   "wizard.telegramToken": "Bot token (goes to vault only)",
-  "wizard.title": "Setup Wizard"
+  "wizard.title": "Setup Wizard",
+  "chat.thread": "Thread",
+  "chat.newThread": "New thread",
+  "chat.loadOlder": "Older messages",
+  "chat.syncHint": "Shared Telegram + WebUI history",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "Scheduled"
 }

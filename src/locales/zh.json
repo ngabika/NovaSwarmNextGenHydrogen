@@ -479,5 +479,12 @@
   "wizard.telegramChatId": "聊天 / 群组 ID",
   "wizard.telegramOptional": "Telegram（可跳过）",
   "wizard.telegramToken": "机器人令牌（仅进入 vault）",
-  "wizard.title": "设置向导"
+  "wizard.title": "设置向导",
+  "chat.thread": "对话",
+  "chat.newThread": "新对话",
+  "chat.loadOlder": "更早的消息",
+  "chat.syncHint": "Telegram + WebUI 共享记录",
+  "chat.sourceTelegram": "Telegram",
+  "chat.sourceWeb": "WebUI",
+  "chat.sourceCron": "定时"
 }
