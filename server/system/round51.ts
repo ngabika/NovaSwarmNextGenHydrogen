@@ -29,8 +29,11 @@ export const ROUND51_FEATURES = [
   "Morse kód kódolás és dekódolás", "Caesar titkosítás",
 ] as const;
 
+// 0.9.27 (200 körös teszt): m2/m3 mértékegység számjegye nem paraméter
+const stripUnitDigits = (s: string) => String(s)
+  .replace(/\bm[²³23]\b/gi, " m ").replace(/m[²³]/g, " m ");
 const nums = (s: string): number[] =>
-  (String(s).match(/-?\d[\d.]*(?:,\d+)?/g) || [])
+  (stripUnitDigits(s).match(/-?\d[\d.]*(?:,\d+)?/g) || [])
     .map((x) => parseHuNumber(x)).filter((x): x is number => x !== null);
 const ft = (n: number) => `${fmt(Math.round(n), 0)} Ft`;
 const err = (usage: string) => `Hiányos vagy hibás adat. Használat: ${usage}`;

@@ -22,7 +22,7 @@ import { initPhase4c, phase4cDeterministic, phase4cStatusLines,
   hardwareSnapshot, dailyCostStatus, writeObsidianNote, runDreamingCycle,
   selfModify, sandboxDryRun, SANDBOX_NOTE, runBackupNow, backupStatus,
   listBackups, restoreBackup, startBackupScheduler, otaCheckConfigured,
-  validateCronJob, cronJobView, phase4cHelp } from "./memory/phase4c.js";
+  validateCronJob, cronJobView, phase4cHelp, expandSynonyms } from "./memory/phase4c.js";
 import { initPhase4b, phase4bDeterministic, phase4bStatus, phase4bStatusLines,
   phase4bSettingsView, applyPhase4bSettings, callWithFailover, classifyTask,
   createTerminalSession, writeTerminal, resizeTerminal, killTerminal, killAllTerminals,
@@ -358,6 +358,9 @@ function memorySearch(query: string, limit = 10): DynamicRecord[] {
   const norm = (v: unknown) => String(v ?? "").toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   let words = norm(query).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  // 0.9.27 (200 körös teszt): szinonima-bővítés a memóriakeresésben is
+  // („kocsi” megtalálja az „autó” emléket).
+  words = expandSynonyms(words);
   if (!words.length && String(query).trim()) words = [norm(query).trim()];
   const all: DynamicRecord[] = db.prepare("SELECT id,ts,text FROM memories WHERE COALESCE(archived,0)=0 ORDER BY id DESC").all();
   if (!words.length) return all.slice(0, limit);
@@ -2466,7 +2469,7 @@ app.post("/api/phase5b/cron/run-due", wrap(async (req: DynamicRecord, res: Dynam
 app.post("/api/phase5b/os/prepare", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
   sendJson(res, 200, prepareOsUpdate({ distro: data.distro || "apt" }))));
 app.post("/api/phase5b/os/run", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
-  // Jóváhagyás + host kapu (rootAccess) kell; 0.9.26 whitelist runner.
+  // Jóváhagyás + host kapu (rootAccess) kell; 0.9.27 whitelist runner.
   sendJson(res, 200, await runOsUpdate({
     distro: data.distro || "apt", approved: data.approved === true,
     hostGate: cfg.rootAccess === true, runner: createOsRunner() }))));

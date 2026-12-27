@@ -1,4 +1,4 @@
-// NovaSwarm 0.9.26: spec-hiányok zárása őszinte korlátokkal.
+// NovaSwarm 0.9.27: spec-hiányok zárása őszinte korlátokkal.
 // Google bekötési ellenőrzőlista, router optimalizálási terv (csak terv,
 // alkalmazás nélkül), OS-frissítés éles runner whitelisttel.
 import { spawn } from "node:child_process";

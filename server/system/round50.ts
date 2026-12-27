@@ -46,7 +46,10 @@ export function parseHuNumber(raw: unknown): number | null {
 // kihagyni, mert az a következő paramétereket eltolná. Ilyenkor az egész
 // parancs hibás adatot kap (a wrapper kapja el).
 class BadNumberToken extends Error {}
-const nums = (s: string): number[] => {
+// 0.9.27 (200 körös teszt): m2/m3 mértékegység számjegye nem paraméter
+const stripUnitDigits = (s: string) => String(s)
+  .replace(/\bm[²³23]\b/gi, " m ").replace(/m[²³]/g, " m ");
+const nums = (s0: string): number[] => { const s = stripUnitDigits(s0);
   // Ezres elválasztó csak nem törhető szóköz lehet; a sima szóköz
   // két külön számot választ el (100 125 nem 100125).
   let t = String(s);

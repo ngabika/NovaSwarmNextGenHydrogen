@@ -674,6 +674,12 @@ export async function phase2ChatHook(text: string, channel: string) {
   // Meglévő bekapcsolt skill trigger egyezés.
   for (const s of listSkills().filter((x) => x.enabled && x.trigger)) {
     let re; try { re = new RegExp(s.trigger, "i"); } catch { continue; }
+    // 0.9.27 (200 körös teszt): köszönő-skill nem futhat fordításra
+    // vagy köszönetre („fordítsd angolra: köszönöm”, „köszönöm, ennyi
+    // volt”) — csak valódi köszönésre az üzenet elején.
+    if (/koszones|greeting/i.test(s.name) &&
+        !/^\s*(szia|hello|helló|üdv|jó napot|jó reggelt|jó estét|csá|hali)\b/i
+          .test(text)) continue;
     if (re.test(text)) {
       const tpl = SKILL_TEMPLATES.find((x) => x.name === s.name);
       const input = tpl ? tpl.inputFrom(text) : { text };

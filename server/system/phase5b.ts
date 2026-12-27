@@ -930,7 +930,7 @@ export function osUpdateText(plan: DynamicRecord) {
     "Futtatás csak explicit jóváhagyás + host kapu (root BE) után, " +
     "bekötött runnerrel."].join("\n");
 }
-// Kapuk sorrendben: jóváhagyás -> host kapu -> whitelist runner (0.9.26).
+// Kapuk sorrendben: jóváhagyás -> host kapu -> whitelist runner (0.9.27).
 export async function runOsUpdate({ plan, distro = "apt", approved = false,
   hostGate = false, runner, auditFn }: DynamicRecord = {}) {
   const log = auditFn || audit;

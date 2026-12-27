@@ -1,7 +1,7 @@
 // Egységes állapot (spec 3.1): egyetlen cfg objektum az igazság-forrás.
 // A config.json + data/ vault formátum kompatibilis a 0.9.4-gyel:
 // titkok csak a vault mezőben, AES-256-GCM-mel titkosítva (server/index.ts).
-export const VERSION = "0.9.26" as const;
+export const VERSION = "0.9.27" as const;
 
 /**
  * Dinamikus határ-objektum: JSON-ból, SQLite-sorból vagy felhasználói
