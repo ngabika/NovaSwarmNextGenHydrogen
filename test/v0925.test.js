@@ -57,7 +57,7 @@ const cases = [
   ["caesar 3 abc xyz", /def abc/],
 ];
 
-test("verzió 0.9.27", () => assert.equal(VERSION, "0.9.27"));
+test("verzió 0.9.28", () => assert.equal(VERSION, "0.9.28"));
 test("újabb 50 funkció lista", () => {
   assert.equal(ROUND51_FEATURES.length, 50);
   assert.match(round51Deterministic("újabb 50 funkció"), /50\. Caesar/);

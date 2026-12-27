@@ -46,7 +46,7 @@ export function parseHuNumber(raw: unknown): number | null {
 // kihagyni, mert az a következő paramétereket eltolná. Ilyenkor az egész
 // parancs hibás adatot kap (a wrapper kapja el).
 class BadNumberToken extends Error {}
-// 0.9.27 (200 körös teszt): m2/m3 mértékegység számjegye nem paraméter
+// 0.9.28 (200 körös teszt): m2/m3 mértékegység számjegye nem paraméter
 const stripUnitDigits = (s: string) => String(s)
   .replace(/\bm[²³23]\b/gi, " m ").replace(/m[²³]/g, " m ");
 const nums = (s0: string): number[] => { const s = stripUnitDigits(s0);

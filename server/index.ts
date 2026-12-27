@@ -63,6 +63,11 @@ import { browserOpen, browserRead, browserClick, browserFill,
   from "./system/browser.js";
 import { round50Deterministic } from "./system/round50.js";
 import { round51Deterministic } from "./system/round51.js";
+import { handleRound500a, PROPOSALS_A } from "./system/round500a.js";
+import { handleRound500b, PROPOSALS_B } from "./system/round500b.js";
+import { handleRound500c, PROPOSALS_C } from "./system/round500c.js";
+import { handleRound500d, PROPOSALS_D } from "./system/round500d.js";
+import { handleRound500e, PROPOSALS_E } from "./system/round500e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -358,7 +363,7 @@ function memorySearch(query: string, limit = 10): DynamicRecord[] {
   const norm = (v: unknown) => String(v ?? "").toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   let words = norm(query).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
-  // 0.9.27 (200 körös teszt): szinonima-bővítés a memóriakeresésben is
+  // 0.9.28 (200 körös teszt): szinonima-bővítés a memóriakeresésben is
   // („kocsi” megtalálja az „autó” emléket).
   words = expandSynonyms(words);
   if (!words.length && String(query).trim()) words = [norm(query).trim()];
@@ -1317,6 +1322,22 @@ async function actionDeterministic(text: string, channel: string) {
   if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
   const r51 = round51Deterministic(t);
   if (r51 !== null) { audit("round51", t.slice(0, 40)); return r51; }
+  // 0.9.28: 500 javaslat integrációja öt csomagban, őszinte státuszokkal.
+  if (/^(?:500 javaslat|javaslatok státusz|javaslatok statusz|integráció státusz)$/i.test(t)) {
+    const all = [...PROPOSALS_A, ...PROPOSALS_B, ...PROPOSALS_C,
+      ...PROPOSALS_D, ...PROPOSALS_E] as { status: string }[];
+    const by: Record<string, number> = {};
+    for (const x of all) by[x.status] = (by[x.status] || 0) + 1;
+    audit("round500.status", String(all.length));
+    return `500 javaslat integrációja (${all.length} tétel): ` +
+      Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", ") +
+      ". Ami Google bekötést, router alkalmazást, banki belépést, fizetést " +
+      "vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
+  }
+  const r500 = handleRound500a(t) ?? handleRound500b(t, { dataDir: DATA }) ??
+    handleRound500c(t, { costUsd: spendToday().usd }) ??
+    handleRound500d(t) ?? handleRound500e(t);
+  if (r500 !== null) { audit("round500", t.slice(0, 40)); return r500; }
   // 0.9.19: időjárás/közlekedés/biztonság/HA javaslat/fájl/naptár utak.
   let pm = t.match(/^(?:időjárás|idojaras|milyen idő van|milyen ido van)(?:\s+(.+))?$/i);
   if (pm) { audit("weather", (pm[1] ?? "").slice(0, 60));
@@ -2469,7 +2490,7 @@ app.post("/api/phase5b/cron/run-due", wrap(async (req: DynamicRecord, res: Dynam
 app.post("/api/phase5b/os/prepare", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
   sendJson(res, 200, prepareOsUpdate({ distro: data.distro || "apt" }))));
 app.post("/api/phase5b/os/run", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
-  // Jóváhagyás + host kapu (rootAccess) kell; 0.9.27 whitelist runner.
+  // Jóváhagyás + host kapu (rootAccess) kell; 0.9.28 whitelist runner.
   sendJson(res, 200, await runOsUpdate({
     distro: data.distro || "apt", approved: data.approved === true,
     hostGate: cfg.rootAccess === true, runner: createOsRunner() }))));
