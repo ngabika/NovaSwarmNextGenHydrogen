@@ -10,6 +10,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+const __isoDir = fs.mkdtempSync(path.join(os.tmpdir(), "ns-iso-"));
+process.env.NOVASWARM_DATA_DIR = path.join(__isoDir, "data");
+process.env.NOVASWARM_CONFIG = path.join(__isoDir, "config.json");
 const srv = await import("../dist/server/index.js");
 const p3 = await import("../dist/server/system/phase3.js");
 const p4c = await import("../dist/server/memory/phase4c.js");
