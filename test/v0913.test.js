@@ -14,7 +14,7 @@ const srv = await import("../dist/server/index.js");
 const p3 = await import("../dist/server/system/phase3.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.34", () => assert.equal(VERSION, "0.9.34"));
+test("verzió 0.9.35", () => assert.equal(VERSION, "0.9.35"));
 
 test("webes kérés tükröződik Telegramra, telegram/cron nem dupláz", () => {
   assert.equal(srv.shouldMirrorToTelegram("web", "Csinálj backupot"), true);

@@ -856,7 +856,7 @@ const GATED_COMMANDS: [RegExp, string][] = [
   [/qr.*parosit|parosit.*qr/, "QR-kódos párosítás: prepared-gated, auth-bekötés és rövid életű kódkezelés kell hozzá; jelszót chatben nem kérünk."],
   [/push.*(bekapcsol|ertesit)|ertesit.*push/, "Kategóriánkénti push: prepared-gated, böngésző push-subscription és szerverkulcs bekötése kell hozzá."],
   [/vendegnezet|vendégnézet|profil.*elkulonit/, "Vendégnézet/profil-elkülönítés: prepared-gated, auth- és jogosultság-bekötés kell hozzá."],
-  [/forditsd|forditas|translate/, "Üzenetfordítás: prepared-gated, fordító provider bekötése kell; az eredeti mindig elérhető marad."],
+  [/forditsd(?! meg)|forditas|translate/, "Üzenetfordítás: prepared-gated, fordító provider bekötése kell; az eredeti mindig elérhető marad."],
   [/kepjelol|rajzolj.*kep|jelold.*kep/, "Képjelölés: prepared-gated, felületi rajzoló bekötése kell hozzá."],
   [/exif.*(torol|eltavolit|töröl)/, "EXIF-törlés: a terv kész (exifStripPlan), a tényleges képfeldolgozás prepared-gated; eredeti fájl érintetlen marad."],
   [/arfigyel|keszletfigyel|árfigyel/, "Ár-/készletfigyelés: prepared-gated, csak jóváhagyott oldalakon, ritka lekérdezéssel mehet."],

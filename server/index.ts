@@ -1405,7 +1405,7 @@ async function actionDeterministic(text: string, channel: string) {
   // 0.9.34: gated bekötések folytatása MCP/skill formában.
   if (/^(?:gated státusz|gated statusz|bekötések státusz|bekotesek statusz)$/i.test(t)) {
     audit("round934.status", "gated");
-    return "Gated bekötések (0.9.34): Google MCP 10 szolgáltatás jóváhagyva, éles OAuth Gábor lépése. " +
+    return "Gated bekötések (0.9.35): Google MCP 10 szolgáltatás jóváhagyva, éles OAuth Gábor lépése. " +
       "Slack pilot adapter kész kapu mögött, connectors olvasás-only alapból KI, providerek költségkapuval, " +
       "platform/telemetria/voice/plugin/approval kapuk kész. Küldés/törlés/fizetés csak jóváhagyással, titok csak vaultban.";
   }

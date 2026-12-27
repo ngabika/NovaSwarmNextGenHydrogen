@@ -8,7 +8,7 @@ import { limitedCommand, sandboxStatus } from "../dist/server/system/sandbox.js"
 import { VectorMemory, expandSynonyms } from "../dist/server/memory/phase4c.js";
 import { VERSION } from "../dist/server/state/index.js";
 
-test("verzió 0.9.34", () => assert.equal(VERSION, "0.9.34"));
+test("verzió 0.9.35", () => assert.equal(VERSION, "0.9.35"));
 test("google checklist hiányzó és kész állapot", () => {
   const empty = googleSetupChecklist({}, "http://100.84.36.126:3000/api/phase5b/google/callback");
   assert.equal(empty.ready, false); assert.equal(empty.next, "clientId");

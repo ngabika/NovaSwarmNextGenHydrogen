@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.34 — TypeScript + Express + React/Vite/Tailwind
+# NovaSwarm 0.9.35 — TypeScript + Express + React/Vite/Tailwind
 
 0.9.32: beépített Google MCP az MCP menüben (Gmail, Naptár, Kontaktok, Drive, Docs, Sheets, Slides, Tasks, Forms, Fotók, 21 eszköz), OAuth scope-ok minden szolgáltatásra, küldés/törlés jóváhagyással, ki/be kapcsolható, szerkeszthető, törölhető. Éles bekötés Gábor saját Google Cloud OAuth kliensével, titok csak felületen/vaultban. Minden további funkció MCP/skill szabály, meglévő funkciók MCP csoportokban (otthon/bongeszo/fajlok/rendszer/memoria/ugynokok) és beépített skillekben; magban maradó részek indoklása: docs/mcp-skill-szabaly.md.
 0.9.30: partial tételek élő bekötése (round502a–e): passkey ceremónia kapu mögött, élő hang/a11y ellenőrzők, OTA/backup/diagnosztika élő, dokumentáció élő keresőkkel, audit/fuzz/mock/terhelés élő futtatással. Őszinte korlát: Google bekötés, router alkalmazás, 72 órás tartósság, valódi felhasználós teszt és hardverigény Gábor lépése/adat/hardver.

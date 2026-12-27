@@ -114,7 +114,9 @@ const CALC_CODE = `export default function (input) {
   if (pos < tokens.length) throw new Error("hibás kifejezés");
   if (!Number.isFinite(result)) return "Az eredmény nem véges szám.";
   const rounded = Math.round(result * 1e10) / 1e10;
-  return expr.replace(/\\s+/g, " ") + " = " + rounded;
+  const fmt = Number.isInteger(rounded)
+    ? String(rounded).replace(/\\B(?=(\\d{3})+(?!\\d))/g, " ") : String(rounded);
+  return expr.replace(/\\s+/g, " ") + " = " + fmt;
 }`;
 // Parancs-előtag levágása kettősponttal és anélkül is:
 // „fordítsd meg alma” -> „alma”, nem a teljes parancsot fordítjuk meg.
@@ -361,7 +363,13 @@ async function ensureTemplateSkill(tpl: DynamicRecord, source: string, { explici
 export async function seedBuiltinSkills() {
   let created = 0;
   for (const tpl of SKILL_TEMPLATES) {
-    if (getSkill(tpl.name)) continue;
+    const existing = getSkill(tpl.name);
+    if (existing) {
+      // Beépített skill kódfrissítése, ha a leírás a sabloné (nem egyéni szerkesztés).
+      if (existing.code !== tpl.code && (existing.description || "") === tpl.description)
+        await updateSkill(tpl.name, { code: tpl.code, testInput: tpl.testInput });
+      continue;
+    }
     const r = await createSkill({ ...tpl, userText: "" }, "builtin-seed");
     if (r.ok) created++;
   }
