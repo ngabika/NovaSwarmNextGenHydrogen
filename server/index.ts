@@ -68,6 +68,11 @@ import { handleRound500b, PROPOSALS_B } from "./system/round500b.js";
 import { handleRound500c, PROPOSALS_C } from "./system/round500c.js";
 import { handleRound500d, PROPOSALS_D } from "./system/round500d.js";
 import { handleRound500e, PROPOSALS_E } from "./system/round500e.js";
+import { handleRound501a, PROPOSALS_501A } from "./system/round501a.js";
+import { handleRound501b, PROPOSALS_501B } from "./system/round501b.js";
+import { handleRound501c, PROPOSALS_501C } from "./system/round501c.js";
+import { handleRound501d, PROPOSALS_501D } from "./system/round501d.js";
+import { handleRound501e, PROPOSALS_501E } from "./system/round501e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
 import { mountFrontend } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
@@ -1324,8 +1329,12 @@ async function actionDeterministic(text: string, channel: string) {
   if (r51 !== null) { audit("round51", t.slice(0, 40)); return r51; }
   // 0.9.28: 500 javaslat integrációja öt csomagban, őszinte státuszokkal.
   if (/^(?:500 javaslat|javaslatok státusz|javaslatok statusz|integráció státusz)$/i.test(t)) {
-    const all = [...PROPOSALS_A, ...PROPOSALS_B, ...PROPOSALS_C,
-      ...PROPOSALS_D, ...PROPOSALS_E] as { status: string }[];
+    const base = [...PROPOSALS_A, ...PROPOSALS_B, ...PROPOSALS_C,
+      ...PROPOSALS_D, ...PROPOSALS_E] as { id: number; status: string }[];
+    const over = new Map([...PROPOSALS_501A, ...PROPOSALS_501B,
+      ...PROPOSALS_501C, ...PROPOSALS_501D, ...PROPOSALS_501E]
+      .map((x) => [x.id, x.status]));
+    const all = base.map((x) => ({ status: over.get(x.id) ?? x.status }));
     const by: Record<string, number> = {};
     for (const x of all) by[x.status] = (by[x.status] || 0) + 1;
     audit("round500.status", String(all.length));
@@ -1334,7 +1343,9 @@ async function actionDeterministic(text: string, channel: string) {
       ". Ami Google bekötést, router alkalmazást, banki belépést, fizetést " +
       "vagy hardvert igényel, kapu mögött előkészítve, nem hamisítva.";
   }
-  const r500 = handleRound500a(t) ?? handleRound500b(t, { dataDir: DATA }) ??
+  const r500 = handleRound501a(t) ?? handleRound501b(t) ??
+    handleRound501c(t) ?? handleRound501d(t) ?? handleRound501e(t) ??
+    handleRound500a(t) ?? handleRound500b(t, { dataDir: DATA }) ??
     handleRound500c(t, { costUsd: spendToday().usd }) ??
     handleRound500d(t) ?? handleRound500e(t);
   if (r500 !== null) { audit("round500", t.slice(0, 40)); return r500; }
