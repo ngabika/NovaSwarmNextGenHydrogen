@@ -150,7 +150,9 @@ test("check-i18n: duplikált kulcs és ismeretlen használt kulcs hibázik", () 
     path.join(root, "scripts/check-i18n.mjs"),
     path.join(dir, "scripts/check-i18n.mjs"),
   );
-  for (const f of fs.readdirSync(path.join(root, "src/locales")))
+  for (const f of fs
+    .readdirSync(path.join(root, "src/locales"))
+    .filter((name) => name.endsWith(".json")))
     fs.copyFileSync(path.join(root, "src/locales", f), path.join(dir, "src/locales", f));
   fs.writeFileSync(path.join(dir, "src/App.tsx"), 't("common.save");\n');
   const run = () =>
