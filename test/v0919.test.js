@@ -7,8 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-process.env.NOVASWARM_DATA = fs.mkdtempSync(
-  path.join(os.tmpdir(), "ns0919-"));
+const __isoDir = fs.mkdtempSync(path.join(os.tmpdir(), "ns0919-"));
+process.env.NOVASWARM_DATA_DIR = path.join(__isoDir, "data");
+process.env.NOVASWARM_CONFIG = path.join(__isoDir, "config.json");
 const srv = await import("../dist/server/index.js");
 const plus = await import("../dist/server/system/plus.js");
 const phase5b = await import("../dist/server/system/phase5b.js");
