@@ -1,4 +1,4 @@
-// 0.9.37 C csomag: autonómia-profilok (Biztonságos/Önálló/Teljes/
+// 0.9.38 C csomag: autonómia-profilok (Biztonságos/Önálló/Teljes/
 // Egyéni) leképezése a meglévő cfg-kapcsolókra, garanciák, sudo -n
 // exec-terv, exec-timeoutok. A modul a szülő integrációs lépésében
 // kerül be az index/tsconfig alá; addig a teszt maga fordítja le a

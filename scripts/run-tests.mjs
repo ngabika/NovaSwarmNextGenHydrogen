@@ -6,7 +6,9 @@ const files = process.argv.slice(2);
 const child = spawn(
   process.execPath,
   ["--test", "--test-concurrency=1", ...files],
-  { stdio: ["inherit", "pipe", "pipe"] },
+  { stdio: ["inherit", "pipe", "pipe"], env: { ...process.env,
+    NOVASWARM_ALLOW_SETUP_WITHOUT_CODE:
+      process.env.NOVASWARM_ALLOW_SETUP_WITHOUT_CODE ?? "1" } },
 );
 let out = "";
 child.stdout.on("data", (d) => {

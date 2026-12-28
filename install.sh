@@ -12,8 +12,8 @@ for arg in "$@"; do
     --check) CHECK=1 ;;
     --open) OPEN=1 ;;
     --yes|--non-interactive) YES=1; APPLY=1 ;;
-    --no-password) NO_PASSWORD=1 ;;
-    --password|--generate-password|--with-root-access) echo "FIGYELEM: $arg a Setup Wizardban/CLI-ben állítható be (novaswarm set-password)" ;;
+    --no-password|--password|--generate-password|--with-root-access)
+      echo "HIBA: $arg kapcsoló nem támogatott ebben a verzióban (jelszó nélküli mód nincs; első jelszó setup-kóddal állítható be)"; exit 2 ;;
     # Elgépelt kapcsoló ne fusson némán dry-run-ként (vagy fordítva).
     *) echo "HIBA: ismeretlen kapcsoló: $arg (használat: install.sh [--check] [--apply] [--open])"; exit 2 ;;
   esac
@@ -98,7 +98,7 @@ else
   echo "$UNIT"
 fi
 if [ "$APPLY" = 1 ]; then sudo ln -sf "$PWD/scripts/novaswarm-cli.mjs" /usr/local/bin/novaswarm 2>/dev/null || true; fi
-if [ "$NO_PASSWORD" = 1 ]; then echo "Jelszó nélküli LAN mód: csak helyi hálózaton használd, Host/Origin védelem aktív."; fi
+echo "Első jelszó: setup-kód a szerver konzolján és data/.setup-code fájlban (0600, 15 perc)."
 echo "CLI: novaswarm status | set-password | doctor"
 echo "Indítás kézzel: npm start  ->  http://localhost:3000"
 echo "További beállítás (kulcsok, Telegram, első ágens): böngészős Setup Wizard."

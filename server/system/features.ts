@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { DynamicRecord } from "../state/index.js";
+import { safeFetchResponse } from "./safeFetch.js";
 
 // ---- Emlékeztető: „emlékeztess holnap 9-kor ...", „20 perc múlva ..." ----
 export function parseReminder(text: string, now = new Date()): DynamicRecord | null {
@@ -366,7 +367,7 @@ export function priceWatchListText(dataDir: string): string {
   ).join("\n");
 }
 export async function checkPriceWatches(dataDir: string,
-    fetchFn: typeof fetch = fetch): Promise<string> {
+    fetchFn?: typeof fetch): Promise<string> {
   const list = listPriceWatches(dataDir);
   if (!list.length) return priceWatchListText(dataDir);
   const lines: string[] = [];
@@ -377,8 +378,11 @@ export async function checkPriceWatches(dataDir: string,
       continue;
     }
     try {
-      const r = await fetchFn(w.url, { signal: AbortSignal.timeout(15000),
-        headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } });
+      const r = fetchFn
+        ? await fetchFn(w.url, { signal: AbortSignal.timeout(15000),
+            headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } })
+        : await safeFetchResponse(w.url,
+            { headers: { "user-agent": "Mozilla/5.0 NovaSwarm" } });
       if (!r.ok) {
         lines.push(`- ${w.name || w.url}: ellenőrzés hiba (HTTP ${r.status}), árat nem frissítettem.`);
         continue;

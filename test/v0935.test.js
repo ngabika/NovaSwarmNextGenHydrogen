@@ -1,4 +1,4 @@
-// 0.9.37: 200 körös éles teszt két hibájának regressziós tesztje.
+// 0.9.38: 200 körös éles teszt két hibájának regressziós tesztje.
 // 1) számológép skill ezres tagolással adja az eredményt (10 000).
 // 2) „fordítsd meg alma” szövegfordítás, nem üzenetfordítás-gated válasz.
 import test from "node:test";
@@ -16,7 +16,7 @@ const srv = await import("../dist/server/index.js");
 const p2 = await import("../dist/server/skills/phase2.js");
 const r500c = await import("../dist/server/system/round500c.js");
 
-test("verzió 0.9.37", () => assert.equal(srv.VERSION, "0.9.37"));
+test("verzió 0.9.38", () => assert.equal(srv.VERSION, "0.9.38"));
 
 test("számológép skill: ezres tagolás", () => {
   const tpl = p2.SKILL_TEMPLATES.find((t) => t.name === "szamologep");

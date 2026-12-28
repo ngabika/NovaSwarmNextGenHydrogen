@@ -6,12 +6,6 @@ import { round50Deterministic, ROUND50_FEATURES, parseHuNumber }
 const cases = [
   ["áfa bruttó 12700", /nettó 10 000 Ft/],
   ["áfa nettó 10000", /bruttó 12 700 Ft/],
-  ["kedvezmény 20000 15%", /17 000 Ft/],
-  ["változás 100 125", /\+25%/],
-  ["osztás 12000 4 fő", /3 000 Ft/],
-  ["borravaló 8500 10%", /9 350 Ft/],
-  ["hitel 1200000 0% 1 év", /100 000 Ft/],
-  ["megtakarítás 1000000 0% 1 év 10000", /1 120 000 Ft/],
   ["útiköltség 300 km 6,5 650", /12 675 Ft/],
   ["fogyasztás 420 km 27 liter", /6,43 l\/100 km/],
   ["bmi 80 kg 180 cm", /24,7/],
@@ -76,7 +70,7 @@ test("0.9.23: magyar számformátum és hibás bemenet", () => {
   assert.equal(parseHuNumber("1.234,56"), 1234.56);
   assert.equal(parseHuNumber("6,5"), 6.5);
   assert.equal(parseHuNumber("abc"), null);
-  assert.match(round50Deterministic("hitel abc"), /Használat/);
+  assert.equal(round50Deterministic("hitel abc"), null); // 0.9.38: skillben
   assert.match(round50Deterministic("json: {hibás"), /Hibás JSON/);
   assert.equal(round50Deterministic("szia, hogy vagy"), null);
 });

@@ -65,7 +65,12 @@ try {
 export async function sandboxRun(codeFile: string, input: unknown,
   timeoutMs = 5000): Promise<DynamicRecord> {
   const dir = path.dirname(codeFile);
-  const runner = path.join(dir, ".sandbox-runner.mjs");
+  // 0.9.38: egyedi runner fájl hívasonként. A korábbi közös
+  // .sandbox-runner.mjs-t a szerverindításkori skill-seed és egy
+  // párhuzamos createSkill/updateSkill egyszerre írhatta, CI-ban
+  // flaky (időzítésfüggő) hibát okozva.
+  const runner = path.join(dir,
+    `.sandbox-runner-${process.pid}-${crypto.randomUUID()}.mjs`);
   try { fs.writeFileSync(runner, RUNNER, { mode: 0o600 }); } catch {}
   // Node permission model + runSandboxed (systemd-run+bwrap, ha
   // elérhető; különben őszintén jelölt fallback). Hálózat tiltva.
@@ -73,6 +78,7 @@ export async function sandboxRun(codeFile: string, input: unknown,
     args: ["--permission", `--allow-fs-read=${dir}`,
       "--max-old-space-size=64", runner, codeFile],
     cwd: dir, timeoutMs, stdin: JSON.stringify(input || {}) });
+  try { fs.unlinkSync(runner); } catch {}
   const meta = { sandboxMode: r.mode, isolation: r.isolation,
     networkIsolated: r.networkIsolated,
     ...(r.fallbackReason ? { fallbackReason: r.fallbackReason } : {}) };
@@ -126,6 +132,24 @@ function skillPayload(t: string, cmd: RegExp): string {
   if (i >= 0 && cmd.test(s.slice(0, i))) return s.slice(i + 1).trim();
   return s.replace(cmd, "").trim();
 }
+
+const FIN_HELPER = `
+function nums(s){var t=String(s||"");for(var i=0;i<5;i++)t=t.replace(/(\\d)[\\u00a0\\u202f](\\d{3})(?!\\d)/g,"$1$2");
+ var m=t.match(/-?\\d[\\d.]*(?:,\\d+)?(?:[eE][+-]?\\d+)?/g)||[];var out=[];
+ for(var j=0;j<m.length;j++){var x=m[j],sci=x.match(/^(-?\\d+(?:[.,]\\d+)?)[eE]([+-]?\\d+)$/),n;
+  if(sci)n=Number(sci[1].replace(",",".")+"e"+sci[2]);
+  else if(/^-?\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(x))n=Number(x.replace(/\\./g,"").replace(",","."));
+  else n=Number(x.replace(",","."));
+  if(!isFinite(n))return null;out.push(n);}return out;}
+function fmt(n,d){if(d===undefined)d=2;if(!isFinite(n))return String(n);
+ if(Math.abs(n)>=1e21)return n.toExponential(Math.min(d,6)).replace(".",",").replace(/,?0+e/,"e");
+ var s=n.toLocaleString("hu-HU",{maximumFractionDigits:d,minimumFractionDigits:0}).replace(/[\\u00a0\\u202f]/g," ");
+ return s.replace(/^(-?\\d{4,})(,\\d+)?$/,function(_,i,f){return i.replace(/\\B(?=(\\d{3})+(?!\\d))/g," ")+(f||"");});}
+function ft(n){return fmt(Math.round(n),0)+" Ft";}
+function err(u){return "Hiányos vagy hibás adat. Használat: "+u;}
+`;
+const finSkill = (body: string) =>
+  `export default function (input) {${FIN_HELPER}\n${body}\n}`;
 export const SKILL_TEMPLATES = [
   { name: "szamologep", kind: "calc", description: "Aritmetikai kifejezés kiszámolása",
     trigger: "(számolj|szamolj|mennyi|számold ki|szamold ki)",
@@ -210,6 +234,53 @@ export const SKILL_TEMPLATES = [
     price + " Ft / " + qty + ").";
 }`,
     testInput: { text: "egységár 1200 500" }, testExpected: "2.4",
+    inputFrom: (t: string) => ({ text: t }) },
+  // 0.9.38: pénzügyi számolók core-ból skillbe (round50 #2-7 törölve).
+  { name: "kedvezmeny-szamolo", kind: "discount", description: "Kedvezmény számítás: összeg és százalék alapján",
+    trigger: "^(kedvezmény)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<2||n[0]<0||n[1]<0||n[1]>100)return err("kedvezmény 20000 15%");
+return "Kedvezmény: "+ft(n[0])+" − "+fmt(n[1])+"% ("+ft(n[0]*n[1]/100)+") = "+ft(n[0]*(1-n[1]/100))+".";`),
+    testInput: { text: "kedvezmény 20000 15%" }, testExpected: "17 000 Ft",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "valtozas-szamolo", kind: "change", description: "Százalékos változás két érték között",
+    trigger: "^(százalékos változás|változás)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<2||n[0]===0)return err("változás 100 125");
+var d=(n[1]-n[0])/Math.abs(n[0])*100;
+return "Változás: "+fmt(n[0])+" → "+fmt(n[1])+" = "+(d>=0?"+":"")+fmt(d)+"% ("+fmt(n[1]-n[0])+").";`),
+    testInput: { text: "változás 100 125" }, testExpected: "+25%",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "osztas-szamolo", kind: "split", description: "Összeg osztása főre, fejenkénti rész",
+    trigger: "^(osztás|ossz el|számla osztás)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<2||n[0]<0||n[1]%1!==0||n[1]<1)return err("osztás 12000 4 fő");
+return "Osztás: "+ft(n[0])+" / "+n[1]+" fő = "+ft(n[0]/n[1])+" fejenként.";`),
+    testInput: { text: "osztás 12000 4 fő" }, testExpected: "3 000 Ft",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "borravalo-szamolo", kind: "tip", description: "Borravaló számítás százalékkal (alap 10%)",
+    trigger: "^(borravaló)\\s",
+    code: finSkill(`var n=nums(input.text);var pct=n&&n.length>1?n[1]:10;
+if(!n||!n.length||n[0]<0||pct<0||pct>100)return err("borravaló 8500 10%");
+return "Borravaló "+fmt(pct)+"%: "+ft(n[0]*pct/100)+", összesen "+ft(n[0]*(1+pct/100))+".";`),
+    testInput: { text: "borravaló 8500 10%" }, testExpected: "9 350 Ft",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "hitel-szamolo", kind: "loan", description: "Hitel havi törlesztő annuitással",
+    trigger: "^(hitel|törlesztő)\\s",
+    code: finSkill(`var n=nums(input.text);var months=n?Math.round((n[2]||0)*12):0;
+if(!n||n.length<3||n[0]<=0||n[1]<0||n[1]>100||months<1||months>1200)return err("hitel 5000000 7% 20 év");
+var r=n[1]/100/12;var pay=r===0?n[0]/months:n[0]*r/(1-Math.pow(1+r,-months));
+if(!isFinite(pay)||pay<=0)return err("hitel 5000000 7% 20 év");
+return "Hitel: "+ft(n[0])+", "+fmt(n[1])+"% éves kamat, "+fmt(n[2])+" év ("+months+" hó) → havi törlesztő "+ft(pay)+", összes visszafizetés "+ft(pay*months)+", kamat "+ft(pay*months-n[0])+".";`),
+    testInput: { text: "hitel 5000000 7% 20 év" }, testExpected: "38 765 Ft",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "megtakaritas-szamolo", kind: "savings", description: "Kamatos kamat megtakarítás havi befizetéssel",
+    trigger: "^(kamatos kamat|megtakarítás)\\s",
+    code: finSkill(`var n=nums(input.text);var monthly=n&&n.length>3?n[3]:0;var months=n?Math.round((n[2]||0)*12):0;
+if(!n||n.length<3||n[0]<0||n[1]<0||n[1]>100||n[2]<0||months>1200||monthly<0)return err("megtakarítás 1000000 5% 10 év [havi 50000]");
+var r=n[1]/100/12;var g=Math.pow(1+r,months);
+var bal=n[0]*g+(r===0?monthly*months:monthly*(g-1)/r);
+if(!isFinite(bal))return err("megtakarítás 1000000 5% 10 év [havi 50000]");
+var paid=n[0]+monthly*months;
+return "Megtakarítás: kezdő "+ft(n[0])+", "+fmt(n[1])+"%/év, "+fmt(n[2])+" év"+(monthly?", havi "+ft(monthly):"")+" → "+ft(bal)+" (befizetés "+ft(paid)+", kamat "+ft(bal-paid)+").";`),
+    testInput: { text: "megtakarítás 1000000 0% 1 év 10000" }, testExpected: "1 120 000 Ft",
     inputFrom: (t: string) => ({ text: t }) },
 ];
 const templateForText = (t: string) => SKILL_TEMPLATES.find((s) =>
@@ -306,7 +377,8 @@ export async function updateSkill(name: string, patch: DynamicRecord) {
   const invalid = validateCode(code, "");
   if (invalid) return { ok: false, error: invalid };
   // Szerkesztett kód csak sandbox teszt után mentődik; hiba esetén régi marad.
-  const tmp = path.join(skillDir(), `.edit-${cur.name}.mjs`);
+  const tmp = path.join(skillDir(),
+    `.edit-${cur.name}-${process.pid}-${crypto.randomUUID()}.mjs`);
   fs.writeFileSync(tmp, code, { mode: 0o600 });
   const tpl = SKILL_TEMPLATES.find((x) => x.name === cur.name);
   const r = await sandboxRun(tmp, patch.testInput || tpl?.testInput || {});
@@ -315,6 +387,10 @@ export async function updateSkill(name: string, patch: DynamicRecord) {
   fs.writeFileSync(path.join(skillDir(), cur.name + ".mjs"), code, { mode: 0o600 });
   ctx!.db!.prepare("UPDATE skills SET description=?,trigger=?,code=?,version=version+1,test_ok=1,error='',updated=? WHERE name=?")
     .run(description, trigger, code, now(), cur.name);
+  if (SKILL_TEMPLATES.some((x) => x.name === cur.name)) {
+    const ed = new Set<string>(ctx!.cfg.editedBuiltinSkills || []);
+    ed.add(cur.name); ctx!.cfg.editedBuiltinSkills = [...ed]; ctx?.saveCfg?.();
+  }
   ctx?.audit?.("skill.update", cur.name);
   return { ok: true, skill: skillDetail(cur.name) };
 }
@@ -322,6 +398,11 @@ export function deleteSkill(name: string, confirm: unknown) {
   const cur = getSkill(slug(name)); if (!cur) return { ok: false, error: "nincs ilyen skill" };
   if (confirm !== cur.name) return { ok: false, error: "törléshez írd be pontosan a skill nevét megerősítésként" };
   ctx!.db!.prepare("DELETE FROM skills WHERE name=?").run(cur.name);
+  if (SKILL_TEMPLATES.some((x) => x.name === cur.name)) {
+    const del = new Set<string>(ctx!.cfg.deletedBuiltinSkills || []);
+    del.add(cur.name); ctx!.cfg.deletedBuiltinSkills = [...del];
+    ctx?.saveCfg?.();
+  }
   try { fs.unlinkSync(path.join(skillDir(), cur.name + ".mjs")); } catch {}
   ctx?.audit?.("skill.delete", cur.name);
   return { ok: true, deleted: cur.name };
@@ -363,10 +444,13 @@ async function ensureTemplateSkill(tpl: DynamicRecord, source: string, { explici
 export async function seedBuiltinSkills() {
   let created = 0;
   for (const tpl of SKILL_TEMPLATES) {
+    if ((ctx!.cfg.deletedBuiltinSkills || []).includes(tpl.name)) continue;
     const existing = getSkill(tpl.name);
     if (existing) {
-      // Beépített skill kódfrissítése, ha a leírás a sabloné (nem egyéni szerkesztés).
-      if (existing.code !== tpl.code && (existing.description || "") === tpl.description)
+      // Szerkesztett builtin kódot a seed nem ír felül.
+      if (existing.code !== tpl.code &&
+          !(ctx!.cfg.editedBuiltinSkills || []).includes(tpl.name) &&
+          (existing.description || "") === tpl.description)
         await updateSkill(tpl.name, { code: tpl.code, testInput: tpl.testInput });
       continue;
     }
@@ -778,6 +862,21 @@ export async function phase2Deterministic(text: string, channel: string) {
 }
 
 // Chat integráció: skill trigger / ismétlődés → auto skill; különben null (modell megy).
+/** 0.9.38: pénzügyi számoló parancsok skillből futnak; letiltott/törölt
+ *  skillnél őszinte válasz, core/modell fallback nélkül. */
+export async function runBuiltinSkillCommand(text: string): Promise<string | null> {
+  const tpl = SKILL_TEMPLATES.find((x) =>
+    ["discount","change","split","tip","loan","savings"].includes(x.kind) &&
+    new RegExp(x.trigger, "i").test(String(text || "").trim()));
+  if (!tpl) return null;
+  const s = getSkill(tpl.name);
+  if (!s) return `A(z) ${tpl.name} skill törölve van a Skill menüben, nem számoltam. ` +
+    `Visszaállítás: „csinálj skillt: ${tpl.name}”.`;
+  if (!s.enabled) return `A(z) ${tpl.name} skill ki van kapcsolva a Skill menüben, nem számoltam.`;
+  const r = await runSkill(s, tpl.inputFrom(String(text).trim()));
+  return r.ok ? `[skill: ${tpl.name} v${s.version}] ${r.out}`
+    : `Skill hiba (${tpl.name}): ${r.error}`;
+}
 export async function phase2ChatHook(text: string, channel: string) {
   if (ctx!.cfg.lockdown || ctx!.cfg.skillsEnabled === false) return null;
   const { count, template } = noteTaskPattern(text);

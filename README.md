@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.37
+# NovaSwarm 0.9.38
 
 Saját, önállóan futtatható AI ügynökplatform Raspberry Pi-re (és bármilyen
 Node 22-t futtató gépre). TypeScript + Express backend, React/Vite/Tailwind
@@ -21,8 +21,10 @@ cd NovaSwarmNextGenHydrogen
 npm start              # alapértelmezett port: 3000
 ```
 
-Első indításkor a Setup Wizard vezet végig: nyelv (11 nyelv), webes
-jelszó (te állítod be), modellkulcsok, Telegram token. Titkot soha ne
+Első indításkor egyszeri setup-kód generálódik (15 perc, szerver konzol
+és `data/.setup-code` 0600 fájl); a webes jelszó csak ezzel állítható be.
+Utána a Setup Wizard vezet végig: nyelv (11 nyelv), modellkulcsok,
+Telegram token. Titkot soha ne
 írj chatbe: kulcs és jelszó csak a felületen, a titkosított vaultba kerül.
 
 Frissítés: `./update.sh`, eltávolítás: `./uninstall.sh` (tervvel,

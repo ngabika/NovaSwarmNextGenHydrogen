@@ -1,4 +1,4 @@
-// NovaSwarm autonómia-profilok (0.9.37 C csomag, előkészítő modul).
+// NovaSwarm autonómia-profilok (0.9.38 C csomag, előkészítő modul).
 //
 // Őszinte állapot: ez a modul MÉG NINCS bekötve a szerverbe (nincs
 // settings UI, nincs route, a runRoot továbbra is a régi úton fut).

@@ -113,3 +113,19 @@ checkpoint), ezek a fenti 3. és 5. pontban javítandók.
 3. `safeFetch` bekötése a felhasználói URL-t kezelő utakra.
 4. Barrel-döntés (törlés vagy bekötés) + tsconfig/eslint globok.
 5. Alapkonfig személyes alapértékeinek üresre állítása publikálás előtt.
+
+## 0.9.38 változások (élő kódban ellenőrizve)
+
+- CI flaky skill teszt gyökérok javítva: sandbox runner és skill-szerkesztő
+  ideiglenes fájl hívasonként egyedi, párhuzamos regressziós teszttel.
+- Setup-kód kikényszerítve: első jelszó csak induláskor generált, 15 perces
+  kóddal állítható be (konzol + `data/.setup-code` 0600, 5 hibás próba után
+  érvénytelenítve). CLI scrypt és régi sha256 hash egyaránt elfogadott.
+- Reachability kapu a `npm run lint` része: 76 fájl, 0 elérhetetlen.
+- Pénzügyi számolók (kedvezmény, változás, osztás, borravaló, hitel,
+  megtakarítás) core-ból skillbe költöztek; letiltás/törlés a parancsra is
+  hat, törölt builtin skill újraindítás után sem támad fel.
+- Google MCP: 22 OAuth szolgáltatás / 33 eszköz előkészítve, consent és
+  probe nélkül őszintén **0/22 connected**.
+- safeFetch SSRF védelem élő modul; DNS TOCTOU ablak IP-pinning nélkül
+  továbbra is őszinte korlát.

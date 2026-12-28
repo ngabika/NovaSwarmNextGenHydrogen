@@ -1,4 +1,4 @@
-// 0.9.37b: safeFetch SSRF-védelem (server/system/safeFetch.ts).
+// 0.9.38b: safeFetch SSRF-védelem (server/system/safeFetch.ts).
 // Hálózat nélkül: injektált resolver + fetch minden esetben.
 import test from "node:test"; import assert from "node:assert/strict";
 import {

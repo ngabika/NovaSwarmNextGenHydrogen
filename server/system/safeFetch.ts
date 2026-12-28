@@ -1,4 +1,4 @@
-// NovaSwarm 0.9.37b — SSRF-védett fetch (önálló modul, bekötés külön lépés).
+// NovaSwarm 0.9.38b — SSRF-védett fetch (önálló modul, bekötés külön lépés).
 //
 // Profilok:
 //   "public" (alap): csak publikus cél érhető el. Privát / loopback /
@@ -479,4 +479,18 @@ export async function safeFetch(
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onCallerAbort);
   }
+}
+
+/** 0.9.38: Response-szerű adapter élő hívóknak (árfigyelés, ICS,
+ *  Tippmix, katalógus). Public profil, méret/időkorlát, redirect
+ *  újraellenőrzés. DNS TOCTOU korlát a fejlécben dokumentálva. */
+export async function safeFetchResponse(url: string,
+    opts: SafeFetchOptions = {}) {
+  const r = await safeFetch(url, { profile: "public",
+    timeoutMs: 15000, maxBytes: 2_000_000, ...opts });
+  const text = new TextDecoder().decode(r.body);
+  return { ok: r.ok, status: r.status, url: r.url,
+    headers: { get: (n: string) => r.headers[n.toLowerCase()] ?? null },
+    text: async () => text,
+    json: async () => JSON.parse(text) };
 }

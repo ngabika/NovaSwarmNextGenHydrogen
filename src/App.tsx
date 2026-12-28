@@ -111,6 +111,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [authPw, setAuthPw] = useState("");
+  const [authCode, setAuthCode] = useState("");
   const [authErr, setAuthErr] = useState("");
   const [tts, setTts] = useState(() => safeStorage.get("ns-tts") === "1");
   const [authBusy, setAuthBusy] = useState(false);
@@ -259,7 +260,7 @@ export default function App() {
     setAuthBusy(true);
     setAuthErr("");
     try {
-      await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw });
+      await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw, setupCode: authCode });
       setAuthPw("");
       // 0.9.17: /browser-live-ról érkezve belépés után a WebUI
       // böngésző fülére térünk vissza. Csak engedélyezett belső
@@ -357,6 +358,14 @@ export default function App() {
               void doAuth();
             }}
           >
+            {me.setupRequired && (
+              <label className="label">
+                {t("auth.setupCode")}
+                <input className="input" autoComplete="one-time-code"
+                  value={authCode} disabled={authBusy}
+                  onChange={(e) => setAuthCode(e.target.value)} />
+              </label>
+            )}
             <label className="label">
               {t("common.password")}
               <input

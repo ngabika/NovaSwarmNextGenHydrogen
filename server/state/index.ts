@@ -1,7 +1,7 @@
 // Egységes állapot (spec 3.1): egyetlen cfg objektum az igazság-forrás.
 // A config.json + data/ vault formátum kompatibilis a 0.9.4-gyel:
 // titkok csak a vault mezőben, AES-256-GCM-mel titkosítva (server/index.ts).
-export const VERSION = "0.9.37" as const;
+export const VERSION = "0.9.38" as const;
 
 /**
  * Dinamikus határ-objektum: JSON-ból, SQLite-sorból vagy felhasználói
@@ -99,6 +99,11 @@ export interface NovaConfig {
   // auth (csak hash)
   authHash?: string;
   apiTokenHash?: string;
+  setupCodeHash?: string;
+  setupCodeExpiresAt?: number | string;
+  setupCodeAttempts?: number;
+  deletedBuiltinSkills?: string[];
+  editedBuiltinSkills?: string[];
   [key: string]: unknown;
 }
 

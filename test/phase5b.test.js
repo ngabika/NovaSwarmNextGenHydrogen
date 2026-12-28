@@ -29,7 +29,7 @@ const googleCfg = (over = {}) => ({ googleClientId: "client-123",
 
 // ---- server bekötés: bekötetlenül őszinte válaszok, modellhívás nélkül ----
 test("bekötés: /google /email /naptar /tippmix őszintén nincs bekötve", async () => {
-  assert.equal(srv.VERSION, "0.9.37");
+  assert.equal(srv.VERSION, "0.9.38");
   assert.match(await srv.handleMessage("/google", "telegram"),
     /Gmail: nincs bekötve/);
   assert.match(await srv.handleMessage("/google", "telegram"),

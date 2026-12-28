@@ -1,4 +1,4 @@
-// 0.9.37d: helyi admin CLI (scripts/novaswarm-cli.mjs), ideiglenes
+// 0.9.38d: helyi admin CLI (scripts/novaswarm-cli.mjs), ideiglenes
 // mappával. Csak a CLI-t futtatja, a szervert nem importálja/indítja.
 import test from "node:test";
 import assert from "node:assert/strict";

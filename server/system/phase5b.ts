@@ -13,6 +13,7 @@ import { errMsg, errCode } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 import { st, serverT } from "../i18n.js";
 import { googleSetupChecklist, googleChecklistText } from "./round52.js";
+import { safeFetchResponse } from "./safeFetch.js";
 export { googleSetupChecklist, googleChecklistText };
 
 let ctx: PhaseContext | null = null; // {cfg,audit,saveCfg,fetchImpl,emailSource,tippmixSource,osRunner,cronRunner}
@@ -701,11 +702,10 @@ export async function fetchCalendarEvents({ url, cfg, fetchImpl,
     error: "naptár nincs bekötve: nincs ICS URL megadva" };
   if (!/^(https?|webcal):\/\//i.test(u))
     return { ok: false, error: "az ICS URL http(s) vagy webcal kell legyen" };
-  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
-  if (typeof f !== "function")
-    return { ok: false, error: "nincs fetch bekötve az ICS olvasáshoz" };
+  const f = fetchImpl || ctx?.fetchImpl;
   let r;
-  try { r = await f(u.replace(/^webcal:\/\//i, "https://")); }
+  try { r = f ? await f(u.replace(/^webcal:\/\//i, "https://"))
+    : await safeFetchResponse(u.replace(/^webcal:\/\//i, "https://")); }
   catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `ICS letöltés sikertelen (${r.status})` };
@@ -761,11 +761,9 @@ export async function fetchTippmixMatches({ url, cfg, fetchImpl, source }: Dynam
     error: "Tippmix nincs bekötve: nincs meccslista-forrás (URL) megadva" };
   if (!/^https?:\/\//i.test(u))
     return { ok: false, error: "a Tippmix forrás URL http(s) kell legyen" };
-  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
-  if (typeof f !== "function")
-    return { ok: false, error: "nincs fetch bekötve a Tippmix olvasáshoz" };
+  const f = fetchImpl || ctx?.fetchImpl;
   let r;
-  try { r = await f(u); }
+  try { r = f ? await f(u) : await safeFetchResponse(u); }
   catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `Tippmix forrás sikertelen (${r.status})` };
@@ -840,11 +838,9 @@ export async function fetchCatalog({ url, cfg, fetchImpl }: DynamicRecord = {}) 
     error: "katalógus nincs bekötve: nincs katalógus URL megadva" };
   if (!/^https?:\/\//i.test(u))
     return { ok: false, error: "a katalógus URL http(s) kell legyen" };
-  const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
-  if (typeof f !== "function")
-    return { ok: false, error: "nincs fetch bekötve a katalógus olvasáshoz" };
+  const f = fetchImpl || ctx?.fetchImpl;
   let r;
-  try { r = await f(u); }
+  try { r = f ? await f(u) : await safeFetchResponse(u); }
   catch (e) { return { ok: false, error: `hálózati hiba: ${errMsg(e)}` }; }
   if (!r.ok) return { ok: false, status: r.status,
     error: `katalógus letöltés sikertelen (${r.status})` };

@@ -18,10 +18,12 @@ rövid magyar leírással, szerkeszthetően, törölhetően, ki/be kapcsolhatóa
 
 ## Skillbe tett funkciók
 Számológép, szószámláló, nagybetűsítő, szövegfordító, dátum/idő,
-ÁFA-számoló, BMI-számoló, százalék-számoló, egységár-számoló.
-A 100 determinisztikus funkcióparancs (round50/51) és az 500 javaslat
-motorja egyelőre magban maradt: átírásuk skillenként külön kör, a
-parancsok változatlanul működnek.
+ÁFA-számoló, BMI-számoló, százalék-számoló, egységár-számoló, és
+0.9.38-tól a pénzügyi számolók: kedvezmény, változás, osztás,
+borravaló, hitel, megtakarítás (core-águk törölve, letiltás/törlés
+a parancsra is hat, törölt builtin nem támad fel újraindításkor).
+A többi determinisztikus funkcióparancs (round50/51) és az 500 javaslat
+motorja egyelőre magban maradt: átírásuk skillenként külön kör.
 
 ## Magban marad és miért
 Belépés/session, LOCKDOWN, vault, audit hash-lánc, Telegram–WebUI

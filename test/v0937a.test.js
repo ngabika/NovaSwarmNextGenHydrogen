@@ -1,4 +1,4 @@
-// 0.9.37a: hardening tiszta függvények (setup-kód, Host/Origin, fejlécek,
+// 0.9.38a: hardening tiszta függvények (setup-kód, Host/Origin, fejlécek,
 // healthz minimalizálás, belépés-fékezés). Bekötés még nincs, csak logika.
 import test from "node:test"; import assert from "node:assert/strict";
 import {
@@ -125,14 +125,14 @@ test("biztonsági fejlécek CSP-vel, HSTS csak HTTPS-re", () => {
 });
 
 test("healthz: auth nélkül csak ok, részlet csak hitelesítve", () => {
-  const pub = healthzPayload({ version: "0.9.37", uptimeSec: 123.9, lockdown: true });
+  const pub = healthzPayload({ version: "0.9.38", uptimeSec: 123.9, lockdown: true });
   assert.equal(pub.status, 200);
   assert.deepEqual(pub.body, { ok: true });
-  const priv = healthzPayload({ authenticated: true, version: "0.9.37",
+  const priv = healthzPayload({ authenticated: true, version: "0.9.38",
     uptimeSec: 123.9, lockdown: true });
   assert.deepEqual(priv.body,
-    { ok: true, version: "0.9.37", uptimeSec: 123, lockdown: true });
-  const down = healthzPayload({ ready: false, version: "0.9.37" });
+    { ok: true, version: "0.9.38", uptimeSec: 123, lockdown: true });
+  const down = healthzPayload({ ready: false, version: "0.9.38" });
   assert.equal(down.status, 503);
   assert.deepEqual(down.body, { ok: false });
 });

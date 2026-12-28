@@ -15,34 +15,23 @@ import { errMsg, errCode, isHostGateOpen }
 const NOW = new Date("2026-12-26T12:00:00Z");
 const errRe = /Hiányos vagy hibás adat/;
 
-test("1 hitel: 0 hónap nem ∞/NaN, korlátos kamat/futamidő", () => {
-  assert.match(d("hitel 1000000 5% 0,01"), errRe);
-  assert.match(d("hitel 1000000 5% 0"), errRe);
-  assert.match(d("hitel 1000000 500% 20"), errRe);
-  assert.match(d("hitel 1200000 0% 1 év"), /100 000 Ft/);
-  assert.doesNotMatch(d("hitel 5000000 7% 20 év"), /NaN|∞/);
+test("1 hitel: 0.9.38-tól skillben, core null (paritás v0938)", () => {
+  assert.equal(d("hitel 1000000 5% 0"), null);
 });
 
 test("2 számkinyerés: tudományos jelölés egy paraméter, óriási szám nem tol", () => {
   assert.equal(parseHuNumber("1e6"), 1000000);
   assert.equal(parseHuNumber("1,5e3"), 1500);
   assert.equal(parseHuNumber("1e999"), null);
-  assert.match(d("hitel 1e6 5% 1"), /1 000 000 Ft/);
-  assert.match(d("kedvezmény 20000 1e1"), /18 000 Ft/);
   assert.match(d(`átlag ${"9".repeat(400)} 10`), errRe);
-  assert.match(d("kedvezmény 20000 1e999"), errRe);
 });
 
-test("3 megtakarítás: negatív kamat/havi és korlátlan ciklus elutasítva", () => {
-  assert.match(d("megtakarítás 100000 -5% 10 1000"), errRe);
-  assert.match(d("megtakarítás 100000 5% 10 -1000"), errRe);
-  assert.match(d("megtakarítás 100000 5% 100000"), errRe);
-  assert.match(d("megtakarítás 1000000 0% 1 év 10000"), /1 120 000 Ft/);
+test("3 megtakarítás: 0.9.38-tól skillben, core null", () => {
+  assert.equal(d("megtakarítás 100000 -5% 10 1000"), null);
 });
 
 test("4 negatív fizikai/pénzügyi értékek, abszolút nulla alatt", () => {
-  for (const c of ["áfa bruttó -12700", "kedvezmény -20000 15%",
-    "osztás -12000 4", "borravaló -8500 10%", "sebesség -90",
+  for (const c of ["áfa bruttó -12700", "sebesség -90",
     "hőmérséklet -300 c", "hőmérséklet -500 f", "hőmérséklet -1 k",
     "teljesítmény -5 kw", "hosszúság -5 km m", "tömeg -2 kg g",
     "vízköltség 5000 -100", "lépés 10000 -80"])

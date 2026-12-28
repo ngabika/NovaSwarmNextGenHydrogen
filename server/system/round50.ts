@@ -166,59 +166,7 @@ function round50Inner(text: string): string | null {
       return `ÁFA (${fmt(rate)}%): nettó ${ft(n[0]!)} + áfa ${ft(n[0]! * rate / 100)} = bruttó ${ft(n[0]! * (1 + rate / 100))}.`;
     return `ÁFA (${fmt(rate)}%): bruttó ${ft(n[0]!)} = nettó ${ft(n[0]! / (1 + rate / 100))} + áfa ${ft(n[0]! - n[0]! / (1 + rate / 100))}.`;
   }
-  // 2 kedvezmény
-  if ((rest = after(/^kedvezmény\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (n.length < 2 || n[0]! < 0 || n[1]! < 0 || n[1]! > 100) return err("kedvezmény 20000 15%");
-    return `Kedvezmény: ${ft(n[0]!)} − ${fmt(n[1]!)}% (${ft(n[0]! * n[1]! / 100)}) = ${ft(n[0]! * (1 - n[1]! / 100))}.`;
-  }
-  // 3 százalékos változás
-  if ((rest = after(/^(?:százalékos változás|változás)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (n.length < 2 || n[0] === 0) return err("változás 100 125");
-    const d = (n[1]! - n[0]!) / Math.abs(n[0]!) * 100;
-    return `Változás: ${fmt(n[0]!)} → ${fmt(n[1]!)} = ${d >= 0 ? "+" : ""}${fmt(d)}% (${fmt(n[1]! - n[0]!)}).`;
-  }
-  // 4 osztás főre
-  if ((rest = after(/^(?:osztás|ossz el|számla osztás)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (n.length < 2 || n[0]! < 0 || !Number.isInteger(n[1]) || n[1]! < 1) return err("osztás 12000 4 fő");
-    return `Osztás: ${ft(n[0]!)} / ${n[1]} fő = ${ft(n[0]! / n[1]!)} fejenként.`;
-  }
-  // 5 borravaló
-  if ((rest = after(/^borravaló\s+(.+)$/i)) !== null) {
-    const n = nums(rest), pct = n[1] ?? 10;
-    if (!n.length || n[0]! < 0 || pct < 0 || pct > 100) return err("borravaló 8500 10%");
-    return `Borravaló ${fmt(pct)}%: ${ft(n[0]! * pct / 100)}, összesen ${ft(n[0]! * (1 + pct / 100))}.`;
-  }
-  // 6 hitel
-  if ((rest = after(/^(?:hitel|törlesztő)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    const months = Math.round((n[2] ?? 0) * 12);
-    if (n.length < 3 || n[0]! <= 0 || n[1]! < 0 || n[1]! > 100 ||
-        months < 1 || months > 1200)
-      return err("hitel 5000000 7% 20 év (kamat 0–100%, futamidő legalább 1 hónap, legfeljebb 100 év)");
-    const r = n[1]! / 100 / 12;
-    const pay = r === 0 ? n[0]! / months
-      : n[0]! * r / (1 - Math.pow(1 + r, -months));
-    if (!Number.isFinite(pay) || pay <= 0) return err("hitel 5000000 7% 20 év");
-    return `Hitel: ${ft(n[0]!)}, ${fmt(n[1]!)}% éves kamat, ${fmt(n[2]!)} év (${months} hó) → havi törlesztő ${ft(pay)}, összes visszafizetés ${ft(pay * months)}, kamat ${ft(pay * months - n[0]!)}.`;
-  }
-  // 7 kamatos kamat
-  if ((rest = after(/^(?:kamatos kamat|megtakarítás)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    const monthly = n[3] ?? 0, months = Math.round((n[2] ?? 0) * 12);
-    if (n.length < 3 || n[0]! < 0 || n[1]! < 0 || n[1]! > 100 ||
-        n[2]! < 0 || months > 1200 || monthly < 0)
-      return err("megtakarítás 1000000 5% 10 év [havi 50000] (kamat 0–100%, legfeljebb 100 év, havi befizetés nem negatív)");
-    const r = n[1]! / 100 / 12;
-    const growth = Math.pow(1 + r, months);
-    const bal = n[0]! * growth +
-      (r === 0 ? monthly * months : monthly * (growth - 1) / r);
-    if (!Number.isFinite(bal)) return err("megtakarítás 1000000 5% 10 év [havi 50000]");
-    const paid = n[0]! + monthly * months;
-    return `Megtakarítás: kezdő ${ft(n[0]!)}, ${fmt(n[1]!)}%/év, ${fmt(n[2]!)} év${monthly ? `, havi ${ft(monthly)}` : ""} → ${ft(bal)} (befizetés ${ft(paid)}, kamat ${ft(bal - paid)}).`;
-  }
+  // 2-7 pénzügyi számolók 0.9.38-tól skillben futnak (phase2).
   // 8 útiköltség
   if ((rest = after(/^(?:útiköltség|utikoltseg)\s+(.+)$/i)) !== null) {
     const n = nums(rest);

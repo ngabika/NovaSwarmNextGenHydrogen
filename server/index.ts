@@ -14,7 +14,7 @@ import express from "express";
 import { st, serverT } from "./i18n.js";
 import { isHostAllowed, checkOrigin, securityHeaders, hostAllowlistFromEnv } from "./system/hardening.js";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
-  phase2Tools, statusLines, verifyMcpEntry, listSkills, seedBuiltinSkills, setSkillEnabled, skillDetail, updateSkill, deleteSkill,
+  phase2Tools, statusLines, verifyMcpEntry, listSkills, seedBuiltinSkills, setSkillEnabled, runBuiltinSkillCommand, skillDetail, updateSkill, deleteSkill,
   dreamingPreview, runDreaming, startDreamingScheduler, phase2Help } from "./skills/phase2.js";
 import { initPhase3, phase3Deterministic, phase3Tools, phase3StatusLines,
   phase3SettingsView, applyPhase3Settings, startLanWatch, phase3Help } from "./system/phase3.js";
@@ -1357,6 +1357,8 @@ async function chat(historyIn: DynamicRecord[], provider?: string, systemOverrid
 // valódi végrehajtással és visszaolvasással (cselekvés-első).
 async function actionDeterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
+  const finSkill = await runBuiltinSkillCommand(t);
+  if (finSkill !== null) { audit("skill.financial", t.slice(0, 40)); return finSkill; }
   const r50 = round50Deterministic(t);
   if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
   const r51 = round51Deterministic(t);
@@ -1899,6 +1901,7 @@ ${phase5aCss}</style></head><body>
 <div id="authBox" hidden>
 <h2>NovaSwarm</h2>
 <p id="authText"></p>
+<label>Setup-kód (csak első beállításnál) <input id="authCode" autocomplete="one-time-code"></label>
 <label>Jelszó <input type="password" id="authPw" autocomplete="current-password"></label>
 <div class="row"><button id="authBtn" type="button" class="primary">OK</button>
 <span id="authErr"></span></div>
@@ -2060,7 +2063,7 @@ async function boot(){const me=await(await fetch('/api/me')).json();
   'Belépés jelszóval:';
  document.getElementById('authBtn').onclick=async()=>{
   const[r,d]=await post(me.setupRequired?'/api/setup':'/api/login',
-   {password:document.getElementById('authPw').value});
+   {password:document.getElementById('authPw').value,setupCode:(document.getElementById('authCode')||{}).value||''});
   if(r.ok)boot();else document.getElementById('authErr').textContent=d.error||r.status;};}
 document.getElementById('logout').onclick=async()=>{await post('/api/logout',{});boot();};
 document.getElementById('lockBtn').onclick=async()=>{
@@ -2165,7 +2168,7 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
 
 const app = express();
 app.disable("x-powered-by");
-// 0.9.37 hardening: Host/Origin ellenőrzés + biztonsági fejlécek.
+// 0.9.38 hardening: Host/Origin ellenőrzés + biztonsági fejlécek.
 // Tailscale CGNAT tartomány alapból engedélyezett (Gábor elérése).
 const hostOpts = hostAllowlistFromEnv({ ...process.env,
   NOVASWARM_ALLOWED_HOSTS: [process.env.NOVASWARM_ALLOWED_HOSTS || "",
@@ -2207,13 +2210,36 @@ app.get("/api/me", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
 app.post("/api/setup", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
   // Gábor kérése (0.9.8): jelszó beállítása nincs helyi hálózathoz kötve.
   if (cfg.authHash) return sendJson(res, 403, { error: serverT(cfg)("srv.err.passwordAlreadySet") });
-  if (cfg.setupCodeHash) {
-    const given = String(data.setupCode || "").replace(/-/g, "").toUpperCase();
-    const hash = crypto.createHash("sha256").update(given).digest("hex");
-    const exp = Number(cfg.setupCodeExpiresAt || 0);
-    if (!given || hash !== cfg.setupCodeHash || (exp && exp < Date.now()))
+  // 0.9.38: setup-kód alapból kötelező első jelszóhoz (induláskor
+  // generálódik, data/.setup-code 0600). Kikapcsolni csak explicit
+  // NOVASWARM_ALLOW_SETUP_WITHOUT_CODE=1 környezettel lehet (teszt).
+  if (cfg.setupCodeHash ||
+      process.env.NOVASWARM_ALLOW_SETUP_WITHOUT_CODE !== "1") {
+    const given = String(data.setupCode || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    const expRaw = cfg.setupCodeExpiresAt;
+    const exp = typeof expRaw === "number" ? expRaw : Date.parse(String(expRaw || ""));
+    // CLI scrypt hash-t ír (salt:hash), régi szerver sha256-ot: mindkettő jó.
+    const stored = String(cfg.setupCodeHash || "");
+    const okCode = !!given && !!stored && (stored.includes(":")
+      ? verifyPassword(given, stored)
+      : crypto.timingSafeEqual(
+          Buffer.from(crypto.createHash("sha256").update(given).digest("hex")),
+          Buffer.from(stored.padEnd(64, "0").slice(0, 64))) &&
+        stored.length === 64);
+    if (!okCode || (exp && exp < Date.now())) {
+      cfg.setupCodeAttempts = Number(cfg.setupCodeAttempts || 0) + 1;
+      if (cfg.setupCodeAttempts >= 5) {
+        delete cfg.setupCodeHash; delete cfg.setupCodeExpiresAt;
+        cfg.setupCodeAttempts = 0;
+        audit("auth.setup.locked", "setup-kód érvénytelenítve 5 hibás próba után");
+        try { fs.unlinkSync(path.join(DATA, ".setup-code")); } catch {}
+      }
+      saveCfg();
       return sendJson(res, 403, { error: "érvénytelen vagy lejárt setup-kód" });
+    }
     delete cfg.setupCodeHash; delete cfg.setupCodeExpiresAt;
+    cfg.setupCodeAttempts = 0;
+    try { fs.unlinkSync(path.join(DATA, ".setup-code")); } catch {}
   }
   if (String(data.password || "").length < 8 ||
       String(data.password || "").length > 256)
@@ -2252,8 +2278,10 @@ app.post("/api/logout", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
 // route az auth-kapu előtt van — védelme az egyszer használható,
 // 10 percig élő state (csak belépett felhasználó kérhet auth-url-t).
 const googleOAuthStates = new Map<string, number>(); // state -> lejárat (ms)
-const googleRedirectUri = (req: DynamicRecord) => cfg.googleRedirectUri ||
-  `${req.protocol}://${req.get("host")}/api/phase5b/google/callback`;
+// Alap redirect mindig localhost: Google http-s LAN/Tailscale IP-t nem
+// fogad el; consent a Pi közös böngészőjében történik, ott localhost=Pi.
+const googleRedirectUri = (_req?: DynamicRecord) => cfg.googleRedirectUri ||
+  `http://localhost:${PORT}/api/phase5b/google/callback`;
 app.get("/api/phase5b/google/callback", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
   const { code, state, error } = req.query;
   const page = (msg: string) => res.type("html").send(
@@ -2850,6 +2878,11 @@ app.use((err: DynamicRecord, req: DynamicRecord, res: DynamicRecord, next: (err?
 
 const server = http.createServer(app);
 server.on("upgrade", (req, socket, head) => {
+  const oc = checkOrigin({ method: "POST", origin: req.headers.origin,
+    referer: req.headers.referer, host: req.headers.host, ...hostOpts });
+  if (!isHostAllowed(req.headers.host, hostOpts) || !oc.ok) {
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return;
+  }
   if (!String(req.url || "").startsWith("/api/terminal/ws") ||
       !cfg.authHash || !authed(req)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return;
@@ -2857,6 +2890,21 @@ server.on("upgrade", (req, socket, head) => {
   handleTerminalUpgrade(req, socket, head);
 });
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // 0.9.38: első jelszóhoz egyszeri setup-kód (15 perc), hash configban,
+  // kód csak konzolon és data/.setup-code fájlban (0600), API-n nem kérhető.
+  if (!cfg.authHash &&
+      process.env.NOVASWARM_ALLOW_SETUP_WITHOUT_CODE !== "1") {
+    const code = crypto.randomBytes(10).toString("hex").toUpperCase()
+      .replace(/(.{4})(?=.)/g, "$1-");
+    cfg.setupCodeHash = hashPassword(code.replace(/-/g, ""));
+    cfg.setupCodeExpiresAt = Date.now() + 15 * 60000;
+    cfg.setupCodeAttempts = 0; saveCfg();
+    fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(DATA, ".setup-code"), code + "\n", { mode: 0o600 });
+    fs.chmodSync(path.join(DATA, ".setup-code"), 0o600);
+    console.log(`Setup-kód (15 percig érvényes): ${code}`);
+    audit("auth.setup.code", "setup-kód generálva induláskor (érték nélkül)");
+  }
   server.listen(PORT, () => console.log(
     `NovaSwarm ${VERSION} http://0.0.0.0:${PORT} root=${cfg.rootAccess ? "BE" : "KI"} ` +
     `lockdown=${cfg.lockdown ? "BE" : "KI"} auth=${cfg.authHash ? "beállítva" : "BEÁLLÍTÁS KELL"}`));
