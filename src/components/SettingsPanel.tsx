@@ -762,31 +762,27 @@ function GoogleSection({
       await reload();
       return "Google ✓";
     });
-  const connect = () => {
-    // Az ablakot a kattintás gesztusában kell nyitni, különben a
-    // popup-blocker az await utáni window.open-t elnyeli.
-    const win = window.open("", "_blank", "noopener");
-    return run(async () => {
-      try {
-        const d = await apiGet<{ url?: string; redirectUri?: string }>(
-          "/api/phase5b/google/auth-url",
-        );
-        // Csak https célra navigálunk (javascript:/data: URL-t nem nyitunk).
-        const url = d.url ? new URL(d.url) : null;
-        if (!url || url.protocol !== "https:") throw new Error(t("errors.invalidValue"));
-        if (win) win.location.href = url.href;
-        else window.open(url.href, "_blank", "noopener");
-        return `${t("settings.googleRedirect")}: ${d.redirectUri || ""}`;
-      } catch (e) {
-        win?.close();
-        throw e;
-      }
+  const connect = () =>
+    run(async () => {
+      // 0.9.40: egy kattintás a Pi közös böngészőjébe nyitja a
+      // Google consentet, irányítás Gábornál, jelszót nem töltünk ki.
+      const d = await apiPost<Record<string, unknown>>(
+        "/api/phase5b/google/connect-shared-browser",
+        {},
+      );
+      window.location.hash = "#browser";
+      return String(d.note || d.summary || "Google consent megnyitva a Böngésző fülön :)");
     });
-  };
   const probe = () =>
     run(async () => {
       const d = await apiPost<Record<string, unknown>>("/api/phase5b/google/probe", {});
-      const text = JSON.stringify(d.status ?? d).slice(0, 600);
+      const results = (d.results || {}) as Record<string, Record<string, unknown>>;
+      const failed = Object.values(results)
+        .filter((x) => !x.connected)
+        .map((x) => `${String(x.service)}: ${String(x.error || x.code || "hiba")}`);
+      const text =
+        `Google probe: ${String(d.summary || "0/22")} connected` +
+        (failed.length ? `\n${failed.join("\n")}` : " :)");
       setStatus(text);
       await reload();
       return text;
@@ -826,7 +822,7 @@ function GoogleSection({
         <input
           className="input"
           autoComplete="off"
-          placeholder={`${window.location.origin}/api/phase5b/google/callback`}
+          placeholder="http://localhost:3000/api/phase5b/google/callback"
           value={redirectUri}
           onChange={(e) => setRedirectUri(e.target.value)}
         />
@@ -863,7 +859,7 @@ function GoogleSection({
         className="btn"
         onClick={() =>
           void navigator.clipboard?.writeText(
-            redirectUri.trim() || `${window.location.origin}/api/phase5b/google/callback`,
+            redirectUri.trim() || "http://localhost:3000/api/phase5b/google/callback",
           )
         }
       >

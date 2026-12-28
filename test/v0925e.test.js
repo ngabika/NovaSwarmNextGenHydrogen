@@ -288,7 +288,8 @@ test("WebUI állapot/a11y regressziók forrásban", () => {
   assert.match(settings, /common\.copyFailed/);
   assert.match(settings, /Number\.isInteger\(form\.dreamingHour\)/);
   assert.match(settings, /setMcpApproved\(false\)/);
-  assert.match(settings, /url\.protocol !== "https:"/);
+  assert.match(settings, /connect-shared-browser/); // 0.9.40: consent Pi böngészőben
+  assert.doesNotMatch(settings, /window\.open\(d\.authUrl/);
   assert.match(settings, /toLowerCase\(\) === d\.mac\.toLowerCase\(\)/);
 
   const terminal = read("src/components/TerminalPanel.tsx");

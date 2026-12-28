@@ -16,6 +16,7 @@ import { errMsg } from "../state/index.js";
 import type { NovaConfig, DynamicRecord, PhaseContext } from "../state/index.js";
 import { st, serverT } from "../i18n.js";
 import { runSandboxed, SANDBOX_NOTE } from "../system/sandbox.js";
+import { safeFetchResponse } from "../system/safeFetch.js";
 export { SANDBOX_NOTE };
 
 let ctx: PhaseContext | null = null; // {cfg,audit,saveCfg,DATA,DIR,VERSION,db,memorySearch,memoryCount,
@@ -711,7 +712,13 @@ export async function otaCheck({ currentVersion, url, fetchImpl, cache = null,
   if (cache?.etag) headers["if-none-match"] = cache.etag;
   if (token) headers.authorization = `Bearer ${token}`;
   let r;
-  try { r = await (fetchImpl || ctx?.fetchImpl || fetch)(url, { headers }); }
+  // 0.9.40: OTA lekérdezés alapból safeFetch public profillal
+  // (SSRF védelem, redirect újraellenőrzés, méret/időkorlát).
+  // Injektált fetch csak tesztben használatos.
+  try { r = fetchImpl || ctx?.fetchImpl
+      ? await (fetchImpl || ctx?.fetchImpl)(url, { headers })
+      : await safeFetchResponse(url, { headers, timeoutMs: 15000,
+          maxBytes: 1_000_000 }); }
   catch (e) { return { ok: false, currentVersion, updateAvailable: null,
     error: `OTA lekérdezés sikertelen: ${errMsg(e)}` }; }
   if (r.status === 304 && cache?.latestVersion) {
@@ -746,8 +753,12 @@ export async function otaCheckConfigured({ fetchImpl }: DynamicRecord = {}) {
     try {
       const branchesUrl = String(cfg.otaUrl).replace(
         /releases\/latest$/, "branches?per_page=100");
-      const resp = await (fetchImpl || ctx?.fetchImpl || fetch)(branchesUrl,
-        { headers: { accept: "application/json" } });
+      const resp = fetchImpl || ctx?.fetchImpl
+        ? await (fetchImpl || ctx?.fetchImpl)(branchesUrl,
+            { headers: { accept: "application/json" } })
+        : await safeFetchResponse(branchesUrl, {
+            headers: { accept: "application/json" }, timeoutMs: 15000,
+            maxBytes: 1_000_000 });
       if (resp.ok) {
         const arr = await resp.json().catch(() => []);
         const versions = (Array.isArray(arr) ? arr : [])

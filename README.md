@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.39
+# NovaSwarm 0.9.40
 
 Saját, önállóan futtatható AI ügynökplatform Raspberry Pi-re (és bármilyen
 Node 22-t futtató gépre). TypeScript + Express backend, React/Vite/Tailwind
@@ -145,7 +145,14 @@ visszavonáshoz a Google-fiókban is vond vissza a hozzáférést.
 ## Őszinte korlátok
 
 - Google éles bekötés a te lépésed saját OAuth klienssel; addig az
-  állapot őszintén „nincs bekötve” (0/22 szolgáltatás).
+  állapot őszintén „nincs bekötve” (0/22 szolgáltatás). 0.9.40-től a
+  Beállítások Google bekötés gombja a Pi közös böngészőjébe nyitja a
+  consentet átvett irányítással (jelszót NovaSwarm nem tölt ki),
+  callback után automatikus párhuzamos probe fut X/22 eredménnyel és
+  hiba-ok diagnosztikával. Csatlakozva csak sikeres probe után mondjuk.
+- Telegram éles teszt: „telegram teszt” parancs kódos üzenetet küld;
+  kétirányú út csak akkor bizonyított, ha Telegramról pontos kódos
+  válasz érkezik vissza. Addig az állapot „még nem bizonyított”.
 - Router optimalizálás alkalmazása csak külön döntésedre, Wi-Fi kieséssel
   járó ablakban, readback-kel. Elemzés és terv alkalmazás nélkül megy.
 - Csatornák (Slack, Discord, WhatsApp stb.) és connectors (NAV, Billingo,
@@ -165,7 +172,7 @@ visszavonáshoz a Google-fiókban is vond vissza a hozzáférést.
 ```sh
 npm run build        # tsc + Vite build (dist/)
 npm start            # node dist/server/index.js, PORT alap 3000
-npm test             # build + node --test + i18n paritás (514 kulcs × 11 nyelv)
+npm test             # build + node --test + i18n paritás (515 kulcs × 11 nyelv)
 npm run lint         # tsc --noEmit mindkét projektre
 npm run lint:eslint  # ESLint
 ```

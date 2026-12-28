@@ -22,6 +22,8 @@ Számológép, szószámláló, nagybetűsítő, szövegfordító, dátum/idő,
 0.9.38-tól a pénzügyi számolók: kedvezmény, változás, osztás,
 borravaló, hitel, megtakarítás (core-águk törölve, letiltás/törlés
 a parancsra is hat, törölt builtin nem támad fel újraindításkor).
+0.9.40-től skillben van továbbá: útiköltség, fogyasztás, vízbevitel,
+alvásciklus, dátumkülönbség, munkanapok (round50 core-águk törölve).
 A többi determinisztikus funkcióparancs (round50/51) és az 500 javaslat
 motorja egyelőre magban maradt: átírásuk skillenként külön kör.
 

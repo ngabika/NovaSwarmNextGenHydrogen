@@ -150,7 +150,7 @@ function err(u){return "Hiányos vagy hibás adat. Használat: "+u;}
 `;
 const finSkill = (body: string) =>
   `export default function (input) {${FIN_HELPER}\n${body}\n}`;
-export const SKILL_TEMPLATES = [
+export const SKILL_TEMPLATES: DynamicRecord[] = [
   { name: "szamologep", kind: "calc", description: "Aritmetikai kifejezés kiszámolása",
     trigger: "(számolj|szamolj|mennyi|számold ki|szamold ki)",
     code: CALC_CODE, testInput: { expression: "19+23" }, testExpected: "42",
@@ -282,6 +282,62 @@ var paid=n[0]+monthly*months;
 return "Megtakarítás: kezdő "+ft(n[0])+", "+fmt(n[1])+"%/év, "+fmt(n[2])+" év"+(monthly?", havi "+ft(monthly):"")+" → "+ft(bal)+" (befizetés "+ft(paid)+", kamat "+ft(bal-paid)+").";`),
     testInput: { text: "megtakarítás 1000000 0% 1 év 10000" }, testExpected: "1 120 000 Ft",
     inputFrom: (t: string) => ({ text: t }) },
+  // 0.9.40: út/egészség/dátum számolók core-ból skillbe (round50
+  // #8-9, #11-14 törölve, kimenet paritással).
+  { name: "utikoltseg-szamolo", kind: "tripfuel", description: "Útiköltség üzemanyaggal: km, fogyasztás, literár",
+    trigger: "^(útiköltség|utikoltseg)\\s",
+    code: finSkill(`var n=nums(String(input.text||"").replace(/l\\s*\\/\\s*100\\s*km/gi," ").replace(/\\/100km/gi," "));if(!n||n.length<3||n.some(function(x){return x<0;}))return err("útiköltség 300 km 6,5 l/100km 650 Ft/l");
+var liters=n[0]*n[1]/100;
+return "Útiköltség: "+fmt(n[0])+" km, "+fmt(n[1])+" l/100 km, "+ft(n[2])+"/l → "+fmt(liters)+" liter, "+ft(liters*n[2])+".";`),
+    testInput: { text: "útiköltség 300 km 6,5 l/100km 650 Ft/l" }, testExpected: "12 675 Ft",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "fogyasztas-szamolo", kind: "fueluse", description: "Fogyasztás l/100 km távolság és liter alapján",
+    trigger: "^(fogyasztás)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<2||n[0]<=0||n[1]<0)return err("fogyasztás 420 km 27 liter");
+return "Fogyasztás: "+fmt(n[1])+" liter / "+fmt(n[0])+" km = "+fmt(n[1]/n[0]*100)+" l/100 km.";`),
+    testInput: { text: "fogyasztás 420 km 27 liter" }, testExpected: "6,43 l/100 km",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "vizbevitel-szamolo", kind: "water", description: "Napi vízbevitel ajánlás testsúly alapján",
+    trigger: "^(vízbevitel|mennyi vizet)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||!n.length||n[0]<=0||n[0]>1000)return err("vízbevitel 85 kg");
+return "Napi vízbevitel ajánlás "+fmt(n[0])+" kg-ra: kb. "+fmt(n[0]*0.035,1)+" liter (35 ml/kg, tájékoztató).";`),
+    testInput: { text: "vízbevitel 85 kg" }, testExpected: "3 liter",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "alvasciklus-szamolo", kind: "sleepcycle", description: "Alvásciklus ébredési idők lefekvési időből",
+    trigger: "^(alvásciklus|mikor keljek)\\s",
+    code: finSkill(`var hm=String(input.text||"").match(/(\\d{1,2})[:.](\\d{2})/);
+if(!hm||Number(hm[1])>23||Number(hm[2])>59)return err("alvásciklus 23:00");
+var base=new Date();base.setHours(Number(hm[1]),Number(hm[2]),0,0);
+var times=[4,5,6].map(function(c){var d=new Date(base.getTime()+15*60000+c*90*60000);
+return c+" ciklus: "+d.toLocaleTimeString("hu-HU",{hour:"2-digit",minute:"2-digit"});});
+return "Alvásciklus "+hm[1]+":"+hm[2]+" lefekvéssel (+15 perc elalvás): "+times.join(", ")+".";`),
+    testInput: { text: "alvásciklus 23:00" }, testExpected: "6 ciklus",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "datumkulonbseg-szamolo", kind: "datediff", description: "Dátumkülönbség napokban két dátum között",
+    trigger: "^(dátumkülönbség|hány nap)\\s",
+    code: finSkill(`function pd(x){var m=String(x).match(/^(\\d{4})[-.](\\d{1,2})[-.](\\d{1,2})\\.?$/);if(!m)return null;
+var d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?d:null;}
+var ds=String(input.text||"").match(/\\d{4}[-.]\\d{1,2}[-.]\\d{1,2}\\.?/g)||[];
+var a=ds[0]?pd(ds[0]):null,b=ds[1]?pd(ds[1]):null;
+if(!a||!b)return err("hány nap 2026-12-26 2027-01-01");
+return "Dátumkülönbség: "+Math.round(Math.abs(b.getTime()-a.getTime())/86400000)+" nap.";`),
+    testInput: { text: "hány nap 2026-12-26 2027-01-01" }, testExpected: "6 nap",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "munkanapok-szamolo", kind: "workdays", description: "Munkanapok száma két dátum között (hétfő-péntek)",
+    trigger: "^(munkanapok)\\s",
+    code: finSkill(`function pd(x){var m=String(x).match(/^(\\d{4})[-.](\\d{1,2})[-.](\\d{1,2})\\.?$/);if(!m)return null;
+var d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?d:null;}
+var ds=String(input.text||"").match(/\\d{4}[-.]\\d{1,2}[-.]\\d{1,2}\\.?/g)||[];
+var a=ds[0]?pd(ds[0]):null,b=ds[1]?pd(ds[1]):null;
+if(!a||!b)return err("munkanapok 2026-12-01 2026-12-31");
+if(a>b){var tmp=a;a=b;b=tmp;}
+var count=0;for(var d=new Date(a);d<=b;d.setDate(d.getDate()+1))
+if(d.getDay()>=1&&d.getDay()<=5)count++;
+return "Munkanapok (hétfő–péntek, ünnepnapok nélkül): "+count+" nap.";`),
+    testInput: { text: "munkanapok 2026-12-01 2026-12-31" }, testExpected: "23 nap",
+    inputFrom: (t: string) => ({ text: t }) }
 ];
 const templateForText = (t: string) => SKILL_TEMPLATES.find((s) =>
   new RegExp(s.trigger, "i").test(t)) || null;
@@ -862,11 +918,11 @@ export async function phase2Deterministic(text: string, channel: string) {
 }
 
 // Chat integráció: skill trigger / ismétlődés → auto skill; különben null (modell megy).
-/** 0.9.38: pénzügyi számoló parancsok skillből futnak; letiltott/törölt
+/** 0.9.38/0.9.40: beépített számoló parancsok skillből futnak; letiltott/törölt
  *  skillnél őszinte válasz, core/modell fallback nélkül. */
 export async function runBuiltinSkillCommand(text: string): Promise<string | null> {
   const tpl = SKILL_TEMPLATES.find((x) =>
-    ["discount","change","split","tip","loan","savings"].includes(x.kind) &&
+    ["discount","change","split","tip","loan","savings","tripfuel","fueluse","water","sleepcycle","datediff","workdays"].includes(x.kind) &&
     new RegExp(x.trigger, "i").test(String(text || "").trim()));
   if (!tpl) return null;
   const s = getSkill(tpl.name);

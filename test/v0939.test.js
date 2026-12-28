@@ -1,10 +1,10 @@
-// 0.9.39: CI javítás regresszió. A reachability kapu a GitHubon maradt
+// 0.9.40: CI javítás regresszió. A reachability kapu a GitHubon maradt
 // pre-rewrite holt kódot (allowlist) nem buktatja, új holt kódot igen.
 import test from "node:test"; import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync } from "node:child_process";
 const srv = await import("../dist/server/index.js");
-test("verzió 0.9.39", () => assert.equal(srv.VERSION, "0.9.39"));
+test("verzió 0.9.40", () => assert.equal(srv.VERSION, "0.9.40"));
 function fixture(deadFile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "reach-"));
   fs.mkdirSync(path.join(root, "server/legacy"), { recursive: true });

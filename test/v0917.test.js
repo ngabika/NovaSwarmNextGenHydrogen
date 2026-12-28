@@ -6,9 +6,9 @@ import fs from "node:fs";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("verzió 0.9.39", async () => {
+test("verzió 0.9.40", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.39");
+  assert.equal(VERSION, "0.9.40");
 });
 
 test("WebUI: böngésző fül és panel beépítve", () => {

@@ -167,19 +167,7 @@ function round50Inner(text: string): string | null {
     return `ÁFA (${fmt(rate)}%): bruttó ${ft(n[0]!)} = nettó ${ft(n[0]! / (1 + rate / 100))} + áfa ${ft(n[0]! - n[0]! / (1 + rate / 100))}.`;
   }
   // 2-7 pénzügyi számolók 0.9.38-tól skillben futnak (phase2).
-  // 8 útiköltség
-  if ((rest = after(/^(?:útiköltség|utikoltseg)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (n.length < 3 || n.some((x) => x < 0)) return err("útiköltség 300 km 6,5 l/100km 650 Ft/l");
-    const liters = n[0]! * n[1]! / 100;
-    return `Útiköltség: ${fmt(n[0]!)} km, ${fmt(n[1]!)} l/100 km, ${ft(n[2]!)}/l → ${fmt(liters)} liter, ${ft(liters * n[2]!)}.`;
-  }
-  // 9 fogyasztás
-  if ((rest = after(/^fogyasztás\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (n.length < 2 || n[0]! <= 0 || n[1]! < 0) return err("fogyasztás 420 km 27 liter");
-    return `Fogyasztás: ${fmt(n[1]!)} liter / ${fmt(n[0]!)} km = ${fmt(n[1]! / n[0]! * 100)} l/100 km.`;
-  }
+  // 8-9 útiköltség/fogyasztás 0.9.40-től skillben futnak (phase2).
   // 10 BMI
   if ((rest = after(/^bmi\s+(.+)$/i)) !== null) {
     const n = nums(rest);
@@ -192,41 +180,7 @@ function round50Inner(text: string): string | null {
     const cat = bmi < 18.5 ? "sovány" : bmi < 25 ? "normál" : bmi < 30 ? "túlsúlyos" : "elhízott";
     return `BMI: ${fmt(n[0]!)} kg, ${fmt(h * 100, 0)} cm → ${fmt(bmi, 1)} (${cat}). Tájékoztató jellegű.`;
   }
-  // 11 víz
-  if ((rest = after(/^(?:vízbevitel|mennyi vizet)\s+(.+)$/i)) !== null) {
-    const n = nums(rest);
-    if (!n.length || n[0]! <= 0 || n[0]! > 1000) return err("vízbevitel 85 kg");
-    return `Napi vízbevitel ajánlás ${fmt(n[0]!)} kg-ra: kb. ${fmt(n[0]! * 0.035, 1)} liter (35 ml/kg, tájékoztató).`;
-  }
-  // 12 alvásciklus
-  if ((rest = after(/^(?:alvásciklus|mikor keljek)\s+(.+)$/i)) !== null) {
-    const hm = rest.match(/(\d{1,2})[:.](\d{2})/);
-    if (!hm || Number(hm[1]) > 23 || Number(hm[2]) > 59) return err("alvásciklus 23:00");
-    const base = new Date(); base.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
-    const times = [4, 5, 6].map((c) => {
-      const d = new Date(base.getTime() + 15 * 60000 + c * 90 * 60000);
-      return `${c} ciklus: ${d.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" })}`;
-    });
-    return `Alvásciklus ${hm[1]}:${hm[2]} lefekvéssel (+15 perc elalvás): ${times.join(", ")}.`;
-  }
-  // 13 dátumkülönbség
-  if ((rest = after(/^(?:dátumkülönbség|hány nap)\s+(.+)$/i)) !== null) {
-    const ds = rest.match(/\d{4}[-.]\d{1,2}[-.]\d{1,2}\.?/g) || [];
-    const a = ds[0] ? parseDate(ds[0]) : null, b = ds[1] ? parseDate(ds[1]) : null;
-    if (!a || !b) return err("hány nap 2026-12-26 2027-01-01");
-    return `Dátumkülönbség: ${Math.round(Math.abs(b.getTime() - a.getTime()) / DAY)} nap.`;
-  }
-  // 14 munkanapok
-  if ((rest = after(/^munkanapok\s+(.+)$/i)) !== null) {
-    const ds = rest.match(/\d{4}[-.]\d{1,2}[-.]\d{1,2}\.?/g) || [];
-    let a = ds[0] ? parseDate(ds[0]) : null, b = ds[1] ? parseDate(ds[1]) : null;
-    if (!a || !b) return err("munkanapok 2026-12-01 2026-12-31");
-    if (a > b) [a, b] = [b, a];
-    let count = 0;
-    for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1))
-      if (d.getDay() >= 1 && d.getDay() <= 5) count++;
-    return `Munkanapok (hétfő–péntek, ünnepnapok nélkül): ${count} nap.`;
-  }
+  // 11-14 víz/alvás/dátum/munkanap 0.9.40-től skillben futnak (phase2).
   // 15 életkor
   if ((rest = after(/^(?:életkor|hány éves)\s+(.+)$/i)) !== null) {
     const ds = rest.match(/\d{4}[-.]\d{1,2}[-.]\d{1,2}\.?/);

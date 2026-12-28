@@ -132,3 +132,31 @@ Ezek a csomagok a backend sorainak többségét adják, és a funkciószámok
   probe nélkül őszintén **0/22 connected**.
 - safeFetch SSRF védelem élő modul; DNS TOCTOU ablak IP-pinning nélkül
   továbbra is őszinte korlát.
+
+## 0.9.40 változások (élő kódban ellenőrizve)
+
+- Google bekötés egy kattintással a Pi közös böngészőjébe
+  (`POST /api/phase5b/google/connect-shared-browser`), irányítás
+  Gábornál, jelszókitöltés nélkül; callback után automatikus probe
+  X/22 eredménnyel. Probe párhuzamos, szolgáltatásonként timeouttal,
+  hiba-ok diagnosztikával (API nincs engedélyezve, scope hiány, token
+  elutasítva, rate limit, timeout). Docs/Sheets/Slides/Forms esetén
+  Drive keresés után szolgáltatás-saját GET is fut, ha van fájl;
+  fájl nélkül ezt őszintén jelöljük. Token/consent nélkül továbbra is
+  **0/22 connected**, fetch sem indul.
+- CSP script `unsafe-inline` csak legacy fallback oldalra; React/API
+  szigorú `script-src 'self'`. `/healthz` hardening logikával: auth
+  nélkül nem-loopbackról csak `{ok:true}`.
+- OTA lekérdezés alapból safeFetch public profillal (SSRF, redirect
+  újraellenőrzés, méret/időkorlát); injektált fetch csak tesztben.
+- systemd unit finomítva: RequiresMountsFor, ExecStartPre build
+  ellenőrzés, NODE_ENV/PORT, kernel/control-group/personality/realtime
+  keményítés. ProtectHome szándékosan nincs: fájlkezelő otthoni
+  hozzáférése funkció.
+- Új skill csomag core-ból: útiköltség, fogyasztás, vízbevitel,
+  alvásciklus, dátumkülönbség, munkanapok. Seedelt builtin skillek
+  száma 15-ről 21-re nőtt; letiltás/törlés parancsra hat, törölt
+  builtin seed után sem támad fel, szerkesztett kódot seed nem ír felül.
+- Telegram teszt előkészítve: „telegram teszt” kódos üzenet,
+  „telegram státusz” őszinte állapot. Bizonyított csak Telegramról
+  visszaérkező pontos kódos válasz után; élesben még nem bizonyított.

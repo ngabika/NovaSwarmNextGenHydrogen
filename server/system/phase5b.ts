@@ -43,7 +43,7 @@ export function initPhase5b(c: PhaseContext) {
 // ================= 12.4 Google OAuth2 állapotmodell =================
 // Szolgáltatásonként saját scope és valós, olcsó ellenőrző végpont (probe).
 // 0.9.32 Google MCP: minden szolgáltatás, scope mező szóközzel elválasztott lista.
-export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string; probeMethod?: string; probeBody?: string }> = {
+export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; probeUrl: string; probeMethod?: string; probeBody?: string; serviceProbeUrl?: string }> = {
   gmail: { label: "Gmail",
     scope: "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send",
     probeUrl: "https://gmail.googleapis.com/gmail/v1/users/me/profile" },
@@ -58,19 +58,23 @@ export const GOOGLE_SERVICES: Record<string, { label: string; scope: string; pro
     probeUrl: "https://www.googleapis.com/drive/v3/about?fields=user" },
   docs: { label: "Docs",
     scope: "https://www.googleapis.com/auth/documents",
-    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.document%27" },
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id,name,mimeType)&q=mimeType%3D%27application%2Fvnd.google-apps.document%27",
+    serviceProbeUrl: "https://docs.googleapis.com/v1/documents/{id}" },
   sheets: { label: "Sheets",
     scope: "https://www.googleapis.com/auth/spreadsheets",
-    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.spreadsheet%27" },
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id,name,mimeType)&q=mimeType%3D%27application%2Fvnd.google-apps.spreadsheet%27",
+    serviceProbeUrl: "https://sheets.googleapis.com/v4/spreadsheets/{id}?includeGridData=false" },
   slides: { label: "Slides",
     scope: "https://www.googleapis.com/auth/presentations",
-    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.presentation%27" },
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id,name,mimeType)&q=mimeType%3D%27application%2Fvnd.google-apps.presentation%27",
+    serviceProbeUrl: "https://slides.googleapis.com/v1/presentations/{id}" },
   tasks: { label: "Tasks",
     scope: "https://www.googleapis.com/auth/tasks",
     probeUrl: "https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=1" },
   forms: { label: "Forms",
     scope: "https://www.googleapis.com/auth/forms.body https://www.googleapis.com/auth/forms.responses.readonly",
-    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&q=mimeType%3D%27application%2Fvnd.google-apps.form%27" },
+    probeUrl: "https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id,name,mimeType)&q=mimeType%3D%27application%2Fvnd.google-apps.form%27",
+    serviceProbeUrl: "https://forms.googleapis.com/v1/forms/{id}" },
   photos: { label: "Fotók",
     scope: "https://www.googleapis.com/auth/photoslibrary.readonly",
     probeUrl: "https://photoslibrary.googleapis.com/v1/mediaItems?pageSize=1" },
@@ -202,7 +206,8 @@ const GOOGLE_STATE_TEXT = Object.fromEntries(Object.entries(GOOGLE_STATE_KEYS)
   .map(([state, key]) => [state, st("hu", key)]));
 export function googleStatusText(cfg: NovaConfig, now = new Date()) {
   const { services } = googleStatus(cfg, now);
-  return ["Google szolgáltatások állapota:",
+  const connectedCount = services.filter((x) => x.connected).length;
+  return [`Google szolgáltatások állapota: ${connectedCount}/${services.length} connected`,
     ...services.map((s) => `- ${s.label}: ${googleStateText(s.state)}` +
       (s.verifiedAt ? ` (ellenőrizve: ${s.verifiedAt})` : "") +
       (s.probeError ? ` — ${s.probeError}` : ""))].join("\n");
@@ -334,45 +339,150 @@ export function disconnectGoogle(cfg: NovaConfig) {
   audit("google.disconnect", "tokenek törölve");
   return { ok: true };
 }
-// Valós ellenőrzés: tényleges GET a szolgáltatás végpontjára a tokennel.
-// Token nélkül fetch sem indul, az állapot őszintén "nincs bekötve".
+// Valós ellenőrzés: tényleges hívás a szolgáltatás végpontjára a
+// tokennel. Token nélkül fetch sem indul, az állapot őszintén
+// "nincs bekötve". 0.9.40: szolgáltatásonkénti timeout, párhuzamos
+// probe, Google hiba-ok diagnosztika (API nincs engedélyezve / scope
+// hiány / token elutasítva), Docs/Sheets/Slides/Forms esetén a Drive
+// keresés után szolgáltatás-saját GET is fut, ha van fájl.
+export const GOOGLE_PROBE_TIMEOUT_MS = 8000;
+async function fetchWithTimeout(f: typeof fetch, url: string,
+    init: DynamicRecord, timeoutMs: number) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      f(url, { ...init, signal: controller.signal }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => { controller.abort();
+          reject(Object.assign(new Error("timeout"), { code: "timeout" }));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+function googleProbeDiagnostic(status: number, data: DynamicRecord) {
+  const raw = JSON.stringify(data?.error || data || {}).slice(0, 600);
+  const msg = String(data?.error?.message || data?.error_description ||
+    data?.error?.status || "").slice(0, 160);
+  if (/SERVICE_DISABLED|has not been used|is disabled|not enabled/i.test(raw))
+    return { code: "api_not_enabled",
+      error: `a Google API nincs engedélyezve a projektben (${status})${msg ? `: ${msg}` : ""}` };
+  if (/insufficient|ACCESS_TOKEN_SCOPE_INSUFFICIENT|scope/i.test(raw) && status === 403)
+    return { code: "scope_missing",
+      error: `hiányzó Google scope, újra kell kötni (${status})${msg ? `: ${msg}` : ""}` };
+  if (status === 401 || status === 403)
+    return { code: "token_rejected",
+      error: `a Google elutasította a tokent (${status})${msg ? `: ${msg}` : ""}` };
+  if (status === 404)
+    return { code: "not_found",
+      error: `a Google 404 választ adott${msg ? `: ${msg}` : ""}` };
+  if (status === 429)
+    return { code: "rate_limited", error: "Google kvóta/rate limit (429)" };
+  return { code: `http_${status}`,
+    error: `a Google ${status} választ adott${msg ? `: ${msg}` : ""}` };
+}
+async function googleProbeCall(f: typeof fetch, url: string,
+    token: string, timeoutMs: number, method = "GET", body?: string) {
+  const r = await fetchWithTimeout(f, url, { method,
+    ...(body ? { body } : {}),
+    headers: { authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}) } }, timeoutMs);
+  let data: DynamicRecord = {};
+  try { data = await r.json() as DynamicRecord; } catch { data = {}; }
+  return { r, data };
+}
 export async function probeGoogleService(service: string, { cfg, fetchImpl,
-  now = new Date() }: DynamicRecord = {}) {
+  now = new Date(), timeoutMs = GOOGLE_PROBE_TIMEOUT_MS,
+  skipFresh = false }: DynamicRecord = {}) {
   const svc = Object.hasOwn(GOOGLE_SERVICES, service)
     ? GOOGLE_SERVICES[service] : undefined;
   if (!svc) throw new Error(`ismeretlen Google szolgáltatás: ${service}`);
   const c = cfgOf(cfg);
-  const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl, now });
-  if (!fresh.ok || !c.googleAccessToken)
-    return { service, connected: false, status: null,
-      error: fresh.error || googleStateText(googleAuthState(c, now).state, c) };
+  const timeout = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
+    ? Math.min(30000, Number(timeoutMs)) : GOOGLE_PROBE_TIMEOUT_MS;
+  if (!skipFresh) {
+    const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl, now });
+    if (!fresh.ok || !c.googleAccessToken)
+      return { service, connected: false, status: null, code: "not_connected",
+        error: fresh.error || googleStateText(googleAuthState(c, now).state, c) };
+  } else if (!c.googleAccessToken)
+    return { service, connected: false, status: null, code: "not_connected",
+      error: "Google nincs bekötve (nincs token)" };
   const f = fetchImpl || ctx?.fetchImpl || globalThis.fetch;
   if (typeof f !== "function")
-    return { service, connected: false, status: null,
+    return { service, connected: false, status: null, code: "no_fetch",
       error: "nincs fetch bekötve az ellenőrzéshez" };
+  const started = Date.now();
   try {
-    const r = await f(svc.probeUrl, { method: svc.probeMethod || "GET",
-      ...(svc.probeBody ? { body: svc.probeBody } : {}),
-      headers: { authorization: `Bearer ${c.googleAccessToken}` } });
-    if (r.ok) return { service, connected: true, status: r.status, error: null };
-    return { service, connected: false, status: r.status,
-      error: r.status === 401 || r.status === 403
-        ? "a Google elutasította a tokent (401/403)"
-        : `a Google ${r.status} választ adott` };
+    const first = await googleProbeCall(f, svc.probeUrl,
+      c.googleAccessToken, timeout, svc.probeMethod || "GET", svc.probeBody);
+    if (!first.r.ok) {
+      const d = googleProbeDiagnostic(first.r.status, first.data);
+      return { service, connected: false, status: first.r.status,
+        code: d.code, error: d.error, durationMs: Date.now() - started };
+    }
+    // Docs/Sheets/Slides/Forms: szolgáltatás-saját végpont is, ha a
+    // Drive keresés talált fájlt. Fájl nélkül őszintén jelöljük, hogy
+    // csak a keresés bizonyított, nem hamisítunk saját probe-ot.
+    if (svc.serviceProbeUrl) {
+      const id = first.data?.files?.[0]?.id;
+      if (!id)
+        return { service, connected: true, status: first.r.status,
+          code: "ok_drive_search_no_file", error: null,
+          probeKind: "drive_search_no_file",
+          note: "nincs ilyen fájl, Drive keresés OK; szolgáltatás-saját GET fájl nélkül nem futott",
+          durationMs: Date.now() - started };
+      const second = await googleProbeCall(f,
+        svc.serviceProbeUrl.replace("{id}", encodeURIComponent(String(id))),
+        c.googleAccessToken, timeout);
+      if (!second.r.ok) {
+        const d = googleProbeDiagnostic(second.r.status, second.data);
+        return { service, connected: false, status: second.r.status,
+          code: d.code, error: d.error, probeKind: "service_get",
+          durationMs: Date.now() - started };
+      }
+      return { service, connected: true, status: second.r.status,
+        code: "ok", error: null, probeKind: "service_get",
+        durationMs: Date.now() - started };
+    }
+    return { service, connected: true, status: first.r.status,
+      code: "ok", error: null, probeKind: "service_endpoint",
+      durationMs: Date.now() - started };
   } catch (e) {
+    const timeoutHit = (e as DynamicRecord)?.code === "timeout" ||
+      /timeout|aborted/i.test(errMsg(e));
     return { service, connected: false, status: null,
-      error: `hálózati hiba: ${errMsg(e)}` };
+      code: timeoutHit ? "timeout" : "network_error",
+      error: timeoutHit
+        ? `Google probe időtúllépés (${timeout} ms)`
+        : `hálózati hiba: ${errMsg(e)}`,
+      durationMs: Date.now() - started };
   }
 }
 export async function probeGoogleServices({ cfg, fetchImpl,
-  now = new Date() }: DynamicRecord = {}) {
-  const results: DynamicRecord = {};
-  for (const s of Object.keys(GOOGLE_SERVICES))
-    results[s] = await probeGoogleService(s, { cfg, fetchImpl, now });
+  now = new Date(), timeoutMs = GOOGLE_PROBE_TIMEOUT_MS }: DynamicRecord = {}) {
+  const c = cfgOf(cfg);
+  const services = Object.keys(GOOGLE_SERVICES);
+  const fresh = await ensureFreshGoogleToken({ cfg: c, fetchImpl, now });
+  let results: DynamicRecord;
+  if (!fresh.ok || !c.googleAccessToken) {
+    // Token nélkül fetch sem indul: őszintén 0/22.
+    results = Object.fromEntries(services.map((service) => [service, {
+      service, connected: false, status: null, code: "not_connected",
+      error: fresh.error || "Google nincs bekötve (nincs token)" }]));
+  } else {
+    const settled = await Promise.all(services.map((service) =>
+      probeGoogleService(service, { cfg: c, fetchImpl, now, timeoutMs,
+        skipFresh: true })));
+    results = Object.fromEntries(settled.map((r) => [r.service, r]));
+  }
   lastGoogleProbe = { at: now.toISOString(), results };
-  const okCount = (Object.values(results) as DynamicRecord[]).filter((r) => r.connected).length;
-  audit("google.probe", `${okCount}/${Object.keys(results).length} szolgáltatás OK`);
-  return { at: lastGoogleProbe.at, results,
+  const connectedCount = (Object.values(results) as DynamicRecord[])
+    .filter((r) => r.connected).length;
+  audit("google.probe", `${connectedCount}/${services.length} szolgáltatás OK`);
+  return { at: lastGoogleProbe.at, results, connectedCount,
+    total: services.length, summary: `${connectedCount}/${services.length}`,
     status: googleStatus(cfg, now) };
 }
 

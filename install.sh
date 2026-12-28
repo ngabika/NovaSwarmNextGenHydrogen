@@ -79,13 +79,22 @@ After=network-online.target
 Wants=network-online.target
 [Service]
 WorkingDirectory=\"$(sd_escape "$PWD")\"
+RequiresMountsFor=\"$(sd_escape "$PWD")\"
+ExecStartPre=/usr/bin/test -f \"$(sd_escape "$PWD")/dist/server/index.js\"
 ExecStart=\"$(sd_escape "$(command -v node)")\" dist/server/index.js
+Environment=NODE_ENV=production
+Environment=PORT=3000
 Restart=always
 RestartSec=5
 StartLimitIntervalSec=0
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictRealtime=true
+SystemCallArchitectures=native
 User=$RUN_USER
 [Install]
 WantedBy=multi-user.target"

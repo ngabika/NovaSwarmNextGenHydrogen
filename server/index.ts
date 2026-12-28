@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
 import { st, serverT } from "./i18n.js";
-import { isHostAllowed, checkOrigin, securityHeaders, hostAllowlistFromEnv } from "./system/hardening.js";
+import { isHostAllowed, checkOrigin, securityHeaders, healthzPayload, hostAllowlistFromEnv } from "./system/hardening.js";
 import { initPhase2, phase2Deterministic, phase2ChatHook,
   phase2Tools, statusLines, verifyMcpEntry, listSkills, seedBuiltinSkills, setSkillEnabled, runBuiltinSkillCommand, skillDetail, updateSkill, deleteSkill,
   dreamingPreview, runDreaming, startDreamingScheduler, phase2Help } from "./skills/phase2.js";
@@ -94,7 +94,7 @@ import { handleRound934c } from "./system/round934c.js";
 import { handleRound934d } from "./system/round934d.js";
 import { handleRound934e } from "./system/round934e.js";
 import { phase5aCss, phase5aHtml, phase5aScript } from "./routes/legacyUi.js";
-import { mountFrontend } from "./routes/frontend.js";
+import { mountFrontend, frontendIndexFile } from "./routes/frontend.js";
 import { VERSION, errMsg, errCode } from "./state/index.js";
 import type { NovaConfig, DynamicRecord, DbLike } from "./state/index.js";
 
@@ -1181,6 +1181,7 @@ export function shouldMirrorToTelegram(channel: string, text: string) {
   // látszik, tükrözés csak duplázna.
   if (/^(?:küldj(?: el)?(?: egy)? telegram|telegramon küldd el|telegram üzenet)[:\s]/i
       .test(String(text).trim())) return false;
+  if (/^telegram teszt(?:\s|$)/i.test(String(text).trim())) return false;
   return true;
 }
 async function telegramSend(text: string): Promise<number | false> {
@@ -1196,6 +1197,32 @@ async function telegramSend(text: string): Promise<number | false> {
     lastId = d?.result?.message_id ?? true as unknown as number;
   }
   return lastId;
+}
+// 0.9.40: Telegram éles teszt előkészítés Gábor felületére.
+// A kiküldött kódra Telegramról érkező pontos válasz bizonyítja a
+// kétirányú utat; addig őszintén "nem bizonyított" az állapot.
+export async function startTelegramTest() {
+  if (!cfg.telegramToken || !cfg.telegramChatId)
+    return { ok: false, verified: false,
+      error: "Telegram nincs konfigurálva (token/chatId hiányzik a vaultban)" };
+  const code = "NS-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+  cfg.telegramTestPending = { code, at: new Date().toISOString(),
+    expiresAt: Date.now() + 15 * 60000 };
+  saveCfg();
+  const mid = await telegramSend(
+    `🧪 NovaSwarm Telegram teszt ${code}\n` +
+    `Ha látod, válaszolj pontosan így: telegram teszt ok ${code}`).catch(() => false);
+  audit("telegram.test.send", mid ? `message_id=${mid}` : "hiba");
+  if (!mid) return { ok: false, verified: false, code,
+    error: "Telegram tesztüzenet küldése sikertelen" };
+  return { ok: true, verified: false, code, messageId: mid,
+    note: "Tesztüzenet kiküldve, még nem bizonyított: Gábor Telegram válasza kell a kódra." };
+}
+export function telegramTestStatus() {
+  return { configured: !!(cfg.telegramToken && cfg.telegramChatId),
+    pending: !!cfg.telegramTestPending?.code,
+    verifiedAt: cfg.telegramTestVerifiedAt || null,
+    verified: !!cfg.telegramTestVerifiedAt };
 }
 // 0.9.32: beépített skillek a Skill menübe (csak hiányzók, sandbox teszttel).
 seedBuiltinSkills().then((r) => { if (r.created)
@@ -1357,8 +1384,34 @@ async function chat(historyIn: DynamicRecord[], provider?: string, systemOverrid
 // valódi végrehajtással és visszaolvasással (cselekvés-első).
 async function actionDeterministic(text: string, channel: string) {
   const t = text.trim(), low = t.toLowerCase();
+  const tgOk = t.match(/^telegram teszt ok\s+(NS-[A-F0-9]{6})$/i);
+  if (tgOk) {
+    const pending = cfg.telegramTestPending;
+    if (channel !== "telegram")
+      return "Telegram teszt csak Telegramról érkező válasszal bizonyítható, webes válasz nem elég.";
+    if (!pending?.code || pending.code !== (tgOk[1] ?? "").toUpperCase() ||
+        Number(pending.expiresAt || 0) < Date.now())
+      return "Telegram teszt kód érvénytelen vagy lejárt. Indíts újat: telegram teszt";
+    cfg.telegramTestVerifiedAt = new Date().toISOString();
+    delete cfg.telegramTestPending; saveCfg();
+    audit("telegram.test.verified", "kétirányú Telegram út bizonyítva");
+    return `✅ Telegram teszt bizonyítva (${cfg.telegramTestVerifiedAt}): a kódos üzenet megérkezett és a válaszod is visszaért NovaSwarmhoz.`;
+  }
+  if (/^telegram teszt(?:\s|$)/i.test(t)) {
+    const r = await startTelegramTest();
+    return r.ok
+      ? `🧪 Telegram tesztüzenet kiküldve (message_id=${r.messageId}, kód ${r.code}). ` +
+        "Még nem bizonyított: válaszolj Telegramon a kóddal, utána jelölöm késznek."
+      : `Telegram teszt nem indult: ${r.error}`;
+  }
+  if (/^telegram státusz$|^telegram statusz$/i.test(t)) {
+    const st2 = telegramTestStatus();
+    return `Telegram: ${st2.configured ? "konfigurálva" : "nincs konfigurálva"}, ` +
+      `éles teszt ${st2.verified ? `bizonyítva (${st2.verifiedAt})` : "még nem bizonyított"}` +
+      `${st2.pending ? ", kódos teszt válaszra vár" : ""}.`;
+  }
   const finSkill = await runBuiltinSkillCommand(t);
-  if (finSkill !== null) { audit("skill.financial", t.slice(0, 40)); return finSkill; }
+  if (finSkill !== null) { audit("skill.builtin", t.slice(0, 40)); return finSkill; }
   const r50 = round50Deterministic(t);
   if (r50 !== null) { audit("round50", t.slice(0, 40)); return r50; }
   const r51 = round51Deterministic(t);
@@ -2161,6 +2214,9 @@ const settingsView = () => ({ rootAccess: !!cfg.rootAccess, lockdown: !!cfg.lock
   mcpServers: (cfg.mcpServers || []).map((x) => x.name),
   mcpServerDetails: (cfg.mcpServers || []).map((x) => mcpView(x)),
   backup: backupStatus(), otaUrl: cfg.otaUrl || "", otaCache: cfg.otaCache || null,
+  telegramTest: { configured: !!(cfg.telegramToken && cfg.telegramChatId),
+    pending: !!cfg.telegramTestPending?.code,
+    verifiedAt: cfg.telegramTestVerifiedAt || null },
   cronJobs: (cfg.cronJobs || []).map((j) => cronJobView(j)),
   ...phase3SettingsView(),
   ...phase4aSettingsView(), ...phase4bSettingsView(), ...phase4cSettingsView(),
@@ -2174,7 +2230,11 @@ const hostOpts = hostAllowlistFromEnv({ ...process.env,
   NOVASWARM_ALLOWED_HOSTS: [process.env.NOVASWARM_ALLOWED_HOSTS || "",
     "100.64.0.0/10"].filter(Boolean).join(",") });
 app.use((req, res, next) => {
-  for (const [k, v] of Object.entries(securityHeaders({ legacyInlineScript: true })))
+  // 0.9.40: script 'unsafe-inline' csak a legacy fallback oldalra;
+  // React felület és API szigorú script-src 'self' CSP-t kap.
+  const legacyInlineScript = req.path === "/" && !frontendIndexFile(ROOT);
+  for (const [k, v] of Object.entries(securityHeaders({
+    legacyInlineScript, noStore: req.path.startsWith("/api/") })))
     res.setHeader(k, v);
   if (!isHostAllowed(req.headers.host, hostOpts))
     return res.status(403).json({ error: "host nem engedélyezett" });
@@ -2197,12 +2257,17 @@ const wrap = (fn: (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) 
 app.get("/healthz", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
   const ip = String(req.socket.remoteAddress || "");
   const loopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
-  if (!authed(req) && !loopback) return sendJson(res, 200, { ok: true });
-  return sendJson(res, 200, { ok: true, service: "novaswarm", version: VERSION,
-    port: PORT, lockdown: !!cfg.lockdown,
-    uptimeSec: Math.round(process.uptime()),
-    rssMb: Math.round(process.memoryUsage().rss / 1048576),
-    freeMemMb: Math.round(os.freemem() / 1048576) });
+  // 0.9.40: hardening healthzPayload bekötve. Auth nélkül és nem
+  // loopbackról csak {ok:true}; részlet hitelesítve vagy loopbackról.
+  const detailed = authed(req) || loopback;
+  const payload = healthzPayload({ authenticated: detailed,
+    version: VERSION, uptimeSec: process.uptime(),
+    lockdown: !!cfg.lockdown });
+  return sendJson(res, payload.status, detailed
+    ? { ...payload.body, service: "novaswarm", port: PORT,
+        rssMb: Math.round(process.memoryUsage().rss / 1048576),
+        freeMemMb: Math.round(os.freemem() / 1048576) }
+    : payload.body);
 }));
 app.get("/api/me", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, { version: VERSION, authenticated: authed(req),
@@ -2305,9 +2370,19 @@ app.get("/api/phase5b/google/callback", wrap(async (req: DynamicRecord, res: Dyn
       "Ellenőrizd a kliens adatokat és próbáld újra."); }
   storeGoogleTokens(r, cfg); saveCfg(); // token csak vaultba
   audit("google.oauth.connected", "tokenek vaultba mentve (érték nélkül)");
-  return page("Google bekötve :) Az állapot ellenőrzése: /google ellenoriz " +
-    "parancs vagy a Beállítások Google probe gombja — csatlakozva csak " +
-    "sikeres ellenőrzés után mondjuk.");
+  // 0.9.40: callback után automatikus probe, X/22 eredménnyel.
+  // Csatlakozva csak sikeres probe után mondjuk, szolgáltatásonként.
+  const probe = await probeGoogleServices({});
+  const esc = (x: unknown) => String(x ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+      '"': "&quot;", "'": "&#39;" }[c] as string));
+  const failed = Object.values(probe.results as DynamicRecord)
+    .filter((x: DynamicRecord) => !x.connected)
+    .map((x: DynamicRecord) => `${esc(x.service)}: ${esc(x.error || x.code || "hiba")}`);
+  return page(`Google bekötés probe kész: <strong>${esc(probe.summary)} connected</strong>.` +
+    (failed.length
+      ? `<br>Nem csatlakozott:<br>${failed.join("<br>")}`
+      : "<br>Mind a 22 szolgáltatás probe-ja sikeres :)"));
 }));
 // Innentől minden fail-closed: jelszó beállítása + belépés nélkül semmi.
 app.use((req, res, next) => {
@@ -2634,6 +2709,47 @@ app.post("/api/phase5b/google/disconnect", wrap(async (req: DynamicRecord, res: 
 }));
 app.post("/api/phase5b/google/probe", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, await probeGoogleServices({}))));
+// 0.9.40: egykattintásos Google bekötés a Pi közös böngészőjébe.
+// A consentet Gábor adja átvett irányítással; NovaSwarm jelszót nem
+// tölt ki. Redirect localhost, ott a Pi böngészőjében localhost=Pi.
+app.post("/api/phase5b/google/connect-shared-browser",
+  wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+    if (!cfg.googleClientId || !cfg.googleClientSecret)
+      return sendJson(res, 400, { ok: false, summary: "0/22",
+        error: serverT(cfg)("srv.err.googleNotConnected") });
+    if (browserController === "human")
+      return sendJson(res, 409, { ok: false,
+        error: "A közös böngészőt Gábor irányítja, add vissza előbb" });
+    for (const [k, exp] of googleOAuthStates)
+      if (exp < Date.now()) googleOAuthStates.delete(k);
+    const state = crypto.randomBytes(24).toString("hex");
+    googleOAuthStates.set(state, Date.now() + 10 * 60000);
+    const r = buildGoogleAuthUrl({ clientId: cfg.googleClientId,
+      redirectUri: googleRedirectUri(req), state });
+    if (!r.ok || !r.url) { googleOAuthStates.delete(state);
+      return sendJson(res, 400, { ok: false, error: r.error }); }
+    try {
+      const reply = await browserOpen(DATA, r.url);
+      setBrowserController("human");
+      audit("google.connect.shared_browser",
+        "consent megnyitva Pi közös böngészőben, irányítás Gábornál");
+      return sendJson(res, 200, { ok: true, browser: "#browser",
+        controller: "human", redirectUri: googleRedirectUri(req),
+        summary: cfg.googleAccessToken ? "probe szükséges" : "0/22",
+        reply,
+        note: "Nyisd meg a Böngésző fület, jelentkezz be és hagyd jóvá a Google consentet. Jelszót NovaSwarm nem tölt ki. Callback után automatikus probe fut X/22 eredménnyel." });
+    } catch (e) {
+      googleOAuthStates.delete(state);
+      return sendJson(res, 502, { ok: false,
+        error: `Közös böngésző nyitása sikertelen: ${errMsg(e)}` });
+    }
+  }));
+app.post("/api/telegram/test", wrap(async (req: DynamicRecord, res: DynamicRecord) => {
+  const r = await startTelegramTest();
+  return sendJson(res, r.ok ? 200 : 400, r);
+}));
+app.get("/api/telegram/test", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, telegramTestStatus())));
 app.post("/api/phase5b/catalog/fetch", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) =>
   sendJson(res, 200, await fetchCatalog({ url: data.url }))));
 app.post("/api/phase5b/catalog/import", wrap(async (req: DynamicRecord, res: DynamicRecord, data: DynamicRecord) => {
