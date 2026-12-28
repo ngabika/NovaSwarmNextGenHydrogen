@@ -14,7 +14,7 @@ const srv = await import("../dist/server/index.js");
 const p2 = await import("../dist/server/skills/phase2.js");
 after(() => { srv.mcpStopAll(); srv.server.close?.(); });
 
-test("verzió 0.9.38", () => assert.equal(srv.VERSION, "0.9.38"));
+test("verzió 0.9.39", () => assert.equal(srv.VERSION, "0.9.39"));
 
 test("párhuzamos skill létrehozás/szerkesztés nem ütközik (flaky race)", async () => {
   // Korábban közös .sandbox-runner.mjs + fix .edit-<név>.mjs fájlra írt

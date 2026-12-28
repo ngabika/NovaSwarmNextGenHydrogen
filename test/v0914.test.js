@@ -20,7 +20,7 @@ const p5b = await import("../dist/server/system/phase5b.js");
 const feat = await import("../dist/server/system/features.js");
 const { VERSION } = await import("../dist/server/state/index.js");
 
-test("verzió 0.9.38", () => assert.equal(VERSION, "0.9.38"));
+test("verzió 0.9.39", () => assert.equal(VERSION, "0.9.39"));
 
 test("emlékeztető értelmezés magyarul", () => {
   const now = new Date("2026-12-26T18:00:00");

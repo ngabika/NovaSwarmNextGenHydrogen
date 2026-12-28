@@ -135,3 +135,16 @@ ezért a funkciószámokat nem szabad az exportok számával mérni.
   `.gitignore`-ba való, nem forrás.
 - Legnagyobb fájlok: `round1693b.ts` 3 071, `server/index.ts` 2 861,
   `round1693d.ts` 2 109 sor. Felbontásuk szervezési, nem takarítási kérdés.
+
+## 0.9.39 CI javítás (2026-12-28)
+
+- CI run 52281974344 (main, 474dd11) 35 mp alatt bukott a lint lépésben:
+  a 0.9.38-ban lintbe kötött reachability kapu a GitHub checkoutban lévő
+  pre-rewrite holt kódot is számolta (snapshot-push nem tud törölni),
+  ezért elérhetetlen > 0 és exit 1. Helyben ugyanez 76/0 volt.
+- Javítás: `scripts/reachability-legacy.json` explicit allowlist
+  (73 legacy könyvtár + 190 legacy fájl, GitHub-fa vs élő fa alapján,
+  shrink-only). A kapu minden nem listázott elérhetetlen fájlra bukik.
+  CI-szimuláció legacy fájlokkal: 339 fájl, 0 új elérhetetlen, 263 legacy.
+- Második, sorban következő CI hiba is javítva: `format:check`
+  `src/App.tsx` Prettier-formázása.

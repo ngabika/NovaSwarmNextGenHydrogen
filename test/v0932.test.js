@@ -25,7 +25,7 @@ const cfg = (over = {}) => ({ mcpServers: [], lockdown: false,
   googleScopes: p5.ALL_GOOGLE_SCOPES, ...over });
 
 test("verzió 0.9.32, Google MCP bejegyzés az MCP listában", async () => {
-  assert.equal(srv.VERSION, "0.9.38");
+  assert.equal(srv.VERSION, "0.9.39");
   const entry = (srv.cfg.mcpServers || []).find((x) => x.builtin === "google");
   assert.ok(entry, "google MCP bejegyzés megvan");
   assert.match(entry.description, /Gmail.*Kontaktok/);

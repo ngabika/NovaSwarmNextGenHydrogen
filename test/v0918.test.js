@@ -9,9 +9,9 @@ import path from "node:path";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("verzió 0.9.38", async () => {
+test("verzió 0.9.39", async () => {
   const { VERSION } = await import("../dist/server/state/index.js");
-  assert.equal(VERSION, "0.9.38");
+  assert.equal(VERSION, "0.9.39");
 });
 
 test("címmező: URL, IP, keresés", async () => {

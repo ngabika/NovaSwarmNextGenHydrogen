@@ -52,7 +52,7 @@ function setup(calls, over = {}) {
   return cfg;
 }
 
-test("verzió 0.9.38", () => assert.equal(VERSION, "0.9.38"));
+test("verzió 0.9.39", () => assert.equal(VERSION, "0.9.39"));
 
 test("HA frissítés ellenőrzés verziókkal, nem csak entitásszám", async () => {
   setup([]);

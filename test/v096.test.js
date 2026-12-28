@@ -146,7 +146,7 @@ test("5 backup végrehajtó+lastBackupAt, OTA GitHub forrás+ETag perzisztálás
       json: async () => ({}) };
   } });
   assert.equal(ota2.fromCache, true); assert.equal(ota2.latestVersion, "0.9.99");
-  assert.equal(p4c.selfDocumentation().version, "0.9.38");
+  assert.equal(p4c.selfDocumentation().version, "0.9.39");
 });
 
 test("6 cron valós runner + CRUD modell + runDue", async () => {
@@ -190,7 +190,7 @@ test("8 MCP kézi hash nélkül fail-closed, generált version 0.9.23", async ()
   assert.equal(r.ok, true, r.error);
   const entry = cfg.mcpServers.find((x) => x.name === "szamologep-mcp");
   const src = fs.readFileSync(entry.command.split(" ").pop(), "utf8");
-  assert.match(src, /0\.9\.38/);
+  assert.match(src, /0\.9\.39/);
   assert.equal(p2.verifyMcpEntry(entry).ok, true);
 });
 

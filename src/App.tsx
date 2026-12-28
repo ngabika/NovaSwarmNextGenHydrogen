@@ -260,7 +260,10 @@ export default function App() {
     setAuthBusy(true);
     setAuthErr("");
     try {
-      await apiPost(me.setupRequired ? "/api/setup" : "/api/login", { password: authPw, setupCode: authCode });
+      await apiPost(me.setupRequired ? "/api/setup" : "/api/login", {
+        password: authPw,
+        setupCode: authCode,
+      });
       setAuthPw("");
       // 0.9.17: /browser-live-ról érkezve belépés után a WebUI
       // böngésző fülére térünk vissza. Csak engedélyezett belső
@@ -361,9 +364,13 @@ export default function App() {
             {me.setupRequired && (
               <label className="label">
                 {t("auth.setupCode")}
-                <input className="input" autoComplete="one-time-code"
-                  value={authCode} disabled={authBusy}
-                  onChange={(e) => setAuthCode(e.target.value)} />
+                <input
+                  className="input"
+                  autoComplete="one-time-code"
+                  value={authCode}
+                  disabled={authBusy}
+                  onChange={(e) => setAuthCode(e.target.value)}
+                />
               </label>
             )}
             <label className="label">
