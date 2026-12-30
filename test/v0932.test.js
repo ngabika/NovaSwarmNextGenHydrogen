@@ -25,7 +25,7 @@ const cfg = (over = {}) => ({ mcpServers: [], lockdown: false,
   googleScopes: p5.ALL_GOOGLE_SCOPES, ...over });
 
 test("verzió 0.9.32, Google MCP bejegyzés az MCP listában", async () => {
-  assert.equal(srv.VERSION, "0.9.40");
+  assert.equal(srv.VERSION, "0.9.41");
   const entry = (srv.cfg.mcpServers || []).find((x) => x.builtin === "google");
   assert.ok(entry, "google MCP bejegyzés megvan");
   assert.match(entry.description, /Gmail.*Kontaktok/);
@@ -147,7 +147,7 @@ test("builtin mcp: csoportok menüben, kikapcsolt csoport eszköze nem él", asy
 
 test("builtin skill: seed a Skill menübe, áfa/bmi skill fut", async () => {
   const r = await ph2.seedBuiltinSkills();
-  assert.equal(r.total, 21); // 0.9.40: +6 skill
+  assert.equal(r.total, 25); // 0.9.41: +4 growth skill
   const names = ph2.listSkills().map((s) => s.name);
   for (const n of ["szamologep", "afa-szamolo", "bmi-szamolo",
     "szazalek-szamolo", "egysegar-szamolo"]) assert.ok(names.includes(n), n);

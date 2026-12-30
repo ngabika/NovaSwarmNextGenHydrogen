@@ -33,3 +33,7 @@ szinkron, modell szolgáltatók/failover/költségkapu, skill/MCP létrehozás
 (meta), root/sandbox kapu, determinisztikus parancsrouter. Ezek
 biztonsági/működési magok: menüből kikapcsolva a rendszer védelem nélkül
 maradna vagy nem tudna új MCP-t/skillet felvenni.
+
+## 0.9.41 Growth MCP/skill
+
+Új MCP csoportok: email-infrastruktura, trading, sales-marketing, pixel-iroda. Új skillek: cold-email-kapacitas, lead-pontszam, trading-kockazat, funnel-szamolo. Külső küldés, publikálás, lead kapcsolat és valós kereskedés kapuzott; audit napló minden growth eszközhívást rögzít.

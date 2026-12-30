@@ -160,3 +160,7 @@ Ezek a csomagok a backend sorainak többségét adják, és a funkciószámok
 - Telegram teszt előkészítve: „telegram teszt” kódos üzenet,
   „telegram státusz” őszinte állapot. Bizonyított csak Telegramról
   visszaérkező pontos kódos válasz után; élesben még nem bizonyított.
+
+## 0.9.41 Growth MCP/skill
+
+Új MCP csoportok: email-infrastruktura, trading, sales-marketing, pixel-iroda. Új skillek: cold-email-kapacitas, lead-pontszam, trading-kockazat, funnel-szamolo. Külső küldés, publikálás, lead kapcsolat és valós kereskedés kapuzott; audit napló minden growth eszközhívást rögzít.

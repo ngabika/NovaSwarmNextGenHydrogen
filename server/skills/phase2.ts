@@ -324,6 +324,40 @@ if(!a||!b)return err("hány nap 2026-12-26 2027-01-01");
 return "Dátumkülönbség: "+Math.round(Math.abs(b.getTime()-a.getTime())/86400000)+" nap.";`),
     testInput: { text: "hány nap 2026-12-26 2027-01-01" }, testExpected: "6 nap",
     inputFrom: (t: string) => ({ text: t }) },
+  // 0.9.41: Growth tervező skillek (külső küldés/trade nélkül).
+  { name: "cold-email-kapacitas", kind: "coldemail",
+    description: "Cold-email mailbox/domain kapacitás számítás küldés nélkül",
+    trigger: "^(cold email kapacitás|mailbox számítás)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||!n.length||n[0]<=0)return err("cold email kapacitás 10000 25");
+var per=n[1]||25;var boxes=Math.ceil(n[0]/per);var domains=Math.ceil(boxes/3);
+return "Cold-email kapacitás: "+fmt(n[0])+"/nap, "+fmt(per)+"/mailbox → "+boxes+" mailbox, "+domains+" domain (3 mailbox/domain). Küldés kapuzott.";`),
+    testInput: { text: "cold email kapacitás 10000 25" }, testExpected: "400 mailbox",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "lead-pontszam", kind: "leadscore",
+    description: "Lead pontszám ICP, büdzsé, döntéshozó, időzítés, elköteleződés alapján",
+    trigger: "^(lead pontszám)\\s",
+    code: finSkill(`var t=String(input.text||"").toLowerCase();var s=0;
+if(/icp/.test(t))s+=30;if(/büdzsé|budget/.test(t))s+=20;
+if(/döntéshozó|decision/.test(t))s+=20;if(/időzítés|timeline/.test(t))s+=15;
+if(/elkötelez|engaged/.test(t))s+=15;
+return "Lead pontszám: "+s+"/100 ("+(s>=75?"hot, booking":s>=45?"warm, qualification":"cold, nurture")+").";`),
+    testInput: { text: "lead pontszám icp büdzsé döntéshozó" },
+    testExpected: "70/100", inputFrom: (t: string) => ({ text: t }) },
+  { name: "trading-kockazat", kind: "tradingrisk",
+    description: "Paper trading pozícióméret tőke, kockázat és stop távolság alapján",
+    trigger: "^(trading kockázat|pozícióméret)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<4||n.some(function(x){return x<=0;}))return err("pozícióméret 10000 1 100 2");
+var risk=n[0]*n[1]/100;var qty=risk/(n[2]*n[3]/100);
+return "Paper pozícióméret: kockázat "+fmt(risk)+", mennyiség "+fmt(qty,4)+". Valós kereskedés kapuzott.";`),
+    testInput: { text: "pozícióméret 10000 1 100 2" }, testExpected: "50",
+    inputFrom: (t: string) => ({ text: t }) },
+  { name: "funnel-szamolo", kind: "funnel",
+    description: "Sales funnel konverzió lead, minősített, booking, ügyfél alapján",
+    trigger: "^(funnel)\\s",
+    code: finSkill(`var n=nums(input.text);if(!n||n.length<4||n[0]<=0)return err("funnel 1000 200 50 10");
+return "Funnel: lead→minősített "+fmt(n[1]/n[0]*100)+"%, minősített→booking "+fmt(n[2]/n[1]*100)+"%, booking→ügyfél "+fmt(n[3]/n[2]*100)+"%, teljes "+fmt(n[3]/n[0]*100)+"%. ";`),
+    testInput: { text: "funnel 1000 200 50 10" }, testExpected: "teljes 1%",
+    inputFrom: (t: string) => ({ text: t }) },
   { name: "munkanapok-szamolo", kind: "workdays", description: "Munkanapok száma két dátum között (hétfő-péntek)",
     trigger: "^(munkanapok)\\s",
     code: finSkill(`function pd(x){var m=String(x).match(/^(\\d{4})[-.](\\d{1,2})[-.](\\d{1,2})\\.?$/);if(!m)return null;
@@ -922,7 +956,7 @@ export async function phase2Deterministic(text: string, channel: string) {
  *  skillnél őszinte válasz, core/modell fallback nélkül. */
 export async function runBuiltinSkillCommand(text: string): Promise<string | null> {
   const tpl = SKILL_TEMPLATES.find((x) =>
-    ["discount","change","split","tip","loan","savings","tripfuel","fueluse","water","sleepcycle","datediff","workdays"].includes(x.kind) &&
+    ["discount","change","split","tip","loan","savings","tripfuel","fueluse","water","sleepcycle","datediff","workdays","coldemail","leadscore","tradingrisk","funnel"].includes(x.kind) &&
     new RegExp(x.trigger, "i").test(String(text || "").trim()));
   if (!tpl) return null;
   const s = getSkill(tpl.name);

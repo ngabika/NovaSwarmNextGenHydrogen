@@ -23,7 +23,7 @@ const googleCfg = () => ({ googleClientId: "client-1",
   googleTokenExpiresAt: new Date(Date.now() + 3600e3).toISOString(),
   googleScopes: [...p5.ALL_GOOGLE_SCOPES] });
 
-test("verzió 0.9.40", () => assert.equal(srv.VERSION, "0.9.40"));
+test("verzió 0.9.41", () => assert.equal(srv.VERSION, "0.9.41"));
 
 test("google probe: token nélkül 0/22, fetch sem indul", async () => {
   let calls = 0;
@@ -183,7 +183,7 @@ test("élő szerver: CSP szigorú API-n, healthz, google connect kapu", async ()
     assert.match(csp, /script-src 'self';/);
     assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
     const health = await hz.json();
-    assert.equal(health.version, "0.9.40");
+    assert.equal(health.version, "0.9.41");
     // Setup + login, majd Google connect kliens nélkül őszinte 400 0/22.
     const setup = await fetch(base + "/api/setup", { method: "POST",
       headers: { "content-type": "application/json" },

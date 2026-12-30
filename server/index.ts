@@ -67,6 +67,8 @@ import { ensureGoogleMcpEntry, googleMcpTools, googleMcpStatusText,
 import { ensureBuiltinMcpEntries, gateToolsByMcp,
   builtinMcpStatusText, builtinMcpEnabled } from "./system/builtinMcp.js";
 import { round50Deterministic } from "./system/round50.js";
+import { growthTools, growthDeterministic, growthStatus,
+  GROWTH_AGENTS, GROWTH_DEPARTMENTS, pixelOffice } from "./system/growth.js";
 import { round51Deterministic } from "./system/round51.js";
 import { handleRound500a, PROPOSALS_A } from "./system/round500a.js";
 import { handleRound500b, PROPOSALS_B } from "./system/round500b.js";
@@ -479,6 +481,8 @@ function statusText() {
     ...phase4bStatusLines(),
     ...phase4cStatusLines(),
     ...phase5bStatusLines(),
+    `Growth: ${growthStatus(cfg).hierarchy.total} fős hierarchia, ` +
+      `sales 56 alügynök/9 osztály/27 modul, trading paper, email terv kapuzott`,
   ].join("\n");
 }
 const helpText = () => { const tr = serverT(cfg);
@@ -974,6 +978,7 @@ const ACTION_TOOLS = [
 async function allTools() {
   if (cfg.lockdown) return [];
   const tools = gateToolsByMcp(cfg, [...MEMORY_TOOLS, ...ACTION_TOOLS,
+    ...growthTools(cfg, audit, saveCfg),
     ...phase2Tools(), ...phase3Tools(), ...phase4aTools(),
     ...await mcpTools()]);
   if (phase4aHostToolAllowed()) {
@@ -1705,6 +1710,7 @@ async function handleMessage(text: string, channel = "web", provider?: string,
   if (reply === null && /^router (?:optimalizálási terv|optimalizalasi terv|terv)\b/i.test(clean))
     reply = routerPlanText();
   if (reply === null) reply = await phase3Deterministic(clean, channel);
+  if (reply === null) reply = growthDeterministic(clean, cfg);
   if (reply === null) reply = await phase2Deterministic(clean, channel);
   if (reply === null) reply = await phase2ChatHook(clean, channel);
   if (reply === null) {
@@ -2903,6 +2909,20 @@ app.post("/api/mcp/delete", wrap(async (req: DynamicRecord, res: DynamicRecord, 
   if (cfg.mcpServers.length === before) return sendJson(res, 404, { ok: false, error: "nincs ilyen MCP" });
   saveCfg(); mcpStopAll(); audit("mcp.delete", name);
   return sendJson(res, 200, { ok: true, deleted: name });
+}));
+app.get("/api/growth", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
+  sendJson(res, 200, { status: growthStatus(cfg), agents: GROWTH_AGENTS,
+    departments: GROWTH_DEPARTMENTS, office: pixelOffice() })));
+app.post("/api/growth", wrap(async (req: DynamicRecord, res: DynamicRecord,
+    data: DynamicRecord) => {
+  const tool = growthTools(cfg, audit, saveCfg)
+    .find((x) => x.name === String(data.action || ""));
+  if (!tool) return sendJson(res, 400,
+    { ok: false, error: "ismeretlen growth művelet" });
+  if (cfg.lockdown) return sendJson(res, 409,
+    { ok: false, error: "LOCKDOWN BE" });
+  const out = await tool.call(data.args || {});
+  return sendJson(res, 200, { ok: true, result: JSON.parse(out) });
 }));
 app.get("/api/dreaming", wrap(async (req: DynamicRecord, res: DynamicRecord) =>
   sendJson(res, 200, dreamingPreview())));

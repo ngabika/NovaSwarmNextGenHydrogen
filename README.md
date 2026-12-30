@@ -1,4 +1,4 @@
-# NovaSwarm 0.9.40
+# NovaSwarm 0.9.41
 
 Saját, önállóan futtatható AI ügynökplatform Raspberry Pi-re (és bármilyen
 Node 22-t futtató gépre). TypeScript + Express backend, React/Vite/Tailwind
@@ -189,3 +189,7 @@ Strict TypeScript mindkét projekten.
 ## Licenc
 
 MIT. Szabadon használható, módosítható, továbbadható.
+
+## 0.9.41 Growth rendszerek
+
+CEO + 4 rendszerfőnök + 18 osztályvezető + 93 alügynök hierarchia. Sales+marketing: 56 alügynök, 9 osztály, 27 modul. Cold-email: tervezés/compliance, küldés kapuzott. Trading: quant/news/risk paper desk, valós kereskedés kapuzott. Pixel iroda WebUI fül emeletekkel és eszkalációval.

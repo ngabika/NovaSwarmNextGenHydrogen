@@ -3,7 +3,7 @@ import test from "node:test"; import assert from "node:assert/strict";
 import * as srv from "../dist/server/index.js";
 import { GOOGLE_SERVICES, GOOGLE_EXTRA_SERVICES, ALL_GOOGLE_SCOPES, buildGoogleAuthUrl } from "../dist/server/system/phase5b.js";
 import { GOOGLE_MCP_TOOLS, googleMcpStatusText, callGoogleMcpTool, ensureGoogleMcpEntry } from "../dist/server/system/googleMcp.js";
-test("verzió 0.9.40", () => assert.equal(srv.VERSION, "0.9.40"));
+test("verzió 0.9.41", () => assert.equal(srv.VERSION, "0.9.41"));
 test("22 OAuth szolgáltatás, scope-ok egyediek", () => {
   assert.equal(Object.keys(GOOGLE_SERVICES).length, 22);
   for (const k of ["youtube","youtubeAnalytics","driveActivity","chat","meet","analytics","searchConsole","books","photosPicker","workspaceEvents","classroom","blogger"])

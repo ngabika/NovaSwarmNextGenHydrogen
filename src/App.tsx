@@ -13,6 +13,7 @@ import BrowserPanel from "./components/BrowserPanel";
 import FilesPanel from "./components/FilesPanel";
 import SkillsPanel from "./components/SkillsPanel";
 import McpPanel from "./components/McpPanel";
+import GrowthPanel from "./components/GrowthPanel";
 
 // xterm.js csak a terminál fülön töltődik be (külön chunk).
 const TerminalPanel = lazy(() => import("./components/TerminalPanel"));
@@ -25,6 +26,7 @@ type Tab =
   | "files"
   | "skills"
   | "mcp"
+  | "growth"
   | "settings"
   | "wizard"
   | "terminal"
@@ -414,6 +416,7 @@ export default function App() {
     { id: "files", icon: "📁", label: t("nav.files") },
     { id: "skills", icon: "🧩", label: t("nav.skills") },
     { id: "mcp", icon: "🔌", label: t("nav.mcp") },
+    { id: "growth", icon: "🏢", label: t("nav.growth") },
     { id: "settings", icon: "⚙", label: t("nav.settings") },
     { id: "wizard", icon: "🪄", label: t("nav.wizard") },
     { id: "terminal", icon: "💻", label: t("nav.terminal") },
@@ -746,6 +749,7 @@ export default function App() {
         {tab === "files" && <FilesPanel />}
         {tab === "skills" && <SkillsPanel onChanged={loadSettings} />}
         {tab === "mcp" && <McpPanel onChanged={loadSettings} />}
+        {tab === "growth" && <GrowthPanel />}
         {tab === "settings" &&
           (s ? (
             <SettingsPanel settings={s} reload={loadSettings} />

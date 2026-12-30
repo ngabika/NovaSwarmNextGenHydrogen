@@ -16,7 +16,7 @@ const srv = await import("../dist/server/index.js");
 const p2 = await import("../dist/server/skills/phase2.js");
 const r500c = await import("../dist/server/system/round500c.js");
 
-test("verzió 0.9.40", () => assert.equal(srv.VERSION, "0.9.40"));
+test("verzió 0.9.41", () => assert.equal(srv.VERSION, "0.9.41"));
 
 test("számológép skill: ezres tagolás", () => {
   const tpl = p2.SKILL_TEMPLATES.find((t) => t.name === "szamologep");

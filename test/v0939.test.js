@@ -4,7 +4,7 @@ import test from "node:test"; import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync } from "node:child_process";
 const srv = await import("../dist/server/index.js");
-test("verzió 0.9.40", () => assert.equal(srv.VERSION, "0.9.40"));
+test("verzió 0.9.41", () => assert.equal(srv.VERSION, "0.9.41"));
 function fixture(deadFile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "reach-"));
   fs.mkdirSync(path.join(root, "server/legacy"), { recursive: true });
